@@ -65,8 +65,6 @@ function meteor(g, p, aim) {
     g.effects.meteor(x, z, { delay, radius, color: FIRE });
     g.combat.after(delay, () => {
       g.combat.sweep(p, { type: 'circle', x, z, radius }, mult, { knock: 1.6 });
-      g.effects.shockwave(x, z, { radius: radius * 1.4, color: FIRE, duration: 0.6 });
-      g.particles.emit({ x, y: 0.4, z, count: 30 * radius, color: 0xffc060, color2: 0x8a1200, radius: radius * 0.4, spread: 1, speed: 3 * radius, up: 5, gravity: 10, drag: 1.5, size: 0.26, life: 1.1 });
       g.lighting.flash(x, 2.5, z, FIRE, 45 * radius, 0.7);
       g.audio.play('explosion', { x, z, volume: radius / 5 });
       g.camera.shake(radius > 3 ? 1 : 0.35);
