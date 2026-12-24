@@ -192,7 +192,7 @@ game.actions = {
   restart() {
     if (trip) return;
     game.zones.enter('town');
-    newDungeon();
+    game.actions.renew();
   },
   townPortal() {
     const p = game.player;
@@ -204,14 +204,15 @@ game.actions = {
   },
   // Boss đã chết và không còn đồ hiếm: lần xuống hầm tới là hầm mới.
   renew() {
-    if (!game.boss.alive && !game.zones.treasureLeft) newDungeon();
+    if (game.boss.alive) return;
+    if (game.zones.treasureLeft) game.ui.toast('Còn đồ hiếm dưới đất. Nhặt hết thì lần sau mới mở hầm mới.', '#ffd84a');
+    else newDungeon();
   },
   // Bước vào cổng ở thành.
   enterDungeon() {
     const { zones } = game;
     game.actions.renew();
     game.actions.travel(zones.dungeon.id, 'back');
-    if (!game.boss.alive) game.ui.toast('Còn đồ hiếm dưới đất. Nhặt hết thì lần sau mới mở hầm mới.', '#ffd84a');
   },
   // Vùng chưa có cảnh thì phải dựng, mất vài trăm mili giây: tắt màn hình trước rồi mới dựng.
   travel(id, arrive) {

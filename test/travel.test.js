@@ -169,3 +169,21 @@ test('dọn một bãi rồi ra vào lại: hang vẫn trống bãi đó, ngoài
   g.monsters.load(zones.wild.map, 2);
   assert.ok(g.monsters.rooms.every((r) => r.left > 0));
 });
+
+test('leo ngược lên tầng trên: không rơi vào giữa bầy quái, số quái của bãi vẫn khớp', () => {
+  const g = makeGame(), { zones, player: p } = g;
+  for (const id of ['crypt1', 'crypt2', 'crypt3', 'crypt2', 'crypt1']) {
+    zones.enter(id, 'gate');
+    assert.ok(g.monsters.active.every((m) => Math.hypot(m.x - p.x, m.z - p.z) >= 12), id);
+    for (const r of g.monsters.rooms) assert.equal(r.left, g.monsters.active.filter((m) => m.room === r && m.alive).length);
+  }
+});
+
+test('việc săn ở bãi đã dọn: giết con mồi xong mới bắt đầu đếm giờ hồi', () => {
+  const g = makeGame();
+  g.zones.enter('wild');
+  const camp = g.monsters.rooms[0];
+  camp.clearedAt = -100;
+  g.monsters.hunt({ id: 9, name: 'Thử', camp });
+  assert.equal(camp.clearedAt, null);
+});
