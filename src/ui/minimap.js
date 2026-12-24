@@ -2,6 +2,7 @@ import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
 import { REGIONS, nextRegion } from '../world/regions.js';
 import { RARITIES } from '../loot/items.js';
+import { SHRINES, cofferReady, shrineKinds, shrineReady } from '../rpg/shrines.js';
 import { el, flag, put, rimPoint } from './dom.js';
 
 const PX = 8, SIGHT = 11, VIEW = 34; // px mỗi ô trên bản vẽ sẵn, tầm soi (ô), số ô hiện theo bề ngang
@@ -12,7 +13,7 @@ const GLYPHS = {
   way: 'M-6 7V-1A6 6 0 0 1 6 -1V7Z', waypoint: 'M0 -8L3 -3 8 0 3 3 0 8 -3 3 -8 0 -3 -3Z', shrine: 'M-2.2 -8H2.2V-3.6H6.5V0.6H2.2V8H-2.2V0.6H-6.5V-3.6H-2.2Z',
   coffer: 'M-7 -1.2A5 5 0 0 1 -2 -6H2A5 5 0 0 1 7 -1.2ZM-7 0.4H7V6H-7Z', gem: 'M0 -6L6 0 0 6 -6 0Z', dot: 'M-5 0A5 5 0 0 1 5 0A5 5 0 0 1 -5 0Z', arrow: 'M8 0L-6 7 -2.5 0 -6 -7Z', pin: 'M0 9L-5.4 1A6.4 6.4 0 1 1 5.4 1Z',
 };
-const SITES = { waypoint: '#6fe0ff', shrine: '#e3a6ff', coffer: '#ffc04a', npc: '#ffc46a' };
+const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a' }, COFFER = '#ffc04a', SPENT = '#5d574c';
 
 /** Lối đi của vùng đang đứng. Trong thành `game.gates` rỗng, hai cổng nằm ở `game.town` và dẫn tới vùng đang có sẵn cảnh. */
 export function waysOf({ town, zones, gates }) {
@@ -256,6 +257,10 @@ export class Minimap {
       for (const m of game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? add(m, 'gem', '#ff8a34', 0.9) : add(m, 'dot', '#e0402f', 0.55);
     }
     for (const o of zones.inTown ? town.targets : zones.current.site?.targets ?? []) if (SITES[o.kind] && visible(o)) add(o, o.kind === 'npc' ? 'gem' : o.kind, SITES[o.kind]);
+    // Bàn thờ và rương đã dùng rời khỏi `targets`, nên đọc từ map để còn vẽ mờ.
+    const relic = (c, glyph, color, ready) => { const o = { x: toWorld(c.x), z: toWorld(c.z) }; if (visible(o)) add(o, glyph, ready ? color : SPENT, ready ? 1 : 0.8); };
+    shrineKinds(d).forEach((id, i) => relic(d.shrines[i], 'shrine', SHRINES[id].color, shrineReady(game, zones.current, i)));
+    if (d.chest) relic(d.chest, 'coffer', COFFER, cofferReady(zones.current));
     for (const o of ways) if (visible(o)) add(o, 'way', '#7fa4ff', 1.15, o.name);
     if (zones.name === 'dungeon') for (const b of game.bots ?? []) if (b.alive) add(b, 'dot', b.color);
     const { boss } = game;

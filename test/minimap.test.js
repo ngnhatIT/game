@@ -31,7 +31,7 @@ function region(id) {
   const cells = new Uint8Array(SIZE * SIZE);
   for (let x = 2; x < SIZE - 2; x++) cells[20 * SIZE + x] = 1; // hành lang dài để có chỗ chưa khám phá
   const gates = REGIONS[id].links.map((to, i) => site('gate', i ? 40 + i : 5, 20, { to, name: to }));
-  return { id, map: { size: SIZE, cells, wild: REGIONS[id].gen === 'wild' }, site: { gates, targets: [...gates, site('waypoint', 8, 20), site('coffer', 40, 20)] }, monsters: { rooms: [{ level: 1 }, { level: 3.2 }] } };
+  return { id, memo: {}, map: { region: id, shrines: [{ x: 10, z: 20 }], chest: { x: 40, z: 20 }, size: SIZE, cells, wild: REGIONS[id].gen === 'wild' }, site: { gates, targets: [...gates, site('waypoint', 8, 20)] }, monsters: { rooms: [{ level: 1 }, { level: 3.2 }] } };
 }
 function setup(id = 'wild') {
   const g = { player: { x: toWorld(6), z: toWorld(20), yaw: 0 }, quests: { active: [] }, events: { current: null }, monsters: { active: [] }, drops: { active: [] }, bots: [] };
@@ -89,14 +89,30 @@ test('phần khám phá còn nguyên khi quay lại, kể cả đổi vùng lúc
   assert.ok(m.land.pen.fillRect && m.land.calls.fillRect >= count, 'địa hình phải được dựng lại từ phần đã khám phá');
 });
 
-test('lối ra, trụ, rương chỉ hiện khi đã khám phá', () => {
+test('lối ra, trụ, bàn thờ, rương chỉ hiện khi đã khám phá', () => {
   const { g, m, step } = setup();
   step();
   const kinds = () => m.marks(waysOf(g)).map((o) => o.glyph + (o.name && `:${o.name}`));
-  assert.deepEqual(kinds(), ['waypoint', `way:${REGIONS.town.name}`]);
+  assert.deepEqual(kinds(), ['waypoint', 'shrine', `way:${REGIONS.town.name}`]);
   g.player.x = toWorld(38);
   step();
   assert.ok(kinds().includes('coffer') && kinds().includes(`way:${REGIONS.swamp.name}`));
+});
+
+test('bàn thờ và rương đã dùng thì mờ đi, dùng lại được hoặc sang vòng mới thì sáng lại', () => {
+  const { g, m, first, step } = setup(), color = (glyph) => m.marks(waysOf(g)).find((o) => o.glyph === glyph).color;
+  g.time = 10;
+  step();
+  g.player.x = toWorld(38);
+  step();
+  const lit = [color('shrine'), color('coffer')];
+  first.memo = { shrines: { 0: 130 }, coffer: true };
+  assert.equal(color('shrine'), color('coffer'));
+  assert.ok(!lit.includes(color('shrine')));
+  g.time = 131;
+  assert.equal(color('shrine'), lit[0]);
+  first.memo = {};
+  assert.deepEqual([color('shrine'), color('coffer')], lit);
 });
 
 test('đứng yên thì không vẽ lại; quái động đậy, bước đi hay mở lại thì vẽ', () => {
