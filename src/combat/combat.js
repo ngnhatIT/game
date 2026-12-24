@@ -1,0 +1,134 @@
+import { mitigate, rollDamage } from './stats.js';
+import { inShape } from './shapes.js';
+import { moveCircle } from '../world/pathfinding.js';
+
+// Luật sát thương, lịch hẹn theo thời gian game và các đòn có vùng cảnh báo.
+export class Combat {
+  constructor(game) {
+    this.game = game;
+    this.tasks = [];
+    this.strikes = []; // vùng nguy hiểm đang chờ nổ; bot đọc để né
+    this.freeze = 0;
+    this.freezeLock = 0;
+  }
+
+  // Trả về hệ số thời gian; đếm bằng thời gian thực để hit-stop không tự kéo dài.
+  timeScale(realDt) {
+    this.freezeLock -= realDt;
+    if (this.freeze <= 0) return 1;
+    this.freeze -= realDt;
+    return 0.03;
+  }
+
+  hitStop(seconds, force = false) {
+    if (!force && this.freezeLock > 0) return;
+    this.freeze = Math.max(this.freeze, seconds);
+    this.freezeLock = 0.22; // chí mạng dồn dập không được biến thành giật hình
+  }
+
+  after(delay, fn, owner = null) {
+    this.tasks.push({ at: this.game.time + delay, fn, owner });
+  }
+
+  cancelOwner(owner) {
+    this.tasks = this.tasks.filter((t) => t.owner !== owner);
+    this.strikes = this.strikes.filter((s) => {
+      if (s.owner === owner) s.view.cancel();
+      return s.owner !== owner;
+    });
+  }
+
+  update() {
+    const now = this.game.time;
+    for (let i = 0; i < this.tasks.length;) {
+      const t = this.tasks[i];
+      if (t.at > now) { i++; continue; }
+      this.tasks.splice(i, 1);
+      t.fn();
+      i = 0; // fn có thể hủy hoặc thêm lịch
+    }
+  }
+
+  // Đòn của địch có vùng đỏ báo trước `delay` giây.
+  strike(shape, delay, damage, owner, onImpact) {
+    const s = { shape, owner, view: this.game.effects.telegraph(shape, delay) };
+    this.strikes.push(s);
+    this.game.audio.play('telegraph', shape);
+    this.after(delay, () => {
+      this.strikes.splice(this.strikes.indexOf(s), 1);
+      for (const h of this.game.heroes) if (h.alive && inShape(shape, h.x, h.z, h.r * 0.6)) this.hurtHero(h, damage);
+      onImpact?.();
+    }, owner);
+  }
+
+  // Người chơi hoặc bot đánh mọi địch trong vùng. Trả về tổng sát thương.
+  sweep(source, shape, mult, opts) {
+    let total = 0, count = 0;
+    for (const m of this.game.enemies()) {
+      if (m.alive && inShape(shape, m.x, m.z, m.r)) {
+        total += this.hitEnemy(m, source, mult, opts);
+        count++;
+      }
+    }
+    if (count && source === this.game.player) this.game.camera.shake(0.12);
+    return total;
+  }
+
+  hitEnemy(m, source, mult, { knock = 0, color = 0x9b1010, slow = 0 } = {}) {
+    const g = this.game;
+    if (!m.alive || m.invulnerable) return 0;
+    const isPlayer = source === g.player;
+    const roll = rollDamage(g.rng, source.stats, mult);
+    const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor)));
+    m.hp -= amount;
+    m.lastHit = g.time;
+    m.rig.flash(roll.crit ? 1 : 0.6);
+    if (isPlayer) m.byPlayer = true;
+    if (slow) m.slowUntil = g.time + slow;
+
+    const dx = m.x - source.x, dz = m.z - source.z, l = Math.hypot(dx, dz) || 1;
+    if (knock && !m.heavy) moveCircle(g.dungeon, m, (dx / l) * knock, (dz / l) * knock);
+    g.particles.emit({
+      x: m.x, y: m.rig.height * 0.55, z: m.z, count: roll.crit ? 16 : 7, color, color2: 0x2a0303, blend: 'normal',
+      dir: [dx / l, 0.5, dz / l], spread: 0.5, speed: roll.crit ? 6 : 4, gravity: 14, size: 0.16, life: 0.8,
+    });
+    if (roll.crit && isPlayer) {
+      g.particles.emit({
+        x: m.x, y: m.rig.height * 0.55, z: m.z, count: 10, color: 0xffd08a, color2: 0xff5a10,
+        spread: 1, speed: 9, drag: 5, size: 0.14, life: 0.35,
+      });
+      this.hitStop(0.065);
+      g.camera.shake(0.3);
+    }
+    if (isPlayer || (m.x - g.player.x) ** 2 + (m.z - g.player.z) ** 2 < 400) {
+      g.ui.damageNumber(m.x, m.rig.height, m.z, amount, !isPlayer ? 'ally' : roll.crit ? 'crit' : 'normal');
+      g.audio.play(roll.crit && isPlayer ? 'crit' : 'hit', { x: m.x, z: m.z, volume: isPlayer ? 1 : 0.35 });
+    }
+    if (m.hp <= 0) m.die(source);
+    else m.onHit?.(source, roll.crit);
+    return amount;
+  }
+
+  hurtHero(h, raw) {
+    const g = this.game;
+    if (!h.alive || h.invulnerable) return;
+    const amount = Math.round(mitigate(raw * g.rng.range(0.9, 1.1), h.stats.armor));
+    h.hp = Math.max(0, h.hp - amount);
+    h.lastHit = g.time;
+    h.rig.flash(0.7);
+    if (h === g.player) {
+      g.ui.damageNumber(h.x, 2.2, h.z, amount, 'hurt');
+      g.audio.play('hurt', h);
+      g.postfx.pulse(Math.min(1, amount / 40));
+      g.camera.shake(Math.min(0.7, 0.1 + amount / 80));
+    }
+    if (h.hp <= 0) h.die();
+  }
+
+  heal(h, amount) {
+    const real = Math.min(h.maxHp - h.hp, amount);
+    if (real <= 0 || !h.alive) return;
+    h.hp += real;
+    if (h === this.game.player && real >= 1) this.game.ui.damageNumber(h.x, 2.4, h.z, Math.round(real), 'heal');
+  }
+}
