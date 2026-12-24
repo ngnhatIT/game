@@ -12,7 +12,7 @@ const PLACES = ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt2'];
 function makeGame(at = 'town') {
   const log = [], g = {
     log, running: true, player: { alive: true }, boss: { alive: true, engaged: false }, zones: { id: at },
-    actions: { travel: (...a) => log.push(a) },
+    actions: { travel: (...a) => log.push(a), renew: () => log.push('renew') },
     audio: { play() {} }, particles: { emit: () => log.push('hạt') },
     effects: { createAura: () => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color() } } })) },
     ui: { toast: () => log.push('toast'), waypoints: { open: () => log.push('bảng') } },
@@ -91,4 +91,10 @@ test('vùng không có trụ thì không đặt gì; thành dựng trước khi 
   assert.deepEqual([none.targets, r.group.children], [[], []]);
   delete g.waypoints;
   new WaypointStone(g, record('town')).update(0, null);
+});
+
+test('từ ngoài xuống tầng 2 thì mở hầm mới nếu cần, giữa các tầng thì không', () => {
+  const go = (from) => { const g = makeGame(from); g.waypoints.unlock('crypt2'); g.waypoints.travel('crypt2'); return g.log; };
+  assert.deepEqual(go('town'), ['renew', ['crypt2', 'waypoint']]);
+  assert.deepEqual(go('crypt1'), [['crypt2', 'waypoint']]);
 });

@@ -23,7 +23,7 @@ const play = (id, spots, learn = {}, { powers = null, aim, time = 3 } = {}) => {
 };
 
 test('giá, hồi chiêu và mô tả khớp bảng số', () => {
-  const table = { cleave: [18, 0.8, 1.9], spear: [20, 0.6, 1.7], nova: [32, 6, 2.4], prison: [24, 10, 1.2], spirit: [40, 9, 4.2], bonestorm: [50, 28, 0.6] };
+  const table = { cleave: [18, 0.8, 1.9], spear: [20, 0.6, 2], nova: [32, 6, 2.4], prison: [24, 10, 1.2], spirit: [40, 9, 6], bonestorm: [50, 28, 1] };
   assert.deepEqual(BONE_SKILLS.map((s) => s.id), Object.keys(table));
   for (const s of BONE_SKILLS) {
     const [cost, cooldown, mult] = table[s.id];
@@ -33,7 +33,7 @@ test('giá, hồi chiêu và mô tả khớp bảng số', () => {
 });
 
 test('bậc và Hài Cốt Cộng Hưởng nhân vào sát thương mọi chiêu mới', () => {
-  for (const [id, mult] of [['spear', 1.7], ['prison', 1.2], ['spirit', 4.2], ['bonestorm', 0.6]]) {
+  for (const [id, mult] of [['spear', 2], ['prison', 1.2], ['spirit', 6], ['bonestorm', 1]]) {
     const g = play(id, [[0, 1.5]], { [id]: 3, bone_key: 1 });
     near(mults(g, g.list[0])[0], mult * 1.3 * 1.3, 1e-9);
   }
@@ -93,7 +93,7 @@ test('cleave_reap: 2 năng lượng mỗi quái, tối đa 12, vòng hai không 
 
 test('spear: xuyên mọi quái trên đường 13 mét rộng 1,4 mét, mỗi con một lần', () => {
   const g = play('spear', [[0, 2], [1, 7], [0, 13], [1.3, 7], [0, 14], [0, -2]]);
-  assert.deepEqual(g.list.map((m) => mults(g, m)), [[1.7], [1.7], [1.7], [], [], []]);
+  assert.deepEqual(g.list.map((m) => mults(g, m)), [[2], [2], [2], [], [], []]);
 });
 
 test('spear: dừng ở tường', () => {
@@ -109,17 +109,17 @@ test('spear_split: vỡ 3 mảnh ở quái đầu tiên, mỗi mảnh 40%, khôn
   // Con thứ hai nằm trên đường thương lẫn mảnh giữa; hai con bên chỉ trúng mảnh.
   const g = play('spear', [[0, 7], [0, 3], [1.9, 6], [-1.9, 6], [6, 3]], { spear_split: 1 }, { time: 6 });
   const [behind, first, left, right, far] = g.list;
-  same(mults(g, first), [1.7]);
-  same(mults(g, behind), [1.7, 0.68]);
-  same(mults(g, left), [0.68]);
-  same(mults(g, right), [0.68]);
+  same(mults(g, first), [2]);
+  same(mults(g, behind), [2, 0.8]);
+  same(mults(g, left), [0.8]);
+  same(mults(g, right), [0.8]);
   assert.equal(mults(g, far).length, 0);
   assert.equal(play('spear', [[3, 0]], { spear_split: 1 }).hits.length, 0, 'không trúng ai thì không vỡ');
 });
 
 test('spear_echo: bay ngược về một lần, 60%', () => {
   const g = play('spear', [[0, 3], [0, 11]], { spear_echo: 1 }, { time: 6 });
-  for (const m of g.list) same(mults(g, m), [1.7, 1.02]);
+  for (const m of g.list) same(mults(g, m), [2, 1.2]);
 });
 
 test('nova_brand: quái trúng chịu thêm 15% trong 3 giây, không tự khuếch đại đòn đầu', () => {
@@ -177,10 +177,10 @@ test('prison_crush: sụp sau 2,5 giây thêm 180%; prison_frail: chịu thêm 2
   assert.equal(f.combat.frailty(f.list[0]), 1);
 });
 
-test('spirit: đuổi con gần con trỏ nhất, nổ 420% trong 3 mét; không có mục tiêu thì báo', () => {
+test('spirit: đuổi con gần con trỏ nhất, nổ 600% trong 3 mét; không có mục tiêu thì báo', () => {
   const aim = { x: C, z: C + 8 };
   const g = play('spirit', [[0, 2], [0, 8], [2, 8]], {}, { aim });
-  assert.deepEqual(g.list.map((m) => mults(g, m)), [[], [4.2], [4.2]]);
+  assert.deepEqual(g.list.map((m) => mults(g, m)), [[], [6], [6]]);
   for (const spots of [[], [[0, 30]], [[0, 3, { invulnerable: true }]]]) {
     const e = world(null, spots, {});
     assert.equal(typeof e.cast('spirit'), 'string');
@@ -195,7 +195,7 @@ test('spirit: bám theo mục tiêu đang chạy, con trỏ đổi chỗ sau khi
   while (!g.player.act.fired) g.run(DT);
   m.z += 4;
   g.run(2);
-  same(mults(g, m), [4.2]);
+  same(mults(g, m), [6]);
   assert.equal(mults(g, other).length, 0);
 });
 
@@ -205,15 +205,15 @@ test('spirit: mục tiêu chết giữa đường thì vẫn nổ tại chỗ', 
   while (!g.player.act.fired) g.run(DT);
   m.alive = false;
   g.run(2);
-  same(mults(g, by), [4.2]);
+  same(mults(g, by), [6]);
 });
 
 test('spirit_twin: hai hồn 60%, chia hai mục tiêu hoặc dồn vào một; spirit_feed: 5 mỗi quái, tối đa 30', () => {
   const aim = { x: C, z: C + 8 };
   const one = play('spirit', [[0, 8]], { spirit_twin: 1 }, { aim });
-  same(mults(one, one.list[0]), [2.52, 2.52]);
+  same(mults(one, one.list[0]), [3.6, 3.6]);
   const two = play('spirit', [[0, 8], [5, 8]], { spirit_twin: 1 }, { aim });
-  for (const m of two.list) same(mults(two, m), [2.52]);
+  for (const m of two.list) same(mults(two, m), [3.6]);
   for (const [n, gain] of [[2, 10], [9, 30]]) {
     const g = world(null, crowd(n).map(([x, z]) => [x / 2, z / 2]), { spirit_feed: 1 });
     g.player.energy = 10;
@@ -223,7 +223,7 @@ test('spirit_twin: hai hồn 60%, chia hai mục tiêu hoặc dồn vào một; 
   }
 });
 
-test('bonestorm: 16 nhịp 60% trong 8 giây, 5 mét, đi theo người', () => {
+test('bonestorm: 16 nhịp 100% trong 8 giây, 5 mét, đi theo người', () => {
   const g = world(null, [[0, 4], [0, 9]], {});
   g.cast('bonestorm');
   while (!g.player.act.fired) g.run(DT);
@@ -233,7 +233,7 @@ test('bonestorm: 16 nhịp 60% trong 8 giây, 5 mét, đi theo người', () => 
   g.player.place(C, C + 9);
   g.run(20);
   assert.deepEqual(g.list.map((m) => mults(g, m).length), [16, 8]);
-  near(sum(mults(g, g.list[1])), 4.8, 1e-9);
+  near(sum(mults(g, g.list[1])), 8, 1e-9);
   near(g.hits.at(-1).at - start, 8, 0.05);
   assert.ok(!g.player.guardUntil, 'chưa học Tường Xương thì không đỡ đòn');
 });

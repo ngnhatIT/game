@@ -10,13 +10,15 @@ npm run build   # bản tĩnh trong dist/
 npm run models  # dựng lại model bằng Blender (chỉ khi sửa tools/blender, mất vài phút); thêm `-- knight` để dựng một con
 ```
 
-Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=dungeon` hoặc `?zone=wild` để vào thẳng vùng đó.
+Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<id>` để vào thẳng một vùng (`wild`, `swamp`, `ash`, `abbey`, `den`, `crypt1`, `crypt2`, `crypt3`).
 
 ## Vòng chơi
 
 1. **Thành Valdrak**: mua đồ, rèn, lật bài, nhận tối đa 3 nhiệm vụ từ ba NPC, chế hai bộ trang bị ở Thợ Rèn.
-2. **Hoang Dã** (cổng xanh lục): farm một mình ở ba miền, quái kéo về liên tục, có toán tinh anh đi tuần và ba sự kiện bất ngờ. Quái cho kinh nghiệm, vàng, đồ và nguyên liệu.
-3. **Hầm Mộ** (cổng xanh lam): đi cùng ba đồng đội, đánh Malgrath. Hạ boss thì hầm và hoang dã cùng khó lên một bậc.
+2. **Ngoài trời** (cổng xanh lục): Hoang Dã, Đầm Lầy Sương Độc, Cao Nguyên Tro Tàn, Tu Viện Đổ Nát, nối nhau bằng cổng và khó dần; thêm Hang Quỷ Đói. Farm một mình, quái kéo về liên tục, có toán tinh anh đi tuần và ba sự kiện bất ngờ. Quái cho kinh nghiệm, vàng, đồ và nguyên liệu.
+3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc.
+4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
+5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 18 chiêu; mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
 
 Trò chơi chưa có lưu: tải lại trang là chơi lại từ đầu.
 
@@ -27,17 +29,19 @@ Trò chơi chưa có lưu: tải lại trang là chơi lại từ đầu.
 | `Space` | Lướt né đòn |
 | `Tab` | Đổi giữa chuột và WASD (khi đó kỹ năng dùng `1 2 3 4`) |
 | `G` hoặc `5` | Uống bình máu |
-| `F` | Nói chuyện, vào cổng, mở rương; không có thì nhặt đồ gần nhất |
+| `F` | Nói chuyện, vào cổng, mở rương, cầu nguyện, dùng trụ; không có thì nhặt đồ gần nhất |
 | `T` | Mở cổng về thành |
-| `I` / `J` / `M` / `Enter` | Túi đồ / sổ nhiệm vụ / tắt tiếng / chat |
+| `K` | Cây kỹ năng |
+| `M` | Bản đồ phủ màn hình |
+| `I` / `J` / `N` / `Enter` | Túi đồ / sổ nhiệm vụ / tắt tiếng / chat |
 
 ## Cấu trúc
 
 - `src/core` cấu hình, RNG theo seed, object pool, input
-- `src/world` ba vùng và cách chuyển vùng, sinh hầm ngục, thành, hoang dã, A*, mesh theo chunk, texture, ánh sáng, đuốc
-- `src/entities` người chơi, quái, boss, bot, model và hoạt ảnh
+- `src/world` bảng vùng (`regions.js`), chủ đề từng vùng (`themes/`), cách chuyển vùng, sinh hầm ngục, thành, hoang dã, A*, mesh theo chunk, texture, ánh sáng, đuốc
+- `src/entities` người chơi, quái, boss, bot, lính triệu hồi, model và hoạt ảnh
 - `src/combat` sát thương, kỹ năng, đạn, vùng đòn
 - `src/fx` particle, vệt vũ khí, hiệu ứng, camera, hậu kỳ
-- `src/rpg` cấp độ, nhiệm vụ, nguyên liệu, bộ trang bị, sự kiện
+- `src/rpg` cấp độ, cây kỹ năng, trụ dịch chuyển, bàn thờ, nhiệm vụ, nguyên liệu, bộ trang bị, sự kiện
 - `src/town` cửa hàng, dân thành, cổng dịch chuyển
 - `src/loot` vật phẩm, túi đồ, đồ rơi · `src/ui` giao diện · `src/audio` âm thanh tổng hợp

@@ -1,4 +1,4 @@
-import { REGIONS } from '../world/regions.js';
+import { CRYPTS, REGIONS } from '../world/regions.js';
 
 // Luật của trụ dịch chuyển. Trụ đã mở nhớ ở đây chứ không ở `memo`: sang vòng mới vẫn còn.
 export class Waypoints {
@@ -30,7 +30,9 @@ export class Waypoints {
 
   travel(id) {
     const r = this.check(id);
-    if (r.ok) this.game.actions.travel(id, 'waypoint');
+    if (!r.ok) return r;
+    if (CRYPTS.includes(id) && !CRYPTS.includes(this.game.zones.id)) this.game.actions.renew(); // như bước vào cổng ở thành
+    this.game.actions.travel(id, 'waypoint');
     return r;
   }
 }

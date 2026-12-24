@@ -23,11 +23,11 @@ Mọi quái chết để lại xác 12 giây, tối đa 40, trừ quái tự tan
 | id | Tên | Nhánh/tầng | Giá | Hồi | Hiệu quả |
 |---|---|---|---|---|---|
 | cleave | Quét Hái | bone 0 | 18 | 0,8 | như cũ, 190% |
-| spear | Thương Xương | bone 0 | 20 | 0,6 | xuyên mọi quái trên đường 13 m rộng 1,4 m, 170% |
+| spear | Thương Xương | bone 0 | 20 | 0,6 | xuyên mọi quái trên đường 13 m rộng 1,4 m, 200% |
 | nova | Tân Tinh Xương | bone 1 | 32 | 6 | như cũ, 240% |
 | prison | Ngục Xương | bone 2 | 24 | 10 | vòng 3,2 m tại con trỏ (tầm 11), 120%, giữ chân 2,5 giây; tinh anh và boss chỉ bị chậm |
-| spirit | Hồn Xương | bone 3 | 40 | 9 | hồn đuổi mục tiêu gần con trỏ nhất, nổ 420% trong 3 m |
-| bonestorm | Bão Xương | bone 4 | 50 | 28 | 8 giây, lốc 5 m quanh người, 60% mỗi 0,5 giây |
+| spirit | Hồn Xương | bone 3 | 40 | 9 | hồn đuổi mục tiêu gần con trỏ nhất, nổ 600% trong 3 m |
+| bonestorm | Bão Xương | bone 4 | 50 | 28 | 8 giây, lốc 5 m quanh người, 100% mỗi 0,5 giây |
 | drain | Hút Máu | blood 0 | 26 | 8 | như cũ, 275% |
 | burst | Nổ Xác | blood 0 | 14 | 0,4 | nổ tối đa 2 xác trong 4 m quanh con trỏ, mỗi xác 200% trong 3,5 m |
 | tendrils | Tua Tử Thi | blood 1 | 18 | 9 | dùng 1 xác, kéo quái trong 7 m về xác, 80%, choáng 1,5 giây |
@@ -67,7 +67,7 @@ Hiến Tế làm lính loại đó tan ngay; bấm chiêu báo "Đã hiến tế
 ## Nội tại (3 bậc, số mỗi bậc) và chủ chốt
 - bone: `bone_edge` +8% sát thương chí mạng (t0); `bone_skin` +10 giáp (t1); `bone_break` +6% lên quái đang chậm hoặc choáng (t2); `bone_focus` +6 năng lượng tối đa, +0,7 hồi mỗi giây (t3); chủ chốt `bone_key` Hài Cốt Cộng Hưởng: tung chiêu Hài Cốt khi năng lượng từ 50 trở lên thì +30%.
 - blood: `blood_vital` +5% máu tối đa (t0); `blood_thirst` hạ quái hồi 0,7% máu (t1); `blood_scent` mỗi xác dùng hồi 2 năng lượng (t2); `blood_rage` dưới 50% máu thì +7% sát thương (t3); chủ chốt `blood_key` Huyết Ước: thiếu năng lượng thì trả bằng máu, 1 năng lượng = 0,4% máu tối đa, không bao giờ tự giết mình.
-- summon: `minion_might` lính +12% sát thương (t0); `minion_vigor` lính +15% máu (t1); `curse_deep` nguyền dài thêm 1 giây và rộng thêm 0,4 m (t2); `grave_call` mỗi lính còn sống cho bạn +1% sát thương, tính tối đa 8 lính (t3); chủ chốt `summon_key` Chúa Tể Vong Linh: thêm 2 lính, 1 pháp sư, lính chịu ít hơn 30%.
+- summon: `minion_might` lính +12% sát thương (t0); `minion_vigor` lính +15% máu (t1); `curse_deep` nguyền dài thêm 1 giây và rộng thêm 0,4 m (t2); `grave_call` mỗi lính còn sống cho bạn +1% sát thương, tính tối đa 8 lính (t3); chủ chốt `summon_key` Chúa Tể Vong Linh: thêm 2 lính, 1 pháp sư, lính chịu ít hơn 30%. Mọi lính chỉ gây 35% sát thương lên boss (mô phỏng: không giảm thì hạ boss nhanh gấp khoảng 2,5 lần nhánh yếu nhất).
 
 ## Ràng buộc
 - 60 FPS ở 1600x900; hiệu ứng dùng pool; không thêm bớt đèn lúc chạy.

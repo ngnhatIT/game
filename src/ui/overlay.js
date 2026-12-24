@@ -149,6 +149,7 @@ export class Overlay {
     }
     this.place(town.portal, '#9fbcff');
     this.place(town.exit, '#b9d79a');
+    this.place(town.stone.targets[0], '#8fe4ff');
   }
 
   drawCamps() {

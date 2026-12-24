@@ -55,9 +55,8 @@ test('ba nhánh không lệch nhau quá 2 lần khi đánh đàn', () => {
   for (const level of LEVELS) assert.ok(gap(hordes, level) < 2, `cấp ${level}: lệch ${gap(hordes, level)} lần`);
 });
 
-const strong = 'Triệu Hồi gấp hơn 2 lần nhánh yếu nhất; giảm sát thương lính lên boss rồi thì bỏ todo';
-for (const [level, todo] of [[6, false], [12, strong], [30, strong]]) {
-  test(`ba nhánh không lệch nhau quá 2 lần khi đánh boss, cấp ${level}`, { todo }, () => {
+for (const level of [6, 12, 30]) {
+  test(`ba nhánh không lệch nhau quá 2 lần khi đánh boss, cấp ${level}`, () => {
     assert.ok(gap(duels, level) < 2, `lệch ${gap(duels, level)} lần`);
   });
 }

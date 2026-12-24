@@ -12,6 +12,7 @@ const TYPES = {
   skelmage: { name: 'Pháp Sư Xương', skill: 'mages', damage: 0.45, life: 0.3, speed: 5.8, r: 0.42, range: 10, windup: 0.5, recover: 0.9, ranged: true },
   golem: { name: 'Golem Xương', skill: 'golem', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
 };
+export const VS_BOSS = 0.35; // cả đội dồn được vào một mục tiêu nên không giảm thì hạ boss nhanh gấp 2,5 lần nhánh khác
 const CATCH_UP = 9; // nhanh hơn người chơi để không bị bỏ lại
 const HUNT = 17, NEAR = 7, AIMED = 11, LOST = 26; // đo từ người chơi: quái đã tỉnh, quái còn ngủ, quái được chỉ mặt, lạc
 const SLAM_EVERY = 5, SLAM_RADIUS = 3, BLAST_RADIUS = 3;
@@ -47,6 +48,8 @@ class Minion extends Actor {
     this.place(at.x, at.z);
     this.perform('spawn', 0.3, 0.35, null);
   }
+
+  might(m) { return m.boss ? VS_BOSS : 1; }
 
   get frailty() {
     return this.owner.tree.has('summon_key') ? 0.7 : 1;

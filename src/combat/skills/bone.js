@@ -125,7 +125,7 @@ function nova(g, p) {
 }
 
 // ---- Thương Xương
-const SPEAR_LENGTH = 13, SPEAR_WIDTH = 1.4, SPEAR_MULT = 1.7, SHARDS = [-0.55, 0, 0.55];
+const SPEAR_LENGTH = 13, SPEAR_WIDTH = 1.4, SPEAR_MULT = 2, SHARDS = [-0.55, 0, 0.55];
 
 // Thương gãy ở tường, không xuyên sang phòng bên.
 function reach(g, x, z, yaw, length) {
@@ -221,7 +221,7 @@ function prison(g, p, aim) {
 }
 
 // ---- Hồn Xương
-const SPIRIT_RANGE = 14, SPIRIT_RADIUS = 3, SPIRIT_MULT = 4.2, SPIRIT_FLIGHT = 0.6;
+const SPIRIT_RANGE = 14, SPIRIT_RADIUS = 3, SPIRIT_MULT = 6, SPIRIT_FLIGHT = 0.6;
 
 function wail(g, p, { x, z }, mult, onHit) {
   g.effects.shockwave(x, z, { radius: SPIRIT_RADIUS * 1.2, color: SOUL, duration: 0.45 });
@@ -266,7 +266,7 @@ function spirit(g, p, aim) {
 }
 
 // ---- Bão Xương
-const STORM_STEP = 0.5, STORM_BEATS = 16, STORM_RADIUS = 5, STORM_MULT = 0.6, STORM_FEAST = 5;
+const STORM_STEP = 0.5, STORM_BEATS = 16, STORM_RADIUS = 5, STORM_MULT = 1, STORM_FEAST = 5;
 
 function bonestorm(g, p) {
   const mult = STORM_MULT * numsOf(p, BONESTORM).k;

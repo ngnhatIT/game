@@ -202,10 +202,14 @@ game.actions = {
     game.audio.play('portal');
     p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
   },
+  // Boss đã chết và không còn đồ hiếm: lần xuống hầm tới là hầm mới.
+  renew() {
+    if (!game.boss.alive && !game.zones.treasureLeft) newDungeon();
+  },
   // Bước vào cổng ở thành.
   enterDungeon() {
     const { zones } = game;
-    if (!game.boss.alive && !zones.treasureLeft) newDungeon();
+    game.actions.renew();
     game.actions.travel(zones.dungeon.id, 'back');
     if (!game.boss.alive) game.ui.toast('Còn đồ hiếm dưới đất. Nhặt hết thì lần sau mới mở hầm mới.', '#ffd84a');
   },

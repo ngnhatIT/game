@@ -1,8 +1,10 @@
 import { inShape } from '../shapes.js';
+import { VS_BOSS } from '../../entities/minions.js';
 import { nearestFree } from '../../world/pathfinding.js';
 import { BONE, SOUL, SOUL_DEEP, ash, clampAim, glint, growth, later, numsOf, pct, smoke, up, windUp } from './shared.js';
 
 const CAST_RANGE = 14; // bằng Thiên Thạch: xa nhất vẫn còn trong khung hình
+const BOSS_NOTE = `Lên boss chỉ gây ${pct(VS_BOSS)} sát thương đó.`;
 const HEX = 0x9a3aff, HEX_DEEP = 0x3a1070, ROT = 0x86a32e, ROT_DEEP = 0x2c3a10;
 
 // Đất nứt, vụn xương văng lên và một con lính trồi khỏi mộ.
@@ -136,17 +138,17 @@ function decrepify(g, p, aim) {
 // `cap` chỉ để mô tả; lúc đánh hỏi game.minions.cap vì còn cộng nút chủ chốt.
 const WARRIORS = { id: 'warriors', name: 'Lính Xương', cost: 12, cooldown: 1, nums: (r) => ({ k: growth(r), cap: 4 + (r >= 3) + (r >= 5) }),
   cast: (g, p, aim) => raise(g, p, aim, WARRIORS, 'skeleton', 2, 'attack2'),
-  desc: ({ k, cap }) => `Dựng tối đa 2 xác gần con trỏ thành Lính Xương, mỗi lính có ${pct(0.35 * k)} sát thương và ${pct(0.45 * k)} máu của bạn. Tối đa ${cap} lính.` };
+  desc: ({ k, cap }) => `Dựng tối đa 2 xác gần con trỏ thành Lính Xương, mỗi lính có ${pct(0.35 * k)} sát thương và ${pct(0.45 * k)} máu của bạn. Tối đa ${cap} lính. ${BOSS_NOTE}` };
 const AMPLIFY = { id: 'amplify', name: 'Nguyền Khuếch Đại', cost: 16, cooldown: 4, nums: (r) => ({ amp: 0.25 + 0.04 * (r - 1), radius: 5, time: 10 }), cast: amplify,
   desc: ({ amp, radius, time }) => `Yểm vòng ${radius} mét tại con trỏ, kẻ địch bên trong chịu thêm ${pct(amp)} sát thương trong ${time} giây.` };
 const MAGES = { id: 'mages', name: 'Pháp Sư Xương', cost: 16, cooldown: 1, nums: (r) => ({ k: growth(r), cap: 2 + (r >= 4) }),
   cast: (g, p, aim) => raise(g, p, aim, MAGES, 'skelmage', 1, 'attack3'),
-  desc: ({ k, cap }) => `Dựng 1 xác gần con trỏ thành Pháp Sư Xương bắn xa, có ${pct(0.45 * k)} sát thương và ${pct(0.3 * k)} máu của bạn. Tối đa ${cap} pháp sư.` };
+  desc: ({ k, cap }) => `Dựng 1 xác gần con trỏ thành Pháp Sư Xương bắn xa, có ${pct(0.45 * k)} sát thương và ${pct(0.3 * k)} máu của bạn. Tối đa ${cap} pháp sư. ${BOSS_NOTE}` };
 const DECREPIFY = { id: 'decrepify', name: 'Nguyền Suy Kiệt', cost: 16, cooldown: 6, nums: (r) => ({ amp: 0.25 + 0.04 * (r - 1), radius: 5, time: 8 }), cast: decrepify,
   desc: ({ amp, radius, time }) => `Yểm vòng ${radius} mét tại con trỏ, kẻ địch bên trong bị chậm và gây ít hơn ${pct(amp)} sát thương trong ${time} giây.` };
 const GOLEM = { id: 'golem', name: 'Golem Xương', cost: 40, cooldown: 20, nums: (r) => ({ k: growth(r) }), cast: golem,
-  desc: ({ k }) => `Gọi một Golem có ${pct(0.9 * k)} sát thương và ${pct(2 * k)} máu của bạn, mỗi 5 giây đập đất trong 3 mét. Không cần xác; gọi lại thì thay con cũ.` };
+  desc: ({ k }) => `Gọi một Golem có ${pct(0.9 * k)} sát thương và ${pct(2 * k)} máu của bạn, mỗi 5 giây đập đất trong 3 mét. Không cần xác; gọi lại thì thay con cũ. ${BOSS_NOTE}` };
 const ARMY = { id: 'army', name: 'Đạo Quân Tử Thần', cost: 55, cooldown: 40, nums: (r) => ({ k: growth(r), time: 12 }), cast: army,
-  desc: ({ k, time }) => `Chiêu cuối. ${ARMY_SIZE} Lính Xương trồi lên quanh con trỏ trong ${time} giây, mỗi lính có ${pct(0.35 * k)} sát thương và ${pct(0.45 * k)} máu của bạn. Không cần xác, không tính vào giới hạn lính.` };
+  desc: ({ k, time }) => `Chiêu cuối. ${ARMY_SIZE} Lính Xương trồi lên quanh con trỏ trong ${time} giây, mỗi lính có ${pct(0.35 * k)} sát thương và ${pct(0.45 * k)} máu của bạn. Không cần xác, không tính vào giới hạn lính. ${BOSS_NOTE}` };
 
 export const SUMMON_SKILLS = [WARRIORS, AMPLIFY, MAGES, DECREPIFY, GOLEM, ARMY];
