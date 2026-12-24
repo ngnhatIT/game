@@ -1,4 +1,4 @@
-# Nâng cấp nhân vật, kỹ năng và thành trì: thiết kế (chờ duyệt)
+# Nâng cấp nhân vật, kỹ năng và thành trì: thiết kế (đã duyệt 2026-12-24)
 
 ## Ý định
 Người chơi thấy bản hiện tại chưa ra game mình muốn: animation, trang phục và kỹ năng chưa đặc sắc, bản đồ thiếu thành trì để mua đồ. Mục tiêu là nâng rõ rệt ba điểm đó. Không hứa đạt mức AAA thật.
