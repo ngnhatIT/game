@@ -14,15 +14,14 @@ import { Effects } from '../src/fx/effects.js';
 import { Actor, dist } from '../src/entities/actor.js';
 import { Monsters } from '../src/entities/monsters.js';
 import { Minions } from '../src/entities/minions.js';
-import { hasModel } from '../src/entities/skinnedRig.js';
 import { SkillTree } from '../src/rpg/tree.js';
 import { C, near, openMap } from './world.js';
 
 const STEP = 1 / 60;
 const quiet = () => new Proxy({}, { get: () => () => {} });
 const makeRig = () => ({
-  group: new Object3D(), height: 2, weaponBase: new Object3D(), weaponTip: new Object3D(), flashes: 0, tint: null,
-  update() {}, flash() { this.flashes++; }, setGlow() {}, setTint(hex) { this.tint = hex; }, reset() { this.tint = null; }, setOutfit() {},
+  group: new Object3D(), height: 2, weaponBase: new Object3D(), weaponTip: new Object3D(), flashes: 0,
+  update() {}, flash() { this.flashes++; }, setGlow() {}, setTint() {}, reset() {}, setOutfit() {},
 });
 // Gọi nhầm tên hiệu ứng thì test phải đỏ.
 const effects = new Proxy({}, { get: (_, key) => {
@@ -126,7 +125,7 @@ test('chỉ số đúng bảng: loại, bậc, nội tại, chủ chốt', () =>
   near(read('skeleton', { life: 9 })[0], 35 * 1.6 * 1.24, 0.01);
   for (const m of g.minions.active) {
     assert.equal(m.owner, g.player);
-    assert.ok(m.name && m.thrifty && (m.rig.tint == null) === hasModel(m.type));
+    assert.ok(m.name && m.thrifty);
     for (const k of ['damage', 'armor', 'crit', 'critDamage']) assert.ok(Number.isFinite(m.stats[k]), k);
   }
 });

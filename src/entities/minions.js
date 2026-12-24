@@ -1,6 +1,5 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
-import { hasModel } from './skinnedRig.js';
 import { Pool } from '../core/pool.js';
 import { inShape } from '../combat/shapes.js';
 import { BONE, SOUL, SOUL_DEEP, growth } from '../combat/skills/shared.js';
@@ -9,9 +8,9 @@ import { toCell, toWorld } from '../world/dungeon.js';
 
 // `damage`, `life`: phần sát thương và máu tối đa của người chơi. `r` dưới 1 để lọt cửa rộng một ô.
 const TYPES = {
-  skeleton: { name: 'Lính Xương', skill: 'warriors', stand: 'ghoul', damage: 0.35, life: 0.45, speed: 6.4, r: 0.42, range: 1.1, windup: 0.35, recover: 0.6 },
-  skelmage: { name: 'Pháp Sư Xương', skill: 'mages', stand: 'cultist', damage: 0.45, life: 0.3, speed: 5.8, r: 0.42, range: 10, windup: 0.5, recover: 0.9, ranged: true },
-  golem: { name: 'Golem Xương', skill: 'golem', stand: 'knight', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
+  skeleton: { name: 'Lính Xương', skill: 'warriors', damage: 0.35, life: 0.45, speed: 6.4, r: 0.42, range: 1.1, windup: 0.35, recover: 0.6 },
+  skelmage: { name: 'Pháp Sư Xương', skill: 'mages', damage: 0.45, life: 0.3, speed: 5.8, r: 0.42, range: 10, windup: 0.5, recover: 0.9, ranged: true },
+  golem: { name: 'Golem Xương', skill: 'golem', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
 };
 const CATCH_UP = 9; // nhanh hơn người chơi để không bị bỏ lại
 const HUNT = 17, NEAR = 7, AIMED = 11, LOST = 26; // đo từ người chơi: quái đã tỉnh, quái còn ngủ, quái được chỉ mặt, lạc
@@ -21,7 +20,7 @@ const area = { type: 'circle', x: 0, z: 0, radius: 0 };
 
 class Minion extends Actor {
   constructor(game, type, makeRig) {
-    super(game, makeRig(hasModel(type) ? type : TYPES[type].stand), TYPES[type].r);
+    super(game, makeRig(type), TYPES[type].r);
     this.type = type;
     this.def = TYPES[type];
     this.name = this.def.name;
@@ -33,7 +32,6 @@ class Minion extends Actor {
 
   spawn(at, life, blast) {
     this.rig.reset();
-    if (!hasModel(this.type)) this.rig.setTint(SOUL); // model thật đã có sẵn màu hồn
     this.alive = true;
     this.timed = life > 0;
     this.left = life;
@@ -161,7 +159,7 @@ class Minion extends Actor {
         g.particles.emit({ x, y: 0.2, z, count: 30, color: 0x9a8f80, color2: 0x201c18, blend: 'normal', radius: 1.6, spread: 0.6, dir: [0, 1, 0], speed: 5, gravity: 13, size: 0.24, life: 0.8 });
         g.audio.play('slam', { x, z, volume: 0.5 });
         this.smash(x, z, SLAM_RADIUS, 1, tree.has('golem_quake') ? 1 : 0);
-      }, hasModel('golem') ? 'slam' : null);
+      }, 'slam');
     }
     const k = this.type === 'skeleton' && tree.has('warriors_fury') ? 1.3 : 1;
     this.perform('attack', def.windup / k, def.recover / k, () => {
