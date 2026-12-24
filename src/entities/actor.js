@@ -1,3 +1,4 @@
+import { toCell, toWorld } from '../world/dungeon.js';
 import { findPath, lineClear, moveCircle } from '../world/pathfinding.js';
 
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -18,7 +19,7 @@ export class Actor {
     this.hp = this.maxHp = 1;
     this.alive = true;
     this.lastHit = -99;
-    this.anim = { state: 'idle', t: 0, speed: 1 };
+    this.anim = { state: 'idle', clip: null, t: 0, speed: 1 }; // clip: động tác riêng, trống thì theo state
     this.act = null;
     this.path = [];
     this.repath = 0;
@@ -40,8 +41,8 @@ export class Actor {
 
   // Diễn một hành động: `fn` chạy sau `windup` giây, rồi hồi thế `recover` giây.
   // Rig quy ước đòn chạm ở t = 0.45 nên hai nửa được co giãn riêng.
-  perform(state, windup, recover, fn) {
-    this.act = { state, windup, recover, fn, time: 0, fired: false };
+  perform(state, windup, recover, fn, clip = null) {
+    this.act = { state, clip, windup, recover, fn, time: 0, fired: false };
   }
 
   stepAct(dt) {
@@ -49,6 +50,7 @@ export class Actor {
     if (!a) return false;
     a.time += dt;
     this.anim.state = a.state;
+    this.anim.clip = a.clip;
     this.anim.t = a.time < a.windup
       ? (a.time / a.windup) * 0.45
       : Math.min(1, 0.45 + ((a.time - a.windup) / a.recover) * 0.55);
@@ -62,10 +64,12 @@ export class Actor {
 
   idle() {
     this.anim.state = 'idle';
+    this.anim.clip = null;
   }
 
   step(dx, dz, dt) {
     this.anim.state = 'walk';
+    this.anim.clip = null;
     return moveCircle(this.game.dungeon, this, dx * dt, dz * dt);
   }
 
@@ -77,7 +81,7 @@ export class Actor {
       this.goalX = tx;
       this.goalZ = tz;
       this.repath = 0.4 + Math.random() * 0.4; // lệch pha để cả bầy không cùng tìm đường một khung hình
-      this.path = lineClear(d, this.x, this.z, tx, tz, this.r) ? [{ x: tx, z: tz }] : findPath(d, this.x, this.z, tx, tz);
+      this.path = lineClear(d, this.x, this.z, tx, tz, this.r) ? [{ x: tx, z: tz }] : findPath(d, this.x, this.z, tx, tz, this.r);
     }
     while (this.path.length && Math.hypot(this.path[0].x - this.x, this.path[0].z - this.z) < Math.max(0.15, speed * dt)) this.path.shift();
     const p = this.path[0];
@@ -85,7 +89,13 @@ export class Actor {
     const yaw = yawTo(this, p);
     turn(this, yaw, 14, dt);
     this.anim.speed = speed / 5;
-    if (!this.step(Math.sin(yaw) * speed, Math.cos(yaw) * speed, dt)) this.repath = Math.min(this.repath, 0.1);
+    const { x, z } = this;
+    this.step(Math.sin(yaw) * speed, Math.cos(yaw) * speed, dt);
+    if (Math.hypot(this.x - x, this.z - z) < speed * dt * 0.5) {
+      // Cạ góc tường: lách về tâm ô, từ đó luôn sang được ô kế tiếp.
+      const cx = toWorld(toCell(x)) - x, cz = toWorld(toCell(z)) - z, k = Math.min(1, (speed * dt) / (Math.hypot(cx, cz) || 1));
+      moveCircle(d, this, cx * k, cz * k);
+    }
     return true;
   }
 }

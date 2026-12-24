@@ -27,6 +27,7 @@ export class UI {
     this.resize(innerWidth, innerHeight);
   }
 
+  get hasModal() { return Boolean(this.root.querySelector('.modal')); }
   get isTyping() { return this.chat.isTyping; }
 
   resize(w, h) {
@@ -68,6 +69,7 @@ export class UI {
     this.bannerNode?.remove();
     this.chat.close();
     if (this.inventory.isOpen) this.inventory.toggle();
+    this.game.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
     const m = el('div', `modal ${cls}`, this.root);
     m.setAttribute('role', 'dialog');
     m.setAttribute('aria-label', title);
@@ -101,6 +103,9 @@ export class UI {
   }
 
   showVictory(onRestart) {
+    // Nút này ở lại sau khi đóng bảng, nếu không sẽ hết cách sang hầm mới.
+    this.restart ??= el('button', 'iron-button restart', this.root, 'Vào hầm mộ mới');
+    this.restart.onclick = onRestart;
     this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Ngọn đuốc cuối cùng vẫn còn cháy.', 'Vào hầm mộ mới', onRestart, null, 'Ở lại nhặt đồ');
   }
 }

@@ -77,6 +77,8 @@ export class PostFX {
     this.skip = 60;
     this.sum = this.frames = this.calm = 0;
     this.raiseAfter = 8;
+    this.before = 0; // thời gian khung trước khi bắt đầu hạ
+    this.holdUntil = 0;
     this.sinceRaise = Infinity;
     const size = renderer.getSize(new THREE.Vector2());
     this.setSize(size.x, size.y);
@@ -109,8 +111,15 @@ export class PostFX {
     const avg = this.sum / this.frames, seconds = this.sum / 1000;
     this.sum = this.frames = 0;
     this.sinceRaise += seconds;
+    if (now < this.holdUntil) return;
     if (avg > 18) {
       this.calm = 0;
+      if (this.ratio === this.maxRatio) this.before = avg;
+      else if (this.ratio <= Math.min(MIN_RATIO, this.maxRatio) && avg > this.before * 0.93) {
+        // Hạ hết cỡ mà không nhanh hơn: màn hình tần số thấp hoặc nghẽn CPU. Trả lại độ nét.
+        this.holdUntil = now + 120000;
+        return this.#setRatio(this.maxRatio);
+      }
       // Vừa tăng đã tụt nghĩa là mức cao quá sức máy: chờ lâu gấp đôi trước khi thử lại.
       if (this.sinceRaise < 6) this.raiseAfter = Math.min(240, this.raiseAfter * 2);
       this.#setRatio(this.ratio * 0.86);

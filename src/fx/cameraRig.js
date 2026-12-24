@@ -10,7 +10,7 @@ export class CameraRig {
     this.base = this.camera.quaternion.clone();
     this.x = this.z = NaN;
     this.time = this.trauma = 0;
-    this.scale = this.goalScale = 1;
+    this.scale = this.goalScale = 0.72; // gần hơn bản đầu để thấy rõ trang phục và động tác
   }
 
   update(dt, x, z) {
@@ -36,7 +36,7 @@ export class CameraRig {
 
   shake(amount) { this.trauma = Math.min(1, Math.max(this.trauma, amount)); }
 
-  zoom(delta) { this.goalScale = Math.min(1.15, Math.max(0.6, this.goalScale + delta)); }
+  zoom(delta) { this.goalScale = Math.min(1.15, Math.max(0.6, this.goalScale + delta * 0.08)); }
 
   resize(aspect) {
     this.camera.aspect = aspect;

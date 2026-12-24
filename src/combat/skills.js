@@ -4,17 +4,17 @@ import { nearestFree } from '../world/pathfinding.js';
 const BONE = 0xd8ffe8, SOUL = 0x3dffb0, BLOOD = 0xff1a2a, FIRE = 0xff6a1a;
 
 function cleave(g, p) {
-  p.perform('spin', 0.16, 0.26, () => {
+  p.perform('spin', 0.18, 0.3, () => {
     g.combat.sweep(p, { type: 'circle', x: p.x, z: p.z, radius: 4.2 }, 1.9, { knock: 0.7 });
     g.camera.shake(0.2);
-  });
+  }, 'cleave');
   g.effects.slash(p.x, p.z, p.yaw, { radius: 4.2, arc: Math.PI * 2, color: SOUL, duration: 0.4 });
   g.particles.emit({ x: p.x, y: 0.8, z: p.z, count: 40, color: SOUL, color2: 0x0a5a50, radius: 2.6, spread: 1, speed: 5, drag: 3, size: 0.16, life: 0.6 });
   g.audio.play('slash', p);
 }
 
 function nova(g, p) {
-  p.perform('cast', 0.22, 0.3, () => {
+  p.perform('cast', 0.3, 0.38, () => {
     const { x, z } = p;
     g.effects.boneSpikes(x, z, { radius: 6.5, duration: 1.1 });
     g.effects.shockwave(x, z, { radius: 7, color: BONE, duration: 0.55 });
@@ -35,14 +35,14 @@ function nova(g, p) {
         }
       });
     });
-  });
+  }, 'nova');
 }
 
 function drain(g, p, aim) {
   const inRange = g.enemies().filter((m) => m.alive && !m.invulnerable && dist(m, p) < 11);
   const targets = inRange.sort((a, b) => dist(a, aim) - dist(b, aim)).slice(0, 5);
   if (!targets.length) return 'Không có mục tiêu trong tầm';
-  p.perform('cast', 0.2, 0.35, () => {
+  p.perform('cast', 0.26, 0.5, () => {
     g.audio.play('drain', p);
     for (const m of targets) g.effects.beam(m, p, { color: BLOOD, duration: 1.1 });
     for (let i = 0; i < 5; i++) {
@@ -54,7 +54,7 @@ function drain(g, p, aim) {
         }
       });
     }
-  });
+  }, 'drain');
   return null;
 }
 
@@ -70,14 +70,14 @@ function meteor(g, p, aim) {
       g.camera.shake(radius > 3 ? 1 : 0.35);
     });
   };
-  p.perform('cast', 0.35, 0.45, () => {
+  p.perform('cast', 0.5, 0.55, () => {
     g.audio.play('meteor', at);
-    fall(at.x, at.z, 5.2, 0.85, 8);
+    fall(at.x, at.z, 5.2, 0.7, 8);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + g.rng.next();
       fall(at.x + Math.sin(a) * 4, at.z + Math.cos(a) * 4, 2.2, 1.15 + i * 0.16, 2);
     }
-  });
+  }, 'meteor');
 }
 
 // cast trả về chuỗi nghĩa là không tung được chiêu, kèm lý do.

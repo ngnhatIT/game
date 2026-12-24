@@ -64,7 +64,7 @@ export function lineClear(d, ax, az, bx, bz, r) {
   return true;
 }
 
-export function findPath(d, ax, az, bx, bz) {
+export function findPath(d, ax, az, bx, bz, r = 0.5) {
   const from = nearestFree(d, ax, az), to = nearestFree(d, bx, bz), S = d.size;
   const sx = toCell(from.x), sz = toCell(from.z), tx = toCell(to.x), tz = toCell(to.z);
   const start = sz * S + sx, goal = tz * S + tx;
@@ -98,14 +98,17 @@ export function findPath(d, ax, az, bx, bz) {
   const raw = [];
   for (let c = goal; c !== start; c = parent[c]) raw.push({ x: toWorld(c % S), z: toWorld(Math.floor(c / S)) });
   raw.reverse();
-  if (canStand(d, to.x, to.z, 0.5)) raw.push(to);
+  const clearance = r + 0.03;
+  // Đứng lệch tâm sát góc tường: về tâm ô trước rồi mới đi.
+  if (!lineClear(d, ax, az, raw[0].x, raw[0].z, clearance)) raw.unshift({ x: toWorld(sx), z: toWorld(sz) });
+  if (canStand(d, to.x, to.z, r)) raw.push(to);
 
   // Kéo thẳng đường: bỏ các điểm mà ta nhìn xuyên qua được.
   const out = [];
   let px = ax, pz = az;
   for (let i = 0; i < raw.length;) {
     let j = Math.min(raw.length - 1, i + 14);
-    while (j > i && !lineClear(d, px, pz, raw[j].x, raw[j].z, 0.55)) j--;
+    while (j > i && !lineClear(d, px, pz, raw[j].x, raw[j].z, clearance)) j--;
     out.push(raw[j]);
     px = raw[j].x; pz = raw[j].z;
     i = j + 1;

@@ -17,10 +17,20 @@ import { Boss } from './entities/boss.js';
 import { createBots } from './entities/bots.js';
 import { Drops } from './loot/drops.js';
 import { RARITIES } from './loot/items.js';
+import { loadModels } from './entities/skinnedRig.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
 
 const canvas = document.getElementById('game');
+try {
+  await loadModels();
+} catch (error) {
+  const box = document.createElement('p');
+  box.className = 'load-error';
+  box.textContent = 'Không tải được model nhân vật. Hãy kiểm tra kết nối rồi tải lại trang.';
+  document.body.append(box);
+  throw error;
+}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 
 // ?seed=123 để chơi lại đúng một hầm ngục.
@@ -88,7 +98,7 @@ game.actions = {
   },
 };
 game.ui = new UI(game);
-game.input = new Input(canvas, () => game.ui.isTyping);
+game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
 
 function resize() {
   rig.resize(innerWidth / innerHeight);

@@ -108,7 +108,8 @@ export class Bot extends Actor {
     this.think -= dt;
     if (this.think <= 0 || !this.target?.alive) {
       this.think = 0.6;
-      if (!this.target?.alive || (g.boss.engaged && this.target !== g.boss)) this.target = this.chooseTarget();
+      // Boss reset vẫn còn sống nhưng không đánh được nữa: phải bỏ mục tiêu, không đứng chém gió.
+      if (!this.target?.alive || (this.target === g.boss) !== g.boss.engaged) this.target = this.chooseTarget();
     }
     const t = this.target;
     if (!t) return this.idle();

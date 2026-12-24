@@ -6,6 +6,8 @@ import { CELL } from '../src/core/config.js';
 import { generateDungeon, cellAt, toWorld, toCell } from '../src/world/dungeon.js';
 import { findPath, lineClear, moveCircle, nearestFree } from '../src/world/pathfinding.js';
 import { computeStats, rollDamage, mitigate } from '../src/combat/stats.js';
+import { Actor } from '../src/entities/actor.js';
+import { HITS, breakCombo, newCombo, nextCombo } from '../src/combat/combo.js';
 import { inShape } from '../src/combat/shapes.js';
 import { generateItem, Inventory, RARITIES } from '../src/loot/items.js';
 
@@ -171,4 +173,57 @@ test('pool tái sử dụng và chịu được release hai lần', () => {
   assert.notEqual(p.acquire(), a);
   assert.equal(p.active.length, 2);
   assert.equal(made, 2);
+});
+
+test('đường đi của thân to không kẹt góc tường', () => {
+  let stuck = 0, total = 0;
+  for (const seed of seeds.slice(0, 12)) {
+    const d = generateDungeon(seed), rng = makeRng(seed), b = d.boss;
+    for (let i = 0; i < 40; i++) {
+      const e = { x: toWorld(b.cx), z: toWorld(b.cz), r: 0.95 };
+      const goal = nearestFree(d, toWorld(b.cx) + rng.range(-30, 30), toWorld(b.cz) + rng.range(-30, 30));
+      const path = findPath(d, e.x, e.z, goal.x, goal.z, e.r);
+      let steps = 0;
+      total++;
+      while (path.length && steps++ < 3000) {
+        const p = path[0], l = Math.hypot(p.x - e.x, p.z - e.z);
+        if (l < 0.3 || (path.length === 1 && l < 2)) { path.shift(); continue; }
+        moveCircle(d, e, ((p.x - e.x) / l) * 0.08, ((p.z - e.z) / l) * 0.08);
+      }
+      if (path.length) stuck++;
+    }
+  }
+  assert.ok(stuck / total < 0.01, `kẹt ${stuck}/${total}`);
+});
+
+test('combo 3 nhịp, quá hạn hoặc bị ngắt thì về nhịp đầu, DPS ngang bản cũ', () => {
+  const c = newCombo();
+  const clips = [0, 0.4, 0.8, 1.5].map((t) => nextCombo(c, t).clip);
+  assert.deepEqual(clips, ['attack1', 'attack2', 'attack3', 'attack1']);
+  assert.equal(nextCombo(c, 10).clip, 'attack1');
+  assert.equal(nextCombo(c, 10.4).clip, 'attack2');
+  breakCombo(c);
+  assert.equal(nextCombo(c, 10.8).clip, 'attack1');
+  const dps = HITS.reduce((a, h) => a + h.mult, 0) / HITS.reduce((a, h) => a + h.windup + h.recover, 0);
+  assert.ok(Math.abs(dps * 0.38 - 1) < 0.1, `lệch ${dps * 0.38}`);
+});
+
+test('travel: thân to bị xô lệch vẫn lách qua được khe hẹp', () => {
+  const rig = { group: { position: { set() {} }, rotation: {} } };
+  let stuck = 0, total = 0;
+  for (const seed of [21, ...seeds.slice(0, 12)]) {
+    const d = generateDungeon(seed), rng = makeRng(seed);
+    for (let i = 0; i < 25; i++) {
+      const a = new Actor({ dungeon: d }, rig, i % 5 ? 0.95 : 0.5);
+      a.place(toWorld(d.boss.cx), toWorld(d.boss.cz));
+      moveCircle(d, a, rng.range(-12, 12), rng.range(-12, 12));
+      const c = nearestFree(d, toWorld(d.boss.cx) + rng.range(-32, 32), toWorld(d.boss.cz) + rng.range(-32, 32));
+      const goal = { x: toWorld(toCell(c.x)), z: toWorld(toCell(c.z)) };
+      let n = 0;
+      while (a.travel(goal.x, goal.z, 3.6, 1 / 60) && n++ < 4000);
+      total++;
+      if (Math.hypot(a.x - goal.x, a.z - goal.z) > 1) stuck++;
+    }
+  }
+  assert.equal(stuck, 0, `kẹt ${stuck}/${total}`);
 });

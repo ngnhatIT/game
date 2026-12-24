@@ -3,9 +3,10 @@ import { createRig } from './models.js';
 import { WeaponTrail } from '../fx/trail.js';
 import { computeStats } from '../combat/stats.js';
 import { SKILLS } from '../combat/skills.js';
+import { breakCombo, newCombo, nextCombo } from '../combat/combo.js';
 import { Inventory } from '../loot/items.js';
-import { nearestFree, moveCircle } from '../world/pathfinding.js';
-import { toWorld } from '../world/dungeon.js';
+import { canStand, nearestFree, moveCircle } from '../world/pathfinding.js';
+import { toCell, toWorld } from '../world/dungeon.js';
 
 const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
 const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, DASH_SPEED = 26;
@@ -18,6 +19,7 @@ export class Player extends Actor {
     game.scene.add(this.rig.group);
     this.trail = new WeaponTrail(game.scene, 0x4dffc0);
     this.inventory = new Inventory();
+    this.combo = newCombo();
     this.skills = SKILLS.map((s) => ({ ...s, cd: 0 }));
     this.dash = { cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
     this.gold = 0;
@@ -41,6 +43,8 @@ export class Player extends Actor {
     this.stats = computeStats(BASE, this.inventory.equipment);
     this.maxHp = this.stats.maxHp;
     this.hp = Math.min(this.hp, this.maxHp);
+    const { armor, weapon } = this.inventory.equipment;
+    this.rig.setOutfit({ armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0 });
   }
 
   deny(text) {
@@ -61,7 +65,8 @@ export class Player extends Actor {
       if (justPressed) this.deny(reason);
       return;
     }
-    this.act.skill = true;
+    this.act.skill = s;
+    breakCombo(this.combo);
     this.energy -= s.cost;
     s.cd = s.cooldown;
     this.dest = this.target = this.loot = null;
@@ -69,21 +74,36 @@ export class Player extends Actor {
 
   tryDash(dx, dz) {
     if (this.dash.cd > 0) return;
+    // Lướt ngắt chiêu khi chưa kịp tung thì hoàn lại năng lượng và hồi chiêu.
+    const { act } = this;
+    if (act?.skill && !act.fired) {
+      this.energy = Math.min(this.maxEnergy, this.energy + act.skill.cost);
+      act.skill.cd = 0;
+    }
     const l = Math.hypot(dx, dz) || 1;
     Object.assign(this.dash, { cd: this.dash.cooldown, time: DASH_TIME, x: dx / l, z: dz / l });
     this.yaw = Math.atan2(dx, dz);
     this.act = this.dest = this.target = this.loot = null;
+    breakCombo(this.combo);
     this.game.audio.play('dash', this);
     this.game.effects.shockwave(this.x, this.z, { radius: 2, color: 0x2a8a78, duration: 0.3 });
   }
 
   attack() {
     const g = this.game;
-    this.perform('attack', 0.17, 0.21, () => {
-      const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius: 3.1, arc: 2 }, 1, { knock: 0.25 });
-      if (hit) this.energy = Math.min(this.maxEnergy, this.energy + 7);
-    });
-    g.effects.slash(this.x, this.z, this.yaw, { radius: 3, arc: 2.2, color: 0x6affd0, duration: 0.24 });
+    const { clip, windup, recover, mult, radius, arc, knock, heavy } = nextCombo(this.combo, g.time);
+    this.perform('attack', windup, recover, () => {
+      const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
+      if (hit) this.energy = Math.min(this.maxEnergy, this.energy + (heavy ? 11 : 7));
+      g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: 0x6affd0, duration: 0.24 });
+      if (!heavy) return;
+      // Nhịp bổ xuống: đất nứt ngay mũi hái.
+      const x = this.x + Math.sin(this.yaw) * 1.9, z = this.z + Math.cos(this.yaw) * 1.9;
+      g.effects.shockwave(x, z, { radius: 2.4, color: 0x3dffb0, duration: 0.4 });
+      g.particles.emit({ x, y: 0.2, z, count: 26, color: 0x9a8f80, color2: 0x201c18, blend: 'normal', radius: 0.5, spread: 0.6, dir: [0, 1, 0], speed: 5, gravity: 13, size: 0.22, life: 0.8 });
+      g.audio.play('slam', { x, z, volume: 0.5 });
+      g.camera.shake(0.28);
+    }, clip);
     g.audio.play('slash', this);
   }
 
@@ -145,7 +165,9 @@ export class Player extends Actor {
 
   setDest(p) {
     this.target = this.loot = null;
-    this.dest = nearestFree(this.game.dungeon, p.x, p.z);
+    const d = this.game.dungeon, at = nearestFree(d, p.x, p.z);
+    // Sát tường thì thân không đứng vừa: lấy tâm ô, nếu không sẽ chạy tại chỗ mãi.
+    this.dest = canStand(d, at.x, at.z, this.r) ? at : { x: toWorld(toCell(at.x)), z: toWorld(toCell(at.z)) };
   }
 
   goLoot(drop) {
@@ -174,8 +196,7 @@ export class Player extends Actor {
     const g = this.game;
     if (this.dash.time > 0) {
       this.dash.time = Math.max(0, this.dash.time - dt);
-      this.anim.state = 'walk';
-      this.anim.speed = 2;
+      Object.assign(this.anim, { state: 'walk', clip: 'dash', t: 1 - this.dash.time / DASH_TIME, speed: 2 });
       moveCircle(g.dungeon, this, this.dash.x * DASH_SPEED * dt, this.dash.z * DASH_SPEED * dt);
       g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: 5, color: 0x3dffc0, color2: 0x05302a, radius: 0.5, spread: 1, speed: 1, size: 0.3, life: 0.45 });
       return;
@@ -223,7 +244,7 @@ export class Player extends Actor {
     this.alive = false;
     this.act = this.dest = this.target = this.loot = null;
     this.dash.time = 0;
-    Object.assign(this.anim, { state: 'dead', t: 0 });
+    Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
     g.audio.play('death', this);
     g.ui.chat.event('playerDeath');
     g.ui.showDeath(() => this.revive());
@@ -235,7 +256,8 @@ export class Player extends Actor {
     this.alive = true;
     this.hp = this.maxHp;
     this.energy = this.maxEnergy;
-    this.idle();
+    breakCombo(this.combo);
+    this.perform('spawn', 0.4, 0.5, null);
     this.game.input.reset();
     this.place(toWorld(start.cx), toWorld(start.cz));
   }

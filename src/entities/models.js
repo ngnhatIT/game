@@ -3,6 +3,7 @@ import { Kit, makeMaterial } from './models/kit.js';
 import { Animator } from './models/anim.js';
 import { HEROES } from './models/heroes.js';
 import { MONSTERS } from './models/monsters.js';
+import { SkinnedRig, hasModel } from './skinnedRig.js';
 
 const DEFS = { ...HEROES, ...MONSTERS };
 const geoCache = {};
@@ -94,4 +95,4 @@ class Rig {
   }
 }
 
-export const createRig = (type) => new Rig(type);
+export const createRig = (type) => (hasModel(type) ? new SkinnedRig(type) : new Rig(type));
