@@ -1,3 +1,5 @@
+import { SETS, setCounts } from '../rpg/sets.js';
+
 export const CRIT_CAP = 0.75;
 
 export function computeStats(base, equipment) {
@@ -5,6 +7,8 @@ export function computeStats(base, equipment) {
   for (const item of Object.values(equipment)) {
     if (item) for (const [k, v] of Object.entries(item.stats)) s[k] = (s[k] ?? 0) + v;
   }
+  const sets = setCounts(equipment);
+  for (const id in sets) if (sets[id] >= 2) for (const [k, v] of Object.entries(SETS[id].stats)) s[k] += v;
   s.crit = Math.min(CRIT_CAP, s.crit);
   return s;
 }

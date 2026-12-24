@@ -132,6 +132,8 @@ class Monster extends Actor {
     this.target = this.act = this.leap = this.tell = null;
     this.slowUntil = this.hastedUntil = this.stunUntil = this.coolUntil = this.calmUntil = this.tokenUntil = 0;
     this.pounceAt = this.emberAt = this.blinkAt = this.rallyAt = 0;
+    this.quest = this.dx = undefined;
+    this.titan = false;
     this.vy = this.kx = this.kz = this.lag = this.deadFor = this.slot = 0;
     this.slotR = 3.3;
     this.post = rng.range(-1.2, 1.2); // chỗ đứng trên vòng gác của bầy tế lễ
@@ -276,6 +278,7 @@ class Monster extends Actor {
     if (this.has('burst')) this.detonate();
     if (room?.pack === 'warband' && this.type === 'knight') this.rout();
     if (this.byPlayer) g.drops.fromMonster(this);
+    if (this.byPlayer) g.onKill?.(this);
     if (this.elite) {
       if (source === g.player) g.camera.shake(0.6);
       g.ui.chat.event('eliteDead', { who: source === g.player ? 'Bạn' : source.name, victim: this.name });
@@ -594,8 +597,10 @@ class Monster extends Actor {
 }
 
 export class Monsters {
-  constructor(game, makeRig = createRig) {
+  constructor(game, makeRig = createRig, { map = game.zones.dungeon.map, depth = 1, respawn = RESPAWN, apart = 34 } = {}) {
     this.game = game;
+    this.respawn = respawn;
+    this.apart = apart; // bãi chỉ hồi khi người chơi đứng xa hơn chừng này
     this.pools = {};
     this.active = []; // gộp mọi loại, cho UI và va chạm duyệt một mảng
     this.fronts = new Map();
@@ -604,7 +609,7 @@ export class Monsters {
     this.head = new Int32Array(GRID * GRID).fill(-1);
     this.link = new Int32Array(512);
     for (const type of Object.keys(TYPES)) this.pools[type] = new Pool(() => new Monster(game, type, makeRig));
-    this.load(game.zones.dungeon.map, 1);
+    this.load(map, depth);
   }
 
   load(map, depth) {
@@ -667,6 +672,34 @@ export class Monsters {
     const m = this.spawn('ghoul', x, z, null, level);
     m.rise();
     m.target = this.game.player;
+  }
+
+  dismiss(test) {
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const m = this.active[i];
+      if (!test(m)) continue;
+      m.interrupt();
+      if (m.alive && m.room) {
+        m.room.left--;
+        if (m.type === 'cultist') m.room.casters--;
+      }
+      this.show(m, false);
+      this.active.splice(i, 1);
+      this.pools[m.type].release(m);
+    }
+  }
+
+  hide() {
+    for (const m of this.active) this.show(m, false);
+  }
+
+  // Tinh anh có tên của một nhiệm vụ săn, đứng giữa bãi của nó.
+  hunt(quest) {
+    const { camp } = quest, at = this.seat(camp, toWorld(camp.cx), toWorld(camp.cz), 0.9);
+    const m = this.spawn('knight', at?.x ?? toWorld(camp.cx), at?.z ?? toWorld(camp.cz), camp, camp.level * 1.2);
+    m.quest = quest.id;
+    m.name = quest.name;
+    m.rig.group.scale.setScalar(1.18);
   }
 
   clearSummons() {
@@ -750,8 +783,8 @@ export class Monsters {
     for (const r of this.rooms) {
       if (r.left > 0) continue;
       r.clearedAt ??= g.time;
-      const far = Math.hypot(toWorld(r.cx) - p.x, toWorld(r.cz) - p.z) > 34;
-      if (far && g.time - r.clearedAt > RESPAWN) this.populate(r);
+      const far = Math.hypot(toWorld(r.cx) - p.x, toWorld(r.cz) - p.z) > this.apart;
+      if (far && g.time - r.clearedAt > this.respawn) this.populate(r);
     }
   }
 

@@ -21,6 +21,13 @@ import { RARITIES } from './loot/items.js';
 import { loadModels } from './entities/skinnedRig.js';
 import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
+import { Wild } from './town/wild.js';
+import { Quests } from './rpg/quests.js';
+import { Patrol, WildEvents } from './rpg/events.js';
+import { MATERIALS } from './rpg/materials.js';
+import { craft } from './rpg/sets.js';
+import { xpOf } from './rpg/level.js';
+import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
 
@@ -68,21 +75,55 @@ game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
 game.combat = new Combat(game);
 game.projectiles = new Projectiles(game);
-game.drops = new Drops(game);
 game.player = new Player(game);
-game.monsters = new Monsters(game);
+const { dungeon, wild } = game.zones;
+Object.assign(dungeon, { monsters: new Monsters(game), drops: new Drops(game) });
+Object.assign(wild, { monsters: new Monsters(game, undefined, { map: wild.map, respawn: 15, apart: 26 }), drops: new Drops(game) });
+Object.assign(game, { monsters: dungeon.monsters, drops: dungeon.drops });
 game.boss = new Boss(game);
 game.bots = createBots(game);
 game.heroes = [game.player, ...game.bots];
 game.town = new Town(game);
 game.shop = new Shop(game.rng);
 game.shop.restock(game.zones.depth);
+game.wild = new Wild(game);
+Object.defineProperty(game, 'wildGate', { get: () => (game.zones.inWild ? game.wild.gate : null) });
+game.quests = new Quests(game.rng, wild.monsters.rooms, game.zones.depth);
+game.events = new WildEvents(game);
+game.patrol = new Patrol(game, wild.map);
+// Vật tương tác được ở vùng đang đứng; hầm ngục không có gì.
+game.interactAt = (x, z, range) => (game.zones.inTown ? game.town : game.zones.inWild ? game.wild : null)?.interactAt(x, z, range) ?? null;
+Object.defineProperty(game, 'nearest', { get: () => game.interactAt(game.player.x, game.player.z) });
 
 // Hàng chỉ thay khi sang hầm mới; thay mỗi lần về thành thì bấm T thành cách đổi hàng miễn phí.
 const newDungeon = () => {
-  game.zones.newDungeon();
-  game.shop.restock(game.zones.depth);
+  const { zones, quests } = game;
+  zones.newDungeon();
+  game.shop.restock(zones.depth);
+  quests.restock(zones.depth);
+  // Hoang dã mạnh lên theo hầm; con mồi của việc săn đang dở phải được đặt lại.
+  game.events.clear();
+  game.patrol.reset();
+  zones.wild.monsters.load(zones.wild.map, zones.depth);
+  for (const q of quests.active) if (q.kind === 'hunt' && !q.done) zones.wild.monsters.hunt(q);
 };
+const gainMats = (mats) => {
+  for (const id in mats) game.ui.gained(`+${mats[id]} ${MATERIALS[id].name}`, MATERIALS[id].color);
+};
+const advanced = (q) => {
+  if (!q?.done) return;
+  game.audio.play('reveal');
+  game.ui.toast(`${q.title}: xong, về gặp người giao việc`, '#ffd98a');
+};
+game.onKill = (m) => {
+  const { player, quests } = game;
+  if (m.room) player.earn(xpOf(m)); // quái boss gọi ra không cho kinh nghiệm
+  if (player.sets.grave >= 3) game.combat.corpseBurst(m);
+  game.events.kill(m);
+  for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
+  quests.kill(m).forEach(advanced);
+};
+game.onRelic = (id) => advanced(game.quests.collect(id));
 // ShopPanel tự báo lỗi và phát tiếng nên ở đây chỉ trả nguyên kết quả.
 const traded = (result) => {
   if (result.ok) {
@@ -134,9 +175,38 @@ game.actions = {
     game.zones.enter('dungeon', { back: true });
     game.audio.play('portal');
   },
+  travel(name) {
+    game.zones.enter(name, { back: true });
+    game.audio.play('portal');
+  },
   interact(target) {
-    if (target.kind === 'portal') game.actions.enterDungeon();
+    const { actions } = game;
+    if (target.kind === 'portal') actions.enterDungeon();
+    else if (target.kind === 'exit') actions.travel('wild');
+    else if (target.kind === 'gate') actions.travel('town');
+    else if (target.kind === 'chest') game.events.open();
     else game.ui.shop.open(target.id);
+  },
+  craft: (id) => traded(craft(game.rng, game.player, id, itemPower(game.zones.depth))),
+  quest: {
+    accept(npc, i) {
+      const r = game.quests.accept(npc, i);
+      if (r.ok && r.quest.kind === 'hunt') game.zones.wild.monsters.hunt(r.quest);
+      return r;
+    },
+    abandon(id) {
+      const r = game.quests.abandon(id);
+      if (r.ok) game.zones.wild.monsters.dismiss((m) => m.alive && m.quest === id);
+      return r;
+    },
+    claim(id) {
+      const r = traded(game.quests.claim(game.player, id));
+      if (!r.ok) return r;
+      gainMats(r.quest.reward.mats);
+      game.player.earn(r.xp);
+      game.ui.questDone(r.quest);
+      return r;
+    },
   },
   shop: {
     buy: (npc, i) => traded(game.shop.buy(game.player, npc, i)),
@@ -145,16 +215,12 @@ game.actions = {
     potion: () => traded(game.shop.buyPotion(game.player)),
   },
 };
-game.setDungeonVisible = (on) => {
-  if (on) return; // mỗi hệ thống tự bật lại hình của mình ở lượt cập nhật kế
-  for (const o of [...game.monsters.active, game.boss, ...game.bots]) o.rig.group.visible = false;
-  for (const d of game.drops.active) d.visual.group.visible = false;
-};
 game.ui = new UI(game);
 game.onZone = () => {
   game.ui.zoneChanged();
   if (!game.running) return;
   if (game.zones.inTown) game.ui.banner('THÀNH VALDRAK', 'Nơi trú ẩn cuối cùng trên miệng hầm mộ');
+  else if (game.zones.inWild) game.ui.banner('HOANG DÃ VALDRAK', 'Quái vật kéo về không dứt. Săn, nhặt, và giữ mạng.');
   else game.ui.banner('HẦM MỘ MALGRATH', `Tầng ${game.zones.depth}: tìm và hạ Chúa Tể Hài Cốt`);
 };
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
@@ -182,6 +248,7 @@ function findHovered() {
 function handleGlobalKeys() {
   const { pressed, wheel } = game.input;
   if (pressed.has('KeyI')) game.ui.inventory.toggle();
+  if (pressed.has('KeyJ')) game.ui.quests.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyM')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
   if (pressed.has('Tab')) {
@@ -197,19 +264,23 @@ function update(dt) {
   game.enemyList.length = 0;
   const inTown = game.zones.inTown;
   if (!inTown) for (const m of game.monsters.active) if (m.alive) game.enemyList.push(m);
-  if (!inTown && game.boss.alive && game.boss.engaged) game.enemyList.push(game.boss);
+  if (game.zones.name === 'dungeon' && game.boss.alive && game.boss.engaged) game.enemyList.push(game.boss);
   let near = 0;
   for (const m of game.enemyList) if (Math.hypot(m.x - game.player.x, m.z - game.player.z) < 14) near++;
-  const { boss } = game;
-  game.audio.setIntensity(!game.player.alive || inTown ? 0 : boss.alive && boss.engaged ? (boss.phase === 2 ? 1 : 0.4) : near / 8);
+  const { boss } = game, foe = game.events.current?.foe;
+  game.audio.setIntensity(!game.player.alive || inTown ? 0 : boss.alive && boss.engaged ? (boss.phase === 2 ? 1 : 0.4) : foe?.alive ? 1 : near / 8);
   game.input.aim(rig.camera);
   game.hovered = findHovered();
   handleGlobalKeys();
   game.player.update(dt);
-  if (!game.zones.inTown) {
+  if (game.zones.name === 'dungeon') {
     for (const b of game.bots) b.update(dt);
     game.monsters.update(dt);
     game.boss.update(dt);
+  } else if (game.zones.inWild) {
+    game.events.update(dt);
+    game.patrol.update(dt);
+    game.monsters.update(dt);
   }
   game.combat.update();
   game.projectiles.update(dt);
@@ -223,6 +294,7 @@ function frame(now) {
   const dt = game.running ? real * game.combat.timeScale(real) : 0;
   if (game.running) update(dt);
   if (game.zones.inTown) game.town.update(game.running ? dt : real);
+  if (game.zones.inWild) game.wild.update(game.running ? dt : real);
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
   game.zones.current.level.update(real, now / 1000, focus);
@@ -241,9 +313,9 @@ function frame(now) {
 }
 
 if (import.meta.env.DEV) window.__game = game;
-// ?zone=dungeon: kịch bản kiểm thử vào thẳng hầm.
-const firstZone = new URLSearchParams(location.search).get('zone') === 'dungeon' ? 'dungeon' : 'town';
-game.zones.enter(firstZone);
+// ?zone=dungeon hoặc ?zone=wild: kịch bản kiểm thử vào thẳng vùng đó.
+const firstZone = new URLSearchParams(location.search).get('zone');
+game.zones.enter(['dungeon', 'wild'].includes(firstZone) ? firstZone : 'town');
 game.ui.showStart(() => {
   game.audio.unlock();
   game.audio.setMusic(game.zones.inTown ? 'town' : 'explore');

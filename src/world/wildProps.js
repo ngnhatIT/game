@@ -1,0 +1,360 @@
+import * as THREE from 'three';
+import { makeRng } from '../core/rng.js';
+import { CELL } from '../core/config.js';
+import { cellAt, toCell, toWorld } from './dungeon.js';
+import { BONE, DARK, DECOR, EMBER, IRON, SHAPE, STONE, WOOD, flat, skull } from './props.js';
+import { SPIRE, OAK, PRISM, sheet, sub, tone } from './townProps.js';
+
+// Đồ vật và bờ vách của hoang dã. Hàm vẽ nhận (b, rng, extra, o) như TOWN.
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const TWIG = flat(new THREE.CylinderGeometry(0.62, 1, 1, 5, 1, true));
+const BARK = [0.62, 0.55, 0.52], MOSS = [0.5, 0.62, 0.34], BLOOD = [0.42, 0.03, 0.025], SOOT = [0.1, 0.07, 0.09];
+
+const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+/** Đoạn cành thuôn từ p tới q. */
+function limb(b, p, q, r, color, ao = false) {
+  DIR.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+  const len = DIR.length();
+  E.setFromQuaternion(Q.setFromUnitVectors(UP, DIR.divideScalar(len)));
+  b.add(TWIG, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [r, len * 1.04, r], color, [E.x, E.y, E.z], ao);
+}
+
+function branch(b, rng, p, dir, len, r, depth, color) {
+  const q = p.map((v, i) => v + dir[i] * len);
+  limb(b, p, q, r, color, depth > 2);
+  if (depth === 0) return;
+  for (let i = depth > 2 ? 1 : 2; i > 0; i--) {
+    const bend = [0, 1, 2].map((k) => dir[k] + rng.range(-0.75, 0.75) + (k === 1 ? 0.12 : 0)), l = Math.hypot(...bend);
+    branch(b, rng, q, bend.map((v) => v / l), len * rng.range(0.6, 0.85), r * 0.62, depth - 1, color);
+  }
+}
+
+function deadTree(b, rng, extra, o = {}) {
+  const color = tone(BARK, rng.range(0.75, 1.1)), size = o.size ?? rng.range(0.85, 1.15);
+  let p = [0, -0.1, 0], r = 0.3 * size;
+  for (let i = 0; i < 4; i++) {
+    const q = [p[0] + rng.range(-0.28, 0.28) * size, p[1] + (i ? 0.95 : 1.05) * size, p[2] + rng.range(-0.28, 0.28) * size];
+    limb(b, p, q, r, color, i === 0);
+    r *= 0.76;
+    p = q;
+    if (i < 1) continue;
+    const a = rng.range(0, 6.28);
+    for (const s of [0, 2.6]) branch(b, rng, p, [Math.cos(a + s) * 0.8, 0.6, Math.sin(a + s) * 0.8], rng.range(0.7, 1.05) * size, r * 0.62, 2, color);
+  }
+  roots(b, rng, 5, 0.95 * size, color);
+}
+
+function roots(b, rng, n, reach, color) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + rng.range(-0.3, 0.3), x = Math.cos(a), z = Math.sin(a), k = reach * rng.range(0.75, 1.15);
+    limb(b, [x * 0.12, 0.42, z * 0.12], [x * k * 0.55, 0.1, z * k * 0.55], 0.12, color, true);
+    limb(b, [x * k * 0.55, 0.12, z * k * 0.55], [x * k + z * 0.2, -0.05, z * k - x * 0.2], 0.075, color, true);
+  }
+}
+
+/** Nấm phát sáng nhạt: mũ nằm ở lưới tự sáng. */
+function fungus(b, rng, extra, n = rng.int(3, 7)) {
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4, r = 0.13 * Math.sqrt(i) + 0.05, h = rng.range(0.08, 0.26), w = h * rng.range(0.42, 0.62), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    b.add(SHAPE.stick, [x, h / 2, z], [0.022, h, 0.022], [1.5, 1.8, 1.6], null, false);
+    extra.glow.add(SHAPE.cone, [x, h, z], [w * 0.8, w * 0.6, w * 0.8], tone([0.05, 0.27, 0.2], rng.range(0.5, 1.3)), null, false);
+  }
+}
+
+function stump(b, rng, extra) {
+  const color = tone(BARK, 1.05);
+  b.add(SHAPE.cone, [0, 0.3, 0], [0.5, 0.66, 0.46], color).add(SHAPE.cyl, [0, 0.64, 0], [0.33, 0.02, 0.31], [1.5, 1.12, 0.75], null, false);
+  for (let i = 0; i < 5; i++) limb(b, [Math.cos(i * 1.3) * 0.33, 0.5, Math.sin(i * 1.3) * 0.33], [Math.cos(i * 1.3) * 0.35, rng.range(0.72, 1), Math.sin(i * 1.3) * 0.35], 0.09, color);
+  roots(b, rng, 6, 1, color);
+  sub(b, extra, 0.55, 0.45, 0, () => fungus(b, rng, extra));
+}
+
+function log(b, rng, extra) {
+  const y = 0.34, color = tone(BARK, 1.1), tilt = rng.range(-0.25, 0.25);
+  limb(b, [-1.7, y, tilt], [1.6, y * 0.8, -tilt], 0.36, color, true);
+  b.add(SHAPE.cyl, [-1.72, y, tilt], [0.3, 0.02, 0.3], [1.35, 1, 0.68], [0, 0, Math.PI / 2], false);
+  for (let i = 0; i < 4; i++) {
+    const x = -0.9 + i * 0.6, s = i % 2 ? 1 : -1;
+    branch(b, rng, [x, y + 0.1, 0], [0.3, 0.6, s * 0.6], 0.42, 0.08, 1, color);
+    sub(b, extra, x, s * 0.42, 0, () => fungus(b, rng, extra, 3));
+  }
+  b.add(SHAPE.ball, [0.1, y + 0.18, 0], [0.7, 0.2, 0.27], MOSS, null, false);
+}
+
+function boulder(b, rng, extra, o = {}) {
+  const k = o.size ?? 1, c = tone(STONE, rng.range(0.72, 0.95));
+  b.add(rng.pick(SHAPE.rocks), [0, 0.42 * k, 0], [0.92 * k, rng.range(0.7, 0.95) * k, 0.84 * k], c, [0.2, rng.range(0, 6.28), 0.15]);
+  for (let i = 0; i < 3; i++) {
+    const a = rng.range(0, 6.28), s = rng.range(0.2, 0.42) * k;
+    b.add(rng.pick(SHAPE.rocks), [Math.cos(a) * 0.85 * k, s * 0.5, Math.sin(a) * 0.85 * k], [s, s * 0.8, s], c, [a, a * 2, 0]);
+  }
+}
+
+function crag(b, rng, extra) {
+  const c = tone(STONE, 0.85);
+  for (const [x, z, w, h] of [[-0.5, -0.5, 1.15, 1.7], [0.75, -0.55, 0.85, 1.15], [-0.65, 0.8, 0.85, 0.85], [0.65, 0.7, 0.8, 0.6]]) {
+    b.add(rng.pick(SHAPE.rocks), [x, h * 0.42, z], [w, h * 0.68, w], tone(c, rng.range(0.85, 1.1)), [rng.range(-0.2, 0.2), rng.range(0, 6.28), rng.range(-0.2, 0.2)]);
+  }
+  b.add(SHAPE.ball, [-0.55, 1.42, -0.4], [0.6, 0.28, 0.55], MOSS, null, false);
+  for (const [x, z] of [[1.5, 0.6], [0.2, 1.65]]) sub(b, extra, x, z, 0, () => fungus(b, rng, extra));
+}
+
+function headstone(b, rng, x, z, k = 1) {
+  const c = tone(STONE, rng.range(0.85, 1.15)), h = rng.range(0.75, 1.05) * k, lean = rng.range(-0.16, 0.16), yaw = rng.range(-0.15, 0.15), kind = rng.int(0, 2);
+  b.add(SHAPE.box, [x, 0.08, z], [0.95 * k, 0.16, 0.42 * k], DARK);
+  if (kind === 2) b.add(SHAPE.box, [x, h * 0.62, z], [0.2 * k, h * 1.2, 0.16], c, [0, yaw, lean]).add(SHAPE.box, [x, h * 0.85, z], [0.72 * k, 0.19, 0.17], c, [0, yaw, lean], false);
+  else {
+    b.add(SHAPE.box, [x, h / 2, z], [0.72 * k, h, 0.2], c, [0, yaw, lean]);
+    if (kind) b.add(SHAPE.cyl, [x - Math.sin(lean) * h * 0.5, h, z], [0.36 * k, 0.2, 0.36 * k], c, [Math.PI / 2, 0, lean], false);
+    b.add(SHAPE.box, [x, h * 0.62, z + 0.11], [0.4 * k, 0.05, 0.02], DARK, [0, yaw, lean], false).add(SHAPE.box, [x, h * 0.45, z + 0.11], [0.3 * k, 0.05, 0.02], DARK, [0, yaw, lean], false);
+  }
+}
+
+function tomb(b, rng, extra) {
+  headstone(b, rng, 0, -0.5, 1.1);
+  b.add(SHAPE.ball, [0, 0.02, 0.35], [0.5, 0.2, 0.82], [0.62, 0.55, 0.5]);
+  if (rng.chance(0.4)) sub(b, extra, rng.range(-0.5, 0.5), 0.95, 0, () => DECOR.candles(b, rng, extra.flames));
+  else sub(b, extra, 0.3, 0.3, 0, () => grass(b, rng, 'graves'));
+}
+
+function fence(b, rng) {
+  for (const x of [-1.75, 1.75]) b.add(SHAPE.box, [x, 0.5, 0], [0.36, 1, 0.36], STONE).add(SHAPE.taper, [x, 1.06, 0], [0.46, 0.14, 0.46], DARK, null, false);
+  const iron = tone(IRON, 2.2);
+  for (const y of [0.3, 0.8]) b.add(SHAPE.box, [-0.25, y, 0], [2.7, 0.05, 0.05], iron, [0, 0, y > 0.5 ? -0.05 : 0], false);
+  for (let i = 0; i < 9; i++) if (!rng.chance(0.2)) {
+    const x = -1.45 + i * 0.36, lean = rng.range(-0.1, 0.1) + (i > 6 ? 0.35 : 0);
+    b.add(SHAPE.box, [x, 0.5, 0], [0.045, 0.95, 0.045], iron, [lean, 0, lean], false).add(SPIRE, [x - lean, 1.02, lean], [0.05, 0.16, 0.05], iron, null, false);
+  }
+}
+
+/** Lăng nhỏ: mái thấp để không che người đứng sau, cửa tối có nến hai bên. */
+function mausoleum(b, rng, extra) {
+  const c = tone(STONE, 1.05);
+  b.add(SHAPE.box, [0, 0.12, 0], [3.8, 0.24, 3.8], DARK).add(SHAPE.box, [0, 0.95, -0.2], [2.9, 1.5, 2.9], c)
+    .add(PRISM, [0, 1.72, -0.15], [3.4, 0.7, 3.3], tone(DARK, 1.1), null, false).add(SHAPE.box, [0, 1.7, -0.15], [3.5, 0.16, 3.4], c, null, false);
+  for (const x of [-1.25, -0.62, 0.62, 1.25]) b.add(SHAPE.cyl, [x, 0.95, 1.42], [0.13, 1.4, 0.13], c);
+  b.add(SHAPE.box, [0, 0.85, 1.27], [0.86, 1.24, 0.02], [0.02, 0.02, 0.03], null, false).add(SHAPE.box, [0.34, 0.8, 1.5], [0.72, 1.18, 0.09], tone(DARK, 0.8), [0, 0.75, 0]);
+  b.add(SHAPE.box, [0, 2.0, 1.52], [0.09, 0.34, 0.06], c, null, false).add(SHAPE.box, [0, 2.04, 1.52], [0.26, 0.08, 0.06], c, null, false);
+  for (const x of [1]) sub(b, extra, 1.46, -0.2, Math.PI / 2 * x, () => { for (const i of [-0.8, 0, 0.8]) b.add(SHAPE.box, [i, 0.95, 0], [0.5, 1, 0.06], tone(DARK, 0.75), null, false); });
+  for (const s of [-1, 1]) sub(b, extra, s * 1.0, 1.66, 0, () => { b.frame.multiply(new THREE.Matrix4().makeTranslation(0, 0.22, 0)); DECOR.candles(b, rng, extra.flames); });
+}
+
+function ruin(b, rng) {
+  for (let y = 0; y < 5; y++) for (let i = 0; i < 5; i++) {
+    if (y > 1 && i > 6 - y - rng.int(0, 1)) continue;
+    b.add(SHAPE.box, [-1.45 + i * 0.7 + (y % 2) * 0.2, 0.19 + y * 0.37, rng.range(-0.04, 0.04)], [0.66, 0.35, 0.6], tone(STONE, rng.range(0.72, 1.02)), [0, rng.range(-0.05, 0.05), 0]);
+  }
+  for (let i = 0; i < 5; i++) b.add(rng.pick(SHAPE.rocks), [rng.range(0.2, 1.7), 0.12, rng.range(0.4, 0.9)], [0.25, 0.18, 0.22], STONE, [i, i * 2, 0]);
+}
+
+function redTent(b, rng, extra) {
+  const R = 1.72, H = 2.4, sides = 6, open = 0.5, trim = [0.24, 0.155, 0.06];
+  b.add(SHAPE.stick, [0, 1.3, 0], [0.06, 2.65, 0.06], OAK, null, false);
+  skullOn(b, rng, extra, 0, 2.55, 0);
+  // Cửa lều quay về camera.
+  sheet(extra.cloth, 24, 7, (u, v) => {
+    const a = Math.PI / 4 + open * (0.35 + v * 0.65) + u * (Math.PI * 2 - open * 2 * (0.35 + v * 0.65)), fold = 1 - 0.09 * Math.abs(Math.sin((a * sides) / 2));
+    const r = 0.07 + (R - 0.07) * v ** 0.8 * fold, stripe = Math.floor(u * 12) % 4 === 0;
+    return [Math.cos(a) * r, H * (1 - v ** 1.12), Math.sin(a) * r, 0.3 * v * (1 - v), v > 0.86 || u < 0.03 || u > 0.97 ? trim : tone(stripe ? SOOT : BLOOD, 1.1 - v * 0.25)];
+  });
+  extra.glow.add(SHAPE.cyl, [0, 0.03, 0], [0.9, 0.01, 0.9], [0.02, 0.006, 0.03], null, false);
+  for (let i = 0; i < sides; i++) {
+    const a = Math.PI / 4 + ((i + 0.5) / sides) * 6.283;
+    b.add(SHAPE.stick, [Math.cos(a) * 1.85, 0.12, Math.sin(a) * 1.85], [0.04, 0.34, 0.04], OAK, [Math.sin(a) * -0.4, 0, Math.cos(a) * 0.4]);
+  }
+}
+
+const LIFT = new THREE.Matrix4();
+function skullOn(b, rng, extra, x, y, z) {
+  sub(b, extra, x, z, 0.6, () => { b.frame.multiply(LIFT.makeTranslation(0, y, 0)); skull(b, rng, 0, 0); });
+}
+
+/** Cọc tế: cọc nhọn chụm lại cắm sọ, hoặc cột treo cờ rách. */
+function stake(b, rng, extra) {
+  if (rng.chance(0.4)) {
+    limb(b, [0, 0, 0], [0.05, 2.75, 0], 0.09, OAK);
+    b.add(SHAPE.stick, [0.05, 2.35, 0], [0.04, 1.1, 0.04], OAK, [0, 0, Math.PI / 2], false);
+    sheet(extra.cloth, 6, 8, (u, v) => [0.05 + (u - 0.5) * 0.85, 2.32 - v * (1.35 + 0.3 * Math.sin(u * 23)), 0.05, v * 0.8, Math.abs(Math.hypot((u - 0.5) * 0.85, (v - 0.42) * 1.4) - 0.24) < 0.07 ? [0.75, 0.6, 0.45] : BLOOD]);
+    skullOn(b, rng, extra, 0.05, 2.7, 0);
+  } else {
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.257 + rng.range(-0.2, 0.2), h = rng.range(1.2, 2.3), x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, top = [x * 1.75, h, z * 1.75];
+      limb(b, [x * 0.7, -0.1, z * 0.7], top, 0.1, tone(OAK, 0.9), true);
+      b.add(SPIRE, [top[0], h + 0.1, top[2]], [0.07, 0.34, 0.07], [1.1, 0.75, 0.5], null, false);
+      if (i % 2) skullOn(b, rng, extra, top[0], h - 0.05, top[2]);
+    }
+  }
+  sub(b, extra, 0.2, 0.7, 0, () => DECOR.bones(b, rng));
+}
+
+function witchfire(b, rng, extra) {
+  b.add(SHAPE.cyl, [0, 0.1, 0], [0.72, 0.2, 0.72], DARK);
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + 0.5, x = Math.cos(a), z = Math.sin(a);
+    limb(b, [x * 0.62, 0.1, z * 0.62], [x * 0.38, 0.95, z * 0.38], 0.075, tone(IRON, 1.5), true);
+    limb(b, [x * 0.5, 0.9, z * 0.5], [x * 0.74, 1.5, z * 0.74], 0.07, tone(IRON, 1.5));
+  }
+  b.add(SHAPE.bowl, [0, 0.95, 0], [0.62, 0.34, 0.62], IRON, null, false);
+  extra.glow.add(SHAPE.cyl, [0, 1.1, 0], [0.52, 0.03, 0.52], [1.2, 0.3, 2.6], null, false);
+}
+
+function gatePost(b, rng, extra, o) {
+  const s = o.side, c = tone(STONE, 1.05);
+  // Trụ xây lệch khỏi lòng cổng để chừa chỗ cho cổng xoáy rộng 3, cao 4.
+  b.add(SHAPE.box, [s * 0.35, 0.3, 0], [2.7, 0.6, 2.2], DARK);
+  const rows = s < 0 ? 11 : 9;
+  for (let i = 0; i < rows; i++) b.add(SHAPE.box, [s * 0.35 + rng.range(-0.04, 0.04), 0.85 + i * 0.52, rng.range(-0.04, 0.04)], [i % 2 ? 2.1 : 2.2, 0.5, i % 2 ? 1.6 : 1.7], tone(c, rng.range(0.82, 1.08)), [0, rng.range(-0.015, 0.015), 0]);
+  for (let i = 0; i < 3; i++) b.add(rng.pick(SHAPE.rocks), [s * 0.35 + rng.range(-0.8, 0.8), 0.75 + rows * 0.52, rng.range(-0.4, 0.4)], [0.42, 0.3, 0.4], c, [i, i * 2, 0], false);
+  for (const y of [1.9, 3.6]) b.add(SHAPE.box, [s * 0.35, y, 0], [2.36, 0.16, 1.85], DARK, null, false);
+  // Vòm nhọn: nửa trái còn nguyên, nửa phải gãy.
+  const w = 3.7;
+  for (let i = 0; i < (s < 0 ? 7 : 4); i++) {
+    const a = ((i + 0.5) / 7) * (Math.PI / 3), r = w + 0.25;
+    b.add(SHAPE.box, [-s * 3 + s * (Math.cos(a) * r - w / 2), 2.9 + Math.sin(a) * r, 0], [0.62, 0.62, 1.3], tone(c, rng.range(0.85, 1.05)), [0, 0, s * a], false);
+  }
+  // Đuốc trên trụ, khớp với `lights` trong wild.js.
+  b.add(SHAPE.stick, [-s * 0.35, 2.12, 1.2], [0.05, 0.8, 0.05], WOOD, [0.3, 0, 0], false).add(SHAPE.bowl, [-s * 0.35, 2.45, 1.33], [0.15, 0.2, 0.15], IRON, null, false)
+    .add(SHAPE.ball, [-s * 0.35, 2.55, 1.33], [0.11, 0.08, 0.11], EMBER, null, false).add(SHAPE.box, [-s * 0.35, 2.0, 0.95], [0.2, 0.5, 0.16], IRON, null, false);
+  // Cờ Valdrak rách
+  sheet(extra.cloth, 8, 12, (u, v) => [s * 0.75 + (u - 0.5) * 0.95, 4.1 - v * (1.9 + 0.35 * Math.sin(u * 17 + s)), 0.98, v * 0.6, Math.abs(u - 0.5) > 0.4 || v < 0.06 ? [0.26, 0.16, 0.05] : [0.15, 0.016, 0.014]]);
+}
+
+export const WILD = { deadTree, stump, log, boulder, crag, tomb, fence, mausoleum, ruin, redTent, stake, witchfire, gatePost };
+
+/** Vòng tế trên nền đất: nét rune phẳng tự sáng. */
+export function sigil(glow, rng, { x, z, r }) {
+  const y = 0.025;
+  glow.at(x, 0, z);
+  // Nét vẽ tay bằng tro: chia khúc, đậm nhạt và đứt quãng.
+  const line = (ax, az, bx, bz, w) => {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 0.5), yaw = -Math.atan2(bz - az, bx - ax);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, k = rng.range(0.35, 1.1);
+      if (!rng.chance(0.12)) glow.add(SHAPE.box, [ax + (bx - ax) * t, y, az + (bz - az) * t], [(len / n) * 1.05, 0.01, w * rng.range(0.6, 1.2)], [0.3 * k, 0.018 * k, 0.045 * k], [0, yaw + rng.range(-0.05, 0.05), 0], false);
+    }
+  };
+  for (const k of [1, 0.88, 0.42]) for (let i = 0; i < 40; i++) {
+    if (k === 1 && i % 8 === 0) continue;
+    const a = (i / 40) * 6.2832, e = ((i + 1.04) / 40) * 6.2832, q = r * k;
+    line(Math.cos(a) * q, Math.sin(a) * q, Math.cos(e) * q, Math.sin(e) * q, k === 1 ? 0.1 : 0.05);
+  }
+  for (let i = 0; i < 7; i++) {
+    const p = (n) => [(Math.cos((n / 7) * 6.2832) * r * 0.88), (Math.sin((n / 7) * 6.2832) * r * 0.88)];
+    line(...p(i), ...p(i + 3), 0.05);
+  }
+}
+
+/** Trường độ cao của phần đất ngoài ô đi được: vách đá phía xa camera, vực sương phía gần camera. */
+export function cliffs(d) {
+  const PAD = 8, S = d.size * CELL + PAD * 2 + 1, H = new Float32Array(S * S), D = new Float32Array(S * S), R = 6;
+  const noise = (x, z) => Math.sin(x * 0.47 + 1.7 * Math.sin(z * 0.31)) * Math.sin(z * 0.53 + 1.3 * Math.sin(x * 0.27));
+  const land = (x, z) => cellAt(d, toCell(x), toCell(z)) > 0;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const x = i - PAD, z = j - PAD, cx = toCell(x), cz = toCell(z);
+    let best = R * CELL, nx = 0, nz = 0;
+    for (let v = cz - R; v <= cz + R; v++) for (let u = cx - R; u <= cx + R; u++) {
+      if (!cellAt(d, u, v)) continue;
+      const q = Math.hypot(Math.max(u * CELL - x, 0, x - (u + 1) * CELL), Math.max(v * CELL - z, 0, z - (v + 1) * CELL));
+      best = Math.min(best, q);
+      const ox = x - toWorld(u), oz = z - toWorld(v), w = 1 / (1 + (ox * ox + oz * oz) ** 1.5);
+      nx += ox * w; nz += oz * w;
+    }
+    D[j * S + i] = best;
+    if (best <= 0) continue;
+    const n = noise(x, z), facing = ((nx + nz) * Math.SQRT1_2) / (Math.hypot(nx, nz) || 1), near = smooth(-0.3, 0.35, facing);
+    let rise = (3.5 + 1.7 * n) * smooth(0, 2.4 + n * 0.5, best);
+    rise += 0.6 * Math.sin(x * 2.1 + z * 1.3) * Math.sin(z * 1.9 - x * 0.7) * smooth(0, 1.5, best);
+    rise += (Math.round(rise / 1.2) * 1.2 - rise) * 0.55 - 11 * smooth(7, 12, best);
+    const drop = -8 * smooth(0.2, 4.5 + n, best) + 0.35 * smooth(0, 0.8, best) * (1 + n);
+    // Không vượt quá tia nhìn từ người chơi đứng phía (-X, -Z) lên camera.
+    let cap = Infinity;
+    for (let k = 0; k < 12 && cap === Infinity; k += 0.3) if (land(x - k * Math.SQRT1_2, z - k * Math.SQRT1_2)) cap = 0.15 + k * 0.8;
+    H[j * S + i] = Math.min(rise + (drop - rise) * near, cap);
+  }
+  const at = (F, x, z) => {
+    const u = Math.min(S - 1.001, Math.max(0, x + PAD)), v = Math.min(S - 1.001, Math.max(0, z + PAD)), i = Math.floor(u), j = Math.floor(v), k = j * S + i, a = u - i, b = v - j;
+    return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + S] * (1 - a) + F[k + S + 1] * a) * b;
+  };
+  return { S, PAD, H, D, height: (x, z) => at(H, x, z), distance: (x, z) => at(D, x, z) };
+}
+
+const TINT = { forest: [0.62, 0.68, 0.56], graves: [0.82, 0.86, 0.95], cult: [0.78, 0.6, 0.58] };
+
+/** Dựng bờ vách, rừng dày trên vách và đá tảng men theo mép; mọi thứ gộp vào chunk. */
+export function buildBorder(chunkAt, d, seed) {
+  const rng = makeRng(seed), field = cliffs(d), { S, PAD, H, D } = field, lim = d.size - 1;
+  const chunk = (x, z) => chunkAt(Math.min(lim, Math.max(0, toCell(x))), Math.min(lim, Math.max(0, toCell(z))));
+  const jitter = Float32Array.from({ length: S * S * 2 }, () => rng.range(-0.34, 0.34));
+  const vert = (i, j) => { const k = j * S + i, w = Math.min(1, D[k]); return [i - PAD + jitter[k * 2] * w, H[k], j - PAD + jitter[k * 2 + 1] * w, D[k]]; };
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  const tri = (out, p, q, r, tint) => {
+    a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]).cross(b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])).normalize();
+    const ax = Math.abs(a.x), ay = Math.abs(a.y), az = Math.abs(a.z), k = 1 / 5;
+    for (const v of [p, q, r]) {
+      const [s, t] = ay > ax && ay > az ? [v[0], v[2]] : ax > az ? [v[2], v[1]] : [v[0], v[1]];
+      const shade = (0.55 + 0.45 * smooth(0, 2.2, v[3])) * (1 - 0.92 * smooth(-0.4, -5, v[1])) * (v[1] < 0 ? 1 : 1 + v[1] * 0.05);
+      out.i.push(out.vertex(v[0], v[1], v[2], a.x, a.y, a.z, s * k, t * k, tint[0] * shade, tint[1] * shade, tint[2] * shade));
+    }
+  };
+  for (let j = 0; j + 1 < S; j++) for (let i = 0; i + 1 < S; i++) {
+    const x = i - PAD + 0.5, z = j - PAD + 0.5;
+    if (cellAt(d, toCell(x), toCell(z))) continue;
+    const p = [vert(i, j), vert(i, j + 1), vert(i + 1, j), vert(i + 1, j + 1)];
+    if (p.every((v) => v[1] < -5.5)) continue;
+    const out = chunk(x, z).wall, tint = TINT[d.biomeAt(x, z)];
+    if ((i + j) % 2) { tri(out, p[0], p[1], p[2], tint); tri(out, p[2], p[1], p[3], tint); } else { tri(out, p[0], p[1], p[3], tint); tri(out, p[0], p[3], p[2], tint); }
+  }
+
+  const post = d.gate && { x: toWorld(d.gate.x), z: toWorld(d.gate.z) };
+  for (let z = -2; z < d.size + 2; z++) for (let x = -2; x < d.size + 2; x++) {
+    if (cellAt(d, x, z)) continue;
+    const px = toWorld(x) + rng.range(-0.7, 0.7), pz = toWorld(z) + rng.range(-0.7, 0.7), y = field.height(px, pz), q = field.distance(px, pz), out = chunk(px, pz).trim, biome = d.biomeAt(px, pz);
+    if (post && Math.abs(px - post.x) < 4 && pz < post.z && pz > post.z - 4) continue;
+    // Đá vụn nằm vắt qua mép để giấu đường nối thẳng giữa nền và vách.
+    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (cellAt(d, x + u, z + v)) for (let i = 0; i < 4; i++) {
+      const s = 0.18 + 0.5 * rng.next() ** 2, side = rng.range(-1, 1), into = 0.98 - s * rng.range(0.1, 0.7);
+      out.at(toWorld(x) + u * into + v * side, -0.05, toWorld(z) + v * into + u * side, rng.range(0, 6.28))
+        .add(rng.pick(SHAPE.rocks), [0, s * 0.35, 0], [s * 1.25, s * 0.85, s], tone(TINT[biome], rng.range(0.75, 1.2)), [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)]);
+    }
+    // Cây chỉ mọc trên vách phía xa camera: tia nhìn của người chơi không đi qua đó.
+    if (y < 1.5 || q > 10) continue;
+    let hides = false;
+    for (let k = 0.5; k < 9 && !hides; k += 0.5) hides = cellAt(d, toCell(px - k * Math.SQRT1_2), toCell(pz - k * Math.SQRT1_2)) > 0;
+    if (hides || !rng.chance(biome === 'forest' ? 0.62 : 0.3)) continue;
+    out.at(px, y - 0.1, pz, rng.range(0, 6.28));
+    if (biome === 'graves' && rng.chance(0.5)) headstone(out, rng, 0, 0, 1.5);
+    else deadTree(out, rng, null, { size: rng.range(0.8, 1.35) });
+  }
+}
+
+const BLADE = flat(new THREE.ConeGeometry(1, 1, 3, 1, true)), STRAW = { forest: [0.5, 0.62, 0.26], graves: [0.62, 0.66, 0.6], cult: [0.5, 0.36, 0.24] };
+/** Bụi cỏ khô: lá chỉ ba mặt nên rải dày được. */
+function grass(b, rng, biome) {
+  for (let i = rng.int(16, 30); i > 0; i--) {
+    const h = rng.range(0.16, 0.52), a = rng.range(0, 6.28), r = 0.85 * Math.sqrt(rng.next());
+    b.add(BLADE, [Math.cos(a) * r, h * 0.42, Math.sin(a) * r], [0.03, h, 0.03], tone(STRAW[biome], rng.range(0.6, 1.3)), [rng.range(-0.5, 0.5), 0, rng.range(-0.5, 0.5)], false);
+  }
+}
+
+/** Chi tiết nhỏ trên đất theo miền: cỏ khô, rễ, nấm, xương, nến. */
+export function scatterWild(d, rng, free, chunkAt, extra) {
+  const KINDS = {
+    forest: ['tuft', 'tuft', 'tuft', 'fungus', 'roots', 'rubble'],
+    graves: ['tuft', 'tuft', 'rubble', 'bones', 'stone', 'candles'],
+    cult: ['rubble', 'bones', 'bones', 'skeleton', 'tuft', 'ash'],
+  };
+  for (const c of free) {
+    const x = toWorld(c.x) + rng.range(-0.8, 0.8), z = toWorld(c.z) + rng.range(-0.8, 0.8), biome = d.biomeAt(x, z);
+    if (!rng.chance({ forest: 0.5, graves: 0.36, cult: 0.2 }[biome]) || d.trailAt(x, z) < 1.7) continue;
+    const kind = rng.pick(KINDS[biome]), b = chunkAt(toCell(x), toCell(z)).trim.at(x, 0, z, rng.range(0, 6.28));
+    extra.glow.frame.copy(b.frame);
+    if (kind === 'fungus') fungus(b, rng, extra);
+    else if (kind === 'roots') roots(b, rng, rng.int(3, 5), 1.1, tone(BARK, 0.9));
+    else if (kind === 'stone') headstone(b, rng, 0, 0, 0.6);
+    else if (kind === 'ash') for (let i = 0; i < 5; i++) b.add(SHAPE.rocks[i % 3], [rng.range(-0.5, 0.5), 0.03, rng.range(-0.5, 0.5)], [0.2, 0.06, 0.16], SOOT, [i, i, 0], false);
+    else if (kind === 'tuft') grass(b, rng, biome);
+    else DECOR[kind](b, rng, extra.flames);
+  }
+}

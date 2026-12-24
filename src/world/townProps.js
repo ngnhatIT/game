@@ -3,22 +3,22 @@ import { DARK, DECOR, EMBER, IRON, SHAPE, STONE, WOOD, flat, skull } from './pro
 
 // Đồ vật của thành. Mỗi hàm nhận (b, rng, extra, o): b và extra.cloth, extra.glow đã đặt gốc ở tâm vật.
 
-const PRISM = (() => {
+export const PRISM = (() => {
   const g = new THREE.BufferGeometry(), a = [-0.5, 0, 0.5], b = [0.5, 0, 0.5], c = [0, 1, 0.5], d = [-0.5, 0, -0.5], e = [0.5, 0, -0.5], f = [0, 1, -0.5];
   g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, e, d, f, b, e, f, b, f, c, d, a, c, d, c, f].flat(), 3));
   return flat(g);
 })();
-const SPIRE = flat(new THREE.ConeGeometry(1, 1, 8));
+export const SPIRE = flat(new THREE.ConeGeometry(1, 1, 8));
 const TOWER = flat(new THREE.CylinderGeometry(1, 1, 1, 8));
 
-const OAK = [0.62, 0.38, 0.22], PLANK = [0.85, 0.56, 0.33], STEEL = [1.5, 1.6, 1.75], GOLD = [2.2, 1.45, 0.5], ROPE = [1.3, 1.0, 0.62];
+export const OAK = [0.62, 0.38, 0.22], PLANK = [0.85, 0.56, 0.33], STEEL = [1.5, 1.6, 1.75], GOLD = [2.2, 1.45, 0.5], ROPE = [1.3, 1.0, 0.62];
 const PLASTER = [[1.75, 1.42, 1.02], [1.5, 1.08, 0.78], [1.45, 1.34, 1.14]], SLATE = [[0.62, 0.58, 0.72], [0.95, 0.46, 0.32], [0.5, 0.6, 0.62]];
 const PANE = [2.6, 1.2, 0.36], CLARET = [0.34, 0.035, 0.03], CREAM = [0.55, 0.45, 0.31], VIOLET = [0.17, 0.05, 0.27], GILT = [0.6, 0.36, 0.1];
-const tone = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+export const tone = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const T = new THREE.Matrix4(), V = [0, 1, 2, 3].map(() => new THREE.Vector3());
 
 /** Vẽ trong hệ tọa độ con đặt tại (x, z), quay yaw; áp cho cả ba bộ gom hình. */
-function sub(b, extra, x, z, yaw, draw) {
+export function sub(b, extra, x, z, yaw, draw) {
   const all = [b, extra.cloth, extra.glow], saved = all.map((k) => k.frame.clone());
   T.makeRotationY(yaw).setPosition(x, 0, z);
   const local = T.clone();
@@ -28,7 +28,7 @@ function sub(b, extra, x, z, yaw, draw) {
 }
 
 /** Tấm vải nu x nv ô; point(u, v) trả [x, y, z, độ tự do theo gió, màu]. */
-function sheet(cloth, nu, nv, point) {
+export function sheet(cloth, nu, nv, point) {
   const at = (i, j) => point(i / nu, j / nv), place = (v, p) => v.set(p[0], p[1], p[2]).applyMatrix4(cloth.frame);
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
     const q = [at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)];
@@ -542,6 +542,28 @@ function flag(b, rng, extra) {
   b.add(SHAPE.cyl, [0, 0.15, 0], [0.5, 0.3, 0.5], DARK).add(SHAPE.cyl, [0, 0.38, 0], [0.34, 0.18, 0.34], STONE).add(SHAPE.stick, [0, 2.5, 0], [0.06, 4.6, 0.06], OAK)
     .add(SPIRE, [0, 4.98, 0], [0.12, 0.42, 0.12], GOLD, null, false).add(SHAPE.stick, [0.55, 4.55, 0], [0.04, 1.3, 0.04], OAK, [0, 0, Math.PI / 2], false);
   sheet(extra.cloth, 15, 20, (u, v) => [0.1 + u, 4.5 - v * 2.2 - (v === 1 ? 0.3 * (1 - Math.abs(u - 0.5) * 2) : 0), 0.08 * Math.sin(u * 5 + v * 4) * v, v * 0.9, valdrakCloth(u, v)]);
+}
+
+/** Cổng phụ ở tường nam: hai trụ thấp thắp lồng đèn, cánh sắt mở, cầu đá dẫn ra hoang dã. Gốc ở tâm ô lối ra. */
+export function postern(b, rng, extra) {
+  for (const s of [-1, 1]) {
+    b.add(SHAPE.box, [s * 3.55, 0.35, 2], [1.3, 0.7, 2.3], DARK).add(SHAPE.box, [s * 3.55, 1.35, 2], [1.05, 1.7, 1.5], STONE).add(SHAPE.taper, [s * 3.55, 2.3, 2], [1.3, 0.3, 1.7], DARK, null, false)
+      .add(SHAPE.box, [s * 3.55, 2.5, 2], [0.42, 0.08, 0.42], IRON, null, false).add(SPIRE, [s * 3.55, 3.05, 2], [0.36, 0.3, 0.36], IRON, null, false);
+    extra.glow.add(SHAPE.box, [s * 3.55, 2.72, 2], [0.26, 0.34, 0.26], [2.4, 1.0, 0.25], null, false);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(SHAPE.box, [s * 3.55 + x * 0.17, 2.72, 2 + z * 0.17], [0.04, 0.42, 0.04], IRON, null, false);
+    // Cánh cổng sắt mở ra ngoài
+    sub(b, extra, s * 2.95, 2.8, s * 1.15, () => {
+      for (let i = 0; i < 6; i++) b.add(SHAPE.box, [-s * (0.15 + i * 0.36), 0.75 + i * 0.03, 0], [0.06, 1.5 + i * 0.06, 0.06], tone(IRON, 1.7), null, false);
+      for (const y of [0.25, 1.25]) b.add(SHAPE.box, [-s * 1.05, y, 0], [2.0, 0.08, 0.08], tone(IRON, 1.7), null, false);
+    });
+    sheet(extra.cloth, 8, 10, (u, v) => [s * 3.55 + (u - 0.5) * 0.7, 2.1 - v * 1.2 - (v === 1 ? 0.2 * (1 - Math.abs(u - 0.5) * 2) : 0), 1.2, v * 0.3, valdrakCloth(1 - u, v)]);
+  }
+  // Cầu đá chạy ra ngoài rồi vỡ dần vào sương.
+  for (let r = 0; r < 11; r++) for (let i = 0; i < 6; i++) {
+    if (r > 5 && rng.chance((r - 5) * 0.13)) continue;
+    const k = rng.range(0.85, 1.15) * (1 - r * 0.07);
+    b.add(SHAPE.box, [-2.45 + i * 0.98 + (r % 2 ? 0.12 : -0.12), -0.14 - r * r * 0.012, 1.45 + r * 0.8], [0.92, 0.3, 0.74], tone([1.25, 1.08, 0.88], k), [rng.range(-0.03, 0.03), rng.range(-0.04, 0.04), 0], false);
+  }
 }
 
 /** Các vòng đá lát đồng tâm, gần như phẳng để không che bóng và vết trên đất. */

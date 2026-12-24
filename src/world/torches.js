@@ -34,17 +34,21 @@ function mesh(geometry, material, order) {
   return m;
 }
 
-/** flames: [{x,y,z,scale,phase}] */
+/** `witch`: lửa tà thuật màu tím; mặc định 0 giữ nguyên lửa cam. */
+const witchAttribute = (g, list) => g.setAttribute('aWitch', new THREE.InstancedBufferAttribute(new Float32Array(list.map((s) => (s.witch ? 1 : 0))), 1));
+
+/** flames: [{x,y,z,scale,phase,witch?}] */
 export function createFlames(flames, uniforms) {
   const g = instancedQuad(flames.length);
   g.setAttribute('aPos', new THREE.InstancedBufferAttribute(new Float32Array(flames.flatMap((f) => [f.x, f.y, f.z])), 3));
   g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array(flames.flatMap((f) => [f.scale, f.phase])), 2));
+  witchAttribute(g, flames);
   return mesh(g, new THREE.ShaderMaterial({
     ...additive, uniforms,
     vertexShader: /* glsl */`
-      attribute vec3 aPos; attribute vec2 aInfo; varying vec2 vUv; varying vec2 vInfo;
+      attribute vec3 aPos; attribute vec2 aInfo; attribute float aWitch; varying vec2 vUv; varying vec2 vInfo; varying float vWitch;
       void main() {
-        vUv = position.xy * 0.5 + 0.5; vInfo = aInfo;
+        vUv = position.xy * 0.5 + 0.5; vInfo = aInfo; vWitch = aWitch;
         vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
         // Ngả nhẹ về camera để ngọn lửa không bị bẹt khi nhìn từ trên xuống.
         vec3 up = normalize(vec3(0.0, 1.0, 0.0) + 0.45 * vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
@@ -53,7 +57,7 @@ export function createFlames(flames, uniforms) {
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying vec2 vInfo;
+      uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying vec2 vInfo; varying float vWitch;
       void main() {
         float t = uTime / sqrt(max(vInfo.x, 0.25)), y = vUv.y;
         vec2 q = vec2(vUv.x * 0.22 + vInfo.y, y * 0.22 - t * 0.42);
@@ -64,6 +68,7 @@ export function createFlames(flames, uniforms) {
         float heat = clamp(body, 0.0, 1.0) * (1.05 - y * 0.75);
         vec3 c = mix(vec3(0.9, 0.12, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.05, 0.4, heat));
         c = mix(c, vec3(1.0, 0.72, 0.3), smoothstep(0.4, 0.85, heat));
+        c = mix(c, vec3(c.r * 0.55 + c.b * 0.3, c.g * 0.35, c.r * 1.15), vWitch);
         gl_FragColor = vec4(c * smoothstep(0.0, 0.3, heat) * (0.8 + heat * 1.7), 1.0);
       }`,
   }), 14);
@@ -74,14 +79,15 @@ export function createHalos(sources, uniforms) {
   const g = instancedQuad(sources.length);
   g.setAttribute('aPos', new THREE.InstancedBufferAttribute(new Float32Array(sources.flatMap((s) => [s.x, s.y + 0.35 * s.scale, s.z, s.phase])), 4));
   g.setAttribute('aNormal', new THREE.InstancedBufferAttribute(new Float32Array(sources.flatMap((s) => [s.nx, s.nz])), 2));
+  witchAttribute(g, sources);
   return mesh(g, new THREE.ShaderMaterial({
     ...additive, uniforms,
     vertexShader: /* glsl */`
       #define R 4.2
-      attribute vec4 aPos; attribute vec2 aNormal;
+      attribute vec4 aPos; attribute vec2 aNormal; attribute float aWitch; varying float vWitch;
       varying vec3 vWorld; varying vec4 vPos; varying vec2 vN;
       void main() {
-        vPos = aPos; vN = aNormal;
+        vPos = aPos; vN = aNormal; vWitch = aWitch;
         vec3 toCam = cameraPosition - aPos.xyz; float dist = length(toCam); toCam /= dist;
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -92,7 +98,7 @@ export function createHalos(sources, uniforms) {
     fragmentShader: /* glsl */`
       #define R 4.2
       uniform sampler2D uNoise; uniform float uTime;
-      varying vec3 vWorld; varying vec4 vPos; varying vec2 vN;
+      varying vec3 vWorld; varying vec4 vPos; varying vec2 vN; varying float vWitch;
       ${FLICKER}
       void main() {
         vec3 rd = normalize(vWorld - cameraPosition), q = cameraPosition - vPos.xyz;
@@ -107,7 +113,7 @@ export function createHalos(sources, uniforms) {
         vec2 u = vec2(dot(p.xz, vec2(0.7071, -0.7071)), p.y) * 0.085;
         float n = texture2D(uNoise, u + vec2(vPos.w, -uTime * 0.035)).b * texture2D(uNoise, u * 2.1 + vec2(uTime * 0.02, -uTime * 0.06)).g;
         float edge = 1.0 - h2 / (R * R);
-        gl_FragColor = vec4(vec3(1.0, 0.43, 0.13) * max(s, 0.0) * edge * edge * (0.35 + n * 2.0) * 0.05 * flicker(uTime, vPos.w), 1.0);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.43, 0.13), vec3(0.62, 0.22, 1.0), vWitch) * max(s, 0.0) * edge * edge * (0.35 + n * 2.0) * 0.05 * flicker(uTime, vPos.w), 1.0);
       }`,
   }), 13);
 }

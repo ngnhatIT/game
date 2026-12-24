@@ -10,6 +10,7 @@ import { Actor, dist } from '../src/entities/actor.js';
 import { AFFIXES, Monsters, PACKS, meleeLimit, roomLevel, spread } from '../src/entities/monsters.js';
 import { Boss } from '../src/entities/boss.js';
 import { createBots } from '../src/entities/bots.js';
+import { Patrol, WildEvents } from '../src/rpg/events.js';
 
 const STEP = 1 / 60;
 const makeRig = () => ({
@@ -321,4 +322,81 @@ test('boss đã reset thì bot đang đánh liên tay cũng bỏ mục tiêu tro
   g.player.alive = false;
   run(g, 1);
   assert.ok(g.bots.every((b) => b.target !== boss));
+});
+
+test('gỡ con mồi của việc bị bỏ: bãi vẫn đếm đúng để còn sinh bầy mới', () => {
+  const g = makeGame(), room = g.monsters.rooms[0], before = room.left;
+  g.monsters.hunt({ id: 9, name: 'Thử', camp: room });
+  assert.equal(room.left, before + 1);
+  g.monsters.dismiss((m) => m.quest === 9);
+  assert.equal(room.left, before);
+  assert.ok(!g.monsters.active.some((m) => m.quest === 9));
+});
+
+// Dùng tạm bản đồ hầm làm hoang dã: luật sự kiện không phụ thuộc hình dáng bản đồ.
+function farm(kind) {
+  const g = makeGame(), loot = [], xp = [];
+  g.monsters.dismiss(() => true);
+  for (const r of g.monsters.rooms) r.left = 1; // giữ các bãi trống trong lúc thử
+  g.zones.wild = { monsters: g.monsters };
+  g.drops.spawn = (...a) => loot.push(a);
+  g.player.earn = (n) => xp.push(n);
+  g.player.hp = g.player.maxHp = 1e9;
+  const events = (g.events = new WildEvents(g));
+  g.onKill = (m) => events.kill(m);
+  events.start(kind);
+  const slay = () => { for (const m of [...g.monsters.active]) if (m.alive) { m.byPlayer = true; m.die(g.player); } };
+  return { g, events, loot, xp, slay, live: () => g.monsters.active.filter((m) => m.alive).length };
+}
+
+test('sự kiện bầy tràn: đủ ba đợt, dọn sạch thì có thưởng', () => {
+  const { g, events, loot, xp, slay } = farm('horde');
+  assert.equal(events.current.goal, 27);
+  run(g, 60, () => { events.update(STEP); slay(); });
+  assert.equal(events.current, null);
+  assert.equal(xp.length, 1);
+  assert.ok(loot.some((a) => a[3]) && loot.some((a) => a[4]));
+});
+
+test('sự kiện rương: chưa mở thì không có quái, mở rồi hạ hết mới có đồ', () => {
+  const { g, events, loot, slay, live } = farm('chest');
+  run(g, 5, () => events.update(STEP));
+  assert.equal(live(), 0);
+  events.open();
+  assert.equal(live(), 13);
+  events.open();
+  assert.equal(live(), 13, 'mở hai lần không gọi thêm quái');
+  slay();
+  assert.equal(events.current, null);
+  assert.ok(loot.some((a) => a[3]?.rarity >= 2));
+});
+
+test('sự kiện boss: báo trước rồi mới trồi lên, hết giờ thì biến mất không thưởng', () => {
+  const { g, events, loot, live } = farm('boss');
+  run(g, 5, () => events.update(STEP));
+  assert.equal(live(), 0);
+  run(g, 4, () => events.update(STEP));
+  assert.equal(live(), 1);
+  assert.equal(events.current.foe.name, events.current.title);
+  run(g, 145, () => events.update(STEP));
+  assert.equal(events.current, null);
+  assert.equal(live(), 0);
+  assert.equal(loot.length, 0);
+});
+
+test('toán tuần tra: thật sự đi khỏi bãi đầu, chết hết thì nghỉ rồi mới có toán khác', () => {
+  const { g, events, slay, live } = farm('chest');
+  events.current = null;
+  const patrol = new Patrol(g, g.dungeon);
+  patrol.update(STEP);
+  assert.equal(live(), 6);
+  const { x, z } = patrol;
+  g.player.alive = false; // không ai chen vào đường đi
+  run(g, 25, () => patrol.update(STEP));
+  assert.ok(Math.hypot(patrol.x - x, patrol.z - z) > 8);
+  slay();
+  run(g, 5, () => patrol.update(STEP));
+  assert.equal(live(), 0);
+  run(g, 60, () => patrol.update(STEP));
+  assert.equal(live(), 6);
 });

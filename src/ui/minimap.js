@@ -1,7 +1,7 @@
 import { CELL } from '../core/config.js';
-import { cellAt, toCell } from '../world/dungeon.js';
+import { cellAt, toCell, toWorld } from '../world/dungeon.js';
 import { RARITIES } from '../loot/items.js';
-import { el } from './dom.js';
+import { el, rimPoint } from './dom.js';
 
 const PX = 8, SIGHT = 11, VIEW = 34; // px mỗi ô trên bản vẽ sẵn, tầm soi (ô), số ô hiện theo bề ngang
 
@@ -107,16 +107,17 @@ export class Minimap {
     g.lineWidth = r;
     g.strokeStyle = '#000';
     if (d.town) {
-      const { npcs, portal } = this.game.town;
+      const { npcs, portal, exit } = this.game.town;
       for (const n of npcs) { gem(n, 4.4, '#000'); gem(n, 3.4, '#ffc46a'); }
       gem(portal, 6.4, '#000');
       gem(portal, 5, '#4a7dff');
+      if (exit) { gem(exit, 6.4, '#000'); gem(exit, 5, '#8fbf5a'); }
     } else {
-      for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, '#b8923a');
+      for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, o.mat ? o.mat.color : '#b8923a');
       for (const m of this.game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? gem(m, 3.4, '#e0762c') : dot(m, 2.1, '#b3261a');
-      for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
+      if (!d.wild) for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
       const boss = this.game.boss;
-      if (boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
+      if (!d.wild && boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
     }
 
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), tip = 7 * r, back = -4.5 * r, side = 4.5 * r;
@@ -129,5 +130,34 @@ export class Minimap {
     g.fillStyle = '#f2e6c8';
     g.fill();
     g.stroke();
+    if (d.wild) this.drawGoals(g, W, k);
+  }
+
+  // Mốc cần tới hiện cả khi chưa khám phá; ngoài khung thì thành mũi chỉ hướng ở rìa.
+  drawGoals(g, W, k) {
+    const { player: p, wildGate, quests, events } = this.game, u = W / 200;
+    g.setTransform(1, 0, 0, 1, W / 2, W / 2);
+    g.lineWidth = 1.4 * u;
+    const mark = (o, color, size) => {
+      const dx = o.x - p.x, dz = o.z - p.z, at = rimPoint((dx - dz) * k, (dx + dz) * k, W / 2 - 9 * u);
+      g.save();
+      g.translate(at.x, at.y);
+      g.rotate(at.out ? Math.atan2(at.y, at.x) : 0);
+      g.beginPath();
+      if (at.out) { g.moveTo(size * u, 0); g.lineTo(-size * u, size * u); g.lineTo(-size * 0.4 * u, 0); g.lineTo(-size * u, -size * u); }
+      else { g.moveTo(0, -size * u); g.lineTo(size * u, 0); g.lineTo(0, size * u); g.lineTo(-size * u, 0); }
+      g.closePath();
+      g.fillStyle = color;
+      g.fill();
+      g.stroke();
+      g.restore();
+    };
+    if (wildGate) mark(wildGate, '#4a7dff', 6);
+    for (const q of quests?.active ?? []) {
+      const at = q.done ? null : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
+      if (at) mark(at, '#ffd84a', 6);
+    }
+    // Bầy Tràn bám theo người chơi nên không cần mốc.
+    if (events?.current && events.current.kind !== 'horde') mark(events.current, '#ff5a36', 7.5);
   }
 }

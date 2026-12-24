@@ -39,6 +39,8 @@ export const ICONS = {
     <path d="M13 16 5 37M13 16 21 37M51 16 43 31M51 16 59 31" stroke="${BONE}" stroke-width="1.5"/><path d="M3 37H23C22 45 4 45 3 37Z" fill="#6b5139" stroke="${DARK}"/><path d="M41 31H61C60 39 42 39 41 31Z" fill="#6b5139" stroke="${DARK}"/><path d="M7 36c1-5 4-3 6-6 3 3 5 2 6 6Z" fill="#dcb75a"/>`),
   seer: svg(`<circle cx="32" cy="32" r="28" fill="none" stroke="#6a5a7a" stroke-width="1.5" stroke-dasharray="2 5"/><path d="M32 2 37 14H27ZM32 62 37 50H27ZM2 32 14 27V37ZM62 32 50 27V37Z" fill="#8d8069"/>
     <path d="M9 32C18 18 46 18 55 32 46 46 18 46 9 32Z" fill="${DARK}" stroke="${BONE}" stroke-width="2"/><circle cx="32" cy="32" r="9" fill="#6d4a8c"/><path d="M32 23c3 5 3 13 0 18-3-5-3-13 0-18Z" fill="${DARK}"/><circle cx="29" cy="28" r="1.8" fill="#e9dcbb"/>`),
+  journal: svg(`<path d="M14 6h36c5 0 6 8 1 9v36c0 6-4 8-8 8H12c5-1 6-4 6-8V15c-7 0-8-9-4-9Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/><path d="M18 15h33" stroke="#8d8069" stroke-width="2"/>
+    <path d="M25 23h19M25 30h19M25 37h12" stroke="#5b4a36" stroke-width="2.5" stroke-linecap="round"/><circle cx="42" cy="48" r="8" fill="#8f1d16" stroke="${DARK}" stroke-width="1.5"/><path d="M39 48l2 3 5-6" fill="none" stroke="#f0b8a0" stroke-width="2"/>`),
   crest: `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="92" r="70" fill="#4d0f0b"/><circle cx="100" cy="92" r="70" fill="none" stroke="#7d6f58" stroke-width="1.5"/><circle cx="100" cy="92" r="77" fill="none" stroke="#4a4236" stroke-dasharray="2 7" stroke-width="5"/>
     <path d="M66 26 120 158" stroke="#060404" stroke-width="7"/><path d="M52 38C92 2 158 24 172 104 148 60 112 48 74 60Z" fill="#060404"/><path d="M52 38C92 2 158 24 172 104 154 40 102 14 52 38Z" fill="#c9bb99"/></svg>`,
 };

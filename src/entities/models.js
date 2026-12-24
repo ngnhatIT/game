@@ -95,4 +95,5 @@ class Rig {
   }
 }
 
-export const createRig = (type) => (hasModel(type) ? new SkinnedRig(type) : new Rig(type));
+// `coded`: buộc dùng rig dựng bằng code; dân thành cần khớp rời để khoác đồ và diễn cử chỉ.
+export const createRig = (type, coded = false) => (!coded && hasModel(type) ? new SkinnedRig(type) : new Rig(type));

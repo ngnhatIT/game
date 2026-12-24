@@ -1,4 +1,4 @@
-import { el, put, flag, cssVar } from './dom.js';
+import { el, put, flag, cssVar, xpShare } from './dom.js';
 import { ICONS } from './icons.js';
 import { Globe } from './globe.js';
 
@@ -27,9 +27,17 @@ export class Hud {
       return { slot, icon, cd, key, cost, id: null, busy: false };
     });
 
+    this.xp = el('div', 'xp', bar);
+    this.xp.dataset.tip = 'above';
+    this.xpFill = el('i', '', el('div', 'xp-track', this.xp));
+    this.level = el('span', 'xp-level', this.xp);
+    this.xp.addEventListener('mouseenter', () => this.xpTip());
+    this.xp.addEventListener('mouseleave', () => tip.hide());
+
     const hints = el('div', 'hints', root);
     const hint = (key, text) => { const n = el('span', '', hints); el('kbd', '', n, key); return el('span', '', n, text); };
     hint('I', 'túi đồ');
+    hint('J', 'nhiệm vụ');
     this.useHint = hint('F', '');
     this.portalHint = hint('T', 'về thành');
     hint('Enter', 'chat');
@@ -79,6 +87,20 @@ export class Hud {
     });
   }
 
+  xpTip() {
+    const { level, xp, xpNext } = this.game.player;
+    this.tip.show(this.xp, (n) => {
+      el('h3', '', n, `Cấp ${level}`);
+      el('p', '', n, xpNext > 0 && xpNext < Infinity ? `Kinh nghiệm: ${num(xp)} / ${num(xpNext)}` : 'Đã đạt cấp tối đa.');
+    });
+  }
+
+  levelUp() {
+    this.xp.classList.remove('up');
+    void this.xp.offsetWidth; // chạy lại hoạt ảnh khi lên hai cấp liền
+    this.xp.classList.add('up');
+  }
+
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
@@ -91,8 +113,13 @@ export class Hud {
     put(this.energy.text, `${num(p.energy)} / ${num(p.maxEnergy)}`);
     flag(this.hp.node, 'low', p.alive && p.hp / p.stats.maxHp < 0.3);
     put(this.gold, `${num(p.gold)} vàng`);
-    const { inTown } = g.zones;
-    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : 'nhặt đồ gần nhất');
+    flag(this.xp, 'on', Boolean(p.level));
+    if (p.level) {
+      put(this.level, `Cấp ${p.level}`);
+      cssVar(this.xpFill, '--v', xpShare(p).toFixed(3));
+    }
+    const { inTown, inWild } = g.zones;
+    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : inWild ? 'nhặt đồ, mở rương, vào cổng' : 'nhặt đồ gần nhất');
     flag(this.portalHint.parentNode, 'gone', inTown);
     put(this.muteHint, g.audio?.muted ? 'bật tiếng' : 'tắt tiếng');
 
@@ -109,18 +136,20 @@ export class Hud {
     }
     put(this.slots[POTION].cost, String(p.potions));
 
-    const b = g.boss, show = !!(b?.engaged && b.alive);
+    const foe = g.events?.current?.foe, b = foe ?? g.boss, show = foe ? foe.hp > 0 : !!(b?.engaged && b.alive);
+    this.bossOn = show;
     flag(this.boss, 'on', show);
     if (show) {
       const k = `scaleX(${Math.max(0, b.hp / b.maxHp).toFixed(3)})`;
       if (this.bossScale !== k) this.bossFill.style.transform = this.bossLag.style.transform = this.bossScale = k;
       put(this.bossName, b.name);
       put(this.bossHp, `${num(b.hp)} / ${num(b.maxHp)}`);
-      put(this.bossPhase, b.phase === 2 ? 'Giai đoạn II: Cuồng nộ' : 'Giai đoạn I');
-      flag(this.boss, 'rage', b.phase === 2);
+      flag(this.boss, 'plain', b === foe); // boss của sự kiện không có giai đoạn
+      put(this.bossPhase, b === foe ? '' : b.phase === 2 ? 'Giai đoạn II: Cuồng nộ' : 'Giai đoạn I');
+      flag(this.boss, 'rage', b !== foe && b.phase === 2);
     }
 
-    const bots = g.bots ?? [];
+    const bots = g.zones.name === 'dungeon' ? g.bots ?? [] : [];
     while (this.frames.length < bots.length) {
       const f = el('div', 'member', this.party);
       this.frames.push({ f, name: el('div', 'member-name', f), cls: el('div', 'member-class', f), bar: el('i', '', el('div', 'member-bar', f)) });

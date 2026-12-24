@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { makeRng } from '../src/core/rng.js';
 import { generateTown } from '../src/world/town.js';
+import { generateWild } from '../src/world/wild.js';
 import { cellAt, generateDungeon, toCell, toWorld } from '../src/world/dungeon.js';
 import { buildLevel } from '../src/world/level.js';
 import { MOODS } from '../src/world/lighting.js';
@@ -22,6 +23,14 @@ test('thành trì: từ chỗ xuất phát đi vài giây là tới cổng và m
     for (const q of path) { length += Math.hypot(q.x - x, q.z - z); x = q.x; z = q.z; }
     assert.ok(length / SPEED < 3.5, `${p.id ?? 'portal'} cách ${(length / SPEED).toFixed(1)} giây`);
   }
+});
+
+test('thành trì: cổng ra hoang dã trống, tới được, không lẫn với cổng xuống hầm', () => {
+  const { exit, portal } = t;
+  assert.equal(cellAt(t, exit.x, exit.z), 1);
+  assert.ok(findPath(t, sx, sz, toWorld(exit.x), toWorld(exit.z), 0.5).length);
+  assert.ok(Math.hypot(exit.x - portal.x, exit.z - portal.z) >= 6);
+  for (const n of t.npcs) assert.ok(Math.hypot(exit.x - n.x, exit.z - n.z) >= 3, n.id);
 });
 
 test('thành trì: đứng ở điểm xuất phát thấy cả ba NPC trong khung hình', () => {
@@ -89,12 +98,13 @@ const parts = (map, seed) => {
   return found;
 };
 
-test('dựng được cả hai vùng mà không dùng chung thứ gì Zones sẽ giải phóng', () => {
-  const town = parts(t, 1), dungeon = parts(generateDungeon(7), 9);
-  assert.ok(town.size > 10 && dungeon.size > 10);
-  for (const p of town) assert.ok(!dungeon.has(p));
+test('dựng được cả ba vùng mà không dùng chung thứ gì Zones sẽ giải phóng', () => {
+  const town = parts(t, 1), dungeon = parts(generateDungeon(7), 9), wild = parts(generateWild(12), 13);
+  assert.ok(town.size > 10 && dungeon.size > 10 && wild.size > 10);
+  for (const p of town) assert.ok(!dungeon.has(p) && !wild.has(p));
+  for (const p of dungeon) assert.ok(!wild.has(p));
 });
 
-test('đổi vùng chỉ đổi màu và cường độ: hai bảng ánh sáng cùng tham số', () => {
-  assert.deepEqual(Object.keys(MOODS.town), Object.keys(MOODS.dungeon));
+test('đổi vùng chỉ đổi màu và cường độ: các bảng ánh sáng cùng tham số', () => {
+  for (const m of [MOODS.town, MOODS.wild]) assert.deepEqual(Object.keys(m), Object.keys(MOODS.dungeon));
 });

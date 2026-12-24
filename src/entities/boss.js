@@ -1,5 +1,6 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
+import { roomLevel } from './monsters.js';
 import { moveCircle, nearestFree } from '../world/pathfinding.js';
 import { CELL } from '../core/config.js';
 import { toWorld } from '../world/dungeon.js';
@@ -23,6 +24,8 @@ export class Boss extends Actor {
   }
 
   load(map, depth) {
+    this.type = 'boss';
+    this.level = roomLevel(0, depth);
     this.room = map.boss;
     this.alive = true;
     this.maxHp = Math.round(6500 * (1 + (depth - 1) * 0.35));
@@ -63,7 +66,7 @@ export class Boss extends Actor {
       g.audio.play('roar', this);
       g.camera.shake(0.8);
       g.effects.shockwave(this.x, this.z, { radius: 9, color: 0xff3a10, duration: 0.8 });
-    });
+    }, 'roar');
     g.ui.banner('MALGRATH', 'Chúa Tể Hài Cốt đã thức giấc');
     g.ui.chat.event('bossAggro');
     g.audio.setMusic('boss');
@@ -85,6 +88,7 @@ export class Boss extends Actor {
     const g = this.game;
     this.beats = 0;
     this.wheeled = false;
+    this.tiredFor = seconds;
     this.tiredUntil = g.time + seconds;
     this.next = this.tiredUntil + 0.8;
     this.vulnerable = 1.4;
@@ -123,7 +127,7 @@ export class Boss extends Actor {
       g.effects.shockwave(this.x, this.z, { radius: 14, color: 0xff4010, duration: 1 });
       g.particles.emit({ x: this.x, y: 2, z: this.z, count: 160, color: 0xff7a20, color2: 0x500800, radius: 1.5, spread: 1, speed: 12, drag: 2, size: 0.35, life: 1.4 });
       this.summonPack(5);
-    });
+    }, 'roar');
     g.combat.after(2.2, () => { this.invulnerable = false; }, this);
     this.next = g.time + 2.6;
   }
@@ -148,6 +152,7 @@ export class Boss extends Actor {
     g.effects.shockwave(this.x, this.z, { radius: 16, color: 0xffb060, duration: 1.4 });
     g.particles.emit({ x: this.x, y: 2, z: this.z, count: 260, color: 0xffb060, color2: 0x501000, radius: 2, spread: 1, speed: 13, up: 5, gravity: 6, drag: 1, size: 0.35, life: 2.2 });
     g.drops.fromBoss(this);
+    if (this.byPlayer) g.onKill?.(this);
     g.ui.chat.event('bossDead');
     // Chờ người chơi còn sống mới báo thắng, để không đè lên màn hồi sinh.
     const celebrate = () => (g.player.alive ? g.ui.showVictory(g.actions.restart) : g.combat.after(2, celebrate));
@@ -174,7 +179,7 @@ export class Boss extends Actor {
   fight(dt) {
     const g = this.game;
     if (g.time < this.tiredUntil) {
-      Object.assign(this.anim, { state: 'stun', clip: null, t: 1 - (this.tiredUntil - g.time) / 3 });
+      Object.assign(this.anim, { state: 'stun', clip: null, t: 1 - (this.tiredUntil - g.time) / this.tiredFor });
       return;
     }
     if (this.tiredUntil) this.recover();
@@ -233,7 +238,7 @@ export class Boss extends Actor {
       g.camera.shake(0.7);
     });
     quake(4.6, delay);
-    this.perform('attack', delay, 0.7 * k, null);
+    this.perform('attack', delay, 0.7 * k, null, 'slam');
   }
 
   sweep(t, k) {
@@ -244,7 +249,7 @@ export class Boss extends Actor {
       g.audio.play('slash', shape);
       g.camera.shake(0.45);
     });
-    this.perform('attack', delay, 0.6 * k, null);
+    this.perform('attack', delay, 0.6 * k, null, 'sweep');
   }
 
   charge(t, k) {
@@ -254,7 +259,7 @@ export class Boss extends Actor {
       g.audio.play('slam', this);
       g.camera.shake(0.6);
     });
-    this.perform('cast', delay, 0.75 * k, null);
+    this.perform('cast', delay, 0.75 * k, null, 'charge');
   }
 
   volley(t, k) {
@@ -268,12 +273,12 @@ export class Boss extends Actor {
           g.audio.play('shoot', this);
         }, this);
       }
-    });
+    }, 'volley');
   }
 
   rain() {
     const g = this.game;
-    this.perform('cast', 0.6, 0.9, null);
+    this.perform('cast', 0.6, 0.9, null, 'rain');
     g.audio.play('cast', this);
     for (let i = 0; i < 9; i++) {
       g.combat.after(i * 0.16, () => {
@@ -302,7 +307,7 @@ export class Boss extends Actor {
         g.camera.shake(0.6);
       });
     });
-    this.perform('spin', 1.2, 1.1, null);
+    this.perform('spin', 1.2, 1.1, null, 'ring');
   }
 
   // Bánh Xe Hồn: về giữa phòng rồi bốn nan lửa quay dần, phải chạy vòng theo chiều quay.
@@ -315,7 +320,7 @@ export class Boss extends Actor {
       this.rush = { speed: d / 0.7, time: 0.7 };
     }
     const base = g.rng.range(0, Math.PI), turnBy = g.rng.chance(0.5) ? 0.36 : -0.36;
-    this.perform('spin', lead, (steps - 1) * gap + warn, null);
+    this.perform('spin', lead, (steps - 1) * gap + warn, null, turnBy > 0 ? 'wheel' : 'wheelR');
     g.audio.play('roar', this);
     for (let i = 0; i < steps; i++) {
       g.combat.after(lead + i * gap, () => {

@@ -73,10 +73,12 @@ export function generateTown() {
   }
   const start = { x: C + X, z: C + Z, w: W, h: H, cx: C, cz: C + 1, kind: 'town' };
   const wall = (C + Z) * CELL + 0.25;
+  for (const s of [-1, 1]) lights.push({ x: toWorld(C) + s * 3.55, y: 2.55, z: toWorld(C + 10), nx: 0, nz: 0, scale: 0.32, halo: false });
   return {
     size, cells, rooms: [start], obstacles, start, boss: null, town: true, wall: 4.4, paint, lights, smokes,
     torches: [-3, 3].map((dx) => ({ x: toWorld(C + dx), y: 2.1, z: wall, nx: 0, nz: 1 })),
     portal: { x: C, z: C - 8 },
+    exit: { x: C, z: C + 9 }, // cổng phụ cuối trục chính, ra hoang dã
     // Vòng đá lát quanh giếng và bệ dưới cổng dịch chuyển.
     paving: [{ x: toWorld(C), z: toWorld(C), inner: 1.35, outer: 8.6 }, { x: toWorld(C), z: toWorld(C - 8), inner: 1, outer: 2.6 }],
     npcs: [{ id: 'smith', x: C - 4, z: C }, { id: 'merchant', x: C + 3, z: C - 3 }, { id: 'seer', x: C - 4, z: C + 4 }],

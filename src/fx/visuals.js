@@ -71,6 +71,10 @@ const BUILD = {
       k.add(cyl(0.075, 0.075, 0.022, 12), GOLD, [Math.cos(a) * r, 0.03 + Math.max(0, 0.15 - r * 0.65), Math.sin(a) * r], [Math.sin(i * 5) * 0.6, i, Math.cos(i * 3) * 0.6]);
     }
   },
+  // Nguyên liệu: chùm mảnh tinh thể mang màu của chất, khác hẳn đống vàng.
+  mat(k) {
+    for (const [x, y, z, s, a] of [[0, 0.2, 0, 1, 0.1], [0.13, 0.1, 0.05, 0.62, -0.6], [-0.12, 0.11, 0.06, 0.7, 0.6], [0.02, 0.08, -0.13, 0.5, 0.2]]) k.add(rock(0.11), GEM, [x, y, z], [a * 0.5, x * 9, a], [s * 0.6, s * 1.7, s * 0.6], true);
+  },
   weapon(k, legend) {
     k.add(tube([[0, -0.38, 0.05], [0, 0.05, -0.03], [0, 0.42, 0.02], [0, 0.76, 0]], [0.018, 0.024, 0.022, 0.026]), LEATHER);
     k.add(blade([[0.84, -0.06], [0.93, 0.24], [0.83, 0.52], [0.55, 0.74]], [[0.68, -0.02], [0.75, 0.24], [0.68, 0.46], [0.55, 0.74]], 0.024, 18), legend ? DARKSTEEL : STEEL);
@@ -115,8 +119,8 @@ const geoFor = (kind, legend) => {
 };
 
 const LAND = 0.45; // khớp thời gian món đồ bay vòng cung trong drops.js
-const FACE = { weapon: -Math.PI / 4, armor: Math.PI / 4, ring: Math.PI / 4 };
-const HOVER = { weapon: 0.55, armor: 0.42, ring: 0.42 };
+const FACE = { weapon: -Math.PI / 4, armor: Math.PI / 4, ring: Math.PI / 4, mat: 0 };
+const HOVER = { weapon: 0.55, armor: 0.42, ring: 0.42, mat: 0.2 };
 
 const VS_BEAM = /* glsl */`
   uniform float uH, uW, uAge; varying vec2 vP;

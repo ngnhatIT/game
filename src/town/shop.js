@@ -1,12 +1,10 @@
-import { generateItem, SLOTS } from '../loot/items.js';
+import { generateItem, itemPower, SLOTS } from '../loot/items.js';
 
 export const POTION_MAX = 5, PLUS_MAX = 10, PITY_MAX = 15;
 const LEGEND_CHANCE = 0.05, PLUS_GAIN = 0.08;
 const MAIN_STAT = { weapon: 'damage', armor: 'armor', ring: 'crit' };
 const GAMBLE_COST = { weapon: 260, armor: 240, ring: 220 };
 const SHELF = { smith: ['weapon', 'armor'], merchant: ['ring'] };
-// Phòng giữa hầm có quái cấp khoảng 1,5: đồ thành phải ngang đồ nhặt ở đúng độ sâu đó.
-const itemPower = (depth) => 1.5 * (1 + (depth - 1) * 0.35);
 const fail = (reason) => ({ ok: false, reason });
 
 // Giá canh theo thu nhập đo được ở drops.js: khoảng 3.300 vàng một lượt hầm 1, tính cả bán đồ.

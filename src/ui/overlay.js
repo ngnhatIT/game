@@ -1,13 +1,17 @@
 import { Vector3 } from 'three';
-import { RARITIES } from '../loot/items.js';
+import { itemColor, XP } from './dom.js';
+import { toWorld } from '../world/dungeon.js';
 
 const FONT = 'Baskerville, Cambria, "Times New Roman", serif';
-// [màu, cỡ chữ, thời gian sống, vận tốc bay lên, tiền tố]
+// [màu, cỡ chữ, thời gian sống, vận tốc bay lên, tiền tố, hậu tố]
 const KINDS = {
   normal: ['#efe6d2', 21, 0.8, 62, ''], crit: ['#ffa12b', 36, 1.15, 78, ''], hurt: ['#e8402c', 25, 0.95, 55, '-'],
   heal: ['#79c46a', 21, 1, 48, '+'], ally: ['#9b968c', 14, 0.65, 44, ''], gold: ['#e3bb4b', 18, 1.1, 40, '+'],
+  xp: [XP, 16, 1.2, 34, '+', ' KN'],
 };
 const MAX = 90, LABEL_RANGE = 30, NAME_RANGE = 28;
+const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', chest: 'Mở rương' };
+const BIOMES = { forest: '#a9c28a', graves: '#b9bccb', cult: '#d79a8a' };
 const v = new Vector3();
 
 export class Overlay {
@@ -30,6 +34,7 @@ export class Overlay {
     this.k = Math.max(1, Math.min(1.5, h / 820)); // cỡ chữ theo chiều cao màn hình
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
+    this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     this.widths.clear();
   }
 
@@ -39,7 +44,7 @@ export class Overlay {
     const def = KINDS[kind] ?? KINDS.normal;
     n.def = def;
     n.crit = kind === 'crit';
-    n.text = def[4] + Math.max(1, Math.round(amount));
+    n.text = def[4] + Math.max(1, Math.round(amount)) + (def[5] ?? '');
     n.x = x; n.y = y; n.z = z;
     n.life = n.max = def[2];
     n.ox = (Math.random() - 0.5) * 26;
@@ -88,16 +93,18 @@ export class Overlay {
       if (!m.alive) continue;
       const hot = m === game.hovered || game.time - m.lastHit < 3;
       if (!hot && !(m.elite && near(m, NAME_RANGE))) continue;
-      if (!this.project(m.x, (m.rig?.height ?? 2) + 0.35, m.z)) continue;
+      if (!this.project(m.x, (m.rig?.height ?? 2) + 0.35, m.z) || this.underBoss(v.x, v.y - 20 * k, 40 * k)) continue;
       const w = (m.elite ? 84 : 48) * k;
       this.bar(v.x, v.y, w, (m.elite ? 6 : 4) * k, m.hp / m.maxHp, m.elite ? '#c8641f' : '#a3211a');
       if (m.elite || m === game.hovered) this.text(m.name, v.x, v.y - 6 * k, m.elite ? '#f0a45c' : '#ddd0b4');
     }
-    if (!inTown) for (const b of game.bots ?? []) {
+    if (!inTown && !game.zones.inWild) for (const b of game.bots ?? []) {
       if (!b.alive || !this.project(b.x, 2.45, b.z)) continue;
       this.bar(v.x, v.y, 44 * k, 3 * k, b.hp / b.maxHp, '#6f9a58');
       this.text(b.name, v.x, v.y - 5 * k, b.color);
     }
+
+    if (game.zones.inWild) this.drawWild();
 
     this.labelCount = 0;
     if (!inTown) this.drawLabels(near);
@@ -117,39 +124,81 @@ export class Overlay {
     g.globalAlpha = 1;
   }
 
+  get nearest() { return this.game.nearest ?? (this.game.zones.inTown ? this.game.town.nearest : null); }
+
+  // Tên một chỗ bấm F được; đứng gần thì thêm lời nhắc phím.
+  place(o, color) {
+    if (!o || !this.project(o.x, 0.4, o.z)) return;
+    this.text(o.name, v.x, v.y, color);
+    if (o === this.nearest) this.text(`F: ${USE[o.kind] ?? 'Dùng'}`, v.x, v.y + 15 * this.k, '#fff2d0');
+  }
+
   drawTown() {
-    const { town } = this.game, { k } = this, { nearest } = town;
+    const { town, ui } = this.game, { g, k, nearest } = this;
     for (const n of town.npcs) {
       if (!this.project(n.x, 0, n.z)) continue;
       v.y += 30 * k; // dưới chân: trên đầu đã có dấu hiệu nghề
       this.text(n.name, v.x, v.y, '#f0cf8a');
       this.text(n === nearest ? 'F: Nói chuyện' : n.title, v.x, v.y + 15 * k, n === nearest ? '#fff2d0' : '#b9ab8c');
+      const mark = ui.quests.marks[n.id];
+      if (!mark || !this.project(n.x, 1.9, n.z)) continue;
+      const { font } = g;
+      g.font = `bold ${34 * k}px ${FONT}`;
+      this.text(mark === 'ready' ? '?' : '!', v.x + 38 * k, Math.max(32 * k, v.y + 10 * k), mark === 'ready' ? '#ffd84a' : '#ffb04a', 5);
+      g.font = font;
     }
-    const { portal } = town;
-    if (!this.project(portal.x, 0.4, portal.z)) return;
-    this.text(portal.name, v.x, v.y, '#9fbcff');
-    if (portal === nearest) this.text('F: Vào hầm mộ', v.x, v.y + 15 * k, '#fff2d0');
+    this.place(town.portal, '#9fbcff');
+    this.place(town.exit, '#b9d79a');
   }
 
+  drawWild() {
+    const { game, g, nearest } = this, p = game.player;
+    // Tên bãi như biển chỉ đường: rõ khi nhìn từ xa, tắt dần khi đã vào giữa bãi.
+    for (const r of game.dungeon.rooms) {
+      if (!r.name || r.kind === 'start') continue;
+      const x = toWorld(r.cx), z = toWorld(r.cz), d = Math.hypot(x - p.x, z - p.z);
+      if (d < 5 || d > 30 || !this.project(x, 0, z)) continue;
+      g.globalAlpha = Math.min(1, (d - 5) / 6);
+      this.text(r.name, v.x, v.y, BIOMES[r.biome] ?? '#ddd0b1');
+    }
+    g.globalAlpha = 1;
+    this.place(game.wildGate, '#ffdca8');
+    if (nearest && nearest !== game.wildGate) this.place(nearest, '#ffd84a');
+  }
+
+  // Vùng thanh máu boss ở mép trên: nhãn rơi vào đây thì bỏ, không để chui bên dưới.
+  underBoss(x, y, half = 0) {
+    return this.game.ui.hud.bossOn && y < 6.6 * this.rem && Math.abs(x - this.w / 2) < Math.min(23 * this.rem, this.w * 0.23) + half;
+  }
+
+  // Trang bị giành chỗ trước và xếp chồng lên nhau; vàng, nguyên liệu nhỏ hơn và chỉ hiện khi còn chỗ trống.
   drawLabels(near) {
-    const { g, k, labels } = this, H = 20 * k;
-    g.font = `600 ${14.5 * k}px ${FONT}`;
     if (this.widths.size > 400) this.widths.clear();
+    this.labelPass(near, true, 14.5 * this.k, 20 * this.k);
+    this.labelPass(near, false, 12 * this.k, 16 * this.k);
+  }
+
+  labelPass(near, gear, size, H) {
+    const { g, k, labels } = this;
+    g.font = `600 ${size}px ${FONT}`;
     for (const d of this.game.drops?.active ?? []) {
-      if (!near(d, LABEL_RANGE) || !this.project(d.x, 0.7, d.z)) continue;
-      const text = d.item ? d.item.name : `${d.gold} vàng`;
+      if (Boolean(d.item) !== gear || !near(d, LABEL_RANGE) || !this.project(d.x, 0.7, d.z)) continue;
+      const text = gear ? d.item.name : d.mat ? `${d.mat.n} ${d.mat.name}` : `${d.gold} vàng`;
       let w = this.widths.get(text);
-      if (!w) this.widths.set(text, (w = Math.ceil(g.measureText(text).width) + 14 * k));
+      if (!w) this.widths.set(text, (w = Math.ceil(g.measureText(text).width) + (gear ? 14 : 9) * k));
       const r = (labels[this.labelCount] ??= {});
-      r.x = v.x - w / 2; r.y = v.y - H; r.w = w; r.drop = d;
+      r.x = v.x - w / 2; r.y = v.y - H; r.w = w; r.h = H; r.drop = d;
+      let clear = true;
       // Đẩy lên trên nhãn bị đè cho tới khi trống; mỗi vòng y giảm nên chắc chắn dừng.
-      for (let i = 0; i < this.labelCount; i++) {
+      for (let i = 0; i < this.labelCount && clear; i++) {
         const o = labels[i];
-        if (r.x < o.x + o.w + 3 && o.x < r.x + r.w + 3 && r.y < o.y + H + 2 && o.y < r.y + H + 2) { r.y = o.y - H - 2.5; i = -1; }
+        if (r.x >= o.x + o.w + 3 || o.x >= r.x + r.w + 3 || r.y >= o.y + o.h + 2 || o.y >= r.y + H + 2) continue;
+        if (gear) { r.y = o.y - H - 2.5; i = -1; } else clear = false;
       }
+      if (!clear || this.underBoss(v.x, r.y, w / 2)) continue;
       this.labelCount++;
-      const color = d.item ? RARITIES[d.item.rarity].color : '#cfa94a', hot = d === this.hover;
-      g.fillStyle = hot ? 'rgba(52,42,30,.95)' : 'rgba(9,7,6,.8)';
+      const color = gear ? itemColor(d.item) : d.mat ? d.mat.color : '#cfa94a', hot = d === this.hover;
+      g.fillStyle = hot ? 'rgba(52,42,30,.95)' : gear ? 'rgba(9,7,6,.8)' : 'rgba(9,7,6,.5)';
       g.fillRect(r.x, r.y, w, H);
       if (hot || d.item?.rarity > 1) {
         g.strokeStyle = color;
@@ -163,11 +212,10 @@ export class Overlay {
   }
 
   dropAt(mx, my) {
-    const H = 20 * this.k;
     this.hover = null;
     for (let i = this.labelCount - 1; i >= 0; i--) {
       const r = this.labels[i];
-      if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + H) { this.hover = r.drop; break; }
+      if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) { this.hover = r.drop; break; }
     }
     return this.hover;
   }

@@ -41,6 +41,9 @@ const MAIN = {
 
 let nextId = 1;
 
+// Phòng giữa hầm có quái cấp khoảng 1,5: đồ mua, đồ thưởng phải ngang đồ nhặt ở đúng độ sâu đó.
+export const itemPower = (depth) => 1.5 * (1 + (depth - 1) * 0.35);
+
 function rollRarity(rng, min) {
   const total = WEIGHTS.slice(min).reduce((a, b) => a + b);
   let roll = rng.next() * total, rarity = min;

@@ -8,6 +8,8 @@ export const MOODS = {
   dungeon: { fog: 0x070a10, density: 0.0175, sky: 0x93a0bd, ground: 0x4a4038, ambient: 0.75, moon: 0xafc3f5, moonPower: 1.75, lamp: 330 },
   // Hoàng hôn trên thành: nắng cuối ngày hổ phách, bóng ngả tím.
   town: { fog: 0x17111a, density: 0.011, sky: 0xa394b8, ground: 0x6b4a34, ambient: 0.95, moon: 0xffc898, moonPower: 1.9, lamp: 220 },
+  // Đêm trăng ngoài trời: lạnh nhưng đủ sáng để thấy bầy quái từ xa.
+  wild: { fog: 0x0c1420, density: 0.0085, sky: 0x9db4dc, ground: 0x3c4450, ambient: 1.15, moon: 0xb4ccff, moonPower: 2.5, lamp: 200 },
 };
 const FIRE = 0xff8a3c;
 const TORCH_SLOTS = 5, SHADOW_HALF = 23, SHADOW_MAP = 2048;
@@ -54,7 +56,7 @@ export class Lighting {
   }
 
   setMap(map) {
-    const mood = MOODS[map.town ? 'town' : 'dungeon'], { scene, sky, moon, lamp } = this;
+    const mood = MOODS[map.town ? 'town' : map.wild ? 'wild' : 'dungeon'], { scene, sky, moon, lamp } = this;
     scene.fog.color.set(mood.fog);
     scene.fog.density = mood.density;
     scene.background.set(mood.fog);

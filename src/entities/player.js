@@ -4,6 +4,9 @@ import { WeaponTrail } from '../fx/trail.js';
 import { computeStats, equippedPowers } from '../combat/stats.js';
 import { SKILLS } from '../combat/skills.js';
 import { breakCombo, newCombo, nextCombo } from '../combat/combo.js';
+import { baseAt, gainXp, xpNeed } from '../rpg/level.js';
+import { noMaterials } from '../rpg/materials.js';
+import { setCounts } from '../rpg/sets.js';
 import { Inventory } from '../loot/items.js';
 import { canStand, nearestFree, moveCircle } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
@@ -26,6 +29,11 @@ export class Player extends Actor {
     this.dash = { cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
     this.gold = 0;
     this.potions = 0;
+    this.level = 1;
+    this.xp = 0;
+    this.xpNext = xpNeed(1);
+    this.mats = noMaterials();
+    this.leechAt = 0;
     this.potion = { cooldown: 6, cd: 0 };
     this.shield = this.shieldUntil = 0;
     this.energy = this.maxEnergy = 100;
@@ -46,7 +54,8 @@ export class Player extends Actor {
   }
 
   refreshStats() {
-    this.stats = computeStats(BASE, this.inventory.equipment);
+    this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment);
+    this.sets = setCounts(this.inventory.equipment);
     this.powers = equippedPowers(this.inventory.equipment);
     this.maxHp = this.stats.maxHp;
     this.hp = Math.min(this.hp, this.maxHp);
@@ -59,6 +68,19 @@ export class Player extends Actor {
     this.deniedAt = this.game.time;
     this.game.audio.play('deny');
     this.game.ui.toast(text, '#c9a86a');
+  }
+
+  earn(xp) {
+    const g = this.game;
+    g.ui.damageNumber(this.x, 2.6, this.z, xp, 'xp');
+    if (!gainXp(this, xp)) return;
+    this.refreshStats();
+    this.hp = this.maxHp;
+    this.energy = this.maxEnergy;
+    g.audio.play('upgradeMax', this);
+    g.effects.shockwave(this.x, this.z, { radius: 5, color: 0xffd27a, duration: 0.8 });
+    g.particles.emit({ x: this.x, y: 0.2, z: this.z, count: 60, color: 0xffd98a, color2: 0x6a3200, radius: 1.2, spread: 0.25, dir: [0, 1, 0], speed: 5, drag: 1.2, size: 0.13, life: 1.3 });
+    g.ui.levelUp(this.level);
   }
 
   drink() {
@@ -149,10 +171,7 @@ export class Player extends Actor {
     }
     if (input.pressed.has('Digit5') || input.pressed.has('KeyG')) this.drink();
     if (input.pressed.has('KeyF')) {
-      if (g.zones.inTown) {
-        const { nearest } = g.town;
-        if (nearest) return g.actions.interact(nearest);
-      }
+      if (g.nearest) return g.actions.interact(g.nearest);
       const near = !g.zones.inTown && g.drops.nearestItem(this.x, this.z, 12);
       if (near) this.goLoot(near);
     }
@@ -160,7 +179,7 @@ export class Player extends Actor {
     const standing = wasd || input.held.has('ShiftLeft') || input.held.has('ShiftRight');
     if (input.mouse.clicked) {
       // Cắt tia ở ngang ngực để bấm vào người chứ không phải nền sau lưng họ.
-      const seen = g.zones.inTown && g.town.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      const seen = !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
       if (seen) {
         this.setDest(seen);
         this.visit = seen;
@@ -243,7 +262,7 @@ export class Player extends Actor {
       this.footstep();
       return;
     }
-    if (this.visit && this.dest && g.town.nearest === this.visit) {
+    if (this.visit && this.dest && g.nearest === this.visit) {
       const { visit } = this;
       this.visit = this.dest = null;
       this.yaw = yawTo(this, visit);
@@ -293,7 +312,7 @@ export class Player extends Actor {
   revive() {
     const { zones } = this.game;
     zones.enter('town');
-    zones.dungeon.back = null; // vào lại hầm từ đầu, không rơi đúng chỗ vừa chết
+    zones.dungeon.back = zones.wild.back = null; // vào lại từ đầu vùng, không rơi đúng chỗ vừa chết
     this.rig.reset();
     this.alive = true;
     this.hp = this.maxHp;

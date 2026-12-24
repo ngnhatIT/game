@@ -102,6 +102,10 @@ export class Combat {
         x: m.x, y: m.rig.height * 0.55, z: m.z, count: 10, color: 0xffd08a, color2: 0xff5a10,
         spread: 1, speed: 9, drag: 5, size: 0.14, life: 0.35,
       });
+      if (source.sets?.blood >= 3 && g.time >= source.leechAt) {
+        source.leechAt = g.time + 0.25;
+        this.heal(source, source.maxHp * 0.03);
+      }
       this.hitStop(0.065);
       g.camera.shake(0.3);
     }
@@ -115,6 +119,16 @@ export class Combat {
       m.onHit?.(source, roll.crit);
     }
     return amount;
+  }
+
+  // Bộ Canh Mộ: xác nổ thành gai. Trễ một nhịp nên nổ dây chuyền lan dần, không đệ quy.
+  corpseBurst({ x, z }) {
+    const g = this.game, p = g.player;
+    this.after(0.14, () => {
+      g.effects.boneSpikes(x, z, { radius: 3, duration: 0.7 });
+      g.audio.play('bone', { x, z, volume: 0.5 });
+      this.sweep(p, { type: 'circle', x, z, radius: 3 }, 1.2, { knock: 0.4, color: 0xcfd8c8 });
+    });
   }
 
   // Khiên đỡ phần sát thương còn lại sau giáp.

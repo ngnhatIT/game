@@ -235,7 +235,7 @@ const FAR = 27; // ngoài tầm camera: vẫn đi nhưng khỏi diễn
 
 export class Person extends Actor {
   constructor(game, group, def, x, z, yaw = 0) {
-    super(game, createRig(def.type), 0.4);
+    super(game, createRig(def.type, true), 0.4);
     Object.assign(this, { kind: def.kind, id: def.id, name: def.name, title: def.title, def });
     this.extras = dress(this.rig, def);
     group.add(this.rig.group);

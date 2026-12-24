@@ -1,19 +1,23 @@
 import './shop.css';
 import { RARITIES, SLOTS, formatStat } from '../loot/items.js';
-import { compareStats, el, flag, fullName, num, previewUpgrade, put, shortBy } from './dom.js';
+import { MATERIALS } from '../rpg/materials.js';
+import { RECIPES, SETS } from '../rpg/sets.js';
+import { compareStats, el, flag, fullName, itemColor, lackOf, num, panelKey, previewUpgrade, put, rebuild, shortBy } from './dom.js';
 import { ICONS } from './icons.js';
-import { powerNote, statTable } from './inventory.js';
+import { powerNote, setNote, statTable } from './inventory.js';
+import { questCard } from './quests.js';
 
 const KEEPERS = {
   smith: { title: 'Thợ Rèn', line: 'Thép tốt không cứu được kẻ chậm tay. Nhưng nó giúp.' },
   merchant: { title: 'Thương Nhân', line: 'Chủ cũ của mấy chiếc nhẫn này không quay lại đòi đâu.' },
   seer: { title: 'Bà Đồng', line: 'Bài không nói dối. Chỉ có người lật bài là hay tự dối mình.' },
 };
+const TABS = { goods: 'Cửa hàng', errands: 'Nhiệm vụ', craft: 'Chế đồ' };
 const LEAVE_DISTANCE = 3.2, SUSPENSE = 1150;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const icon = (cls, parent, name) => { const n = el('span', cls, parent); n.innerHTML = ICONS[name]; return n; };
-const tint = (n, item) => n.style.setProperty('--r', RARITIES[item.rarity].color);
+const tint = (n, item) => n.style.setProperty('--r', itemColor(item));
 
 // Dãy khấc dùng chung cho cấp rèn, bình máu và bảo hiểm.
 function notches(parent, cls) {
@@ -23,16 +27,6 @@ function notches(parent, cls) {
     while (box.childElementCount < total) el('i', '', box);
     [...box.children].forEach((n, i) => flag(n, 'full', i < filled));
   };
-}
-
-// Dựng lại danh sách mà người dùng bàn phím không bị mất chỗ đang đứng.
-function rebuild(box, build) {
-  const at = [...box.querySelectorAll('button')].indexOf(document.activeElement);
-  box.replaceChildren();
-  build(box);
-  if (at < 0) return;
-  const buttons = box.querySelectorAll('button');
-  (buttons[Math.min(at, buttons.length - 1)] ?? box.closest('.shop')).focus({ preventScroll: true });
 }
 
 export class ShopPanel {
@@ -54,34 +48,30 @@ export class ShopPanel {
     const close = el('button', 'close', head, '×');
     close.setAttribute('aria-label', 'Đóng cửa hàng');
     close.addEventListener('click', () => this.close());
+    const bar = el('div', 'tabs', panel);
+    bar.setAttribute('role', 'tablist');
+    this.tabs = Object.entries(TABS).map(([key, name]) => {
+      const b = el('button', 'tab', bar, name);
+      b.setAttribute('role', 'tab');
+      b.addEventListener('click', () => { this.choose(key); this.refresh(); this.game.audio?.play('ui'); });
+      return { key, b };
+    });
+    this.mark = el('i', 'mark', this.tabs[1].b);
     this.body = el('div', 'shop-body', panel);
     this.note = el('div', 'shop-note', panel);
     this.note.setAttribute('role', 'status');
 
     // Chuột không chiếm focus, để Space vẫn là lướt (cùng cách với túi đồ).
     panel.addEventListener('mousedown', (e) => e.preventDefault());
-    panel.addEventListener('keydown', (e) => this.key(e));
+    panel.addEventListener('keydown', (e) => panelKey(e, panel, this.body));
     // Bấm ra ngoài làm bảng mất focus, Esc vẫn phải đóng được.
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isOpen) this.close(); });
-  }
-
-  key(e) {
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-    if (step) {
-      e.preventDefault();
-      const all = [...this.panel.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')), at = all.indexOf(document.activeElement);
-      // Chưa đứng ở nút nào thì vào thẳng món đầu tiên, bỏ qua nút đóng.
-      all[at < 0 ? Math.min(1, all.length - 1) : (at + step + all.length) % all.length].focus();
-    }
-    const press = e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ');
-    if (press && e.repeat) e.preventDefault(); // giữ phím không được mua liên tục
-    if (e.key === 'Tab' || press) e.stopPropagation();
   }
 
   open(id) {
     if (!KEEPERS[id] || (this.isOpen && this.npc === id)) return;
     const { player, ui, audio } = this.game;
-    this.stopDraw();
+    ui.quests.close();
     this.npc = id;
     this.from.x = player.x;
     this.from.z = player.z;
@@ -90,10 +80,8 @@ export class ShopPanel {
     this.emblem.innerHTML = ICONS[id];
     put(this.title, KEEPERS[id].title);
     put(this.line, KEEPERS[id].line);
-    this.say('');
-    this.body.replaceChildren();
-    this.body.scrollTop = 0;
-    this.redraw = this[id](this.body);
+    this.tabs[2].b.hidden = id !== 'smith';
+    this.choose(this.game.quests?.state?.(id) === 'ready' ? 'errands' : 'goods');
     if (!this.isOpen) {
       this.isOpen = true;
       this.panel.classList.add('on');
@@ -105,6 +93,15 @@ export class ShopPanel {
     }
     this.refresh();
     this.panel.focus({ preventScroll: true });
+  }
+
+  choose(tab) {
+    this.stopDraw();
+    for (const { key, b } of this.tabs) b.setAttribute('aria-selected', String(key === tab));
+    this.say('');
+    this.body.replaceChildren();
+    this.body.scrollTop = 0;
+    this.redraw = this[tab === 'goods' ? this.npc : tab](this.body);
   }
 
   close() {
@@ -129,6 +126,8 @@ export class ShopPanel {
   refresh() {
     if (!this.isOpen) return;
     put(this.purse, `${num(this.game.player.gold)} vàng`);
+    const state = this.game.quests?.state?.(this.npc);
+    put(this.mark, state === 'ready' ? '?' : state === 'offer' ? '!' : '');
     this.redraw();
   }
 
@@ -149,7 +148,7 @@ export class ShopPanel {
   get worn() { return this.game.player.inventory.equipment; }
   get bagFull() { return this.game.player.inventory.bag.includes(null) ? '' : 'Túi đồ đã đầy'; }
 
-  // Nút giao dịch. Thiếu điều kiện thì vẫn focus được để đọc ra lý do, nên không dùng `disabled`.
+  // Nút giao dịch, `cost` null là việc không tốn vàng. Thiếu điều kiện thì vẫn focus được để đọc ra lý do, nên không dùng `disabled`.
   deal(parent, onDeal) {
     const b = el('button', 'deal', parent), label = el('span', '', b), price = el('b', '', b), lack = el('small', '', b);
     let why = '';
@@ -159,15 +158,67 @@ export class ShopPanel {
     return (text, cost, what, block = '') => {
       why = block || shortBy(cost, this.game.player.gold);
       put(label, text);
-      put(price, `${num(cost)} vàng`);
+      const paid = cost == null ? '' : `${num(cost)} vàng`;
+      put(price, paid);
       put(lack, why);
       b.setAttribute('aria-disabled', String(Boolean(why)));
-      b.setAttribute('aria-label', `${text} ${what}, ${num(cost)} vàng${why ? `. ${why}` : ''}`);
+      b.setAttribute('aria-label', `${text} ${what}${paid && `, ${paid}`}${why ? `. ${why}` : ''}`);
     };
   }
 
   buy(i, item) {
     this.settle(this.game.actions.shop.buy(this.npc, i), 'buy', `Đã mua ${fullName(item)}`);
+  }
+
+  // ---- Nhiệm vụ: việc trả được lên đầu, rồi việc mới, rồi việc đang dở ----
+  errands(body) {
+    const { quests, actions } = this.game, title = KEEPERS[this.npc].title;
+    return () => rebuild(body, () => {
+      const active = quests?.active ?? [], mine = active.filter((q) => q.npc === this.npc), max = quests?.MAX_ACTIVE ?? 3;
+      const offers = quests?.offers(this.npc) ?? [];
+      const act = (card, label, quest, run, sound, done, block) => this.deal(card, () => {
+        this.settle(run(), sound, `${done}: ${quest.title}`);
+      })(label, null, quest.title, block);
+
+      const ready = mine.filter((q) => q.done), doing = mine.filter((q) => !q.done);
+      if (ready.length) el('h3', 'shelf-title', body, 'Đã xong, chờ nhận thưởng');
+      for (const q of ready) act(questCard(body, q, title), 'Trả việc', q, () => actions.quest.claim(q.id), 'reveal', 'Đã nhận thưởng');
+      if (offers.length) {
+        const head = el('h3', 'shelf-title', body, 'Đang cần người');
+        el('small', '', head, `Bạn đang giữ ${active.length}/${max} việc`);
+      }
+      offers.forEach((q, i) => act(questCard(body, q, title, true), 'Nhận', q, () => actions.quest.accept(this.npc, i), 'buy', 'Đã nhận', active.length >= max ? `Đã giữ đủ ${max} việc` : ''));
+      if (doing.length) el('h3', 'shelf-title', body, 'Đang làm dở');
+      for (const q of doing) questCard(body, q, title);
+      if (!body.childElementCount) el('p', 'sold-out', body, `${title} chưa có việc gì để giao.`);
+    });
+  }
+
+  // ---- Chế đồ: mỗi bộ một khối, công thức nằm dưới hiệu ứng của bộ ----
+  craft(body) {
+    return () => rebuild(body, () => {
+      const { player, actions } = this.game;
+      for (const id in SETS) {
+        const box = el('section', 'set', body);
+        setNote(box, id, this.worn);
+        for (const recipe of RECIPES.filter((r) => r.set === id)) {
+          const row = el('article', 'rack-row', box);
+          row.style.setProperty('--r', SETS[id].color);
+          icon('ware', row, recipe.slot);
+          const info = el('div', 'info', row);
+          el('h4', 'rare', info, recipe.name);
+          el('div', 'meta', info, SLOTS[recipe.slot]);
+          const chips = el('div', 'chips', info);
+          for (const m in recipe.mats) {
+            const have = player.mats?.[m] ?? 0, chip = el('span', 'mat', chips, `${MATERIALS[m].name} `);
+            chip.style.setProperty('--m', MATERIALS[m].color);
+            el('em', have < recipe.mats[m] ? 'down' : 'up', chip, `${have}/${recipe.mats[m]}`);
+          }
+          this.deal(row, () => this.settle(actions.craft(recipe.id), 'upgrade', `Đã chế ${recipe.name}, món đồ nằm trong túi`))(
+            'Chế', recipe.gold, recipe.name, lackOf(recipe, player) || this.bagFull);
+        }
+      }
+    });
   }
 
   // ---- Thợ Rèn: đe ở trên, giá vũ khí ở dưới ----
@@ -201,11 +252,11 @@ export class ShopPanel {
         b.setAttribute('aria-pressed', String(key === slot));
         b.setAttribute('aria-label', `Rèn ${SLOTS[key]}: ${item ? fullName(item) : 'chưa mặc'}`);
         flag(b, 'empty', !item);
-        b.style.setProperty('--r', item ? RARITIES[item.rarity].color : '');
+        b.style.setProperty('--r', item ? itemColor(item) : '');
       }
       const item = this.worn[slot], next = item && previewUpgrade(shop, item);
       put(name, item ? fullName(item) : `Chưa mặc ${SLOTS[slot].toLowerCase()}`);
-      name.style.setProperty('--r', item ? RARITIES[item.rarity].color : 'var(--bone-dim)');
+      name.style.setProperty('--r', item ? itemColor(item) : 'var(--bone-dim)');
       mark(item?.plus ?? 0, 10);
       table.replaceChildren();
       if (!next && act.contains(document.activeElement)) this.panel.focus({ preventScroll: true });

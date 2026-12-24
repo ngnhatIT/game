@@ -1,0 +1,51 @@
+import * as THREE from 'three';
+import { yawTo } from '../entities/actor.js';
+import { makeMaterial, mat, box, ring, rock } from '../entities/models/kit.js';
+import { toWorld } from '../world/dungeon.js';
+import { nearestTarget } from './folk.js';
+import { Portal, build, solid } from './portal.js';
+
+const REACH = 2.6;
+
+// Phần tương tác của hoang dã: cổng về thành và rương nguyền rủa.
+export class Wild {
+  constructor(game) {
+    const { map, group } = game.zones.wild;
+    this.game = game;
+    const at = { x: toWorld(map.gate.x), z: toWorld(map.gate.z) }, start = { x: toWorld(map.start.cx), z: toWorld(map.start.cz) };
+    this.gate = new Portal(game, group, { ...at, yaw: Math.round(yawTo(at, start) / (Math.PI / 2)) * (Math.PI / 2), kind: 'gate', name: 'Về Thành Valdrak', color: 0xffb45a, deep: 0x8a3a10 });
+
+    this.chestMat = makeMaterial(0xb060ff);
+    const IRON = mat(0x4a4e5a, 0.9, 0.4), WOOD = mat(0x3a2418, 0, 0.9), EYE = mat(0x1a0a24, 0, 0.4, 1);
+    this.chest = new THREE.Group();
+    solid(build((k) => {
+      k.add(box(1.3, 0.6, 0.8), WOOD, [0, 0.34, 0], [0, 0, 0], 1, true);
+      k.add(box(1.36, 0.3, 0.86), WOOD, [0, 0.8, 0], [0, 0, 0], 1, true);
+      for (const x of [-0.5, 0.5]) k.add(box(0.12, 0.96, 0.9), IRON, [x, 0.48, 0], [0, 0, 0], 1, true);
+      k.add(box(1.32, 0.05, 0.82), EYE, [0, 0.645, 0]);
+      k.add(ring(0.13, 0.04, 14), IRON, [0, 0.6, 0.45]);
+      for (const [x, z] of [[-0.9, 0.5], [0.95, 0.3], [0.7, -0.7]]) k.add(rock(0.2), IRON, [x, 0.08, z], [x, z, 0], 1, true);
+    }), this.chestMat, this.chest);
+    this.chest.rotation.y = Math.PI / 4; // mặt khóa quay về camera
+    this.chest.add(game.effects.createAura(0xb060ff, 2));
+    this.chest.visible = false;
+    group.add(this.chest);
+  }
+
+  interactAt(x, z, range = REACH) {
+    const e = this.game.events.current;
+    return nearestTarget(e?.phase === 'find' ? [this.gate, e] : [this.gate], x, z, range);
+  }
+
+  update(dt) {
+    const { game, chest } = this, e = game.events.current, u = this.chestMat.userData.u;
+    this.gate.update(dt, game.nearest);
+    chest.visible = e?.kind === 'chest';
+    if (!chest.visible) return;
+    chest.position.set(e.x, 0, e.z);
+    u.uTime.value = this.gate.time;
+    u.uGlow.value = 1 + Math.sin(this.gate.time * 4) * 0.4;
+    // Cột khói tím đủ cao để thấy từ rìa màn hình.
+    if (game.running && Math.random() < dt * 30) game.particles.emit({ x: e.x, y: 0.8, z: e.z, count: 2, color: 0xb060ff, color2: 0x1a0430, radius: 0.4, spread: 0.15, dir: [0, 1, 0], speed: 4, drag: 0.6, size: 0.3, life: 2 });
+  }
+}

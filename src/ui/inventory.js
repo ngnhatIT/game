@@ -1,6 +1,7 @@
 import { RARITIES, SLOTS, STAT_LABELS, formatStat } from '../loot/items.js';
 import { POWERS } from '../loot/powers.js';
-import { compareStats, el, flag, fullName, num, put } from './dom.js';
+import { SETS, setCounts } from '../rpg/sets.js';
+import { compareStats, el, flag, fullName, itemColor, num, put } from './dom.js';
 import { ICONS } from './icons.js';
 
 // Bảng chỉ số; `worn` là undefined thì không so sánh.
@@ -20,6 +21,17 @@ export function powerNote(parent, item, skills) {
   el('strong', '', box, power.name);
   el('span', 'meta', box, `Biến đổi chiêu ${skill?.name ?? ''}`);
   el('p', '', box, power.desc);
+}
+
+// Hiệu ứng đã đủ món thì sáng lên.
+export function setNote(parent, id, equipment) {
+  const set = SETS[id], worn = setCounts(equipment)[id] ?? 0;
+  if (!set) return;
+  const box = el('div', 'power set-note', parent);
+  box.style.setProperty('--set', set.color);
+  el('strong', '', box, `Bộ ${set.name}`);
+  el('span', 'meta', box, `đang mặc ${worn}/3 món`);
+  for (const n in set.bonus) el('p', worn >= n ? 'on' : '', box, `${n} món: ${set.bonus[n]}`);
 }
 
 export class Inventory {
@@ -109,7 +121,7 @@ export class Inventory {
       b.innerHTML = item ? ICONS[item.slot] : ref.slot ? ICONS[ref.slot] : '';
       flag(b, 'empty', !item);
       flag(b, 'legend', item?.rarity === 3);
-      b.style.setProperty('--r', item ? RARITIES[item.rarity].color : '');
+      b.style.setProperty('--r', item ? itemColor(item) : '');
       b.setAttribute('aria-label', item ? `${fullName(item)}, ${RARITIES[item.rarity].name}` : ref.slot ? `${SLOTS[ref.slot]}: trống` : 'Ô trống');
       if (this.tip.anchor === b) this.showTip(entry);
     }
@@ -125,11 +137,12 @@ export class Inventory {
     const worn = ref.slot ? null : this.game.player.inventory.equipment[item.slot];
     this.tip.show(b, (n) => {
       const rarity = RARITIES[item.rarity];
-      n.style.setProperty('--r', rarity.color);
+      n.style.setProperty('--r', itemColor(item));
       el('h3', 'rare', n, fullName(item));
       el('div', 'meta', n, `${SLOTS[item.slot]} ${rarity.name}`);
       statTable(n, item, ref.slot ? undefined : worn);
       powerNote(n, item, this.game.player.skills);
+      setNote(n, item.set, this.game.player.inventory.equipment);
       if (!ref.slot) el('div', 'meta', n, worn ? `So với: ${fullName(worn)}` : `Chưa mang ${SLOTS[item.slot].toLowerCase()}`);
       if (item.flavor) el('p', 'flavor', n, item.flavor);
       el('div', 'price', n, `Giá bán ${num(item.value)} vàng`);

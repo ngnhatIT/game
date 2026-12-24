@@ -217,4 +217,4 @@ export const DECOR = {
     }
   },
 };
-export { SHAPE, STONE, DARK, IRON, WOOD, EMBER };
+export { SHAPE, STONE, DARK, IRON, WOOD, EMBER, BONE };

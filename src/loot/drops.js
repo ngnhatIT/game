@@ -1,7 +1,10 @@
 import { Pool } from '../core/pool.js';
 import { createDropVisual } from '../fx/visuals.js';
 import { generateItem, RARITIES } from './items.js';
+import { MATERIALS, rollMaterials } from '../rpg/materials.js';
 import { canStand } from '../world/pathfinding.js';
+
+export const matDrop = (id, n) => ({ id, n, ...MATERIALS[id] });
 
 const LAND = 0.45; // thời gian bay, bằng LAND trong fx/visuals.js
 const MAX = 70, LIFETIME = 240;
@@ -13,7 +16,7 @@ export class Drops {
     this.pool = new Pool(() => {
       const visual = createDropVisual();
       game.scene.add(visual.group);
-      return { visual, gold: 0, item: null };
+      return { visual, gold: 0, item: null, mat: null };
     });
   }
 
@@ -21,7 +24,7 @@ export class Drops {
     return this.pool.active;
   }
 
-  spawn(x, z, gold, item) {
+  spawn(x, z, gold, item, mat = null) {
     const g = this.game, list = this.active;
     if (list.length >= MAX) this.remove(list.reduce((a, b) => (this.rank(b) < this.rank(a) ? b : a)));
     const d = this.pool.acquire();
@@ -34,8 +37,8 @@ export class Drops {
         break;
       }
     }
-    Object.assign(d, { x, z, fromX: x, fromZ: z, tx, tz, gold, item, born: g.time });
-    d.visual.set(item ? item.slot : 'gold', item ? RARITIES[item.rarity].color : '#ffcf4a', item ? item.rarity : 0);
+    Object.assign(d, { x, z, fromX: x, fromZ: z, tx, tz, gold, item, mat, born: g.time });
+    d.visual.set(item ? item.slot : mat ? 'mat' : 'gold', item ? RARITIES[item.rarity].color : mat ? mat.color : '#ffcf4a', item ? item.rarity : 0);
     d.visual.group.visible = true;
     d.visual.group.position.set(x, 0, z);
     if (item) g.audio.play(item.rarity === 3 ? 'legendary' : 'drop', d);
@@ -47,20 +50,25 @@ export class Drops {
     while (this.active.length) this.remove(this.active[0]);
   }
 
+  hide() {
+    for (const d of this.active) d.visual.group.visible = false;
+  }
+
   // Đầy thì bỏ thứ ít giá trị nhất, cũ nhất trước.
   rank(d) {
-    return (d.item ? 1 + d.item.rarity : 0) * 1e6 + d.born;
+    return (d.item ? 1 + d.item.rarity : d.mat ? 0.5 : 0) * 1e6 + d.born;
   }
 
   remove(d) {
     d.visual.group.visible = false;
-    d.item = null;
+    d.item = d.mat = null;
     d.gold = 0;
     this.pool.release(d);
   }
 
   fromMonster(m) {
-    const { rng } = this.game;
+    const { rng } = this.game, mats = m.room ? rollMaterials(rng, m) : {};
+    for (const id in mats) this.spawn(m.x, m.z, 0, null, matDrop(id, mats[id]));
     if (m.elite || rng.chance(0.65)) this.spawn(m.x, m.z, Math.round(rng.range(4, 14) * m.level * (m.elite ? 5 : 1)), null);
     if (m.room && rng.chance(CHANCE[m.type])) this.spawn(m.x, m.z, 0, generateItem(rng, m.level, m.elite ? 1 : 0));
   }
@@ -104,12 +112,20 @@ export class Drops {
         d.x = d.fromX + (d.tx - d.fromX) * t;
         d.z = d.fromZ + (d.tz - d.fromZ) * t;
         y = Math.sin(t * Math.PI) * 1.6;
-      } else if (d.gold && p.alive) {
+      } else if ((d.gold || d.mat) && p.alive) {
         const dx = p.x - d.x, dz = p.z - d.z, l = Math.hypot(dx, dz);
         if (l < 0.7) {
-          p.gold += d.gold;
-          g.ui.damageNumber(p.x, 2, p.z, d.gold, 'gold');
-          g.audio.play('gold', p);
+          if (d.mat) {
+            const { id, name, color, quest } = d.mat;
+            if (quest) g.onRelic(quest);
+            else p.mats[id] += d.mat.n;
+            g.ui.gained(`+${d.mat.n} ${name}`, color);
+            g.audio.play('drop', p);
+          } else {
+            p.gold += d.gold;
+            g.ui.damageNumber(p.x, 2, p.z, d.gold, 'gold');
+            g.audio.play('gold', p);
+          }
           this.remove(d);
           continue;
         }

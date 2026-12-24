@@ -5,6 +5,7 @@ import { Minimap } from './minimap.js';
 import { Inventory } from './inventory.js';
 import { ShopPanel } from './shop.js';
 import { Chat } from './chat.js';
+import { QuestBook } from './quests.js';
 import { Overlay } from './overlay.js';
 
 export class UI {
@@ -19,6 +20,10 @@ export class UI {
     this.chat = new Chat(game, root);
     this.inventory = new Inventory(game, root, this.tip);
     this.shop = new ShopPanel(game, root);
+    this.quests = new QuestBook(game, root);
+    this.feats = el('div', 'feats', root);
+    this.feats.setAttribute('role', 'status');
+    this.gains = el('div', 'gains', root);
     this.overlay = new Overlay(game);
     root.append(this.tip.node); // luôn nằm trên các bảng
 
@@ -43,6 +48,7 @@ export class UI {
     this.hud.update(dt);
     this.minimap.update(dt);
     this.chat.update(dt);
+    this.quests.update(dt);
     this.overlay.update(dt);
     this.shop.update();
   }
@@ -59,10 +65,34 @@ export class UI {
   dropAt(mx, my) { return this.overlay.dropAt(mx, my); }
 
   toast(text, color) {
-    const n = el('div', 'toast', this.toasts, text);
+    this.pop(this.toasts, 'toast', 4, text, color);
+  }
+
+  // Chồng riêng: nhặt nguyên liệu liên tục không được đẩy mất lời nhắn quan trọng.
+  gained(text, color) { this.pop(this.gains, 'gain', 5, text, color); }
+
+  pop(box, cls, max, text, color) {
+    const n = el('div', cls, box, text);
     if (color) n.style.color = color;
-    n.addEventListener('animationend', () => n.remove());
-    if (this.toasts.childElementCount > 4) this.toasts.firstChild.remove();
+    n.addEventListener('animationend', (e) => e.target === n && n.remove());
+    if (box.childElementCount > max) box.firstChild.remove();
+    return n;
+  }
+
+  // Ăn mừng ở mép trên, chừa giữa màn hình cho trận đánh.
+  feat(cls, title, sub) {
+    const n = this.pop(this.feats, `feat ${cls}`, 2);
+    el('b', '', n, title);
+    el('span', '', n, sub);
+  }
+
+  levelUp(level) {
+    this.feat('level', `Lên cấp ${level}`, 'Sát thương và máu gốc tăng 4%, hồi đầy máu');
+    this.hud.levelUp();
+  }
+
+  questDone(quest) {
+    this.feat('deed', quest.title, 'Đã trả việc và nhận thưởng');
   }
 
   banner(title, sub) {
@@ -79,6 +109,7 @@ export class UI {
     this.bannerNode?.remove();
     this.chat.close();
     this.shop.close();
+    this.quests.close();
     if (this.inventory.isOpen) this.inventory.toggle();
     this.game.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
     const m = el('div', `modal ${cls}`, this.root);
@@ -102,7 +133,7 @@ export class UI {
   showStart(onStart) {
     this.modal('start', 'Hầm Mộ Malgrath', 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.', 'Bắt đầu', onStart, (box) => {
       const list = el('dl', 'keys', box);
-      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['Tab', 'đổi giữa chuột và WASD']]) {
+      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['Tab', 'đổi giữa chuột và WASD']]) {
         el('dt', '', list, key);
         el('dd', '', list, what);
       }

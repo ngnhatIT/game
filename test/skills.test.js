@@ -233,3 +233,29 @@ test('vệt vũ khí không có NaN', () => {
   }
   assert.ok(trail.pos.array.every(Number.isFinite));
 });
+
+test('bộ Canh Mộ: xác nổ lan từng nhịp, không nổ lại con đã chết', () => {
+  const g = world(null, [[0, 0], [2, 0, { hp: 5 }], [4, 0, { hp: 5 }], [9, 0, { hp: 5 }]]);
+  for (const m of g.list) m.die = () => { m.alive = false; g.combat.corpseBurst(m); };
+  g.list[0].die();
+  g.run(0.2);
+  assert.deepEqual(g.list.map((m) => m.alive), [false, false, true, true], 'nhịp đầu chỉ tới con sát bên');
+  g.run(1);
+  assert.deepEqual(g.list.map((m) => m.alive), [false, false, false, true], 'con ở xa an toàn');
+  assert.equal(g.hits.length, 2);
+});
+
+test('bộ Huyết Nguyệt: chí mạng hồi 3% máu, tối đa 4 lần mỗi giây', () => {
+  const g = world(null, [[1, 0]]), p = g.player;
+  g.rng.chance = () => true;
+  Object.assign(p, { sets: { blood: 3 }, leechAt: 0, stats: { ...p.stats, crit: 1 } });
+  for (let i = 0; i < 10; i++) g.combat.hitEnemy(g.list[0], p, 1);
+  assert.equal(p.hp, 106);
+  g.time += 0.3;
+  g.combat.hitEnemy(g.list[0], p, 1);
+  assert.equal(p.hp, 112);
+  p.sets = { blood: 2 };
+  g.time += 0.3;
+  g.combat.hitEnemy(g.list[0], p, 1);
+  assert.equal(p.hp, 112);
+});

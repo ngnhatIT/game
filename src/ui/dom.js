@@ -1,4 +1,6 @@
-import { STAT_LABELS, formatStat } from '../loot/items.js';
+import { RARITIES, STAT_LABELS, formatStat } from '../loot/items.js';
+import { MATERIALS } from '../rpg/materials.js';
+import { SETS } from '../rpg/sets.js';
 
 export function el(tag, cls, parent, text) {
   const n = document.createElement(tag);
@@ -21,9 +23,74 @@ export function cssVar(n, name, value) {
   if (cache[name] !== value) n.style.setProperty(name, (cache[name] = value));
 }
 
+export const XP = '#9fc4e8';
 export const num = (v) => Math.max(0, Math.round(v)).toLocaleString('vi-VN');
 export const shortBy = (cost, gold) => (cost > gold ? `Thiếu ${num(Math.ceil(cost - gold))} vàng` : '');
 export const fullName = (item) => (item.plus ? `${item.name} +${item.plus}` : item.name);
+
+export const itemColor = (item) => SETS[item.set]?.color ?? RARITIES[item.rarity].color;
+
+const DEEDS = { kill: 'Đã diệt', hunt: 'Đã hạ', collect: 'Đã thu' };
+// Săn tinh anh chỉ có một con nên nói chỗ tìm, không đếm 0/1.
+export const questLine = (q, who) => (q.done ? `Về gặp ${who}` : q.kind === 'hunt' && q.camp ? `Tìm ở ${q.camp.name}` : `${DEEDS[q.kind]} ${Math.min(q.have, q.goal)}/${q.goal}`);
+
+export function rewardList(reward = {}) {
+  const out = [];
+  if (reward.gold) out.push({ text: `${num(reward.gold)} vàng`, color: '#dcb75a' });
+  if (reward.xp) out.push({ text: `${num(reward.xp)} kinh nghiệm`, color: XP });
+  for (const id in reward.mats) if (reward.mats[id]) out.push({ text: `${reward.mats[id]} ${MATERIALS[id].name}`, color: MATERIALS[id].color });
+  if (reward.item) out.push({ text: '1 món Hiếm', color: RARITIES[2].color });
+  return out;
+}
+
+// Dấu cách cứng để số không rời khỏi tên khi xuống dòng.
+export function lackOf(recipe, player) {
+  const lack = [];
+  for (const id in recipe.mats) {
+    const n = recipe.mats[id] - (player.mats?.[id] ?? 0);
+    if (n > 0) lack.push(`${n} ${MATERIALS[id].name}`.replaceAll(' ', '\u00a0'));
+  }
+  if (player.gold < recipe.gold) lack.push(`${num(Math.ceil(recipe.gold - player.gold))}\u00a0vàng`);
+  return lack.length ? `Thiếu ${lack.join(', ')}` : '';
+}
+
+export function clock(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// Điểm tính từ tâm khung vuông; ra ngoài thì ép về rìa theo đúng hướng.
+export function rimPoint(x, y, half) {
+  const far = Math.max(Math.abs(x), Math.abs(y)) / half;
+  return far > 1 ? { x: x / far, y: y / far, out: true } : { x, y, out: false };
+}
+
+// Cấp tối đa không còn mốc kế tiếp: thanh đầy.
+export const xpShare = ({ xp, xpNext }) => (xpNext > 0 && xpNext < Infinity ? Math.min(1, xp / xpNext) : 1);
+
+// Dựng lại danh sách mà người dùng bàn phím không bị mất chỗ đang đứng.
+export function rebuild(box, build) {
+  const at = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+  box.replaceChildren();
+  build(box);
+  if (at < 0) return;
+  const buttons = box.querySelectorAll('button');
+  (buttons[Math.min(at, buttons.length - 1)] ?? box.closest('.shop')).focus({ preventScroll: true });
+}
+
+// Phím mũi tên đi qua các nút của bảng; phím bấm nút không lọt xuống game.
+export function panelKey(e, panel, body) {
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (step) {
+    e.preventDefault();
+    const all = [...panel.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')), at = all.indexOf(document.activeElement);
+    // Chưa đứng ở nút nào thì vào thẳng món đầu tiên, bỏ qua nút đóng và hàng tab.
+    all[at < 0 ? Math.max(0, all.findIndex((b) => body.contains(b))) : (at + step + all.length) % all.length].focus();
+  }
+  const press = e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ');
+  if (press && e.repeat) e.preventDefault(); // giữ phím không được mua liên tục
+  if (e.key === 'Tab' || press) e.stopPropagation();
+}
 
 // Một dòng cho mỗi chỉ số có ở món này hoặc ở món đang mặc.
 export function compareStats(item, worn) {
