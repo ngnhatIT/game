@@ -188,6 +188,7 @@ export class Player extends Actor {
 
   attack() {
     const g = this.game;
+    if (g.time < this.mistUntil) return this.idle(); // bất tử thì không được chém
     const { clip, windup, recover, mult, radius, arc, knock, heavy } = nextCombo(this.combo, g.time);
     this.perform('attack', windup, recover, () => {
       const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
