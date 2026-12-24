@@ -5,6 +5,7 @@ import { makeRng } from '../core/rng.js';
 import { toWorld } from '../world/dungeon.js';
 import { Portal, billboard, build, solid } from './portal.js';
 import { WaypointStone } from './waypoint.js';
+import { REGIONS } from '../world/regions.js';
 import { NPCS, Person, TALKERS, WALKERS, nearestTarget, walkSpots } from './folk.js';
 
 const REACH = 2.6;
@@ -68,6 +69,7 @@ export class Town {
     const gate = ({ x, z }, look) => { const at = { x: toWorld(x), z: toWorld(z) }; return { ...at, yaw: facing(at, start), ...look }; };
     this.portal = new Portal(game, group, gate(map.portal, { kind: 'portal', name: 'Cổng Hầm Mộ' }));
     this.exit = new Portal(game, group, gate(map.exit, { kind: 'exit', name: 'Ra Hoang Dã', color: 0x59c26a, deep: 0x0f5a3a }));
+    Object.defineProperty(this.exit, 'name', { get: () => `Ra ${REGIONS[game.zones.outside].name}` }); // cổng dẫn về vùng ghé gần nhất
     this.stone = new WaypointStone(game, game.zones.town);
     this.targets = [...this.npcs, this.portal, this.exit, ...this.stone.targets];
     this.update(0); // đặt mọi thứ vào chỗ trước khi màn hình bắt đầu được vẽ

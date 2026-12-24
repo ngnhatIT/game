@@ -6,9 +6,10 @@ import { matDrop } from '../loot/drops.js';
 import { RECIPES, makeSetItem } from './sets.js';
 
 const FIRST = 35, GAP = [75, 120], TAU = Math.PI * 2;
-const HORDE = { waves: 3, size: 9, warn: 3, every: 14, time: 75 };
+const HORDE = { waves: 3, size: 9, few: 5, grown: 5, // dưới cấp `grown` chỉ kéo tới `few` con mỗi đợt
+  warn: 3, every: 14, time: 75 };
 const CHEST = { find: 90, guard: 50, foes: 13, reach: 2.6 };
-const TITAN = { warn: 7, time: 150, hp: 7, scale: 1.55 };
+const TITAN = { warn: 7, time: 150, hp: 5, scale: 1.55 };
 const TITANS = ['Gorvak, Kẻ Gác Nghĩa Địa', 'Ulmar Nghìn Xiềng', 'Thống Soái Bất Tử Varn'];
 const FAR = 30; // ngoài khoảng này người chơi không thấy
 
@@ -57,7 +58,8 @@ export class WildEvents {
     this.quiet = kind === 'boss' ? 0 : this.quiet + 1;
     const at = kind === 'horde' ? { x: p.x, z: p.z } : this.spot(14, 22);
     const e = (this.current = { kind, x: at.x, z: at.z, have: 0, goal: 0, wait: 0, wave: 0, band: newBand(at.x, at.z, levelAt(g.dungeon, at.x, at.z, g.zones.depth)) });
-    if (kind === 'horde') Object.assign(e, { title: 'Bầy Tràn', text: 'Mặt đất rung lên. Trụ vững qua ba đợt!', left: HORDE.time, wait: HORDE.warn, goal: HORDE.waves * HORDE.size });
+    if (kind === 'horde') Object.assign(e, { title: 'Bầy Tràn', text: 'Mặt đất rung lên. Trụ vững qua ba đợt!', left: HORDE.time, wait: HORDE.warn, size: p.level < HORDE.grown ? HORDE.few : HORDE.size });
+    if (kind === 'horde') e.goal = HORDE.waves * e.size;
     if (kind === 'chest') Object.assign(e, { title: 'Rương Nguyền Rủa', name: 'Rương Nguyền Rủa', text: 'Có thứ gì đó thì thầm gần đây. Tìm rương trước khi nó biến mất.', left: CHEST.find, goal: 1, phase: 'find' });
     if (kind === 'boss') Object.assign(e, { title: g.rng.pick(TITANS), text: 'Một thủ lĩnh cổ đại đang trồi lên.', left: TITAN.time, wait: TITAN.warn, goal: 1 });
     g.audio.play('roar', p);
@@ -136,10 +138,10 @@ export class WildEvents {
     }
     Object.assign(e, { x: g.player.x, z: g.player.z });
     // Đợt sau tới sớm nếu đợt trước đã sạch.
-    if (e.wave < HORDE.waves && (e.wait <= 0 || (e.wave && e.have >= e.wave * HORDE.size))) {
+    if (e.wave < HORDE.waves && (e.wait <= 0 || (e.wave && e.have >= e.wave * e.size))) {
       e.wave++;
       e.wait = HORDE.every;
-      for (let i = 0; i < HORDE.size; i++) {
+      for (let i = 0; i < e.size; i++) {
         const m = this.foe(i % 5 === 4 ? 'cultist' : 'ghoul', this.spot(11, 16), { elite: e.wave === HORDE.waves && i === 0 });
         m.homeX = g.player.x;
         m.homeZ = g.player.z;

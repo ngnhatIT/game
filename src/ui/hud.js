@@ -130,7 +130,7 @@ export class Hud {
       cssVar(this.xpFill, '--v', xpShare(p).toFixed(3));
     }
     const { inTown, inWild } = g.zones;
-    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : inWild ? 'nhặt đồ, mở rương, vào cổng' : 'nhặt đồ, đi cầu thang');
+    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : inWild || g.zones.id === 'den' ? 'nhặt đồ, mở rương, vào cổng' : 'nhặt đồ, đi cầu thang');
     flag(this.portalHint.parentNode, 'gone', inTown);
     put(this.treeHint, p.tree.points ? `kỹ năng (${p.tree.points} điểm)` : 'kỹ năng');
     flag(this.treeHint.parentNode, 'fresh', p.tree.points > 0);

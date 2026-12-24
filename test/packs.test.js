@@ -352,6 +352,10 @@ function farm(kind) {
 test('sự kiện bầy tràn: đủ ba đợt, dọn sạch thì có thưởng', () => {
   const { g, events, loot, xp, slay } = farm('horde');
   assert.equal(events.current.goal, 27);
+  const young = farm('chest');
+  young.g.player.level = 2;
+  young.events.start('horde');
+  assert.equal(young.events.current.goal, 15, 'người mới gặp bầy nhỏ hơn');
   run(g, 60, () => { events.update(STEP); slay(); });
   assert.equal(events.current, null);
   assert.equal(xp.length, 1);

@@ -49,7 +49,7 @@ class Minion extends Actor {
     this.perform('spawn', 0.3, 0.35, null);
   }
 
-  might(m) { return m.boss ? VS_BOSS : 1; }
+  might(m) { return (m.boss ? VS_BOSS : 1) * (1 + (this.owner.blessing?.might ?? 0)); }
 
   get frailty() {
     return this.owner.tree.has('summon_key') ? 0.7 : 1;

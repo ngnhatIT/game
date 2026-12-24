@@ -12,6 +12,7 @@ class Node {
     this.calls = {};
     this.texts = [];
     this.children = [];
+    this.style = { setProperty() {} };
     this.classes = new Set();
     this.classList = { toggle: (c, on) => (on ? this.classes.add(c) : this.classes.delete(c)) };
     this.pen = new Proxy({}, { get: (o, key) => o[key] ?? ((...a) => { this.calls[key] = (this.calls[key] ?? 0) + 1; if (key === 'fillText') this.texts.push(a[0]); }), set: (o, key, v) => { o[key] = v; return true; } });
@@ -52,7 +53,7 @@ test('mốc ở vùng khác trỏ vào lối đi đúng hướng, từ ngoài tr
 });
 
 test('trong thành mốc trỏ cổng ra ngoài, tên lối ra theo vùng cổng thật sự dẫn tới', () => {
-  const g = { gates: [], town: { portal: { x: 1, z: 1 }, exit: { x: 9, z: 9 } }, zones: { id: 'town', inTown: true, dungeon: { id: 'crypt2' }, wild: { id: 'swamp' } }, quests: { active: [hunt({ region: 'abbey' })] } };
+  const g = { gates: [], town: { portal: { x: 1, z: 1 }, exit: { x: 9, z: 9 } }, zones: { id: 'town', inTown: true, dungeon: { id: 'crypt2' }, outside: 'swamp' }, quests: { active: [hunt({ region: 'abbey' })] } };
   const ways = waysOf(g);
   assert.deepEqual(ways.map((o) => o.name), [REGIONS.crypt2.name, REGIONS.swamp.name]);
   assert.equal(goalsOf(g, ways)[0].at.x, 9);

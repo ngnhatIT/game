@@ -707,6 +707,7 @@ export class Monsters {
   hunt(quest) {
     const { camp } = quest, at = this.seat(camp, toWorld(camp.cx), toWorld(camp.cz), 0.9);
     const m = this.spawn('knight', at?.x ?? toWorld(camp.cx), at?.z ?? toWorld(camp.cz), camp, camp.level * 1.2);
+    camp.clearedAt = null; // bãi có quái trở lại, giờ dọn xong phải tính lại từ đầu
     m.quest = quest.id;
     m.name = quest.name;
     m.rig.group.scale.setScalar(1.18);

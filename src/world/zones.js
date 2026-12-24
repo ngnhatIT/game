@@ -76,6 +76,8 @@ export class Zones {
   get inTown() { return this.name === 'town'; }
   /** Đang ở ngoài trời; Hang Quỷ Đói nằm chung ô cảnh nhưng không tính. */
   get inWild() { return Boolean(this.current.map.wild); }
+  /** Vùng ngoài trời ghé gần nhất, nơi cổng ở thành dẫn ra. */
+  get outside() { return this.wild.id === 'den' ? 'wild' : this.wild.id; }
   get bossHere() { return Boolean(this.current.map.boss); }
 
   use(slot) {
@@ -115,6 +117,8 @@ export class Zones {
     const at = this.#arrival(arrive, from);
     p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
+    // Cầu thang nằm giữa bãi quái, mà vùng dựng lại là quái đầy lại: chừa chỗ đặt chân.
+    if (fresh && arrive === 'gate') g.monsters?.dismiss((m) => !m.quest && Math.hypot(m.x - at.x, m.z - at.z) < 12);
     if (fresh && this.name === 'dungeon') for (const b of g.bots) if (b.alive) { b.act = null; b.warp(); }
     g.minions?.regroup();
     g.audio.setMusic(this.inTown ? 'town' : 'explore');

@@ -124,7 +124,7 @@ export class Player extends Actor {
     if (this.game.time - this.deniedAt < 0.6) return;
     this.deniedAt = this.game.time;
     this.game.audio.play('deny');
-    this.game.ui.toast(text, '#c9a86a');
+    this.game.ui.toast(text, '#ffd08a');
   }
 
   earn(xp) {
@@ -242,7 +242,10 @@ export class Player extends Actor {
     }
     if (input.pressed.has('Digit5') || input.pressed.has('KeyG')) this.drink();
     if (input.pressed.has('KeyF')) {
-      if (g.nearest) return g.actions.interact(g.nearest);
+      const spot = g.nearest;
+      // Đồ rơi cạnh cầu thang: nhặt trước, kẻo bấm một cái là sang tầng khác.
+      const loot = spot?.to && g.drops.nearestItem(this.x, this.z, Math.hypot(spot.x - this.x, spot.z - this.z));
+      if (spot && !loot) return g.actions.interact(spot);
       const near = !g.zones.inTown && g.drops.nearestItem(this.x, this.z, 12);
       if (near) this.goLoot(near);
     }
@@ -267,7 +270,7 @@ export class Player extends Actor {
       this.target = standing ? null : g.hovered;
       this.loot = this.dest = null;
     }
-    if (input.mouse.down) {
+    if (input.mouse.down || input.mouse.clicked) { // chạm nhanh thì nút đã nhả trước khung hình này
       if (standing) {
         if (!this.act && !this.dash.time) {
           this.yaw = yawTo(this, this.aim);
