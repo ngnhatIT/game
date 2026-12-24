@@ -74,6 +74,7 @@ export class QuestBook {
   toggle() {
     if (this.isOpen) return this.close();
     this.game.ui.shop.close(); // hai bảng đứng cùng chỗ
+    this.game.ui.tree.close();
     this.isOpen = true;
     this.unsure = null;
     this.panel.classList.add('on');

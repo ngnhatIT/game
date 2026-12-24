@@ -72,6 +72,7 @@ export class ShopPanel {
     if (!KEEPERS[id] || (this.isOpen && this.npc === id)) return;
     const { player, ui, audio } = this.game;
     ui.quests.close();
+    ui.tree.close();
     this.npc = id;
     this.from.x = player.x;
     this.from.z = player.z;
