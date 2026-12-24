@@ -1,5 +1,13 @@
-import { dist } from '../../entities/actor.js';
-import { BLOOD, FIRE, ash, clampAim, glint, growth, has, later, numsOf, pct, smiteArea, smoke, windUp } from './shared.js';
+import { dist, yawTo } from '../../entities/actor.js';
+import { moveCircle, nearestFree } from '../../world/pathfinding.js';
+import { inShape } from '../shapes.js';
+import { BLOOD, FIRE, ash, clampAim, glint, growth, has, later, numsOf, pct, smite, smiteArea, smoke, up, ward, windUp } from './shared.js';
+
+const REACH = 14; // tầm ngắm tối đa của chiêu đặt tại con trỏ
+const NO_CORPSE = 'Không có xác nào gần con trỏ';
+const GORE = 0x5a0606;
+
+const gore = (g, x, z, count, radius, speed) => g.particles.emit({ x, y: 0.6, z, count, color: 0xa00a0a, color2: 0x240202, radius, spread: 1, speed, up: 3, gravity: 15, drag: 0.8, size: 0.2, life: 0.9, blend: 'normal' });
 
 // ---- Hút Máu
 const DRAIN_TICKS = 5, DRAIN_STEP = 0.22, DRAIN_TIME = DRAIN_TICKS * DRAIN_STEP;
@@ -16,7 +24,7 @@ function heartburst(g, p, { x, z }, k) {
 
 function drain(g, p, aim) {
   const targets = g.enemies().filter((m) => m.alive && !m.invulnerable && dist(m, p) < 11)
-    .sort((a, b) => dist(a, aim) - dist(b, aim)).slice(0, 5);
+    .sort((a, b) => dist(a, aim) - dist(b, aim)).slice(0, up(p, 'drain_wide') ? 8 : 5);
   if (!targets.length) return 'Không có mục tiêu trong tầm';
   const { k } = numsOf(p, DRAIN);
   windUp(g, p, ['cast', 0.26, 0.5, 'drain'], { radius: 3, color: BLOOD, color2: 0x300004 }, () => {
@@ -49,7 +57,10 @@ function drain(g, p, aim) {
         let gained = 0;
         for (const { m, mult } of links) gained += g.combat.hitEnemy(m, p, mult) * 0.35;
         if (gained) {
+          const spare = gained - (p.maxHp - p.hp);
           g.combat.heal(p, gained);
+          // Trần không được thấp hơn lá chắn đang có, nếu không sẽ gọt mất khiên của Tân Tinh Xương.
+          if (spare >= 1 && up(p, 'drain_ward')) ward(g, p, spare, Math.max(p.maxHp * 0.25, p.shield || 0), 6);
           glint(g, p.x, 1.25, p.z, BLOOD, 1);
         }
         popDead();
@@ -65,7 +76,179 @@ function drain(g, p, aim) {
   return null;
 }
 
+// ---- Nổ Xác
+const BURST_HIT = 2, BURST_RADIUS = 3.5, ROT_RADIUS = 3;
+
+function blast(g, p, { x, z }, radius, mult) {
+  g.bloodFx.corpseBlast(x, z, { radius });
+  g.effects.shockwave(x, z, { radius: radius * 1.1, color: BLOOD, duration: 0.4 });
+  glint(g, x, 0.8, z, BLOOD, 1.8);
+  gore(g, x, z, 34, 0.5, 8);
+  g.debris?.burst(x, 0.4, z, { kind: 'bone', count: 6, speed: 5, up: 5, color: 0xcdb79a });
+  g.decals?.add(x, z, { kind: 'blood', radius: radius * 0.75, color: GORE, life: 7, yaw: g.rng.next() * 6.28 });
+  g.audio.play('corpseBlast', { x, z });
+  g.camera.shake(0.26);
+  smiteArea(g, p, x, z, radius, mult, { launch: 4 });
+  later(g, p, 0.25, () => smoke(g, x, z, radius * 0.4, 0x3a1614, 6));
+}
+
+function burst(g, p, aim) {
+  const chain = up(p, 'burst_chain'), range = chain ? 6 : 4, at = clampAim(g, p, aim, REACH);
+  if (!g.corpses.near(at.x, at.z, range)) return NO_CORPSE;
+  const { k } = numsOf(p, BURST);
+  windUp(g, p, ['attack', 0.14, 0.2, 'attack2'], { radius: 1.8, color: BLOOD, color2: 0x300004 }, () => {
+    // Lấy hết xác một lượt: xác mới sinh ra vì nổ không bao giờ nổ theo.
+    const bodies = g.corpses.take(at.x, at.z, range, chain ? 5 : 2);
+    bodies.forEach((c, i) => later(g, p, i * 0.07, () => blast(g, p, c, BURST_RADIUS, BURST_HIT * k)));
+    if (bodies.length && up(p, 'burst_rot')) rot(g, p, bodies, k);
+  });
+  return null;
+}
+
+// Các vũng của một lần tung tính chung: đứng giữa hai vũng vẫn chỉ ăn một nhịp.
+function rot(g, p, pools, k) {
+  for (const { x, z } of pools) {
+    g.bloodFx.rot(x, z, { radius: ROT_RADIUS, duration: 3 });
+    g.decals?.add(x, z, { kind: 'blood', radius: ROT_RADIUS, color: 0x2c3008, life: 4, yaw: x });
+  }
+  const inside = (m) => pools.some((c) => dist(c, m) <= ROT_RADIUS + m.r);
+  for (let i = 1; i <= 6; i++) later(g, p, i * 0.5, () => { for (const m of g.enemies()) if (m.alive && inside(m)) smite(g, p, m, 0.25 * k, { color: 0x5a6a10 }); });
+}
+
+// ---- Tua Tử Thi
+const TENDRIL_HIT = 0.8, TENDRIL_RADIUS = 7, TENDRIL_STUN = 1.5, CORPSE_REACH = 5;
+
+function tendrils(g, p, aim) {
+  const at = clampAim(g, p, aim, REACH);
+  if (!g.corpses.near(at.x, at.z, CORPSE_REACH)) return NO_CORPSE;
+  const { k } = numsOf(p, TENDRILS);
+  windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color: BLOOD, color2: 0x300004 }, () => {
+    const [body] = g.corpses.take(at.x, at.z, CORPSE_REACH, 1);
+    if (!body) return;
+    const { x, z } = body, area = { type: 'circle', x, z, radius: TENDRIL_RADIUS }, caught = [];
+    let count = 0;
+    g.bloodFx.tendrils(x, z, { radius: TENDRIL_RADIUS, duration: 1.1 });
+    g.effects.shockwave(x, z, { radius: TENDRIL_RADIUS, color: 0x7a0610, duration: 0.5 });
+    glint(g, x, 0.8, z, BLOOD, 2);
+    gore(g, x, z, 30, 0.6, 7);
+    g.decals?.add(x, z, { kind: 'crack', radius: 3.4, color: BLOOD, life: 4, yaw: p.yaw });
+    g.lighting.flash(x, 1.6, z, BLOOD, 22, 0.5);
+    g.audio.play('tendrils', { x, z });
+    g.camera.shake(0.3);
+    for (const m of g.enemies()) {
+      if (!m.alive || !inShape(area, m.x, m.z, m.r) || !smite(g, p, m, TENDRIL_HIT * k)) continue;
+      count++;
+      if (!m.alive) continue;
+      g.combat.hold(m, TENDRIL_STUN);
+      if (up(p, 'tendrils_frail')) g.combat.expose(m, 'tendrils', 0.2, 4);
+      if (!m.heavy) caught.push(m);
+    }
+    if (count && up(p, 'tendrils_feast')) g.combat.heal(p, p.maxHp * 0.02 * Math.min(8, count));
+    // Chia thành nhiều bước ngắn để quái bị lôi đi thay vì nhảy cóc.
+    const STEPS = 9;
+    for (let i = 0; i < STEPS; i++) {
+      later(g, p, i * 0.033, () => {
+        for (const m of caught) {
+          const d = dist(m, body), pace = (d - m.r - 0.6) / d / (STEPS - i);
+          if (m.alive && pace > 0) moveCircle(g.dungeon, m, (x - m.x) * pace, (z - m.z) * pace);
+        }
+      });
+    }
+    // Dư chấn: tua siết lại rồi vỡ thành máu.
+    later(g, p, 0.36, () => {
+      gore(g, x, z, 26, 1.2, 5);
+      g.decals?.add(x, z, { kind: 'blood', radius: 2.8, color: GORE, life: 7, yaw: x });
+      g.camera.shake(0.18);
+    });
+    later(g, p, 1.1, () => ash(g, x, z, 2.6, BLOOD, 16));
+  });
+  return null;
+}
+
+// ---- Sương Máu
+const MIST_HIT = 0.4, MIST_RADIUS = 3, MIST_STEP = 0.5, MIST_TIME = 2.5;
+
+function mist(g, p) {
+  const { k } = numsOf(p, MIST), seconds = MIST_TIME + (up(p, 'mist_long') ? 1 : 0);
+  // Hồi thế gần như bằng không để đi được ngay.
+  windUp(g, p, ['cast', 0.12, 0.05, 'nova'], { radius: 2.4, color: BLOOD, color2: 0x300004 }, () => {
+    const until = p.mistUntil = g.time + seconds;
+    const misty = () => p.alive && p.mistUntil === until; // chết hoặc đổi vùng thì mistUntil về 0
+    g.bloodFx.mist(p, { radius: MIST_RADIUS, duration: seconds, valid: misty });
+    g.effects.shockwave(p.x, p.z, { radius: 3.4, color: BLOOD, duration: 0.4 });
+    gore(g, p.x, p.z, 30, 0.5, 5);
+    g.decals?.add(p.x, p.z, { kind: 'blood', radius: 1.8, color: GORE, life: 6, yaw: p.yaw });
+    g.audio.play('mist', p);
+    g.camera.shake(0.16);
+    const tick = () => {
+      if (!misty()) return;
+      const area = { type: 'circle', x: p.x, z: p.z, radius: MIST_RADIUS };
+      let hit = false;
+      for (const m of g.enemies()) if (m.alive && inShape(area, m.x, m.z, m.r) && smite(g, p, m, MIST_HIT * k)) hit = true;
+      if (hit) g.combat.heal(p, p.maxHp * 0.01);
+      if (!up(p, 'mist_corpse')) return;
+      const [body] = g.corpses.take(p.x, p.z, MIST_RADIUS, 1);
+      if (body) blast(g, p, body, 3, 1.5 * k);
+    };
+    for (let t = 0; t < seconds; t += MIST_STEP) later(g, p, t, tick);
+    later(g, p, seconds, () => {
+      if (!misty()) return;
+      g.effects.shockwave(p.x, p.z, { radius: 2.6, color: BLOOD, duration: 0.45 });
+      gore(g, p.x, p.z, 18, 0.8, 4);
+      smoke(g, p.x, p.z, 1.6, 0x3a1014, 10);
+    });
+  });
+}
+
+// ---- Sóng Máu
+const WAVE_HIT = 6.5, WAVE_WIDTH = 8, WAVE_LENGTH = 14, WAVE_TIME = 0.8, WAVE_STEPS = 10;
+
+// `fed` đếm quái đã hồi máu, chung cho cả hai sóng để trần 20% tính theo một lần tung.
+function surge(g, p, { x, z, yaw }, mult, fed, bodies) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw), hit = new Set();
+  g.bloodFx.wave(x, z, yaw, { width: WAVE_WIDTH, length: WAVE_LENGTH, duration: WAVE_TIME });
+  g.audio.play('bloodWave', { x, z });
+  g.camera.shake(0.5);
+  for (let i = 1; i <= WAVE_STEPS; i++) {
+    later(g, p, (i / WAVE_STEPS) * WAVE_TIME, () => {
+      const length = (i / WAVE_STEPS) * WAVE_LENGTH, area = { type: 'line', x, z, yaw, width: WAVE_WIDTH, length };
+      const fx = x + sin * length, fz = z + cos * length;
+      for (const m of g.enemies()) {
+        if (!m.alive || hit.has(m) || !inShape(area, m.x, m.z, m.r)) continue;
+        hit.add(m);
+        if (smite(g, p, m, mult, { knock: 3.5, launch: 7 }) && fed.count++ < 10) g.combat.heal(p, p.maxHp * 0.02);
+      }
+      gore(g, fx, fz, 16, WAVE_WIDTH * 0.4, 6);
+      if (i % 2) return;
+      const side = (i % 4 ? 1 : -1) * 1.8, sx = fx + cos * side, sz = fz - sin * side;
+      g.decals?.add(sx, sz, { kind: 'blood', radius: 2.8, color: GORE, life: 8, yaw: yaw + i });
+      g.camera.shake(0.2);
+      if (!bodies) return; // năm nhịp chẵn, đúng 5 xác
+      const at = nearestFree(g.dungeon, sx, sz);
+      g.corpses.add(at.x, at.z);
+    });
+  }
+  later(g, p, WAVE_TIME + 0.2, () => smoke(g, x + sin * WAVE_LENGTH * 0.8, z + cos * WAVE_LENGTH * 0.8, 3, 0x3a1014, 14));
+}
+
+function wave(g, p, aim) {
+  const { k } = numsOf(p, WAVE), yaw = yawTo(p, aim); // chốt hướng ngay: `aim` là object sống
+  windUp(g, p, ['cast', 0.42, 0.5, 'meteor'], { radius: 4, color: BLOOD, color2: 0x300004 }, () => {
+    const from = { x: p.x, z: p.z, yaw }, fed = { count: 0 };
+    glint(g, p.x, 1.2, p.z, BLOOD, 2.6);
+    g.effects.shockwave(p.x, p.z, { radius: 4, color: BLOOD, duration: 0.5 });
+    g.lighting.flash(p.x, 2, p.z, BLOOD, 40, 0.8);
+    g.postfx.pulse(0.3);
+    g.combat.hitStop(0.05);
+    surge(g, p, from, WAVE_HIT * k, fed, up(p, 'wave_corpse'));
+    if (up(p, 'wave_twice')) later(g, p, 0.5, () => surge(g, p, from, WAVE_HIT * 0.5 * k, fed, false));
+  });
+  g.audio.play('charge', p);
+}
+
 // ---- Thiên Thạch Tử Vong
+const METEOR_FEED = 0.6; // mỗi xác thêm 60% sát thương gốc, không phải 60% của cú rơi
+
 function impact(g, p, x, z, radius, mult) {
   const main = radius > 3;
   smiteArea(g, p, x, z, radius, mult, { knock: 1.6, launch: main ? 9 : 5 });
@@ -93,10 +276,18 @@ function burnGround(g, p, x, z, k) {
 
 function meteor(g, p, aim) {
   const { k } = numsOf(p, METEOR), at = clampAim(g, p, aim, 14);
+  let hunger = up(p, 'meteor_corpse') ? 5 : 0; // các khối của meteor_split chung một phần
+  const devour = (x, z, radius) => {
+    if (!hunger || radius <= 3) return 0;
+    const eaten = g.corpses.take(x, z, radius, hunger);
+    hunger -= eaten.length;
+    for (const c of eaten) g.bloodFx.corpseBlast(c.x, c.z, { radius: 1.6 });
+    return eaten.length * METEOR_FEED;
+  };
   const fall = (x, z, radius, delay, mult) => {
     g.effects.meteor(x, z, { delay, radius, color: FIRE });
     if (radius > 3) later(g, p, delay - 0.7, () => g.audio.play('meteorFall', { x, z })); // tiếng rơi dài 0,7 giây
-    later(g, p, delay, () => impact(g, p, x, z, radius, mult * k));
+    later(g, p, delay, () => impact(g, p, x, z, radius, (mult + devour(x, z, radius)) * k));
   };
   windUp(g, p, ['cast', 0.5, 0.55, 'meteor'], { radius: 4.2, color: FIRE, color2: 0x3a0a04 }, () => {
     g.decals?.add(at.x, at.z, { kind: 'rune', radius: 5.4, color: FIRE, life: 1.4, yaw: p.yaw });
@@ -120,9 +311,13 @@ const DRAIN = { id: 'drain', name: 'Hút Máu', cost: 26, cooldown: 8, nums: (r)
   desc: ({ k }) => `Rút máu tối đa 5 kẻ địch, tổng ${pct(2.75 * k)} sát thương mỗi mục tiêu, hồi máu bằng 35% sát thương gây ra.` };
 const METEOR = { id: 'meteor', name: 'Thiên Thạch Tử Vong', cost: 55, cooldown: 24, nums: (r) => ({ k: growth(r) }), cast: meteor,
   desc: ({ k }) => `Chiêu cuối. Thiên thạch gây ${pct(8 * k)} sát thương và hất tung cả bầy, kèm 5 mảnh vỡ, mỗi mảnh ${pct(2 * k)}.` };
-const BURST = { id: 'burst', name: 'Nổ Xác', cost: 14, cooldown: 0.4, nums: (r) => ({ k: growth(r) }), desc: () => '', cast: () => 'Chưa học được chiêu này' };
-const TENDRILS = { id: 'tendrils', name: 'Tua Tử Thi', cost: 18, cooldown: 9, nums: (r) => ({ k: growth(r) }), desc: () => '', cast: () => 'Chưa học được chiêu này' };
-const MIST = { id: 'mist', name: 'Sương Máu', cost: 0, cooldown: 16, nums: (r) => ({ k: growth(r) }), desc: () => '', cast: () => 'Chưa học được chiêu này' };
-const WAVE = { id: 'wave', name: 'Sóng Máu', cost: 50, cooldown: 24, nums: (r) => ({ k: growth(r) }), desc: () => '', cast: () => 'Chưa học được chiêu này' };
+const BURST = { id: 'burst', name: 'Nổ Xác', cost: 14, cooldown: 0.4, nums: (r) => ({ k: growth(r) }), cast: burst,
+  desc: ({ k }) => `Làm nổ tối đa 2 xác trong 4 mét quanh con trỏ, mỗi xác gây ${pct(BURST_HIT * k)} sát thương trong 3,5 mét.` };
+const TENDRILS = { id: 'tendrils', name: 'Tua Tử Thi', cost: 18, cooldown: 9, nums: (r) => ({ k: growth(r) }), cast: tendrils,
+  desc: ({ k }) => `Dùng 1 xác gần con trỏ: tua máu kéo quái trong 7 mét về xác, gây ${pct(TENDRIL_HIT * k)} sát thương và choáng 1,5 giây. Tinh anh và boss chỉ bị chậm.` };
+const MIST = { id: 'mist', name: 'Sương Máu', cost: 0, cooldown: 16, nums: (r) => ({ k: growth(r) }), cast: mist,
+  desc: ({ k }) => `Tan thành sương 2,5 giây: bất khả xâm phạm, vẫn đi được, gây ${pct(MIST_HIT * k)} sát thương mỗi nửa giây trong 3 mét, mỗi nhịp có trúng hồi 1% máu.` };
+const WAVE = { id: 'wave', name: 'Sóng Máu', cost: 50, cooldown: 24, nums: (r) => ({ k: growth(r) }), cast: wave,
+  desc: ({ k }) => `Chiêu cuối. Sóng máu rộng 8 mét lao tới 14 mét, gây ${pct(WAVE_HIT * k)} sát thương và đẩy lùi. Mỗi quái trúng hồi 2% máu, tối đa 20%.` };
 
 export const BLOOD_SKILLS = [DRAIN, BURST, TENDRILS, MIST, WAVE, METEOR];
