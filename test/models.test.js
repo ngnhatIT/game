@@ -7,7 +7,7 @@ import { CLIP, DEFS } from '../src/entities/defs/index.js';
 const LIMITS = {
   necromancer: [26000, 6e6], barbarian: [14000, 1.6e6], sorceress: [14000, 1.6e6], paladin: [14000, 1.6e6],
   ghoul: [6000, 1.2e6], cultist: [7000, 1.2e6], knight: [10000, 1.3e6], boss: [24000, 2.3e6],
-  skeleton: [5000, 5e5], skelmage: [5000, 5e5],
+  skeleton: [5000, 5e5], skelmage: [5000, 5e5], golem: [9000, 6e5],
 };
 let total = 0;
 
@@ -22,7 +22,7 @@ for (const [type, def] of Object.entries(DEFS)) {
       return gltf.meshes[node.mesh].primitives.reduce((sum, p) => sum + gltf.accessors[p.indices].count / 3, 0);
     };
     const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
-    for (const name of [...Object.values({ ...CLIP, ...def.clips }), ...(type === 'necromancer' ? ['attack2', 'attack3', 'dash', 'drain', 'meteor'] : [])]) {
+    for (const name of [...Object.values({ ...CLIP, ...def.clips }), ...(type === 'necromancer' ? ['attack2', 'attack3', 'dash', 'drain', 'meteor'] : type === 'golem' ? ['slam'] : [])]) {
       assert.ok(clips[name]?.channels.length > 10, `clip ${name} thiếu hoặc gần như trống`);
     }
     assert.ok(tris('body') > 0);

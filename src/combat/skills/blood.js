@@ -77,18 +77,21 @@ function drain(g, p, aim) {
 }
 
 // ---- Nổ Xác
-const BURST_HIT = 2, BURST_RADIUS = 3.5, ROT_RADIUS = 3;
+const BURST_HIT = 2, BURST_RADIUS = 3.5, ROT_RADIUS = 3, SWELL = 0.13;
 
 function blast(g, p, { x, z }, radius, mult) {
   g.bloodFx.corpseBlast(x, z, { radius });
-  g.effects.shockwave(x, z, { radius: radius * 1.1, color: BLOOD, duration: 0.4 });
-  glint(g, x, 0.8, z, BLOOD, 1.8);
-  gore(g, x, z, 34, 0.5, 8);
-  g.debris?.burst(x, 0.4, z, { kind: 'bone', count: 6, speed: 5, up: 5, color: 0xcdb79a });
-  g.decals?.add(x, z, { kind: 'blood', radius: radius * 0.75, color: GORE, life: 7, yaw: g.rng.next() * 6.28 });
-  g.audio.play('corpseBlast', { x, z });
-  g.camera.shake(0.26);
-  smiteArea(g, p, x, z, radius, mult, { launch: 4 });
+  // Xác phồng lên rồi mới nổ.
+  later(g, p, SWELL, () => {
+    g.effects.shockwave(x, z, { radius: radius * 1.1, color: BLOOD, duration: 0.4 });
+    glint(g, x, 0.8, z, BLOOD, 1.8);
+    gore(g, x, z, 34, 0.5, 8);
+    g.debris?.burst(x, 0.4, z, { kind: 'bone', count: 6, speed: 5, up: 5, color: 0xcdb79a });
+    g.decals?.add(x, z, { kind: 'blood', radius: radius * 0.75, color: GORE, life: 7, yaw: g.rng.next() * 6.28 });
+    g.audio.play('corpseBlast', { x, z });
+    g.camera.shake(0.26);
+    smiteArea(g, p, x, z, radius, mult, { launch: 4 });
+  });
   later(g, p, 0.25, () => smoke(g, x, z, radius * 0.4, 0x3a1614, 6));
 }
 
