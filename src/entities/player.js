@@ -75,6 +75,7 @@ export class Player extends Actor {
     g.ui.damageNumber(this.x, 2.6, this.z, xp, 'xp');
     if (!gainXp(this, xp)) return;
     this.refreshStats();
+    if (!this.alive) return; // xác nổ giết quái sau khi đã gục; revive() sẽ hồi đầy
     this.hp = this.maxHp;
     this.energy = this.maxEnergy;
     g.audio.play('upgradeMax', this);

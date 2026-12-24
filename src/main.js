@@ -16,7 +16,7 @@ import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
 import { Boss } from './entities/boss.js';
 import { createBots } from './entities/bots.js';
-import { Drops } from './loot/drops.js';
+import { Drops, isPrecious } from './loot/drops.js';
 import { RARITIES } from './loot/items.js';
 import { loadModels } from './entities/skinnedRig.js';
 import { Shop } from './town/shop.js';
@@ -171,9 +171,11 @@ game.actions = {
   },
   // Bước vào cổng ở thành.
   enterDungeon() {
-    if (!game.boss.alive) newDungeon();
+    const left = game.zones.dungeon.drops.active.some(isPrecious);
+    if (!game.boss.alive && !left) newDungeon();
     game.zones.enter('dungeon', { back: true });
     game.audio.play('portal');
+    if (!game.boss.alive) game.ui.toast('Còn đồ hiếm dưới đất. Nhặt hết thì lần sau mới mở hầm mới.', '#ffd84a');
   },
   travel(name) {
     game.zones.enter(name, { back: true });

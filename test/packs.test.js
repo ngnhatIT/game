@@ -400,3 +400,40 @@ test('toán tuần tra: thật sự đi khỏi bãi đầu, chết hết thì ng
   run(g, 60, () => patrol.update(STEP));
   assert.equal(live(), 6);
 });
+
+test('boss thế giới: thân không rộng hơn ô nên len được qua vật cản', () => {
+  const { g, events } = farm('boss');
+  run(g, 8, () => events.update(STEP));
+  assert.ok(events.current.foe.r < 1, `bán kính ${events.current.foe.r}`);
+});
+
+test('quái bị gỡ khỏi bãi không còn là mục tiêu, giết trễ không trừ bãi hai lần', () => {
+  const g = makeGame(), room = g.monsters.rooms[0], before = room.left;
+  g.monsters.hunt({ id: 9, name: 'Thử', camp: room });
+  const m = g.monsters.active.find((o) => o.quest === 9);
+  g.monsters.dismiss((o) => o === m);
+  assert.equal(m.alive, false);
+  g.combat.hitEnemy(m, g.player, 1e6);
+  assert.equal(room.left, before);
+});
+
+test('toán tuần tra đi tiếp khi người bị đuổi đã chạy xa', () => {
+  const { g, events } = farm('chest');
+  events.current = null;
+  const patrol = new Patrol(g, g.dungeon);
+  patrol.update(STEP);
+  for (const m of patrol.team) { m.target = g.player; m.awake = false; }
+  const { x, z } = patrol;
+  for (let i = 0; i < 600; i++) patrol.update(STEP);
+  assert.ok(Math.hypot(patrol.x - x, patrol.z - z) > 8);
+});
+
+test('dọn quái boss gọi ra: không tính là người chơi giết', () => {
+  const g = makeGame();
+  let kills = 0;
+  g.onKill = () => kills++;
+  g.monsters.summon(g.player.x, g.player.z, 1);
+  g.monsters.active.find((m) => !m.room).byPlayer = true;
+  g.monsters.clearSummons();
+  assert.equal(kills, 0);
+});

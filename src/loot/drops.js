@@ -4,6 +4,8 @@ import { generateItem, RARITIES } from './items.js';
 import { MATERIALS, rollMaterials } from '../rpg/materials.js';
 import { canStand } from '../world/pathfinding.js';
 
+// Đồ Hiếm trở lên không tự biến mất và giữ hầm cũ mở cho tới khi được nhặt.
+export const isPrecious = (d) => d.item?.rarity >= 2;
 export const matDrop = (id, n) => ({ id, n, ...MATERIALS[id] });
 
 const LAND = 0.45; // thời gian bay, bằng LAND trong fx/visuals.js
@@ -135,7 +137,7 @@ export class Drops {
           d.z += dz * v;
         }
       }
-      if (age > LIFETIME) { this.remove(d); continue; }
+      if (age > LIFETIME && !isPrecious(d)) { this.remove(d); continue; }
       d.visual.group.visible = Math.abs(d.x - p.x) < 32 && Math.abs(d.z - p.z) < 32;
       d.visual.group.position.set(d.x, y, d.z);
       d.visual.update(g.time);

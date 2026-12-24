@@ -48,6 +48,7 @@ export function craft(rng, player, id, power) {
   for (const k in recipe.mats) player.mats[k] -= recipe.mats[k];
   player.gold -= recipe.gold;
   const item = makeSetItem(rng, recipe, power);
+  item.value = Math.min(item.value, Math.round(recipe.gold / 2)); // giá chế cố định, không để thành cách kiếm vàng
   player.inventory.add(item);
   return { ok: true, item };
 }

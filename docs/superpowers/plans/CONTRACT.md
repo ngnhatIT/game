@@ -77,3 +77,7 @@ Người tích hợp nối: đứng gần bấm `F` hoặc click vào NPC thì �
 
 ## Quái theo bầy
 - `Monsters.populate` đông hơn (mục tiêu 10–16 con mỗi phòng), xếp cụm; 3 kiểu bầy khác nhau. Boss nhận `launch`: `m.launch(up)` hất tung quái không `heavy` (bay lên rồi rơi, choáng khi đang bay), `m.shatter = true` để khi chết thì rã xương qua `g.debris`.
+
+---
+# Hoang dã, nhiệm vụ, cấp, chế đồ
+Hợp đồng nằm ở `docs/superpowers/specs/2026-12-24-hoang-da-nhiem-vu-design.md`. Khác với phần Vùng ở trên: nay có ba vùng (`zones.inWild`), hầm và hoang dã mỗi nơi có `monsters`, `drops` riêng; `game.monsters`, `game.drops`, `game.heroes` đổi theo vùng đang đứng.

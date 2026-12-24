@@ -22,3 +22,12 @@ test('uống bình: không mất bình khi đang hồi, hết bình hoặc đầ
     assert.equal(p.said.length, 1);
   }
 });
+
+test('lên cấp khi đã gục: giữ máu bằng 0, chờ hồi sinh', () => {
+  const p = thirsty({ alive: false, hp: 0, level: 1, xp: 0, xpNext: 10, x: 0, z: 0, rig: { setOutfit() {} }, inventory: { equipment: {} } });
+  const quiet = new Proxy({}, { get: () => () => {} });
+  Object.assign(p.game, { ui: quiet, effects: quiet, particles: quiet });
+  p.earn(20);
+  assert.equal(p.level, 2);
+  assert.equal(p.hp, 0);
+});

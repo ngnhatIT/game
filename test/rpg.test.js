@@ -121,3 +121,10 @@ test('bỏ việc thì trống chỗ; thu thập cần nhiều quái hơn số m
   assert.ok(q.abandon(quest.id).ok);
   assert.equal(q.active.length, 0);
 });
+
+test('chế đồ: bán lại luôn lỗ vàng ở mọi tầng', () => {
+  for (const power of [1.5, 5, 12, 40]) for (const r of RECIPES) {
+    const p = hero();
+    assert.ok(craft(makeRng(2), p, r.id, power).item.value < r.gold, `${r.id} ở ${power}`);
+  }
+});

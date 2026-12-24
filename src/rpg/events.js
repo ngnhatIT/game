@@ -129,7 +129,7 @@ export class WildEvents {
       m.titan = true;
       m.maxHp = m.hp = Math.round(m.maxHp * TITAN.hp);
       m.damage *= 1.25;
-      m.r *= TITAN.scale;
+      m.r = 0.95; // rộng hơn nữa thì không lọt ô chéo cạnh cây, đứng chạy tại chỗ
       m.rig.group.scale.setScalar(TITAN.scale);
       g.camera.shake(0.8);
       return;
@@ -186,7 +186,7 @@ export class Patrol {
       this.rest = PATROL_REST;
       return this.muster();
     }
-    if (team.some((m) => m.target)) return;
+    if (team.some((m) => m.target && m.awake)) return; // con ngủ giữ mục tiêu cũ mãi
     if (!this.path.length) {
       const next = g.rng.pick(this.camps);
       this.path = findPath(map, this.x, this.z, toWorld(next.cx), toWorld(next.cz), 0.8);

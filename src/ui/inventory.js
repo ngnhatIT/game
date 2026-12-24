@@ -74,6 +74,8 @@ export class Inventory {
       const onButton = e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ');
       if (e.key === 'Tab' || onButton) e.stopPropagation();
     });
+    // Bấm ra ngoài làm túi mất focus, Esc vẫn phải đóng được.
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isOpen) this.toggle(); });
   }
 
   addSlot(parent, ref) {

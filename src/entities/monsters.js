@@ -683,6 +683,7 @@ export class Monsters {
         m.room.left--;
         if (m.type === 'cultist') m.room.casters--;
       }
+      m.alive = false; // người đang nhắm nó phải buông ra
       this.show(m, false);
       this.active.splice(i, 1);
       this.pools[m.type].release(m);
@@ -703,7 +704,11 @@ export class Monsters {
   }
 
   clearSummons() {
-    for (const m of this.active) if (!m.room && m.alive) m.die(m);
+    for (const m of this.active) {
+      if (m.room || !m.alive) continue;
+      m.byPlayer = false; // tự tan, không phải chiến công
+      m.die(m);
+    }
   }
 
   front(hero) {
