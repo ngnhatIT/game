@@ -96,6 +96,7 @@ export class Inventory {
 
   toggle() {
     this.isOpen = !this.isOpen;
+    if (this.isOpen) this.game.ui.tree.close();
     this.panel.classList.toggle('on', this.isOpen);
     this.panel.inert = !this.isOpen;
     this.game.audio?.play('ui');

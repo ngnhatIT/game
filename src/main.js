@@ -33,7 +33,7 @@ import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { Waypoints } from './rpg/waypoints.js';
-import { NODES } from './rpg/tree.js';
+import { BRANCHES, NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
 import { xpOf } from './rpg/level.js';
@@ -240,6 +240,7 @@ game.actions = {
       const p = game.player, cost = game.actions.tree.respecCost();
       if (!game.zones.inTown) return { ok: false, reason: 'Chỉ tẩy điểm được trong thành' };
       if (p.gold < cost) return { ok: false, reason: `Còn thiếu ${cost - p.gold} vàng` };
+      if (!Object.keys(BRANCHES).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
       p.gold -= cost;
       p.tree.respec();
       p.refreshStats();

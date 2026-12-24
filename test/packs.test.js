@@ -437,3 +437,12 @@ test('dọn quái boss gọi ra: không tính là người chơi giết', () => 
   g.monsters.clearSummons();
   assert.equal(kills, 0);
 });
+
+test('quái đáp gần trùng tâm anh hùng: bị đẩy nhẹ ra, không thành bước dài vô tận', () => {
+  const g = makeGame(), p = g.player, m = g.monsters.active[0];
+  for (const [dx, dz] of [[0, 0], [0, 1e-15], [1e-15, 0], [0, 0.2]]) {
+    m.place(p.x + dx, p.z + dz);
+    g.monsters.clearOf(g.dungeon, m, p);
+    assert.ok(dist(m, p) > 0.05 && dist(m, p) < 0.5, `lệch ${dx}, ${dz}: ${dist(m, p)}`);
+  }
+});
