@@ -336,7 +336,7 @@ export class Minimap {
       const rim = rimPoint(s.x / hw, s.y / hh, 1), x = rim.x * hw, y = rim.y * hh;
       if (rim.out) {
         stamp('arrow', x, y, color, size / 5, Math.atan2(s.y, s.x));
-        if (name) label(name, x, y);
+        if (name) label(name, x, y > 0 ? y - 42 * u : y); // mép dưới bị làm mờ nên chữ đứng trên mũi tên
       } else home ? stamp('way', x, y, color, 1.15) : stamp('pin', x, y - 18 * u, color, size / 5);
     }
   }
