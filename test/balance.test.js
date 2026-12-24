@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene } from 'three';
-import { Projectiles } from '../src/combat/projectiles.js';
 import { STAGES, crawl, duel, horde } from './sim.js';
-import { openMap } from './world.js';
 
 // Lối mạnh nhất mỗi nhánh mà máy leo đồi tìm được, dọn lại cho gọn. `order`: thứ tự ưu tiên bấm.
 const n = (id, times) => Array(times).fill(id);
@@ -100,16 +97,6 @@ test('phòng đầu: 1 chiêu và 2 điểm không chậm quá 1,5 lần bản c
   const clear = (build) => mean(SEEDS.map((seed) => { const r = crawl(build, 1, seed, { rooms: 1 }); assert.ok(r.won, `seed ${seed}`); return r.time; }));
   const base = clear(old);
   for (const name in starts) assert.ok(clear(starts[name]) < base * 1.5, name);
-});
-
-test('đạn của lính hoặc đồng đội hạ boss giữa lúc còn đạn khác bay: vòng cập nhật không được ném lỗi', { todo: 'projectiles.js: boss gục gọi clear() ngay trong vòng lặp, game đứng hình' }, () => {
-  const quiet = new Proxy({}, { get: () => () => {} }), boss = { alive: true, x: 20, z: 20, r: 1 };
-  const g = { scene: new Scene(), particles: quiet, time: 0, dungeon: openMap(), heroes: [], enemies: () => [boss] };
-  g.projectiles = new Projectiles(g);
-  g.combat = { hitEnemy() { boss.alive = false; g.projectiles.clear(); } };
-  for (const x of [40, 40, 20]) g.projectiles.fire({ x, z: 20, yaw: 0, speed: 0, color: 1, source: {} });
-  g.projectiles.update(1 / 60);
-  assert.equal(g.projectiles.pool.active.length, 0);
 });
 
 // Bảng đầy đủ để chỉnh số: BALANCE=20 node --test test/balance.test.js

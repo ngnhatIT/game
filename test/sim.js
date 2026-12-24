@@ -45,9 +45,6 @@ function makeGame(seed, map, { level, depth, gear }, { learn = [], ranks, slots 
   g.enemies = () => g.enemyList;
   g.combat = new Combat(g);
   g.projectiles = new Projectiles(g);
-  // Boss gục vì đạn thì clear() chạy giữa vòng lặp của update() và ném lỗi (xem test todo); ở đây dời sang cuối bước để đo tiếp được.
-  const { clear } = g.projectiles;
-  g.projectiles.clear = () => { g.sweep = () => clear.call(g.projectiles); };
   g.corpses = new Corpses(g, { update() {} });
   const p = (g.player = new Player(g));
   Object.assign(p, { rig: makeRig(), trail: quiet(), level });
@@ -180,8 +177,6 @@ function step(g, order) {
   g.combat.update();
   g.corpses.update();
   g.projectiles.update(STEP);
-  g.sweep?.();
-  g.sweep = null;
   if (p.frailty < 1) log.braced += STEP;
   log.low = Math.min(log.low, p.hp / p.maxHp);
 }
