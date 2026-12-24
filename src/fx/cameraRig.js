@@ -1,0 +1,45 @@
+import * as THREE from 'three';
+
+const OFFSET = new THREE.Vector3(13, 18.5, 13);
+
+export class CameraRig {
+  constructor(aspect) {
+    this.camera = new THREE.PerspectiveCamera(35, aspect, 1, 90);
+    this.camera.position.copy(OFFSET);
+    this.camera.lookAt(0, 0, 0);
+    this.base = this.camera.quaternion.clone();
+    this.x = this.z = NaN;
+    this.time = this.trauma = 0;
+    this.scale = this.goalScale = 1;
+  }
+
+  update(dt, x, z) {
+    // Lần đầu hoặc dịch chuyển xa thì nhảy thẳng, tránh lia qua nửa bản đồ.
+    if (!(Math.hypot(x - this.x, z - this.z) < 16)) { this.x = x; this.z = z; }
+    const k = 1 - Math.exp(-dt * 9);
+    this.x += (x - this.x) * k;
+    this.z += (z - this.z) * k;
+    this.scale += (this.goalScale - this.scale) * k;
+    this.time += dt;
+    this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    const s = this.trauma * this.trauma, t = this.time;
+    const c = this.camera;
+    c.position.set(
+      this.x + OFFSET.x * this.scale + s * 0.55 * (Math.sin(t * 47) + Math.sin(t * 71.3 + 1)),
+      OFFSET.y * this.scale + s * 0.4 * Math.sin(t * 59.1 + 2),
+      this.z + OFFSET.z * this.scale + s * 0.55 * (Math.sin(t * 53.7 + 4) + Math.sin(t * 83.1)),
+    );
+    c.quaternion.copy(this.base);
+    c.rotateZ(s * 0.03 * Math.sin(t * 41.7 + 3));
+    c.updateMatrixWorld();
+  }
+
+  shake(amount) { this.trauma = Math.min(1, Math.max(this.trauma, amount)); }
+
+  zoom(delta) { this.goalScale = Math.min(1.15, Math.max(0.6, this.goalScale + delta)); }
+
+  resize(aspect) {
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+}

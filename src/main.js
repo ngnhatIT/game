@@ -22,8 +22,6 @@ import { UI } from './ui/ui.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 // ?seed=123 để chơi lại đúng một hầm ngục.
 const seed = Number(new URLSearchParams(location.search).get('seed')) || Math.floor(Math.random() * 1e9);
@@ -96,7 +94,6 @@ function resize() {
   rig.resize(innerWidth / innerHeight);
   game.postfx.setSize(innerWidth, innerHeight);
   game.ui.resize(innerWidth, innerHeight);
-  game.particles.setPixelScale(innerHeight);
 }
 addEventListener('resize', resize);
 resize();
@@ -153,6 +150,7 @@ function frame(now) {
   level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
   game.effects.update(dt, visualTime);
+  game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
   game.particles.update(visualTime);
   rig.update(real, focus.x, focus.z);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
