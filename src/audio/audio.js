@@ -1,5 +1,6 @@
 const rand = (a, b) => a + Math.random() * (b - a);
 const MAX_PER_NAME = 5, MAX_VOICES = 36, RANGE = 42, LOOKAHEAD = 2.5;
+const MINOR_VOICES = 24; // tiếng nhỏ của đồng đội chỉ được dùng tới đây, phần còn lại dành cho người chơi
 
 function noiseBuffer(ctx, seconds) {
   const buf = ctx.createBuffer(1, seconds * ctx.sampleRate, ctx.sampleRate), d = buf.getChannelData(0);
@@ -19,6 +20,28 @@ function impulse(ctx, seconds) {
       d[i] = low * (1 - t) ** 3.2 * Math.min(1, i / (0.008 * sr));
     }
     for (let k = 0; k < 7; k++) d[Math.floor(rand(0.011, 0.09) * sr)] += rand(-0.5, 0.5);
+  }
+  return buf;
+}
+
+// Dây gảy Karplus-Strong. Vòng trễ của Web Audio không ngắn hơn 128 mẫu nên phải dựng sẵn sóng.
+export function pluckWave(sr, f, seconds) {
+  const n = Math.floor(sr / f - 0.5), data = new Float32Array(seconds * sr);
+  let low = 0, mean = 0, peak = 0;
+  for (let i = 0; i <= n; i++) { low += (Math.random() * 2 - 1 - low) * 0.22; data[i] = low; mean += low / (n + 1); }
+  for (let i = 0; i <= n; i++) data[i] -= mean;
+  for (let i = n + 1; i < data.length; i++) data[i] = 0.4985 * (data[i - n] + data[i - n - 1]);
+  for (const v of data) peak = Math.max(peak, Math.abs(v));
+  for (let i = 0; i < data.length; i++) data[i] *= Math.min(1, i / 60) / peak;
+  return { data, freq: sr / (n + 0.5) };
+}
+
+// Củi nổ lách tách; tiếng ở cuối vòng tràn về đầu nên lặp không lộ mối nối.
+function crackleBuffer(ctx, seconds) {
+  const sr = ctx.sampleRate, buf = ctx.createBuffer(1, seconds * sr, sr), d = buf.getChannelData(0);
+  for (let k = 0; k < seconds * 7; k++) {
+    const at = Math.floor(Math.random() * d.length), len = rand(0.002, 0.012) * sr, amp = rand(0.1, 1) ** 2;
+    for (let i = 0; i < len * 5; i++) d[(at + i) % d.length] += (Math.random() * 2 - 1) * amp * Math.exp(-i / len);
   }
   return buf;
 }
@@ -53,11 +76,11 @@ class Voice {
     return g;
   }
 
-  run(src, t, dur) {
+  run(src, t, dur, offset = rand(0, 1.5)) {
     this.live++;
     this.add(src);
     src.onended = () => { if (--this.live === 0) this.free(); };
-    src.start(t, src.buffer ? rand(0, 1.5) : undefined);
+    src.start(t, src.buffer ? offset : undefined);
     src.stop(t + dur + 0.02);
   }
 
@@ -103,6 +126,23 @@ class Voice {
     this.run(osc, t, dur);
   }
 
+  pluck({ at = 0, f, gain, dur = 2.6 }) {
+    const t = this.t + at, src = this.ctx.createBufferSource();
+    const s = this.engine.strings.reduce((a, b) => (Math.abs(Math.log(b.freq / f)) < Math.abs(Math.log(a.freq / f)) ? b : a));
+    src.buffer = s.buffer;
+    src.playbackRate.value = f / s.freq;
+    src.connect(this.env(gain, t, dur, 0.002, dur * 0.5)).connect(this.out);
+    this.run(src, t, dur, 0);
+  }
+
+  flute({ at = 0, f, gain, dur }) {
+    const vibrato = [rand(4.6, 5.2), 13], hold = dur * 0.55;
+    this.tone({ at, f: f * 0.985, to: f, dur: 0.09, gain: gain * 0.5, attack: 0.03 });
+    this.tone({ at: at + 0.03, f, dur, gain, attack: 0.09, hold, vibrato });
+    this.tone({ at: at + 0.03, type: 'triangle', f: f * 2, dur: dur * 0.9, gain: gain * 0.16, attack: 0.13, hold: hold * 0.8, vibrato });
+    this.noise({ at, f: f * 2, dur, q: 3, gain: gain * 0.4, attack: 0.05, hold });
+  }
+
   // Họa âm lệch của kim loại: tần số không phải bội số nguyên.
   metal(f, dur, gain, at = 0, ratios = [1, 2.76, 5.4, 8.93]) {
     ratios.forEach((r, i) => {
@@ -142,23 +182,50 @@ class Voice {
 }
 
 const thump = (v, f, to, dur, gain, at) => v.tone({ at, f, to, dur, gain });
+// Thân của cú đánh nằm quanh 80-160 Hz để loa máy tính xách tay vẫn nghe ra lực.
+const body = (v, gain, at = 0) => {
+  v.tone({ at, type: 'triangle', f: 165, to: 78, dur: 0.16, gain, drive: true, lowpass: 420 });
+  v.noise({ at, type: 'highpass', f: 2600, dur: 0.018, gain: gain * 0.5, attack: 0.002 });
+};
 const debris = (v, n, from, until, gain) => {
   for (let i = 0; i < n; i++) v.noise({ at: rand(from, until), dur: rand(0.02, 0.07), f: rand(500, 3200), q: 5, gain: gain * rand(0.4, 1) });
 };
 
 // tên: [âm lượng, độ vang, khoảng cách tối thiểu giữa hai lần (giây), hàm dựng]
-const SOUNDS = {
+export const SOUNDS = {
+  // Ba nhịp combo: đỉnh tiếng gió rơi đúng lúc lưỡi hái chạm (windup trong combo.js).
   slash: [1.5, 0.15, 0.04, (v) => {
-    const p = rand(0.88, 1.14);
-    v.noise({ f: 700 * p, mid: 4600 * p, to: 900 * p, dur: 0.24, q: 1.3, gain: 0.75, attack: 0.05 });
-    v.noise({ f: 260 * p, mid: 700, to: 180, dur: 0.26, q: 0.9, gain: 0.6, attack: 0.06 });
-    v.metal(1900 * p, 0.3, 0.035, 0.05);
+    const p = rand(0.94, 1.07);
+    v.noise({ f: 600 * p, mid: 4200 * p, to: 900 * p, dur: 0.38, q: 1.3, gain: 0.75, attack: 0.15 });
+    v.noise({ f: 230 * p, mid: 680, to: 170, dur: 0.38, q: 0.9, gain: 0.6, attack: 0.14 });
+    v.metal(1900 * p, 0.3, 0.035, 0.15);
+  }],
+  slash2: [1.5, 0.15, 0.04, (v) => {
+    const p = rand(0.94, 1.07);
+    v.noise({ f: 1100 * p, mid: 6200 * p, to: 1500 * p, dur: 0.34, q: 1.6, gain: 0.7, attack: 0.13 });
+    v.noise({ f: 380 * p, mid: 980, to: 260, dur: 0.34, q: 1, gain: 0.55, attack: 0.12 });
+    v.metal(2350 * p, 0.35, 0.045, 0.13);
+  }],
+  slash3: [1.6, 0.25, 0.04, (v) => {
+    const p = rand(0.95, 1.05);
+    v.noise({ f: 170 * p, mid: 2300 * p, to: 260, dur: 0.72, q: 0.9, gain: 0.85, attack: 0.29 });
+    v.noise({ type: 'lowpass', f: 160, mid: 620, to: 110, dur: 0.66, gain: 0.7, attack: 0.28 });
+    v.tone({ type: 'sawtooth', f: 70, to: 128, dur: 0.38, gain: 0.22, attack: 0.28, lowpass: 420 });
+    v.metal(1240 * p, 0.6, 0.06, 0.3);
+  }],
+  cleave: [1.4, 0.3, 0.06, (v) => {
+    const p = rand(0.95, 1.05);
+    for (const at of [0, 0.15]) v.noise({ at, f: 320 * p, mid: 3300 * p, to: 420, dur: 0.42, q: 1.1, gain: 0.65, attack: 0.16 });
+    v.formant({ f: 110, to: 165, dur: 0.6, gain: 0.22, attack: 0.18, vowels: [420, 900, 2400], detunes: [-12, 12], vibrato: 14 });
+    thump(v, 150, 46, 0.32, 0.7, 0.17);
+    v.metal(980 * p, 0.7, 0.07, 0.17);
   }],
   hit: [1.5, 0.1, 0.03, (v) => {
     const p = rand(0.85, 1.18);
     thump(v, 170 * p, 48, 0.15, 0.8);
     v.noise({ type: 'lowpass', f: 3200 * p, to: 300, dur: 0.09, gain: 0.7 });
     v.noise({ at: 0.012, f: 850 * p, to: 420, dur: 0.1, q: 2.5, gain: 0.55 });
+    body(v, 0.42);
   }],
   crit: [1.3, 0.25, 0.05, (v) => {
     const p = rand(0.92, 1.08);
@@ -167,6 +234,7 @@ const SOUNDS = {
     v.noise({ at: 0.02, f: 1300 * p, to: 500, dur: 0.16, q: 2, gain: 0.5 });
     v.metal(720 * p, 0.65, 0.11);
     debris(v, 4, 0.04, 0.16, 0.35);
+    body(v, 0.6);
   }],
   hurt: [1.2, 0.15, 0.12, (v) => {
     thump(v, 130, 42, 0.2, 0.75);
@@ -178,9 +246,11 @@ const SOUNDS = {
     v.noise({ type: 'lowpass', f: 5200, to: 90, dur: 1.25, gain: 0.95 });
     v.noise({ at: 0.03, f: 380, to: 110, dur: 0.7, q: 0.8, gain: 0.7 });
     debris(v, 12, 0.12, 0.95, 0.3);
+    body(v, 0.7);
   }],
   bone: [0.9, 0.25, 0.06, (v) => {
-    thump(v, 95, 40, 0.28, 0.6);
+    thump(v, 120, 38, 0.42, 0.9);
+    body(v, 0.5);
     for (let i = 0; i < 9; i++) {
       const at = i * 0.028 + rand(0, 0.018), f = rand(480, 1250);
       v.tone({ at, type: 'triangle', f, to: f * 0.8, dur: rand(0.03, 0.08), gain: 0.32 });
@@ -245,6 +315,7 @@ const SOUNDS = {
     v.noise({ type: 'lowpass', f: 2600, to: 90, dur: 0.5, gain: 0.95 });
     v.metal(168, 0.5, 0.12);
     debris(v, 9, 0.07, 0.5, 0.35);
+    body(v, 0.6);
   }],
   telegraph: [0.65, 0.4, 0.12, (v) => {
     v.tone({ type: 'sawtooth', f: 73.4, to: 98, dur: 0.75, gain: 0.35, attack: 0.5, lowpass: 600 });
@@ -273,6 +344,100 @@ const SOUNDS = {
     thump(v, 92, 30, 0.7, 0.95, 1.12);
     v.noise({ at: 1.12, type: 'lowpass', f: 2200, to: 120, dur: 0.4, gain: 0.7 });
   }],
+  // Tụ lực: dâng tới đỉnh rồi tắt ngay trước lúc chiêu tung.
+  charge: [0.9, 0.35, 0.1, (v) => { // đỉnh ở 0,45 giây
+    v.noise({ f: 240, to: 2600, dur: 0.56, q: 2.4, gain: 0.55, attack: 0.44 });
+    for (const [f, d] of [[73.4, -9], [77.8, 8]]) v.tone({ type: 'sawtooth', f, to: f * 2, detune: d, dur: 0.56, gain: 0.24, attack: 0.44, lowpass: 900 });
+    v.tone({ f: 48, to: 96, dur: 0.54, gain: 0.5, attack: 0.42, vibrato: [18, 80] });
+  }],
+  novaCharge: [1.8, 0.35, 0.1, (v) => { // đỉnh ở 0,28 giây
+    for (let i = 0; i < 7; i++) v.tone({ at: 0.27 * (1 - (1 - i / 7) ** 1.6), type: 'triangle', f: 380 + i * 95, to: 330 + i * 95, dur: 0.05, gain: 0.16 + i * 0.03 });
+    v.noise({ f: 420, to: 3000, dur: 0.35, q: 3, gain: 0.55, attack: 0.28 });
+    v.formant({ f: 92, to: 139, dur: 0.36, gain: 0.35, attack: 0.28, vowels: [330, 800, 2100], detunes: [-16, 14], vibrato: 12 });
+  }],
+  meteorFall: [0.9, 0.4, 0.1, (v) => { // chạm đất ở 0,7 giây
+    v.noise({ f: 2600, to: 380, dur: 0.82, q: 1.4, gain: 0.6, attack: 0.65 });
+    v.noise({ type: 'lowpass', f: 200, to: 1500, dur: 0.82, gain: 0.7, attack: 0.65 });
+    v.tone({ type: 'sawtooth', f: 620, to: 92, dur: 0.8, gain: 0.26, attack: 0.6, lowpass: 1100, vibrato: [27, 70] });
+    v.tone({ f: 52, to: 40, dur: 0.8, gain: 0.55, attack: 0.62 });
+  }],
+  launch: [1.4, 0.2, 0.06, (v) => {
+    thump(v, 72, 190, 0.2, 0.6);
+    v.noise({ f: 260, to: 2100, dur: 0.32, q: 1, gain: 0.6, attack: 0.1 });
+    debris(v, 4, 0.02, 0.2, 0.35);
+  }],
+  shatter: [0.9, 0.3, 0.06, (v) => {
+    thump(v, 140, 52, 0.18, 0.6);
+    v.noise({ type: 'highpass', f: 1800, to: 900, dur: 0.12, gain: 0.35 });
+    for (let i = 0; i < 9; i++) {
+      const at = 0.42 * (i / 9) ** 1.5 + rand(0, 0.03), f = rand(520, 1500);
+      v.tone({ at, type: 'triangle', f, to: f * 0.75, dur: rand(0.03, 0.07), gain: 0.34 * (1 - i / 14) });
+    }
+    debris(v, 5, 0.05, 0.5, 0.35);
+  }],
+  shield: [0.8, 0.45, 0.15, (v) => {
+    thump(v, 130, 70, 0.2, 0.5);
+    v.metal(392, 1.1, 0.15, 0, [1, 1.5, 2.76, 4.1]);
+    v.formant({ f: 98, to: 110, dur: 0.9, gain: 0.3, attack: 0.18, hold: 0.2, vowels: [430, 820, 2400], detunes: [-8, 9] });
+    v.noise({ f: 700, to: 3600, dur: 0.5, q: 2, gain: 0.3, attack: 0.2 });
+  }],
+  portal: [0.85, 0.6, 0.3, (v) => {
+    v.noise({ f: 180, mid: 1900, to: 320, dur: 1.5, q: 1.8, gain: 0.7, attack: 0.55 });
+    v.tone({ f: 49, to: 73.4, dur: 1.4, gain: 0.55, attack: 0.5, vibrato: [7, 90] });
+    v.formant({ at: 0.15, f: 146.8, to: 220, dur: 1.4, gain: 0.3, attack: 0.5, detunes: [-14, 0, 13], vibrato: 7 });
+    thump(v, 110, 38, 0.5, 0.6, 0.58);
+    v.metal(587.3, 1.4, 0.08, 0.6, [1, 1.5, 2.01]);
+  }],
+  buy: [0.8, 0.15, 0.08, (v) => {
+    for (let i = 0; i < 4; i++) v.metal(rand(2200, 3100), rand(0.12, 0.22), 0.12, i * 0.05, [1, 1.51, 2.63]);
+    thump(v, 135, 62, 0.13, 0.6, 0.2);
+    v.noise({ at: 0.2, type: 'lowpass', f: 1300, to: 260, dur: 0.12, gain: 0.5 });
+  }],
+  // Búa rèn: cú cuối nặng nhất, rồi thép ngân.
+  upgrade: [0.85, 0.35, 0.2, (v) => {
+    [0, 0.26].forEach((at, i) => {
+      thump(v, 170, 62, 0.14, 0.55 + i * 0.2, at);
+      v.noise({ at, type: 'highpass', f: 3000, dur: 0.03, gain: 0.35 });
+      v.metal(1080, 0.35 + i * 0.75, 0.15 + i * 0.04, at, [1, 1.58, 2.76, 4.3]);
+    });
+    v.metal(880, 1.1, 0.07, 0.36, [1, 1.5, 2]);
+  }],
+  upgradeMax: [0.85, 0.6, 0.4, (v) => {
+    [0, 0.24, 0.5].forEach((at, i) => {
+      thump(v, 170, 55, 0.18, 0.5 + i * 0.18, at);
+      v.metal(1080, 0.35 + i * 0.4, 0.14 + i * 0.03, at, [1, 1.58, 2.76, 4.3]);
+    });
+    v.noise({ at: 0.5, type: 'lowpass', f: 4200, to: 160, dur: 0.6, gain: 0.5 });
+    [293.7, 440, 587.3, 740].forEach((f, i) => v.metal(f, 2, 0.13, 0.56 + i * 0.08, [1, 2.01, 2.99]));
+    v.formant({ at: 0.5, f: 146.8, dur: 1.9, gain: 0.28, attack: 0.3, hold: 0.4, detunes: [-9, 0, 9] });
+  }],
+  gamble: [1.6, 0.4, 0.3, (v) => { // xương gieo chậm dần, xong ở 0,85 giây
+    for (let i = 0; i < 11; i++) {
+      const at = 0.8 * (i / 11) ** 1.5, f = rand(620, 1350);
+      v.tone({ at, type: 'triangle', f, to: f * 0.8, dur: 0.05, gain: 0.34 });
+      v.noise({ at, f: f * 2.4, dur: 0.03, q: 4, gain: 0.45 });
+    }
+    v.formant({ f: 103.8, to: 146.8, dur: 1, gain: 0.26, attack: 0.75, vowels: [330, 800, 2100], detunes: [-18, 17], vibrato: 8 });
+    v.noise({ f: 300, to: 2200, dur: 1, q: 3, gain: 0.28, attack: 0.8 });
+  }],
+  reveal: [0.8, 0.55, 0.2, (v) => {
+    thump(v, 98, 48, 0.4, 0.55);
+    [440, 587.3, 698.5].forEach((f, i) => v.metal(f, 1.2, 0.17, i * 0.07, [1, 2.01, 2.99]));
+    v.noise({ f: 1200, to: 5200, dur: 0.5, q: 1.5, gain: 0.2, attack: 0.12 });
+  }],
+  potion: [1, 0.2, 0.2, (v) => {
+    v.tone({ f: 260, to: 720, dur: 0.06, gain: 0.5 });
+    v.noise({ f: 1500, dur: 0.03, q: 1.5, gain: 0.45 });
+    for (let i = 0; i < 3; i++) v.tone({ at: 0.13 + i * 0.14, f: rand(190, 230), to: rand(420, 480), dur: 0.11, gain: 0.5, attack: 0.03 });
+    v.formant({ at: 0.5, f: 146.8, to: 220, dur: 0.8, gain: 0.25, attack: 0.25, detunes: [-8, 8] });
+    v.metal(880, 0.9, 0.05, 0.55, [1, 1.5, 2]);
+  }],
+  deny: [0.8, 0.05, 0.25, (v) => {
+    for (const at of [0, 0.11]) {
+      v.tone({ at, type: 'triangle', f: 147 - at * 200, to: 98, dur: 0.1, gain: 0.6, lowpass: 700 });
+      v.noise({ at, type: 'lowpass', f: 700, to: 250, dur: 0.05, gain: 0.4 });
+    }
+  }],
 };
 
 // Âm nhạc: hợp âm theo Hz, gốc Rê thứ với quãng nửa cung và tam cung cho cảm giác bất an.
@@ -280,10 +445,28 @@ const PADS = [[146.8, 155.6, 220], [130.8, 185, 196], [116.5, 164.8, 233.1], [14
 const BELLS = [293.7, 311.1, 440, 415.3, 587.3, 622.3];
 const CHOIR = [[73.4, 146.8, 174.6], [77.8, 155.6, 185], [69.3, 138.6, 164.8], [73.4, 146.8, 207.7]];
 const VICTORY = [[146.8, 220, 293.7, 349.2], [116.5, 174.6, 293.7, 349.2], [174.6, 261.6, 349.2, 440], [146.8, 220, 293.7, 370]];
-const STEP = 60 / 92 / 4;
 const DRUMS = [ // cường độ từng nốt móc kép
   [1, 0, 0, 0.4, 0, 0, 0.75, 0, 0.9, 0, 0, 0.45, 0.6, 0, 0.5, 0.35],
   [1, 0, 0.35, 0.4, 0, 0, 0.75, 0, 0.9, 0, 0.4, 0, 0.8, 0.5, 0.7, 0.8],
+];
+
+// Nhịp và độ dày trống theo cường độ 0..1; càng căng thì càng nhiều nốt yếu lọt vào.
+export const bpm = (k) => 60 + 50 * k;
+export function drumAt(step, k) {
+  const hit = DRUMS[(step >> 4) % 4 === 3 ? 1 : 0][step % 16];
+  return hit > 0.95 * (1 - k) ? hit : !hit && k > 0.85 ? 0.22 : 0;
+}
+
+// Nhạc thành: đàn gảy rải Rê thứ nhịp 6/8 và câu sáo tám ô, theo số nốt MIDI.
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+const EIGHTH = 0.4;
+const LUTE = [
+  [38, 45, 50, 53, 57, 53], [34, 46, 50, 53, 58, 53], [41, 48, 53, 57, 60, 57], [36, 48, 52, 55, 60, 55],
+  [43, 50, 55, 58, 62, 58], [38, 45, 50, 53, 57, 62], [33, 45, 52, 57, 61, 57], [38, 45, 50, 57, 62, 57],
+];
+const MELODY = [ // [phách, nốt, độ dài] theo móc đơn
+  [[0, 69, 4], [4, 74, 2]], [[0, 74, 3], [3, 72, 1], [4, 70, 2]], [[0, 72, 5]], [[0, 67, 3], [3, 69, 1], [4, 70, 1], [5, 72, 1]],
+  [[0, 70, 4], [4, 67, 2]], [[0, 69, 6]], [[0, 64, 2], [2, 69, 2], [4, 73, 2]], [[0, 74, 5]],
 ];
 
 export class AudioEngine {
@@ -295,7 +478,12 @@ export class AudioEngine {
     this.voices = 0;
     this.count = {};
     this.lastAt = {};
+    this.lastVol = {};
+    this.intensity = this.heat = 0;
   }
+
+  /** Độ căng của trận đánh 0..1; gọi mỗi khung hình được, việc làm mượt nằm trong tick(). */
+  setIntensity(k) { this.intensity = Math.min(1, Math.max(0, +k || 0)); }
 
   /** Phải gọi trong một thao tác của người dùng; gọi lại nhiều lần vẫn an toàn. */
   unlock() {
@@ -306,12 +494,24 @@ export class AudioEngine {
     this.master = gain(this.muted ? 0 : 0.85, ctx.destination);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
-    comp.connect(this.master);
+    // Compressor để lọt đỉnh trong vài mili giây đầu; bo mềm phần vượt 0.8 thay cho vỡ tiếng.
+    const soft = ctx.createWaveShaper();
+    soft.curve = Float32Array.from({ length: 2049 }, (_, i) => {
+      const x = i / 512 - 2, a = Math.abs(x);
+      return a < 0.8 ? x : Math.sign(x) * (0.8 + 0.3 * Math.tanh((a - 0.8) / 0.3));
+    });
+    comp.connect(gain(0.5, soft)); // đường cong phủ khoảng ±2
+    soft.connect(this.master);
     this.sfx = gain(0.8, comp);
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = impulse(ctx, 2.8);
     this.reverb.connect(gain(0.5, comp));
     this.white = noiseBuffer(ctx, 3);
+    this.strings = [73.42, 146.83, 293.66].map((f) => {
+      const { data, freq } = pluckWave(ctx.sampleRate, f, 4), buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      buffer.getChannelData(0).set(data);
+      return { buffer, freq };
+    });
     this.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.5));
 
     this.music = gain(0.26, comp);
@@ -321,6 +521,7 @@ export class AudioEngine {
       this.bus[m] = gain(m === this.mode ? 1 : 0, this.music);
       this.bus[m].connect(gain(wet, this.reverb));
     }
+    this.bed = gain(this.bedLevel(), this.music);
     this.startBed();
     this.resetMusic();
     this.tick();
@@ -336,10 +537,9 @@ export class AudioEngine {
   setListener(x, z) { this.lx = x; this.lz = z; }
 
   play(name, { x, z, volume = 1 } = {}) {
-    const def = SOUNDS[name];
-    if (!this.ctx || !def || this.muted) return;
-    const [level, wet, gap, build] = def, now = this.ctx.currentTime;
-    if (now - (this.lastAt[name] ?? -1) < gap || (this.count[name] ?? 0) >= MAX_PER_NAME || this.voices >= MAX_VOICES) return;
+    if (!this.ctx || this.muted || !Object.hasOwn(SOUNDS, name)) return;
+    const [level, wet, gap, build] = SOUNDS[name], now = this.ctx.currentTime;
+    if ((this.count[name] ?? 0) >= MAX_PER_NAME || this.voices >= (volume < 0.5 ? MINOR_VOICES : MAX_VOICES)) return;
     let pan = 0, att = 1;
     if (x != null && z != null) {
       const dx = x - this.lx, dz = z - this.lz, dist = Math.hypot(dx, dz);
@@ -347,7 +547,12 @@ export class AudioEngine {
       att = (1 / (1 + (dist / 11) ** 2)) * (1 - dist / RANGE);
       pan = Math.max(-0.85, Math.min(0.85, ((dx - dz) * Math.SQRT1_2) / 15)); // phải màn hình = (1,-1)/√2
     }
+    // Tiếng to hơn vẫn được chen vào, nếu không đòn của bot sẽ nuốt mất đòn của người chơi.
+    if (now - (this.lastAt[name] ?? -1) < gap && volume * att <= this.lastVol[name]) return;
     this.lastAt[name] = now;
+    this.lastVol[name] = volume * att;
+    // Đánh đông thì tiếng lặp lại nhỏ dần theo số tiếng đang vang, tổng mức gần như không đổi.
+    const crowd = gap < 0.1 ? 1 / Math.sqrt(1 + this.voices / 12) : 1;
     this.count[name] = (this.count[name] ?? 0) + 1;
     this.voices++;
     const panner = this.ctx.createStereoPanner();
@@ -356,16 +561,20 @@ export class AudioEngine {
     // Càng xa thì tiếng vang giảm chậm hơn tiếng trực tiếp.
     const v = new Voice(this, panner, wet * (2 - att), now + 0.005);
     v.add(panner);
-    v.out.gain.value = level * volume * att;
+    v.out.gain.value = level * volume * att * crowd;
     v.onfree = () => { this.voices--; this.count[name]--; };
     build(v);
   }
+
+  // Âm trì và gió hầm làm hỏng cảm giác ấm của thành nên chỉ để lại chút gió.
+  bedLevel() { return this.mode === 'town' ? 0.12 : 1; }
 
   setMusic(mode) {
     if (mode === this.mode) return;
     this.mode = mode;
     if (!this.ctx) return;
     for (const m in this.bus) this.bus[m].gain.setTargetAtTime(m === mode ? 1 : 0, this.ctx.currentTime, m === mode ? 0.6 : 0.9);
+    this.bed.gain.setTargetAtTime(this.bedLevel(), this.ctx.currentTime, 0.8);
     this.resetMusic();
   }
 
@@ -395,7 +604,7 @@ export class AudioEngine {
       o.connect(drone);
       o.start();
     }
-    drone.connect(level).connect(this.music);
+    drone.connect(level).connect(this.bed);
     for (const [f, q, amp, rate, pan] of [[420, 3.5, 0.13, 0.061, -0.5], [760, 6, 0.08, 0.097, 0.55]]) {
       const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
       src.buffer = this.white; src.loop = true;
@@ -403,7 +612,17 @@ export class AudioEngine {
       g.gain.value = amp; p.pan.value = pan;
       lfo(rate, f * 0.45, flt.frequency);
       lfo(rate * 1.7, amp * 0.7, g.gain);
-      src.connect(flt).connect(g).connect(p).connect(this.music);
+      src.connect(flt).connect(g).connect(p).connect(this.bed);
+      src.start();
+    }
+    // Bếp lửa quảng trường: tiếng ù trầm và củi nổ, nằm trên bus thành nên tự tắt khi vào hầm.
+    for (const [buffer, type, f, amp] of [[this.white, 'lowpass', 260, 0.5], [crackleBuffer(ctx, 11), 'bandpass', 2300, 0.8]]) {
+      const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = buffer; src.loop = true;
+      flt.type = type; flt.frequency.value = f; flt.Q.value = 0.7;
+      g.gain.value = amp;
+      lfo(0.31, amp * 0.3, g.gain);
+      src.connect(flt).connect(g).connect(this.bus.town);
       src.start();
     }
   }
@@ -432,25 +651,8 @@ export class AudioEngine {
         if (Math.random() < 0.35) v.metal(f * 1.06, 4, 0.07, rand(0.5, 1), [1, 2.76]);
         this.nextBell += rand(6, 15);
       }
-    } else if (this.mode === 'boss') {
-      while (this.nextPad < until) {
-        const v = voice(this.nextPad), chord = CHOIR[this.bar++ % CHOIR.length], len = STEP * 32;
-        for (const f of chord) v.formant({ f, dur: len + 1.2, gain: 0.24, attack: 0.9, hold: len * 0.5, vowels: this.bar % 2 ? [640, 1080, 2500] : [430, 820, 2400], q: 7, detunes: [-11, 0, 12] });
-        for (let i = 0; i < 16; i++) v.tone({ at: i * STEP * 2, type: 'sawtooth', f: chord[0] / (i % 8 === 7 ? 0.944 : 1), dur: STEP * 1.8, gain: 0.26, attack: 0.012, lowpass: 380 });
-        this.nextPad += len;
-      }
-      while (this.nextStep < until) {
-        const hit = DRUMS[(this.step >> 4) % 4 === 3 ? 1 : 0][this.step % 16];
-        if (hit) {
-          const v = voice(this.nextStep), low = this.step % 8 === 0;
-          v.tone({ f: low ? 104 : 150, to: low ? 41 : 66, dur: low ? 0.5 : 0.28, gain: 0.95 * hit });
-          v.noise({ type: 'lowpass', f: low ? 900 : 1700, to: 160, dur: 0.13, gain: 0.5 * hit });
-          if (this.step % 32 === 0) v.metal(98, 2.6, 0.13);
-        }
-        this.step++;
-        this.nextStep += STEP;
-      }
-    } else {
+    } else if (this.mode === 'town') this.town(until, voice);
+    else if (this.mode === 'victory') {
       while (this.nextPad < until) {
         const v = voice(this.nextPad), chord = VICTORY[this.bar++ % VICTORY.length];
         chord.forEach((f, i) => {
@@ -459,6 +661,56 @@ export class AudioEngine {
         });
         this.nextPad += 6;
       }
+    }
+    this.war(now, voice);
+  }
+
+  // Trống trận: hầm thường chỉ có khi giao tranh, boss thì luôn có và dồn dập thêm.
+  war(now, voice) {
+    // Vào trận nhanh, lắng xuống chậm để nhạc không giật theo từng con quái.
+    this.heat += (this.intensity - this.heat) * (this.intensity > this.heat ? 0.5 : 0.1);
+    const boss = this.mode === 'boss', k = boss ? 0.65 + 0.35 * this.heat : this.mode === 'explore' ? this.heat : 0;
+    if (k < 0.08) { this.step = 0; this.nextStep = now + 0.05; return; }
+    // Chỉ lên lịch trước 1,2 giây, xa hơn thì trống phản ứng trễ so với trận đánh.
+    while (this.nextStep < now + 1.2) {
+      const { step } = this, beat = 60 / bpm(k) / 4, v = voice(this.nextStep), hit = drumAt(step, k) * (0.55 + 0.45 * k), low = step % 8 === 0;
+      const chord = CHOIR[boss ? (step >> 5) % CHOIR.length : 0];
+      if (boss && step % 32 === 0) {
+        const len = beat * 32;
+        for (const f of chord) v.formant({ f, dur: len + 1.2, gain: 0.24, attack: 0.9, hold: len * 0.5, vowels: step & 32 ? [430, 820, 2400] : [640, 1080, 2500], q: 7, detunes: [-11, 0, 12] });
+      }
+      if (step % 2 === 0 && k > 0.35) v.tone({ type: 'sawtooth', f: chord[0] / (step % 16 === 14 ? 0.944 : 1), dur: beat * 1.8, gain: 0.4 * k, attack: 0.012, lowpass: 260 + 180 * k });
+      if (hit) {
+        v.tone({ f: low ? 104 : 150, to: low ? 41 : 66, dur: low ? 0.5 : 0.28, gain: 0.95 * hit });
+        v.noise({ type: 'lowpass', f: low ? 900 : 1700, to: 160, dur: 0.13, gain: 0.5 * hit });
+        if (boss && step % 32 === 0) v.metal(98, 2.6, 0.13);
+      }
+      if (!v.live) v.free();
+      this.step++;
+      this.nextStep += beat;
+    }
+  }
+
+  // Vòng 24 ô: có sáo, rồi đàn đỡ giai điệu, rồi chỉ còn đàn rải để nghe lâu không mệt.
+  town(until, voice) {
+    while (this.nextPad < until) {
+      const v = voice(this.nextPad), i = this.bar % 8, part = (this.bar++ >> 3) % 3;
+      LUTE[i].forEach((n, k) => v.pluck({ at: k * EIGHTH + rand(0, 0.018), f: hz(n), gain: (k ? 0.3 : 0.5) * rand(0.8, 1.05) }));
+      for (const [at, n, len] of MELODY[i]) {
+        if (part === 0) v.flute({ at: at * EIGHTH, f: hz(n), gain: 0.17, dur: len * EIGHTH + 0.12 });
+        else if (part === 1) v.pluck({ at: at * EIGHTH + 0.01, f: hz(n), gain: 0.42 });
+      }
+      for (const d of [-6, 6]) v.tone({ type: 'sawtooth', f: hz(LUTE[i][0]) * 2, detune: d, dur: EIGHTH * 6 + 1, gain: 0.05, attack: 0.9, hold: 0.8, lowpass: 420 });
+      this.nextPad += EIGHTH * 6;
+    }
+    while (this.nextBell < until) {
+      const v = voice(this.nextBell), n = 3 + ((Math.random() * 3) | 0);
+      for (let i = 0; i < n; i++) {
+        const at = i * 0.62 + rand(0, 0.03), gain = rand(0.6, 1);
+        v.metal(1130, 0.5, 0.085 * gain, at, [1, 1.58, 2.76]);
+        v.tone({ at, f: 190, to: 95, dur: 0.09, gain: 0.12 * gain });
+      }
+      this.nextBell += rand(8, 17);
     }
   }
 }

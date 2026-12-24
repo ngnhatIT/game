@@ -76,27 +76,28 @@ const FS_SLASH = /* glsl */`
   }`;
 
 const VS_BEAM = /* glsl */`
-  uniform vec3 uFrom, uTo; uniform float uTime, uFade; varying vec2 vUv; varying float vS;
+  uniform vec3 uFrom, uTo; uniform float uTime, uFade; varying vec2 vUv; varying float vS, vPulse;
   vec3 path(float t, float s){
     vec3 d=uTo-uFrom; float L=length(d)+.001; vec3 side=normalize(cross(d,vec3(0.,1.,0.))+vec3(.0001,0.,0.));
-    float env=sin(t*3.14159), ph=t*L*1.5-uTime*7.+s*2.094;
+    float env=sin(t*3.14159), ph=t*L*1.5-uTime*7.+s*1.571;
     return uFrom+d*t+vec3(0.,1.,0.)*env*(.35+L*.07)+side*env*sin(uTime*2.3+s*2.)*.3
-      +(side*cos(ph)+vec3(0.,1.,0.)*sin(ph))*.17*env*(s<.5?.25:1.);
+      +(side*cos(ph)+vec3(0.,1.,0.)*sin(ph))*(.2+.08*sin(uTime*5.+s*3.))*env*(s<.5?.2:1.);
   }
   void main(){
     float t=uv.x, s=floor(position.z+.5); vUv=uv; vS=s;
     vec3 p=path(t,s), q=path(t+.02,s);
     vec3 w=normalize(cross(q-p, cameraPosition-p));
-    float width=(s<.5?.36:.14)*(.65+.35*sin(t*9.-uTime*11.+s))*uFade;
+    vPulse=pow(.5+.5*sin(t*11.-uTime*14.+s*1.7),4.); // cục máu phình lên, chạy về phía người hút
+    float width=(s<.5?.3+.34*vPulse:.12+.1*vPulse)*uFade*(.3+.7*smoothstep(0.,.08,t)*(1.-smoothstep(.92,1.,t)));
     gl_Position=projectionMatrix*viewMatrix*vec4(p+w*(uv.y-.5)*2.*width,1.);
   }`;
 const FS_BEAM = /* glsl */`
-  uniform vec3 uColor; uniform float uTime, uFade; varying vec2 vUv; varying float vS;
+  uniform vec3 uColor; uniform float uTime, uFade; varying vec2 vUv; varying float vS, vPulse;
   void main(){
     float v=abs(vUv.y-.5)*2., n=fbm(vec2(vUv.x*9.-uTime*4.5+vS*7.,vUv.y*3.));
-    float core=exp(-v*v*22.), body=smoothstep(1.,0.,v)*smoothstep(.3,.75,n+.15);
-    float clot=smoothstep(.62,.8,vn(vec2(vUv.x*7.-uTime*5.+vS*3.,1.)))*exp(-v*v*7.);
-    gl_FragColor=vec4((uColor*(body*1.4+core*2.4+clot*3.)+core*clot*.6)*uFade, body*.35*uFade);
+    float core=exp(-v*v*20.), body=smoothstep(1.,0.,v)*smoothstep(.2,.7,n+.2);
+    float clot=vPulse*exp(-v*v*6.);
+    gl_FragColor=vec4((uColor*(body*.9+core*1.5+clot*2.2)+core*clot*.1)*uFade, body*.65*uFade);
   }`;
 
 const FS_GROUNDFIRE = /* glsl */`
@@ -155,6 +156,16 @@ const FS_AURA = /* glsl */`
     gl_FragColor=vec4(uColor*I*1.7, smoothstep(1.,.5,r)*.22);
   }`;
 
+// Phần cố định của các hạt nhả liên tục; mỗi khung hình chỉ ghi đè số đổi, không tạo object mới.
+const DRIP = { spread: 0.14, up: 0, gravity: 1, drag: 0.8, size: 0.15, life: 0.45, radius: 0.25, blend: 'add' };
+const TAIL = { color2: 0x3a0a04, speed: 1.6, spread: 1, up: 0, gravity: -0.5, drag: 1, life: 0.7, blend: 'add' };
+const EMBER = { y: 0.1, color2: 0x3a0a04, speed: 0.8, spread: 1, up: 1.8, gravity: -0.6, drag: 0.8, size: 0.11, life: 1.1, blend: 'add' };
+const SUCK_LIFE = 0.3;
+const SUCK = { count: 1, spread: 0, up: 0, gravity: 0, drag: 0.5, size: 0.13, life: SUCK_LIFE, radius: 0, blend: 'add' };
+const CORE = { count: 1, y: 1.3, speed: 0, spread: 1, up: 0, gravity: 0, drag: 1, life: 0.09, radius: 0, blend: 'add' };
+const FLAME = { y: 0.1, color2: 0x4a0c02, speed: 0.6, spread: 1, up: 2.6, gravity: -0.8, drag: 0.9, size: 0.42, life: 0.7, blend: 'add' };
+const SOOT = { y: 0.8, count: 1, color: 0x2c2420, color2: 0x0e0c0b, up: 1.8, size: 1, life: 1.4, blend: 'normal' };
+
 const SPIKES = 90;
 const SPIKE_H = 1.5;
 
@@ -176,12 +187,15 @@ export class Effects {
       this.kinds.push(pool);
       return pool;
     };
-    this.shocks = kind(6, () => this.makeShock(), this.stepShock);
-    this.slashes = kind(4, () => this.makeSlash(), this.stepSlash);
-    this.spikes = kind(2, () => this.makeSpikes(), this.stepSpikes);
-    this.beams = kind(2, () => this.makeBeam(), this.stepBeam);
-    this.meteors = kind(3, () => this.makeMeteor(), this.stepMeteor);
+    this.shocks = kind(12, () => this.makeShock(), this.stepShock);
+    this.slashes = kind(8, () => this.makeSlash(), this.stepSlash);
+    this.spikes = kind(4, () => this.makeSpikes(), this.stepSpikes);
+    this.beams = kind(16, () => this.makeBeam(), this.stepBeam);
+    this.meteors = kind(10, () => this.makeMeteor(), this.stepMeteor);
     this.tells = kind(10, () => this.makeTelegraph(), this.stepTelegraph);
+    this.charges = kind(2, () => this.makeCharge(), this.stepCharge);
+    this.wards = kind(2, () => this.makeWard(), this.stepWard);
+    this.burns = kind(2, () => this.makeBurn(), this.stepBurn);
   }
 
   spawn(pool, duration) {
@@ -293,23 +307,44 @@ export class Effects {
     return { obj, delay, u: m.userData.u };
   }
 
-  boneSpikes(x, z, { radius = 5, duration = 1.3 } = {}) {
+  // crowns > 0: xếp thành từng vành ngả ra ngoài, vành sau trồi trễ 0,09 giây, chân gai không lấp mặt sàn.
+  boneSpikes(x, z, { radius = 5, duration = 1.3, crowns = 0 } = {}) {
     const o = this.spawn(this.spikes, duration);
-    const n = Math.min(SPIKES, Math.round(radius * radius * 2 + 16)), spread = Math.min(0.28, duration * 0.3);
+    let n = Math.min(SPIKES, Math.round(radius * radius * 2 + 16));
+    const spread = Math.min(0.28, duration * 0.3);
     o.obj.position.set(x, 0, z);
-    o.obj.count = n;
-    for (let i = 0; i < n; i++) {
+    if (crowns) n = this.placeCrowns(o, radius, crowns);
+    else for (let i = 0; i < n; i++) {
       // Xoắn hướng dương phủ đều hình tròn; chừa tâm cho người đứng
       const k = Math.sqrt((i + 0.5) / n), r = 0.75 + (radius - 0.75) * k, a = i * 2.39996 + Math.random() * 0.4;
       const c = Math.cos(a), s = Math.sin(a), h = (0.8 + Math.random() * 0.6) * (0.6 + 0.5 * k);
-      this.e.set(s * 0.5, Math.random() * TAU, -c * 0.5, 'XZY');
-      this.m.compose(this.v.set(c * r, -0.05, s * r), this.q.setFromEuler(this.e), this.s.set(1.35, h, 1.35));
-      o.obj.setMatrixAt(i, this.m);
-      o.delay.array[i] = k * spread;
+      this.placeSpike(o, i, c * r, s * r, 0.5, 1.35, h, k * spread);
     }
+    o.obj.count = n;
     o.obj.instanceMatrix.needsUpdate = o.delay.needsUpdate = true;
     o.u.uEnd.value = duration;
     this.particles.emit({ x, y: 0.15, z, count: 46, color: 0xcabd98, color2: 0x6d6350, speed: 3.2, spread: 0.5, up: 3.6, gravity: 13, drag: 0.6, size: 0.12, life: 0.9, radius: radius * 0.9, blend: 'normal' });
+  }
+
+  placeSpike(o, i, x, z, lean, width, height, delay) {
+    const r = Math.hypot(x, z) || 1;
+    this.e.set((z / r) * lean, Math.random() * TAU, (-x / r) * lean, 'XZY');
+    this.m.compose(this.v.set(x, -0.05, z), this.q.setFromEuler(this.e), this.s.set(width, height, width));
+    o.obj.setMatrixAt(i, this.m);
+    o.delay.array[i] = delay;
+  }
+
+  placeCrowns(o, radius, crowns) {
+    let i = 0;
+    for (let c = 0; c < crowns; c++) {
+      const r = radius * (c + 0.7) / crowns, n = Math.round(r * 5.6), turn = Math.random() * TAU;
+      for (let k = 0; k < n && i < SPIKES; k++, i++) {
+        const a = turn + ((k + Math.random() * 0.35) / n) * TAU, tall = k % 2 === 0;
+        const d = r + (tall ? 0 : 0.5) + Math.random() * 0.25, h = (tall ? 1.05 + c * 0.22 : 0.6) + Math.random() * 0.25;
+        this.placeSpike(o, i, Math.cos(a) * d, Math.sin(a) * d, tall ? 0.42 : 0.75, tall ? 1.45 : 1.1, h, c * 0.09 + Math.random() * 0.04);
+      }
+    }
+    return i;
   }
 
   stepSpikes(o) {
@@ -322,7 +357,7 @@ export class Effects {
   makeBeam() {
     if (!this.beamGeo) {
       const pos = [], uv = [], idx = [], N = 40;
-      for (let s = 0; s < 3; s++) for (let i = 0; i <= N; i++) {
+      for (let s = 0; s < 5; s++) for (let i = 0; i <= N; i++) {
         const b = pos.length / 3;
         pos.push(0, 0, s, 0, 0, s); uv.push(i / N, 0, i / N, 1);
         if (i < N) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
@@ -335,28 +370,31 @@ export class Effects {
     const obj = new THREE.Mesh(this.beamGeo, fxMaterial(u, VS_BEAM, FS_BEAM));
     obj.frustumCulled = false;
     obj.renderOrder = 4;
-    return { obj, u, from: null, to: null, drip: 0, color: 0 };
+    return { obj, u, from: null, to: null, drip: 0, color: 0, color2: 0 };
   }
 
-  beam(from, to, { color = 0xff1a30, duration = 0.6 } = {}) {
+  beam(from, to, { color = 0xff1a30, color2 = 0x500008, duration = 0.6 } = {}) {
     const o = this.spawn(this.beams, duration);
-    o.from = from; o.to = to; o.drip = 0; o.color = color;
+    o.from = from; o.to = to; o.drip = 0; o.color = color; o.color2 = color2;
     o.u.uColor.value.set(color);
     this.stepBeam(o, 0);
   }
 
   stepBeam(o, dt) {
-    const { from, to, u } = o;
-    u.uFrom.value.set(from.x, 1.15, from.z);
+    const { from, to, u } = o, y = (from.rig?.height ?? 2.1) * 0.55;
+    // Một đầu chết thì tia đứt, không hút tiếp từ xác.
+    if (from.alive === false || to.alive === false) o.dur = Math.min(o.dur, o.t + 0.15);
+    u.uFrom.value.set(from.x, y, from.z);
     u.uTo.value.set(to.x, 1.25, to.z);
     u.uFade.value = clamp01(o.t / 0.08) * clamp01((o.dur - o.t) / 0.15);
-    o.drip += dt * 45;
+    o.drip += dt * 60;
     const n = Math.floor(o.drip);
     if (n > 0) {
       o.drip -= n;
       const p = this.p, dx = to.x - from.x, dz = to.z - from.z, l = Math.hypot(dx, dz) || 1;
-        p.dir[0] = dx / l; p.dir[1] = 0.25; p.dir[2] = dz / l;
-      Object.assign(p, { x: from.x, y: 1.15, z: from.z, count: n, color: o.color, color2: 0x500008, speed: l * 2.2, spread: 0.14, up: 0, gravity: 1, drag: 0.8, size: 0.15, life: 0.45, radius: 0.25, blend: 'add' });
+      p.dir[0] = dx / l; p.dir[1] = 0.25; p.dir[2] = dz / l;
+      Object.assign(p, DRIP);
+      p.x = from.x; p.y = y; p.z = from.z; p.count = n; p.color = o.color; p.color2 = o.color2; p.speed = l * 2.2;
       this.particles.emit(p);
     }
     if (o.t < o.dur) return false;
@@ -421,7 +459,8 @@ export class Effects {
       if (n > 0) {
         o.drip -= n;
         const q = o.rock.position;
-        Object.assign(p, { x: x + q.x, y: q.y, z: z + q.z, count: n, color: o.color, color2: 0x3a0a04, speed: 1.6, spread: 1, up: 0, gravity: -0.5, drag: 1, size: r * 0.14, life: 0.7, radius: r * 0.2, blend: 'add' });
+        Object.assign(p, TAIL);
+        p.x = x + q.x; p.y = q.y; p.z = z + q.z; p.count = n; p.color = o.color; p.size = r * 0.14; p.radius = r * 0.2;
         this.particles.emit(p);
       }
       return false;
@@ -446,7 +485,136 @@ export class Effects {
       o.smoked = true;
       this.particles.emit({ x, y: r * 0.4, z, count: 40, color: 0x5a4a42, color2: 0x141212, speed: r * 1.3, spread: 0.8, up: 2.2, gravity: -0.4, drag: 1.7, size: r * 0.42, life: 1.7, radius: r * 0.5, blend: 'normal' });
     }
+    if (t > 0.3 && t < 1.8) { // than hồng bốc lên khi hố nguội dần
+      o.drip += dt * r * 9;
+      const n = Math.floor(o.drip);
+      o.drip -= n;
+      if (n > 0) {
+        Object.assign(p, EMBER);
+        p.x = x; p.z = z; p.count = n; p.color = o.color; p.radius = r * 0.8;
+        this.particles.emit(p);
+      }
+    }
     return t >= 2.4;
+  }
+
+  // ---- Lấy đà: vòng rune siết lại, hạt sáng bị hút vào người
+  makeCharge() {
+    const { mesh, u } = this.flat(FS_AURA);
+    mesh.position.y = 0.06;
+    return { obj: mesh, u, target: null, valid: null, r: 1, drip: 0, color: 0, color2: 0, out: 0 };
+  }
+
+  // `valid()` trả false thì tắt ngay; dùng khi chiêu bị ngắt hoặc đã tung.
+  charge(target, { radius = 3, color = 0x2ff0a4, color2 = 0x06382c, duration = 0.3, valid = null } = {}) {
+    const o = this.spawn(this.charges, duration);
+    Object.assign(o, { target, valid, r: radius, drip: 0, color, color2, out: 0 });
+    this.stepCharge(o, 0);
+  }
+
+  stepCharge(o, dt) {
+    const { target: a, obj, r } = o, k = clamp01(o.t / o.dur);
+    if (o.out > 0 || k >= 1 || (o.valid && !o.valid())) o.out += dt;
+    const fade = 1 - clamp01(o.out / 0.1);
+    obj.position.x = a.x; obj.position.z = a.z;
+    obj.scale.set(r * (1 - 0.6 * k * k), 1, r * (1 - 0.6 * k * k));
+    obj.rotation.y = -k * k * 2.5;
+    o.u.uColor.value.set(o.color).multiplyScalar((0.25 + 0.9 * k) * fade);
+    if (o.out > 0) {
+      if (fade > 0) return false;
+      o.target = o.valid = null;
+      return true;
+    }
+    o.drip += dt * (90 + r * 30);
+    const p = Object.assign(this.p, SUCK);
+    p.color = o.color; p.color2 = o.color2;
+    for (; o.drip >= 1; o.drip--) {
+      const t = Math.random() * TAU, d = r * (0.6 + 0.4 * Math.random()), c = Math.cos(t), s = Math.sin(t);
+      // Lệch tiếp tuyến một chút để dòng hút xoáy chứ không đi thẳng.
+      p.dir[0] = -c - s * 0.45; p.dir[1] = 0.35; p.dir[2] = -s + c * 0.45;
+      p.x = a.x + c * d; p.y = 0.2 + Math.random() * 0.7; p.z = a.z + s * d;
+      p.speed = (d / SUCK_LIFE) * 1.3;
+      this.particles.emit(p);
+    }
+    if (Math.floor(o.t * 30) !== Math.floor((o.t - dt) * 30)) { // nhịp cố định để độ sáng không theo FPS
+      Object.assign(p, CORE);
+      p.x = a.x; p.z = a.z; p.size = 0.25 + k * 0.6;
+      this.particles.emit(p);
+    }
+    return false;
+  }
+
+  // ---- Lá chắn: mảnh xương xoay quanh người
+  makeWard() {
+    const obj = new THREE.Group(), m = makeMaterial(0x2affc0), bones = [];
+    for (let i = 0; i < 8; i++) {
+      const b = new THREE.Mesh(this.spikeGeo, m), a = (i / 8) * TAU;
+      b.position.set(Math.cos(a) * 0.95, i % 2 ? 0.35 : 0.75, Math.sin(a) * 0.95);
+      b.scale.setScalar(0.62);
+      b.rotation.y = -a;
+      bones.push(b);
+    }
+    const aura = this.createAura(0x2ff0a4, 1.5);
+    obj.add(aura, ...bones);
+    return { obj, aura, mu: m.userData.u, target: null, valid: null, color: 0, out: 0 };
+  }
+
+  ward(target, { color = 0x2ff0a4, duration = Infinity, valid = null } = {}) {
+    const o = this.spawn(this.wards, duration);
+    Object.assign(o, { target, valid, color, out: 0 });
+    o.mu.uGlowColor.value.set(color);
+    o.aura.material.uniforms.uColor.value.set(color).multiplyScalar(0.55);
+    this.stepWard(o, 0);
+  }
+
+  stepWard(o, dt) {
+    const { obj, target: a } = o;
+    if (!o.out && (o.t >= o.dur || (o.valid && !o.valid()))) {
+      o.out = 1e-4;
+      this.particles.emit(Object.assign(this.p, { x: a.x, y: 1, z: a.z, count: 30, color: 0xd9ceb0, color2: 0x5c5340, speed: 5, spread: 1, up: 2, gravity: 13, drag: 1, size: 0.13, life: 0.8, radius: 0.9, blend: 'normal' }));
+    }
+    if (o.out) o.out += dt;
+    const k = Math.min(1 - (1 - clamp01(o.t / 0.25)) ** 3, 1 - clamp01(o.out / 0.2));
+    obj.position.set(a.x, 0, a.z);
+    obj.rotation.y = o.t * 2.6;
+    obj.scale.setScalar(Math.max(k, 0.001));
+    o.mu.uTime.value = this.uTime.value;
+    if (k > 0 || o.out < 0.2) return false;
+    o.target = o.valid = null;
+    return true;
+  }
+
+  // ---- Đất cháy
+  makeBurn() {
+    const { mesh, u } = this.flat(FS_GROUNDFIRE, { uK: { value: 1 }, uT: { value: 0 } });
+    return { obj: mesh, u, r: 1, drip: 0, color: 0 };
+  }
+
+  burn(x, z, { radius = 5, color = 0xff6a1a, duration = 5 } = {}) {
+    const o = this.spawn(this.burns, duration);
+    o.r = radius; o.color = color; o.drip = 0;
+    o.obj.position.x = x; o.obj.position.z = z;
+    o.obj.scale.set(radius * 1.15, 1, radius * 1.15);
+    o.u.uColor.value.set(color);
+    this.stepBurn(o, 0);
+  }
+
+  stepBurn(o, dt) {
+    const over = o.t - o.dur, { x, z } = o.obj.position, p = this.p;
+    // Giữ nham thạch ở đoạn còn nóng của hố va chạm, hết giờ mới cho nguội.
+    o.u.uT.value = over > 0 ? 0.25 + over * 1.6 : 0.25 + 0.08 * Math.sin(o.t * 9) + 0.05 * Math.sin(o.t * 23);
+    if (over < 0) {
+      o.drip += dt * o.r * 16;
+      const n = Math.floor(o.drip);
+      o.drip -= n;
+      if (n > 0) {
+        Object.assign(p, FLAME);
+        p.x = x; p.z = z; p.count = n; p.color = o.color; p.radius = o.r * 0.9;
+        this.particles.emit(p);
+        if (Math.random() < 0.2) this.particles.emit(Object.assign(p, SOOT));
+      }
+    }
+    return over >= 1.4;
   }
 
   // ---- Vùng cảnh báo
@@ -502,6 +670,17 @@ export class Effects {
     mesh.scale.set(radius, 1, radius);
     u.uColor.value.set(color);
     return mesh;
+  }
+
+  // Đổi vùng: hai vùng chung hệ tọa độ nên hiệu ứng dở dang không được theo sang.
+  clear() {
+    for (const pool of this.kinds) {
+      while (pool.active.length) {
+        const o = pool.active[pool.active.length - 1];
+        o.obj.visible = false;
+        pool.release(o);
+      }
+    }
   }
 
   update(dt, time) {

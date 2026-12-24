@@ -1,28 +1,28 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { inShape } from '../combat/shapes.js';
-import { lineClear } from '../world/pathfinding.js';
-import { toWorld } from '../world/dungeon.js';
+import { lineClear, nearestFree } from '../world/pathfinding.js';
+import { toCell, toWorld } from '../world/dungeon.js';
 import { generateItem } from '../loot/items.js';
 
 const ROSTER = [
-  { name: 'HắcLong99', type: 'barbarian', className: 'Man Tộc', color: '#ff9a5a', range: 1.9, hp: 340, skill: 'whirl' },
-  { name: 'NguyệtDạ', type: 'sorceress', className: 'Phù Thủy', color: '#8ab4ff', range: 9, hp: 230, skill: 'frost' },
-  { name: 'ThánhKỵSĩVN', type: 'paladin', className: 'Thánh Kỵ', color: '#ffe08a', range: 1.9, hp: 400, skill: 'bless' },
+  { name: 'HắcLong99', type: 'barbarian', className: 'Man Tộc', color: '#ff9a5a', range: 1.9, hp: 420, skill: 'whirl' },
+  { name: 'NguyệtDạ', type: 'sorceress', className: 'Phù Thủy', color: '#8ab4ff', range: 9, hp: 300, skill: 'frost' },
+  { name: 'ThánhKỵSĩVN', type: 'paladin', className: 'Thánh Kỵ', color: '#ffe08a', range: 1.9, hp: 500, skill: 'bless' },
 ];
-const SPEED = 6.6;
+const SPEED = 6.6, CATCH_UP = 8.8;
+const HUNT = 24, LOST = 38; // tầm săn quanh người chơi; xa hơn LOST thì dịch chuyển về
 
 export class Bot extends Actor {
-  constructor(game, def, i) {
-    super(game, createRig(def.type), 0.5);
+  constructor(game, def, i, makeRig) {
+    super(game, makeRig(def.type), 0.5);
     game.scene.add(this.rig.group);
     Object.assign(this, { name: def.name, className: def.className, color: def.color, def });
-    this.maxHp = this.hp = def.hp;
-    this.stats = { damage: 15, armor: 45, crit: 0.15, critDamage: 1.7 };
+    this.stats = { damage: 8, armor: 60, crit: 0.15, critDamage: 1.7 };
     this.target = null;
     this.think = i * 0.2;
     this.skillAt = 5 + i * 2;
-    this.potionAt = 0;
+    this.potionAt = this.fleeUntil = this.kiteAt = 0;
     this.respawnAt = 0;
     this.lootAt = 40 + i * 35;
     this.slot = i;
@@ -30,6 +30,10 @@ export class Bot extends Actor {
   }
 
   load({ start }) {
+    // Bot lớn theo hầm để không tụt lại phía sau người chơi.
+    const power = 1 + (this.game.zones.depth - 1) * 0.3;
+    this.maxHp = this.hp = Math.round(this.def.hp * power);
+    this.stats.damage = 8 * power;
     this.act = this.target = null;
     this.place(toWorld(start.cx + [-2, 2, 0][this.slot]), toWorld(start.cz + [1, 1, -2][this.slot]));
   }
@@ -43,14 +47,32 @@ export class Bot extends Actor {
     g.ui.chat.event('botDeath', { who: this.name });
   }
 
+  // Điểm tựa của cả nhóm: người chơi, hoặc chính mình khi người chơi đã gục.
+  get anchor() {
+    const { player } = this.game;
+    return player.alive ? player : this;
+  }
+
+  // Hiện ra cạnh người chơi.
+  warp() {
+    const g = this.game, a = (this.slot / 3) * Math.PI * 2, { x, z } = g.player;
+    const at = nearestFree(g.dungeon, x + Math.sin(a) * 3, z + Math.cos(a) * 3);
+    this.place(toWorld(toCell(at.x)), toWorld(toCell(at.z)));
+    this.target = null;
+    this.perform('spawn', 0.3, 0.4, null);
+    g.effects.shockwave(this.x, this.z, { radius: 2, color: 0x7ab0ff, duration: 0.4 });
+  }
+
   chooseTarget() {
     const g = this.game;
     if (g.boss.alive && g.boss.engaged) return g.boss;
+    const { anchor } = this, fit = this.hp > this.maxHp * 0.7;
     let best = null, bestD = Infinity;
     for (const m of g.monsters.active) {
-      if (!m.alive) continue;
+      // Còn yếu thì không tự đánh thức bầy mới; không bao giờ bỏ người chơi đi săn xa.
+      if (!m.alive || dist(anchor, m) > HUNT || !(m.target || fit)) continue;
       // Tránh dồn hết vào một con: quái đã có bot khác nhắm thì bị coi như xa hơn.
-      const d = dist(this, m) + (g.bots.some((b) => b !== this && b.target === m) ? 8 : 0);
+      const d = dist(this, m) + (m.target ? 0 : 6) + (g.bots.some((b) => b !== this && b.target === m) ? 4 : 0);
       if (d < bestD) { best = m; bestD = d; }
     }
     return best;
@@ -66,11 +88,29 @@ export class Bot extends Actor {
       this.act = null;
       turn(this, yaw, 16, dt);
       this.anim.speed = SPEED / 5;
-      this.step(Math.sin(yaw) * SPEED, Math.cos(yaw) * SPEED, dt);
+      if (!this.step(Math.sin(yaw) * SPEED, Math.cos(yaw) * SPEED, dt)) this.step(Math.cos(yaw) * SPEED, -Math.sin(yaw) * SPEED, dt);
       this.repath = 0;
       return true;
     }
     return false;
+  }
+
+  // Rút khỏi mục tiêu một nhịp; hết đường lùi thì quay lại đánh.
+  retreat(dt) {
+    const g = this.game, t = this.target;
+    if (g.time >= this.fleeUntil || !t?.alive || this.act) return false;
+    const yaw = yawTo(t, this);
+    turn(this, yaw, 14, dt);
+    this.anim.speed = SPEED / 5;
+    if (this.step(Math.sin(yaw) * SPEED, Math.cos(yaw) * SPEED, dt)) return true;
+    this.fleeUntil = 0;
+    return false;
+  }
+
+  // Không có gì để đánh thì đi sát người chơi, không đứng lại phía sau.
+  follow(dt) {
+    const { anchor } = this, d = dist(this, anchor);
+    if (anchor === this || d < 4.5 + this.slot * 0.6 || !this.travel(anchor.x, anchor.z, d > 9 ? CATCH_UP : SPEED, dt)) this.idle();
   }
 
   update(dt) {
@@ -78,16 +118,16 @@ export class Bot extends Actor {
     if (!this.alive) {
       this.anim.t = Math.min(1, this.anim.t + dt / 1.2);
       if (now > this.respawnAt) {
-        const { start } = g.dungeon;
         this.rig.reset();
         this.alive = true;
         this.hp = this.maxHp;
-        this.place(toWorld(start.cx), toWorld(start.cz + 1));
+        this.warp();
       }
     } else {
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.01 * dt);
       if (this.hp < this.maxHp * 0.4 && now > this.potionAt) {
         this.potionAt = now + 14;
+        this.fleeUntil = now + 1.6;
         g.combat.heal(this, this.maxHp * 0.5);
         g.particles.emit({ x: this.x, y: 0.3, z: this.z, count: 24, color: 0xff4050, color2: 0x400008, dir: [0, 1, 0], spread: 0.2, speed: 3, radius: 0.5, size: 0.2, life: 0.8 });
       }
@@ -109,19 +149,24 @@ export class Bot extends Actor {
   fight(dt) {
     const g = this.game;
     if (this.dodge(dt)) return;
-    if (this.stepAct(dt)) return;
+    if (g.player.alive && dist(this, g.player) > LOST) this.warp();
+    if (this.stepAct(dt) || this.retreat(dt)) return;
     this.think -= dt;
     if (this.think <= 0 || !this.target?.alive) {
       this.think = 0.6;
       // Boss reset vẫn còn sống nhưng không đánh được nữa: phải bỏ mục tiêu, không đứng chém gió.
-      if (!this.target?.alive || (this.target === g.boss) !== g.boss.engaged) this.target = this.chooseTarget();
+      if (!this.target?.alive || (this.target === g.boss) !== g.boss.engaged || dist(this.anchor, this.target) > HUNT + 4) this.target = this.chooseTarget();
     }
     const t = this.target;
-    if (!t) return this.idle();
+    if (!t) return this.follow(dt);
     const reach = this.def.range + t.r + this.r;
     if (dist(this, t) > reach || (this.def.range > 3 && !lineClear(g.dungeon, this.x, this.z, t.x, t.z, 0.2))) {
       if (!this.travel(t.x, t.z, SPEED, dt)) this.idle();
       return;
+    }
+    if (this.def.range > 3 && dist(this, t) < 3.4 + t.r && g.time > this.kiteAt) {
+      this.kiteAt = g.time + 2.4;
+      this.fleeUntil = g.time + 0.6;
     }
     this.yaw = yawTo(this, t);
     if (g.time > this.skillAt) {
@@ -168,4 +213,4 @@ export class Bot extends Actor {
   }
 }
 
-export const createBots = (game) => ROSTER.map((def, i) => new Bot(game, def, i));
+export const createBots = (game, makeRig = createRig) => ROSTER.map((def, i) => new Bot(game, def, i, makeRig));

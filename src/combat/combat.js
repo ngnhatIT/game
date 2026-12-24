@@ -1,6 +1,5 @@
 import { mitigate, rollDamage } from './stats.js';
 import { inShape } from './shapes.js';
-import { moveCircle } from '../world/pathfinding.js';
 
 // Luật sát thương, lịch hẹn theo thời gian game và các đòn có vùng cảnh báo.
 export class Combat {
@@ -56,13 +55,13 @@ export class Combat {
   }
 
   // Đòn của địch có vùng đỏ báo trước `delay` giây.
-  strike(shape, delay, damage, owner, onImpact) {
+  strike(shape, delay, damage, owner, onImpact, silent = false) {
     const s = { shape, owner, view: this.game.effects.telegraph(shape, delay) };
     this.strikes.push(s);
-    this.game.audio.play('telegraph', shape);
+    if (!silent) this.game.audio.play('telegraph', shape);
     this.after(delay, () => {
       this.strikes.splice(this.strikes.indexOf(s), 1);
-      for (const h of this.game.heroes) if (h.alive && inShape(shape, h.x, h.z, h.r * 0.6)) this.hurtHero(h, damage);
+      for (const h of this.game.heroes) if (h.alive && inShape(shape, h.x, h.z, h.r * 0.6)) this.hurtHero(h, damage, owner);
       onImpact?.();
     }, owner);
   }
@@ -85,7 +84,7 @@ export class Combat {
     if (!m.alive || m.invulnerable) return 0;
     const isPlayer = source === g.player;
     const roll = rollDamage(g.rng, source.stats, mult);
-    const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor)));
+    const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor) * (m.vulnerable ?? 1)));
     m.hp -= amount;
     m.lastHit = g.time;
     m.rig.flash(roll.crit ? 0.5 : 0.28);
@@ -93,7 +92,7 @@ export class Combat {
     if (slow) m.slowUntil = g.time + slow;
 
     const dx = m.x - source.x, dz = m.z - source.z, l = Math.hypot(dx, dz) || 1;
-    if (knock && !m.heavy) moveCircle(g.dungeon, m, (dx / l) * knock, (dz / l) * knock);
+    if (knock && !m.heavy) m.shove?.((dx / l) * knock, (dz / l) * knock);
     g.particles.emit({
       x: m.x, y: m.rig.height * 0.55, z: m.z, count: roll.crit ? 16 : 7, color, color2: 0x2a0303, blend: 'normal',
       dir: [dx / l, 0.5, dz / l], spread: 0.5, speed: roll.crit ? 6 : 4, gravity: 14, size: 0.16, life: 0.8,
@@ -111,14 +110,32 @@ export class Combat {
       g.audio.play(roll.crit && isPlayer ? 'crit' : 'hit', { x: m.x, z: m.z, volume: isPlayer ? 1 : 0.35 });
     }
     if (m.hp <= 0) m.die(source);
-    else m.onHit?.(source, roll.crit);
+    else {
+      m.shatter = false; // cờ chỉ dành cho chính đòn này
+      m.onHit?.(source, roll.crit);
+    }
     return amount;
   }
 
-  hurtHero(h, raw) {
+  // Khiên đỡ phần sát thương còn lại sau giáp.
+  absorb(h, amount) {
+    const g = this.game, taken = g.time < (h.shieldUntil ?? Infinity) ? Math.min(h.shield || 0, amount) : 0;
+    if (!taken) return amount;
+    h.shield -= taken;
+    g.particles.emit({ x: h.x, y: 1.1, z: h.z, count: 10, color: 0x9affe0, color2: 0x0a5a48, radius: 0.6, spread: 1, speed: 3, drag: 3, size: 0.13, life: 0.4 });
+    if (h === g.player) {
+      g.ui.damageNumber(h.x, 2.2, h.z, taken, 'ally');
+      if (h.shield <= 0) g.effects.shockwave(h.x, h.z, { radius: 2.4, color: 0x9affe0, duration: 0.35 });
+    }
+    return amount - taken;
+  }
+
+  // Trả về lượng máu mất thật để đòn hút máu biết mà hồi.
+  hurtHero(h, raw, source = null) {
     const g = this.game;
-    if (!h.alive || h.invulnerable) return;
-    const amount = Math.round(mitigate(raw * g.rng.range(0.9, 1.1), h.stats.armor));
+    if (!h.alive || h.invulnerable) return 0;
+    const amount = this.absorb(h, Math.round(mitigate(raw * g.rng.range(0.9, 1.1), h.stats.armor)));
+    if (!amount) return 0;
     h.hp = Math.max(0, h.hp - amount);
     h.lastHit = g.time;
     h.rig.flash(0.3);
@@ -128,7 +145,9 @@ export class Combat {
       g.postfx.pulse(Math.min(1, amount / 40));
       g.camera.shake(Math.min(0.7, 0.1 + amount / 80));
     }
+    source?.onDealt?.(h, amount);
     if (h.hp <= 0) h.die();
+    return amount;
   }
 
   heal(h, amount) {

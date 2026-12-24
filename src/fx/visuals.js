@@ -60,7 +60,10 @@ export function createProjectileVisual() {
 const GEM = mat(0x111111, 0, 0.2, 0.9);
 const GOLD = mat(0xffc248, 0.9, 0.25);
 const STEEL = mat(0xb9bfca, 0.95, 0.3, 0.55);
+const DARKSTEEL = mat(0x4a4148, 0.95, 0.28, 0.95); // đồ Huyền Thoại: thép đen, mép lưỡi rực màu món đồ
 const LEATHER = mat(0x4a2f1e, 0, 0.8);
+const BONE = mat(0xe2d4b0, 0, 0.5);
+// Tham số thứ hai: bản Huyền Thoại có hình dáng riêng, nhận ra được từ xa.
 const BUILD = {
   gold(k) {
     for (let i = 0; i < 18; i++) {
@@ -68,92 +71,184 @@ const BUILD = {
       k.add(cyl(0.075, 0.075, 0.022, 12), GOLD, [Math.cos(a) * r, 0.03 + Math.max(0, 0.15 - r * 0.65), Math.sin(a) * r], [Math.sin(i * 5) * 0.6, i, Math.cos(i * 3) * 0.6]);
     }
   },
-  weapon(k) {
-    for (const s of [-1, 1]) k.add(blade([[0.1, 0], [0.5, 0], [0.95, 0]], [[0.1, 0.06], [0.5, 0.065], [0.8, 0.055], [0.96, 0.002]], 0.022), STEEL, [0, 0, 0], [0, 0, 0], [1, 1, s]);
-    k.add(tube([[0, 0.15, -0.2], [0, 0.08, 0], [0, 0.15, 0.2]], [0.012, 0.034, 0.012]), GOLD);
-    k.add(cyl(0.024, 0.024, 0.2), LEATHER, [0, -0.03, 0]);
-    k.add(ball(0.042, 8, 6), GEM, [0, -0.15, 0]);
+  weapon(k, legend) {
+    k.add(tube([[0, -0.38, 0.05], [0, 0.05, -0.03], [0, 0.42, 0.02], [0, 0.76, 0]], [0.018, 0.024, 0.022, 0.026]), LEATHER);
+    k.add(blade([[0.84, -0.06], [0.93, 0.24], [0.83, 0.52], [0.55, 0.74]], [[0.68, -0.02], [0.75, 0.24], [0.68, 0.46], [0.55, 0.74]], 0.024, 18), legend ? DARKSTEEL : STEEL);
+    for (const y of [0.7, 0.3, -0.12]) k.add(cyl(0.034, 0.034, 0.035, 8), GOLD, [0, y, 0]);
+    k.add(ball(0.045, 8, 6), GEM, [0, 0.77, -0.03]);
+    k.add(tube([[0, -0.36, 0.05], [0, -0.45, 0.06], [0, -0.52, 0.05]], [0.026, 0.02, 0.002], 5), GOLD);
+    if (!legend) return;
+    k.add(blade([[0.84, 0.02], [0.96, -0.16], [0.9, -0.36], [0.7, -0.5]], [[0.7, 0], [0.76, -0.14], [0.76, -0.3], [0.7, -0.5]], 0.022), DARKSTEEL);
+    for (const [z, l] of [[0.06, 0.24], [-0.08, 0.2], [0.24, 0.13]]) k.add(tube([[0, 0.86, z], [0, 0.88 + l * 0.6, z * 1.2], [0, 0.88 + l, z * 1.9]], [0.026, 0.018, 0.002], 5), BONE);
+    k.add(ball(0.085, 10, 8), BONE, [0, 0.77, -0.01], [0, 0, 0], [0.85, 1, 1.1]);
+    for (const s of [-1, 1]) k.add(ball(0.03, 6, 5), GEM, [s * 0.058, 0.785, 0.045]);
   },
-  armor(k) {
-    k.add(robe([[0.55, 0.11, 0.1], [0.48, 0.22, 0.14], [0.3, 0.23, 0.18], [0.05, 0.16, 0.13], [-0.05, 0.2, 0.16]], { depth: 0, tatter: 0, seg: 14, sway: 0 }), STEEL, [0, 0, 0], [0, 0, 0], 1, true);
+  armor(k, legend) {
+    k.add(robe([[0.55, 0.11, 0.1], [0.48, 0.22, 0.14], [0.3, 0.23, 0.18], [0.05, 0.16, 0.13], [-0.05, 0.2, 0.16]], { depth: 0, tatter: 0, seg: 14, sway: 0 }), legend ? mat(0x3a3238, 0.95, 0.3) : STEEL, [0, 0, 0], [0, 0, 0], 1, true);
     for (const s of [-1, 1]) for (let i = 0; i < 2; i++) k.add(ball(1, 12, 6), i ? STEEL : GOLD, [s * (0.25 + i * 0.05), 0.5 - i * 0.06, 0], [0, 0, s * (-0.4 - i * 0.2)], [0.12, 0.065, 0.14]);
     k.add(rock(0.05), GEM, [0, 0.36, 0.18], [0, 0, 0], 1, true);
+    if (!legend) return;
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) k.add(tube([[s * (0.22 + i * 0.05), 0.53 - i * 0.03, 0.04 - i * 0.05], [s * (0.3 + i * 0.07), 0.68 - i * 0.05, 0], [s * (0.29 + i * 0.11), 0.86 - i * 0.12, -0.05]], [0.034, 0.024, 0.002], 5), BONE);
+      // Xương sườn ôm trước ngực, khe hở hắt sáng từ viên đá.
+      for (let i = 0; i < 3; i++) k.add(tube([[s * 0.21, 0.36 - i * 0.09, 0.06], [s * 0.16, 0.34 - i * 0.09, 0.18], [s * 0.035, 0.31 - i * 0.09, 0.215]], [0.02, 0.022, 0.012], 5), GOLD);
+    }
+    k.add(rock(0.075), GEM, [0, 0.4, 0.19], [0.4, 0.4, 0], 1, true);
   },
-  ring(k) {
+  ring(k, legend) {
     k.add(ring(0.17, 0.034, 28), GOLD, [0, 0.2, 0]);
     k.add(cyl(0.075, 0.04, 0.06, 8), GOLD, [0, 0.4, 0]);
-    k.add(rock(0.085, 0), GEM, [0, 0.47, 0], [0.5, 0.3, 0], 1, true);
+    k.add(rock(legend ? 0.115 : 0.085, 0), GEM, [0, legend ? 0.5 : 0.47, 0], [0.5, 0.3, 0], 1, true);
+    if (!legend) return;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      k.add(tube([[c * 0.06, 0.4, s * 0.06], [c * 0.15, 0.49, s * 0.15], [c * 0.085, 0.62, s * 0.085]], [0.02, 0.016, 0.002], 5), BONE);
+    }
+    for (const s of [-1, 1]) k.add(tube([[s * 0.17, 0.12, 0], [s * 0.25, 0.26, 0], [s * 0.2, 0.4, 0]], [0.004, 0.024, 0.002], 5), GOLD);
   },
 };
 const dropGeo = {};
-const geoFor = (kind) => {
-  if (!dropGeo[kind]) { const k = new Kit(); BUILD[kind](k); dropGeo[kind] = k.build(); }
-  return dropGeo[kind];
+const geoFor = (kind, legend) => {
+  const key = kind + (legend ? '+' : '');
+  if (!dropGeo[key]) { const k = new Kit(); BUILD[kind](k, legend); dropGeo[key] = k.build(); }
+  return dropGeo[key];
 };
+
+const LAND = 0.45; // khớp thời gian món đồ bay vòng cung trong drops.js
+const FACE = { weapon: -Math.PI / 4, armor: Math.PI / 4, ring: Math.PI / 4 };
+const HOVER = { weapon: 0.55, armor: 0.42, ring: 0.42 };
+
+const VS_BEAM = /* glsl */`
+  uniform float uH, uW, uAge; varying vec2 vP;
+  void main(){
+    // Phóng vọt lên lúc món đồ chạm đất rồi co về đúng tầm.
+    float t = max(uAge-${LAND}, 0.), up = 1.-exp(-t*9.)*cos(t*11.);
+    vP = vec2(position.x*uW, position.y*.5+.5);
+    vec4 w = modelMatrix*vec4(0.,0.,0.,1.);
+    vec3 side = normalize(cross(vec3(0.,1.,0.), cameraPosition-w.xyz));
+    gl_Position = projectionMatrix*viewMatrix*vec4(w.xyz+side*vP.x+vec3(0.,vP.y*uH*up,0.), 1.);
+  }`;
+const FS_BEAM = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uAge, uPow, uH, uW, uShaft, uLegend; varying vec2 vP;
+  void main(){
+    float x = abs(vP.x)/uShaft, y = vP.y, h = y*uH, t = max(uAge-${LAND}, 0.);
+    float n = fbm(vec2(vP.x/uShaft*3.+uTime*.25, h*.7-uTime*1.3));
+    float core = exp(-x*x*90.), shaft = exp(-x*x*9.)*(.25+.9*n)*smoothstep(1.,.75,x);
+    float f = pow(max(1.-y,0.),1.5)*smoothstep(0.,.02,y);
+    float motes = smoothstep(.93,1.,vn(vec2(vP.x/uShaft*9., h*4.-uTime*2.4)))*smoothstep(1.,.3,x);
+    float flare = exp(-t*3.2)*step(.0001,t);
+    vec3 c = (uColor*(core*2.6+shaft*.8+motes*1.6)+core*.35)*f*(1.+flare*1.4);
+    if (uLegend > .5) {
+      c *= mix(.12, 1., smoothstep(1., 2.2, h)); // chừa chỗ cho món đồ, không nung trắng nó
+      // Hai dải lửa xoắn quanh cột; nửa vòng phía sau mờ đi để thấy chiều sâu.
+      for (float s=0.; s<2.; s++) {
+        float a = h*1.9-uTime*3.2+s*3.14159, rad = .5*smoothstep(0.,.12,y)*(1.-y*.45);
+        float d = (vP.x-cos(a)*rad)/(.035+.05*n), back = .5+.5*sin(a);
+        c += (uColor*1.7+.25*back)*exp(-d*d)*(.18+.95*back)*f*smoothstep(.04,.16,y);
+      }
+      // Tia hào quang xòe sau món đồ.
+      vec2 q = vec2(vP.x, h-.85); float r = length(q), g = atan(q.y,q.x);
+      float rays = pow(.5+.5*sin(g*9.+uTime*.7),6.)*.9+pow(.5+.5*sin(g*5.-uTime*.45+2.),5.);
+      c += uColor*(rays*.5*smoothstep(.18,.4,r)+.16)*exp(-r*2.3)*(1.+flare*2.);
+      // Tàn lửa nhỏ bay lên, lắc lư.
+      vec2 e = vec2(vP.x*7.+sin(h*2.+uTime)*.5, h*3.2-uTime*2.1), id = floor(e), w = fract(e)-.5;
+      float on = step(.8, h21(id)), tw = .5+.5*sin(uTime*7.+h21(id+3.)*40.);
+      c += (uColor+.2)*on*tw*smoothstep(.17,0.,length(w))*2.2*smoothstep(1.,.55,y)*smoothstep(0.,.05,y);
+      c *= smoothstep(uW, uW*.72, abs(vP.x));
+    }
+    gl_FragColor = vec4(c*uPow, 0.);
+  }`;
+
+const VS_GROUND = 'varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+const FS_GLOW = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uPow; varying vec2 vP;
+  void main(){
+    float r=length(vP), a=atan(vP.y,vP.x);
+    float rays = pow(.5+.5*sin(a*7.+uTime*.8),4.)*pow(.5+.5*sin(a*3.-uTime*.5),2.);
+    float I = exp(-r*4.5)*.9 + rays*smoothstep(1.,.15,r)*.45*uPow + smoothstep(.05,0.,abs(r-.52-.03*sin(uTime*2.5)))*.55*uPow;
+    gl_FragColor = vec4(uColor*I*smoothstep(1.,.8,r), 0.);
+  }`;
+// Ấn mặt trời đen: chỉ Huyền Thoại, tự khắc ra khi món đồ chạm đất.
+const FS_SEAL = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uAge; varying vec2 vP;
+  float line(float x, float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e, w-e*.2, abs(x)); }
+  void main(){
+    float r=length(vP), t=max(uAge-${LAND},0.), a=atan(vP.y,vP.x), I=0.;
+    if (r > 1. || uAge < ${LAND}) discard;
+    float grow=1.-exp(-t*5.), b=a+uTime*.18, u=abs(fract(b/6.28318*12.)-.5)*2.;
+    I+=line(r-.68,.006)+line(r-.62,.004)+line(r-.34,.005);
+    I+=line(r-mix(.38,.585,pow(u,1.6)),.005)*.9; // mười hai tia nhọn
+    float v=abs(fract((a-uTime*.3)/6.28318*36.)-.5)*2.;
+    I+=smoothstep(.62,.5,v)*smoothstep(.012,.0,abs(r-.65)-.012)*.8;
+    I*=step(r,grow*.72)*(1.+exp(-t*2.5)*2.);
+    float n=vn(vec2(a*4.,r*5.-uTime*.8)), k=fract(t*.42);
+    float pulse=exp(-pow((r-.68-k*.3)*30.,2.))*(1.-k)*.6;
+    float shock=exp(-pow((r-(1.-exp(-t*4.2)))*16.,2.))*exp(-t*2.6)*2.6;
+    float haze=smoothstep(.75,.1,r)*(.1+.16*n);
+    float m=smoothstep(1.,.9,r);
+    gl_FragColor=vec4(uColor*(I*(.72+.2*sin(uTime*2.2))+pulse+shock+haze)*m, smoothstep(.75,.3,r)*.38*grow);
+  }`;
 
 export function createDropVisual() {
   const group = new THREE.Group();
   const itemMat = makeMaterial(0xffffff), iu = itemMat.userData.u;
   const item = new THREE.Mesh(geoFor('gold'), itemMat);
   item.castShadow = true;
-  const u = { uTime: { value: 0 }, uColor: { value: new THREE.Color() }, uH: { value: 1 }, uW: { value: 0.3 }, uPow: { value: 1 } };
-  const beam = new THREE.Mesh(QUAD, fxMaterial(u, /* glsl */`
-    uniform float uH, uW; varying vec2 vP;
-    void main(){
-      vP = vec2(position.x, position.y*.5+.5);
-      vec4 w = modelMatrix*vec4(0.,0.,0.,1.);
-      vec3 side = normalize(cross(vec3(0.,1.,0.), cameraPosition-w.xyz));
-      gl_Position = projectionMatrix*viewMatrix*vec4(w.xyz+side*position.x*uW+vec3(0.,vP.y*uH,0.), 1.);
-    }`, /* glsl */`
-    uniform vec3 uColor; uniform float uTime, uPow, uH; varying vec2 vP;
-    void main(){
-      float x = abs(vP.x), y = vP.y;
-      float n = fbm(vec2(vP.x*3.+uTime*.25, y*uH*.7-uTime*1.3));
-      float core = exp(-x*x*90.), shaft = exp(-x*x*9.)*(.25+.9*n)*smoothstep(1.,.75,x);
-      float f = pow(max(1.-y,0.),1.5)*smoothstep(0.,.02,y);
-      float motes = smoothstep(.93,1.,vn(vec2(vP.x*9., y*uH*4.-uTime*2.4)))*smoothstep(1.,.3,x);
-      gl_FragColor = vec4((uColor*(core*2.6+shaft*.8+motes*1.6)+core*.35)*f*uPow, 0.);
-    }`));
-  const glow = new THREE.Mesh(FLAT, fxMaterial({ uTime: u.uTime, uColor: u.uColor, uPow: u.uPow }, /* glsl */`
-    varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, /* glsl */`
-    uniform vec3 uColor; uniform float uTime, uPow; varying vec2 vP;
-    void main(){
-      float r=length(vP), a=atan(vP.y,vP.x);
-      float rays = pow(.5+.5*sin(a*7.+uTime*.8),4.)*pow(.5+.5*sin(a*3.-uTime*.5),2.);
-      float I = exp(-r*4.5)*.9 + rays*smoothstep(1.,.15,r)*.45*uPow + smoothstep(.05,0.,abs(r-.52-.03*sin(uTime*2.5)))*.55*uPow;
-      gl_FragColor = vec4(uColor*I*smoothstep(1.,.8,r), 0.);
-    }`));
+  const val = (value) => ({ value });
+  const u = {
+    uTime: val(0), uAge: val(0), uColor: val(new THREE.Color()), uH: val(1), uW: val(0.3), uShaft: val(0.3), uPow: val(1), uLegend: val(0),
+  };
+  const beam = new THREE.Mesh(QUAD, fxMaterial(u, VS_BEAM, FS_BEAM));
+  const glow = new THREE.Mesh(FLAT, fxMaterial({ uTime: u.uTime, uColor: u.uColor, uPow: u.uPow }, VS_GROUND, FS_GLOW));
+  const seal = new THREE.Mesh(FLAT, fxMaterial({ uTime: u.uTime, uAge: u.uAge, uColor: u.uColor }, VS_GROUND, FS_SEAL));
+  beam.name = 'beam';
+  seal.name = 'seal';
   glow.position.y = 0.05;
-  glow.renderOrder = 1;
+  seal.position.y = 0.04;
+  seal.scale.setScalar(2.4);
+  glow.renderOrder = seal.renderOrder = 1;
   beam.renderOrder = 3;
   beam.frustumCulled = false;
-  group.add(item, beam, glow);
-  let kindNow = 'gold';
+  group.add(item, beam, glow, seal);
+  let kindNow = 'gold', born = NaN, size = 1, lift = 0;
   const seed = Math.random() * 10;
   return {
     group,
     set(kind, color, rarity = 0) {
+      const gold = kind === 'gold', legend = !gold && rarity === 3;
       kindNow = kind;
-      item.geometry = geoFor(kind);
-      const gold = kind === 'gold';
+      born = NaN; // lấy lại từ pool: diễn lại màn chạm đất ở lần cập nhật đầu
+      u.uAge.value = 0;
+      item.geometry = geoFor(kind, legend);
       u.uColor.value.set(gold ? 0xffb52e : color);
       iu.uGlowColor.value.copy(u.uColor.value);
-      iu.uGlow.value = gold ? 0 : 0.4 + rarity * 0.2;
+      iu.uGlow.value = gold ? 0 : [0.4, 0.6, 0.8, 1.15][rarity];
       beam.visible = !gold;
-      u.uH.value = [1.6, 3, 5, 9][rarity];
-      u.uW.value = [0.22, 0.34, 0.48, 0.75][rarity];
-      u.uPow.value = gold ? 0.25 : [0.35, 0.7, 1, 1.6][rarity];
+      seal.visible = legend;
+      u.uLegend.value = legend ? 1 : 0;
+      u.uH.value = [1.6, 3, 5, 9.5][rarity];
+      u.uShaft.value = [0.22, 0.34, 0.48, 0.75][rarity];
+      u.uW.value = legend ? 1.5 : u.uShaft.value;
+      u.uPow.value = gold ? 0.25 : [0.35, 0.7, 1, 1.05][rarity];
       glow.scale.setScalar(gold ? 0.55 : [0.6, 0.85, 1.1, 1.7][rarity]);
-      item.scale.setScalar(gold ? 1.2 : 1.15);
+      size = gold ? 1.2 : [1.15, 1.15, 1.2, 1.5][rarity];
+      lift = gold ? 0 : HOVER[kind] + (legend ? 0.25 : 0);
+      item.scale.setScalar(size);
       item.rotation.set(0, seed, 0);
       item.position.y = 0;
     },
     update(time) {
+      if (Number.isNaN(born)) born = time;
+      const age = u.uAge.value = time - born, t = Math.max(0, age - LAND);
       u.uTime.value = iu.uTime.value = time;
       if (kindNow === 'gold') return;
-      item.rotation.y = time * 1.3 + seed;
+      // Đang bay thì lộn nhanh; chạm đất thì nẩy phồng rồi lơ lửng.
+      const rise = 1 - Math.exp(-t * 6);
+      item.scale.setScalar(size * (1 + 0.35 * Math.exp(-t * 7) * Math.sin(t * 16)));
+      // Đưa mặt đẹp về phía camera rồi chỉ đung đưa: xoay tròn thì lưỡi hái có nửa vòng chỉ còn là một nét.
+      item.rotation.y = FACE[kindNow] + Math.sin(time * 1.1 + seed) * 0.75 + (1 - rise) * 9;
       item.rotation.z = kindNow === 'weapon' ? 0.35 : 0;
-      item.position.y = 0.38 + Math.sin(time * 2 + seed) * 0.07;
+      item.position.y = lift * rise + Math.sin(time * 2 + seed) * 0.07 * rise;
     },
   };
 }

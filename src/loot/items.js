@@ -1,3 +1,5 @@
+import { rollPower } from './powers.js';
+
 export const RARITIES = [
   { name: 'Thường', color: '#d8d8d8' },
   { name: 'Ma Thuật', color: '#5b8cff' },
@@ -39,12 +41,15 @@ const MAIN = {
 
 let nextId = 1;
 
-export function generateItem(rng, power, minRarity = 0) {
-  const total = WEIGHTS.slice(minRarity).reduce((a, b) => a + b);
-  let roll = rng.next() * total, rarity = minRarity;
+function rollRarity(rng, min) {
+  const total = WEIGHTS.slice(min).reduce((a, b) => a + b);
+  let roll = rng.next() * total, rarity = min;
   while (rarity < 3 && (roll -= WEIGHTS[rarity]) > 0) rarity++;
+  return rarity;
+}
 
-  const slot = rng.pick(Object.keys(SLOTS));
+// `rarity` và `slot`: cửa hàng ép sẵn, đồ rơi thì để ngẫu nhiên.
+export function generateItem(rng, power, minRarity = 0, { rarity = rollRarity(rng, minRarity), slot = rng.pick(Object.keys(SLOTS)) } = {}) {
   const p = POWER[rarity] * (0.8 + 0.2 * power);
   const stats = MAIN[slot](rng, p);
   const keys = Object.keys(AFFIX);
@@ -56,10 +61,11 @@ export function generateItem(rng, power, minRarity = 0) {
 
   const legend = rarity === 3 ? rng.pick(LEGENDS[slot]) : null;
   return {
-    id: nextId++, slot, rarity, stats,
+    id: nextId++, slot, rarity, stats, plus: 0,
     name: legend ? legend[0] : `${rng.pick(BASES[slot])} ${SUFFIX[rarity]}`,
     flavor: legend?.[1],
     value: Math.round(8 * p * (rarity + 1) ** 2),
+    power: legend ? rollPower(rng) : undefined,
   };
 }
 

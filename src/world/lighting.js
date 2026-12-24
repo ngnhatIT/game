@@ -3,17 +3,25 @@ import { flameSources, flicker } from './torches.js';
 
 /** Hướng từ mặt đất lên mặt trăng: chiếu xiên qua mặt tường +X và đổ bóng tường vào phòng. */
 export const MOON_DIR = new THREE.Vector3(0.42, 1, -0.5).normalize();
-const FOG = 0x070a10;
+/** Sắc độ mỗi vùng; số đèn không đổi nên chuyển vùng không phải biên dịch lại shader. */
+export const MOODS = {
+  dungeon: { fog: 0x070a10, density: 0.0175, sky: 0x93a0bd, ground: 0x4a4038, ambient: 0.75, moon: 0xafc3f5, moonPower: 1.75, lamp: 330 },
+  // Hoàng hôn trên thành: nắng cuối ngày hổ phách, bóng ngả tím.
+  town: { fog: 0x17111a, density: 0.011, sky: 0xa394b8, ground: 0x6b4a34, ambient: 0.95, moon: 0xffc898, moonPower: 1.9, lamp: 220 },
+};
+const FIRE = 0xff8a3c;
 const TORCH_SLOTS = 5, SHADOW_HALF = 23, SHADOW_MAP = 2048;
 
 export class Lighting {
   constructor(scene, dungeon) {
-    scene.fog = new THREE.FogExp2(FOG, 0.0175);
-    scene.background = new THREE.Color(FOG);
+    // Màu và cường độ do setMap đặt theo MOODS.
+    this.scene = scene;
+    scene.fog = new THREE.FogExp2(0, 0);
+    scene.background = new THREE.Color();
+    this.sky = new THREE.HemisphereLight();
+    scene.add(this.sky);
 
-    scene.add(new THREE.HemisphereLight(0x93a0bd, 0x4a4038, 0.75));
-
-    const moon = this.moon = new THREE.DirectionalLight(0xafc3f5, 1.75);
+    const moon = this.moon = new THREE.DirectionalLight();
     moon.castShadow = true;
     moon.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
     Object.assign(moon.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 70 });
@@ -35,7 +43,7 @@ export class Lighting {
       scene.add(light);
       return light;
     };
-    this.slots = Array.from({ length: TORCH_SLOTS }, () => ({ light: point(0xff8a3c, 13), source: null, level: 0, wanted: false }));
+    this.slots = Array.from({ length: TORCH_SLOTS }, () => ({ light: point(FIRE, 13), source: null, level: 0, wanted: false }));
     this.flashes = Array.from({ length: 2 }, () => ({ light: point(0xffffff, 16), life: 0, duration: 1, power: 0 }));
     this.nextFlash = 0;
     this.setMap(dungeon);
@@ -46,6 +54,16 @@ export class Lighting {
   }
 
   setMap(map) {
+    const mood = MOODS[map.town ? 'town' : 'dungeon'], { scene, sky, moon, lamp } = this;
+    scene.fog.color.set(mood.fog);
+    scene.fog.density = mood.density;
+    scene.background.set(mood.fog);
+    sky.color.set(mood.sky);
+    sky.groundColor.set(mood.ground);
+    sky.intensity = mood.ambient;
+    moon.color.set(mood.moon);
+    moon.intensity = mood.moonPower;
+    lamp.intensity = mood.lamp;
     this.sources = flameSources(map);
     for (const s of this.sources) s.slot = null;
     for (const s of this.slots) Object.assign(s, { source: null, level: 0, wanted: false });
@@ -73,6 +91,7 @@ export class Lighting {
         s.slot = slot;
         slot.source = s;
         slot.wanted = true;
+        slot.light.color.set(s.color ?? FIRE);
         slot.light.position.set(s.x + s.nx * 0.45, s.y + (s.nx || s.nz ? 0.55 : 1.3), s.z + s.nz * 0.45);
         break;
       }

@@ -5,15 +5,20 @@ import { CELL } from '../core/config.js';
 import { toWorld } from '../world/dungeon.js';
 
 const SPEED = 3.6;
+const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
+const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
 
 export class Boss extends Actor {
-  constructor(game) {
-    super(game, createRig('boss'), 0.95);
+  constructor(game, makeRig = createRig) {
+    super(game, makeRig('boss'), 0.95);
     game.scene.add(this.rig.group);
     this.name = 'Malgrath, Chúa Tể Hài Cốt';
     this.heavy = true;
     this.boss = true;
     this.armor = 40;
+    // Vòng xanh dưới chân: lúc này đánh thoải mái. Đỏ là né, xanh là vào.
+    this.opening = game.effects.createAura(0x3dffb0, 3.4);
+    this.rig.group.add(this.opening);
     this.load(game.zones.dungeon.map, 1);
   }
 
@@ -21,6 +26,8 @@ export class Boss extends Actor {
     this.room = map.boss;
     this.alive = true;
     this.maxHp = Math.round(6500 * (1 + (depth - 1) * 0.35));
+    this.power = 1 + (depth - 1) * 0.15;
+    this.packLevel = 1.6 + (depth - 1) * 0.45;
     this.reset();
   }
 
@@ -34,7 +41,9 @@ export class Boss extends Actor {
     this.invulnerable = false;
     this.byPlayer = false;
     this.act = this.rush = this.target = null;
-    this.next = 0;
+    this.next = this.beats = 0;
+    this.wheeled = false;
+    this.recover();
     this.last = '';
     this.slowUntil = 0;
     this.yaw = Math.PI / 4;
@@ -71,14 +80,40 @@ export class Boss extends Actor {
     if (this.phase === 1 && this.hp <= this.maxHp / 2) this.enterPhase2();
   }
 
+  // Khoảng hở để đánh trả: gục xuống, lõi nguội, ăn thêm 40% sát thương.
+  exhaust(seconds) {
+    const g = this.game;
+    this.beats = 0;
+    this.wheeled = false;
+    this.tiredUntil = g.time + seconds;
+    this.next = this.tiredUntil + 0.8;
+    this.vulnerable = 1.4;
+    this.opening.visible = true;
+    this.rig.setGlow(0.2);
+    g.effects.shockwave(this.x, this.z, { radius: 5, color: 0x3dffb0, duration: 0.6 });
+    g.particles.emit({ x: this.x, y: 2.4, z: this.z, count: 50, color: 0x8a94a0, color2: 0x14181c, blend: 'normal', radius: 1, spread: 0.6, dir: [0, 1, 0], speed: 2.5, gravity: -0.5, drag: 1, size: 0.6, life: 1.6 });
+    g.audio.play('slam', this);
+    if (!this.hinted) g.ui.toast('Malgrath kiệt sức! Dồn sát thương ngay!', '#6affc8');
+    this.hinted = true;
+  }
+
+  recover() {
+    this.tiredUntil = 0;
+    this.vulnerable = 1;
+    this.opening.visible = false;
+    this.rig.setGlow(this.phase === 2 ? 3 : 1);
+  }
+
   enterPhase2() {
     const g = this.game;
     g.combat.cancelOwner(this);
+    this.beats = CHAIN - 1; // giới thiệu đòn mới sớm
+    this.wheeled = false;
     this.phase = 2;
     this.rush = null;
     this.invulnerable = true;
     this.rig.setTint(0xff4a20);
-    this.rig.setGlow(3);
+    this.recover();
     g.ui.banner('GIAI ĐOẠN II', 'Lõi hồn của Malgrath bùng cháy');
     g.ui.chat.event('bossPhase');
     this.perform('spin', 1.3, 0.9, () => {
@@ -100,6 +135,7 @@ export class Boss extends Actor {
     this.deadFor = 0;
     this.hp = 0;
     this.act = null;
+    this.recover();
     g.combat.cancelOwner(this);
     g.monsters.clearSummons();
     g.projectiles.clear();
@@ -137,6 +173,11 @@ export class Boss extends Actor {
 
   fight(dt) {
     const g = this.game;
+    if (g.time < this.tiredUntil) {
+      Object.assign(this.anim, { state: 'stun', clip: null, t: 1 - (this.tiredUntil - g.time) / 3 });
+      return;
+    }
+    if (this.tiredUntil) this.recover();
     if (this.rush) {
       const c = this.rush;
       moveCircle(g.dungeon, this, Math.sin(this.yaw) * c.speed * dt, Math.cos(this.yaw) * c.speed * dt);
@@ -161,6 +202,14 @@ export class Boss extends Actor {
 
   chooseAttack(t, d) {
     const g = this.game, p2 = this.phase === 2;
+    if (this.beats >= CHAIN) {
+      if (!p2 || this.wheeled) return this.exhaust(p2 ? 3 : 2.4);
+      this.wheeled = true;
+      this.wheel();
+      this.next = g.time + this.act.windup + this.act.recover;
+      return;
+    }
+    this.beats++;
     const options = [];
     if (d < 7) options.push('slam', 'sweep');
     if (d > 5) options.push('charge');
@@ -170,14 +219,14 @@ export class Boss extends Actor {
     this.last = g.rng.pick(fresh.length ? fresh : options);
     this.yaw = yawTo(this, t);
     this[this.last](t, p2 ? 0.8 : 1);
-    this.next = g.time + this.act.windup + this.act.recover + (p2 ? 0.35 : 0.9);
+    this.next = g.time + this.act.windup + this.act.recover + (p2 ? 0.45 : 0.9);
     this.target = null; // chọn lại mục tiêu cho đòn sau
   }
 
   slam(t, k) {
     const g = this.game, delay = 1.05 * k;
     const at = nearestFree(g.dungeon, this.x + Math.sin(this.yaw) * 3, this.z + Math.cos(this.yaw) * 3);
-    const quake = (radius, wait) => g.combat.strike({ type: 'circle', x: at.x, z: at.z, radius }, wait, 48, this, () => {
+    const quake = (radius, wait) => g.combat.strike({ type: 'circle', x: at.x, z: at.z, radius }, wait, 48 * this.power, this, () => {
       g.effects.shockwave(at.x, at.z, { radius: radius * 1.2, color: 0xff6a2a, duration: 0.5 });
       g.effects.boneSpikes(at.x, at.z, { radius, duration: 0.9 });
       g.audio.play('slam', at);
@@ -190,7 +239,7 @@ export class Boss extends Actor {
   sweep(t, k) {
     const g = this.game, delay = 0.9 * k;
     const shape = { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius: 7.5, arc: 2.3 };
-    g.combat.strike(shape, delay, 38, this, () => {
+    g.combat.strike(shape, delay, 38 * this.power, this, () => {
       g.effects.slash(shape.x, shape.z, shape.yaw, { radius: 7.5, arc: 2.3, color: 0xff5a20, duration: 0.4 });
       g.audio.play('slash', shape);
       g.camera.shake(0.45);
@@ -200,7 +249,7 @@ export class Boss extends Actor {
 
   charge(t, k) {
     const g = this.game, length = 14, delay = 1.1 * k;
-    g.combat.strike({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length, width: 3.4 }, delay, 42, this, () => {
+    g.combat.strike({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length, width: 3.4 }, delay, 42 * this.power, this, () => {
       this.rush = { speed: length / 0.32, time: 0.32 };
       g.audio.play('slam', this);
       g.camera.shake(0.6);
@@ -214,7 +263,7 @@ export class Boss extends Actor {
       for (let w = 0; w < waves; w++) {
         g.combat.after(w * 0.35, () => {
           for (let i = 0; i < n; i++) {
-            g.projectiles.fire({ x: this.x, z: this.z, y: 1.2, yaw: this.yaw + ((i + w / 2) / n) * Math.PI * 2, speed: 8.5, color: 0xff8a3a, size: 0.42, damage: 18, life: 3.5 });
+            g.projectiles.fire({ x: this.x, z: this.z, y: 1.2, yaw: this.yaw + ((i + w / 2) / n) * Math.PI * 2, speed: 8.5, color: 0xff8a3a, size: 0.42, damage: 18 * this.power, owner: this, life: 3.5 });
           }
           g.audio.play('shoot', this);
         }, this);
@@ -232,7 +281,7 @@ export class Boss extends Actor {
         const p = g.player, spread = i % 3 ? 7 : 0.5;
         const at = nearestFree(g.dungeon, p.x + g.rng.range(-spread, spread), p.z + g.rng.range(-spread, spread));
         g.effects.meteor(at.x, at.z, { delay: 1.05, radius: 2.5, color: 0xff4a10 });
-        g.combat.strike({ type: 'circle', x: at.x, z: at.z, radius: 2.5 }, 1.05, 34, this, () => {
+        g.combat.strike({ type: 'circle', x: at.x, z: at.z, radius: 2.5 }, 1.05, 34 * this.power, this, () => {
           g.audio.play('explosion', { x: at.x, z: at.z, volume: 0.5 });
           g.camera.shake(0.25);
         });
@@ -243,11 +292,11 @@ export class Boss extends Actor {
   ring() {
     const g = this.game, { x, z } = this;
     // Vành ngoài nổ trước, sau đó đến tâm: phải áp sát rồi chạy ra.
-    g.combat.strike({ type: 'ring', x, z, inner: 4, outer: 12 }, 1.2, 45, this, () => {
+    g.combat.strike({ type: 'ring', x, z, inner: 4, outer: 12 }, 1.2, 45 * this.power, this, () => {
       g.effects.shockwave(x, z, { radius: 12, color: 0xff3010, duration: 0.6 });
       g.audio.play('slam', { x, z });
       g.camera.shake(0.6);
-      g.combat.strike({ type: 'circle', x, z, radius: 4 }, 0.9, 45, this, () => {
+      g.combat.strike({ type: 'circle', x, z, radius: 4 }, 0.9, 45 * this.power, this, () => {
         g.effects.boneSpikes(x, z, { radius: 4, duration: 0.8 });
         g.audio.play('explosion', { x, z });
         g.camera.shake(0.6);
@@ -256,10 +305,43 @@ export class Boss extends Actor {
     this.perform('spin', 1.2, 1.1, null);
   }
 
+  // Bánh Xe Hồn: về giữa phòng rồi bốn nan lửa quay dần, phải chạy vòng theo chiều quay.
+  // Xong thì chắc chắn kiệt sức.
+  wheel() {
+    const g = this.game, { arms, steps, gap, warn, length, width } = WHEEL, lead = 0.9;
+    const cx = toWorld(this.room.cx), cz = toWorld(this.room.cz), d = Math.hypot(cx - this.x, cz - this.z);
+    if (d > 1) {
+      this.yaw = Math.atan2(cx - this.x, cz - this.z);
+      this.rush = { speed: d / 0.7, time: 0.7 };
+    }
+    const base = g.rng.range(0, Math.PI), turnBy = g.rng.chance(0.5) ? 0.36 : -0.36;
+    this.perform('spin', lead, (steps - 1) * gap + warn, null);
+    g.audio.play('roar', this);
+    for (let i = 0; i < steps; i++) {
+      g.combat.after(lead + i * gap, () => {
+        for (let k = 0; k < arms; k++) {
+          const yaw = base + i * turnBy + (k / arms) * Math.PI * 2;
+          g.combat.strike({ type: 'line', x: this.x, z: this.z, yaw, length, width }, warn, 30 * this.power, this, () => this.scorch(yaw, k), k > 0);
+        }
+      }, this);
+    }
+  }
+
+  scorch(yaw, k) {
+    const g = this.game, { length } = WHEEL, sin = Math.sin(yaw), cos = Math.cos(yaw);
+    for (let s = 2; s < length; s += 3) {
+      g.particles.emit({ x: this.x + sin * s, y: 0.2, z: this.z + cos * s, count: 12, color: 0xff8a2a, color2: 0x5a0c00, radius: 1, spread: 0.3, dir: [0, 1, 0], speed: 7, gravity: 6, drag: 1.5, size: 0.32, life: 0.6 });
+    }
+    if (k) return; // tiếng và rung chỉ một lần cho cả bốn nan
+    g.audio.play('explosion', { x: this.x, z: this.z, volume: 0.45 });
+    g.lighting.flash(this.x, 2, this.z, 0xff6a1a, 80, 0.3);
+    g.camera.shake(0.3);
+  }
+
   summonPack(n) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      this.game.monsters.summon(this.x + Math.sin(a) * 6, this.z + Math.cos(a) * 6, 1.6);
+      this.game.monsters.summon(this.x + Math.sin(a) * 6, this.z + Math.cos(a) * 6, this.packLevel);
     }
   }
 }

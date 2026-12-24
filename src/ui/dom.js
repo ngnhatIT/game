@@ -1,3 +1,5 @@
+import { STAT_LABELS, formatStat } from '../loot/items.js';
+
 export function el(tag, cls, parent, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -17,6 +19,31 @@ export function flag(n, cls, on) {
 export function cssVar(n, name, value) {
   const cache = (n._vars ??= {});
   if (cache[name] !== value) n.style.setProperty(name, (cache[name] = value));
+}
+
+export const num = (v) => Math.max(0, Math.round(v)).toLocaleString('vi-VN');
+export const shortBy = (cost, gold) => (cost > gold ? `Thiếu ${num(Math.ceil(cost - gold))} vàng` : '');
+export const fullName = (item) => (item.plus ? `${item.name} +${item.plus}` : item.name);
+
+// Một dòng cho mỗi chỉ số có ở món này hoặc ở món đang mặc.
+export function compareStats(item, worn) {
+  const rows = [];
+  for (const key in STAT_LABELS) {
+    const mine = item.stats[key] ?? 0, theirs = worn?.stats[key] ?? 0;
+    if (!mine && !theirs) continue;
+    const diff = mine - theirs, size = formatStat(key, Math.abs(diff));
+    // So theo số đã làm tròn, để không hiện mũi tên kèm số 0.
+    const delta = parseFloat(size) ? `${diff > 0 ? '▲ +' : '▼ -'}${size}` : '';
+    rows.push({ key, label: STAT_LABELS[key], value: formatStat(key, mine), delta, up: diff > 0, lost: !mine });
+  }
+  return rows;
+}
+
+// Rèn thử bản sao bằng chính luật của cửa hàng, để số xem trước không bao giờ lệch.
+export function previewUpgrade(shop, item) {
+  const copy = { ...item, stats: { ...item.stats } };
+  const { ok } = shop.upgrade({ gold: Infinity, inventory: { equipment: { [item.slot]: copy } } }, item.slot);
+  return ok ? copy : null;
 }
 
 export class Tooltip {

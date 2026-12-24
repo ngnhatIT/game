@@ -42,10 +42,10 @@ export class Particles {
     const m = fxMaterial(this.uniforms, /* glsl */`
       attribute vec3 aVel, aCol, aCol2, aMisc; attribute vec4 aLife;
       uniform float uTime, uScale;
-      varying vec3 vCol; varying vec3 vK;
+      varying vec3 vCol; varying vec4 vK;
       void main(){
         float t = uTime-aLife.x, k = t/aLife.y;
-        vK = vec3(k, aMisc.y, aMisc.z);
+        vK = vec4(k, aMisc.y, aMisc.z, 1.-smoothstep(.2, .7, aLife.z));
         if (k < 0. || k >= 1.) { gl_Position = vec4(2.,2.,2.,1.); gl_PointSize = 0.; return; }
         float d = max(aLife.w, .02), e = (1.-exp(-d*t))/d;
         vec3 p = position + aVel*e;
@@ -56,14 +56,15 @@ export class Particles {
         float grow = aMisc.y > .5 ? mix(1.,.25,k*k) : mix(.6,1.7,sqrt(k));
         gl_PointSize = aLife.z*grow*uScale*projectionMatrix[1][1]*.5/-mv.z;
       }`, /* glsl */`
-      varying vec3 vCol; varying vec3 vK;
+      varying vec3 vCol; varying vec4 vK;
       void main(){
         vec2 q = gl_PointCoord*2.-1.; float r = length(q);
         if (r > 1.) discard;
         float fade = 1.-vK.x;
         if (vK.y > .5) {
           float core = exp(-r*r*9.), halo = (1.-r)*(1.-r)*.55;
-          gl_FragColor = vec4((vCol*(core*3.+halo)+core*core*.9)*min(1.,fade*2.5), 0.);
+          // Lõi trắng chỉ dành cho tia nhỏ (vK.w); quầng to giữ nguyên màu, nếu không sẽ cháy trắng.
+          gl_FragColor = vec4((vCol*(core*mix(1.3,3.,vK.w)+halo)+core*core*.9*vK.w)*min(1.,fade*2.5), 0.);
         } else {
           float n = fbm(q*1.8+vK.z*91.+vK.x*.7);
           float a = smoothstep(1.,.25,r+(n-.5)*.9)*smoothstep(0.,.5,fade)*.62;

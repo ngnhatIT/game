@@ -12,10 +12,10 @@ export class Projectiles {
     });
   }
 
-  // source là người chơi/bot thì đạn trúng địch theo `mult`; ngược lại trúng phe người với `damage`.
-  fire({ x, z, y = 1.1, yaw, speed, color, size = 0.3, source = null, mult = 1, damage = 0, life = 2.5 }) {
+  // source là người chơi/bot thì đạn trúng địch theo `mult`; ngược lại trúng phe người với `damage`, `owner` là con đã bắn.
+  fire({ x, z, y = 1.1, yaw, speed, color, size = 0.3, source = null, mult = 1, damage = 0, owner = null, life = 2.5 }) {
     const p = this.pool.acquire();
-    Object.assign(p, { x, z, y, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, color, size, source, mult, damage, life });
+    Object.assign(p, { x, z, y, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, color, size, source, mult, damage, owner, life });
     p.visual.set(color, size);
     p.visual.group.visible = true;
     p.visual.group.rotation.y = yaw;
@@ -54,7 +54,7 @@ export class Projectiles {
         if (!t.alive || Math.hypot(t.x - p.x, t.z - p.z) > t.r + p.size * 0.6) continue;
         if (p.source) g.combat.hitEnemy(t, p.source, p.mult);
         else if (t.invulnerable) continue;
-        else g.combat.hurtHero(t, p.damage);
+        else g.combat.hurtHero(t, p.damage, p.owner);
         this.burst(p);
         break;
       }

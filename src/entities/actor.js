@@ -9,13 +9,24 @@ export function turn(e, yaw, rate, dt) {
   e.yaw += diff * Math.min(1, rate * dt);
 }
 
+// Tìm đường đắt nên cả bầy chia nhau hạn mức mỗi khung; ai chưa tới lượt thì đi tiếp đường cũ.
+const PATHS_PER_FRAME = 3;
+const quota = { time: -1, left: 0 };
+function takePath(time) {
+  if (quota.time !== time) {
+    quota.time = time;
+    quota.left = PATHS_PER_FRAME;
+  }
+  return quota.left-- > 0;
+}
+
 // Phần chung của mọi thực thể sống: vị trí, máu, hành động đang diễn, đi theo đường A*.
 export class Actor {
   constructor(game, rig, radius) {
     this.game = game;
     this.rig = rig;
     this.r = radius;
-    this.x = this.z = this.yaw = 0;
+    this.x = this.y = this.z = this.yaw = 0;
     this.hp = this.maxHp = 1;
     this.alive = true;
     this.lastHit = -99;
@@ -24,10 +35,12 @@ export class Actor {
     this.path = [];
     this.repath = 0;
     this.goalX = this.goalZ = Infinity;
+    this.thrifty = false; // true: tìm đường trong hạn mức chung
   }
 
   place(x, z) {
     this.x = x;
+    this.y = 0;
     this.z = z;
     this.path.length = 0;
     this.repath = 0;
@@ -35,9 +48,11 @@ export class Actor {
   }
 
   syncRig() {
-    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.group.position.set(this.x, this.y, this.z);
     this.rig.group.rotation.y = this.yaw;
   }
+
+  launch() {} // chỉ quái thường bị hất tung
 
   // Diễn một hành động: `fn` chạy sau `windup` giây, rồi hồi thế `recover` giây.
   // Rig quy ước đòn chạm ở t = 0.45 nên hai nửa được co giãn riêng.
@@ -79,10 +94,13 @@ export class Actor {
     this.repath -= dt;
     // Hết đường mà đích đã đổi thì tìm lại ngay, nếu không lệnh đi một ô bị bỏ qua.
     if (this.repath <= 0 || Math.hypot(tx - this.goalX, tz - this.goalZ) > (this.path.length ? 2.5 : 0.3)) {
-      this.goalX = tx;
-      this.goalZ = tz;
-      this.repath = 0.4 + Math.random() * 0.4; // lệch pha để cả bầy không cùng tìm đường một khung hình
-      this.path = lineClear(d, this.x, this.z, tx, tz, this.r) ? [{ x: tx, z: tz }] : findPath(d, this.x, this.z, tx, tz, this.r);
+      const clear = lineClear(d, this.x, this.z, tx, tz, this.r);
+      if (clear || !this.thrifty || takePath(this.game.time)) {
+        this.goalX = tx;
+        this.goalZ = tz;
+        this.repath = 0.4 + Math.random() * 0.4; // lệch pha để cả bầy không cùng tìm đường một khung hình
+        this.path = clear ? [{ x: tx, z: tz }] : findPath(d, this.x, this.z, tx, tz, this.r);
+      }
     }
     while (this.path.length && Math.hypot(this.path[0].x - this.x, this.path[0].z - this.z) < Math.max(0.15, speed * dt)) this.path.shift();
     const p = this.path[0];

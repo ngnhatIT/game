@@ -9,6 +9,8 @@ export function computeStats(base, equipment) {
   return s;
 }
 
+export const equippedPowers = (equipment) => new Set(Object.values(equipment).flatMap((item) => item?.power ?? []));
+
 export function rollDamage(rng, stats, mult) {
   const crit = rng.chance(stats.crit);
   return { amount: stats.damage * mult * rng.range(0.85, 1.15) * (crit ? stats.critDamage : 1), crit };

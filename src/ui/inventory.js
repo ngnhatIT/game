@@ -1,6 +1,26 @@
 import { RARITIES, SLOTS, STAT_LABELS, formatStat } from '../loot/items.js';
-import { el, put, flag } from './dom.js';
+import { POWERS } from '../loot/powers.js';
+import { compareStats, el, flag, fullName, num, put } from './dom.js';
 import { ICONS } from './icons.js';
+
+// Bảng chỉ số; `worn` là undefined thì không so sánh.
+export function statTable(parent, item, worn) {
+  const table = el('div', 'rows', parent);
+  for (const r of compareStats(item, worn)) {
+    el('span', r.lost ? 'lost' : '', table, r.label);
+    el('b', r.lost ? 'lost' : '', table, r.value);
+    el('em', r.up ? 'up' : 'down', table, worn === undefined ? '' : r.delta);
+  }
+}
+
+export function powerNote(parent, item, skills) {
+  const power = POWERS.find((x) => x.id === item.power);
+  if (!power) return;
+  const box = el('div', 'power', parent), skill = skills.find((s) => s.id === power.skill);
+  el('strong', '', box, power.name);
+  el('span', 'meta', box, `Biến đổi chiêu ${skill?.name ?? ''}`);
+  el('p', '', box, power.desc);
+}
 
 export class Inventory {
   constructor(game, root, tip) {
@@ -46,7 +66,7 @@ export class Inventory {
 
   addSlot(parent, ref) {
     const b = el('button', 'slot', parent);
-    const entry = { b, ref, item: undefined };
+    const entry = { b, ref, item: undefined, plus: 0 };
     b.addEventListener('click', () => {
       if (!entry.item) return;
       if (ref.slot) this.game.actions.unequip(ref.slot);
@@ -80,17 +100,24 @@ export class Inventory {
     const { bag, equipment } = p.inventory;
     for (const entry of this.buttons) {
       const { b, ref } = entry, item = (ref.slot ? equipment[ref.slot] : bag[ref.index]) ?? null;
-      if (entry.item === item) continue;
+      const plus = item?.plus ?? 0; // rèn đổi chỉ số ngay trên cùng một món
+      if (entry.item === item && entry.plus === plus) continue;
       entry.item = item;
+      entry.plus = plus;
+      if (plus) b.dataset.plus = `+${plus}`;
+      else delete b.dataset.plus;
       b.innerHTML = item ? ICONS[item.slot] : ref.slot ? ICONS[ref.slot] : '';
       flag(b, 'empty', !item);
       flag(b, 'legend', item?.rarity === 3);
       b.style.setProperty('--r', item ? RARITIES[item.rarity].color : '');
-      b.setAttribute('aria-label', item ? `${item.name}, ${RARITIES[item.rarity].name}` : ref.slot ? `${SLOTS[ref.slot]}: trống` : 'Ô trống');
+      b.setAttribute('aria-label', item ? `${fullName(item)}, ${RARITIES[item.rarity].name}` : ref.slot ? `${SLOTS[ref.slot]}: trống` : 'Ô trống');
       if (this.tip.anchor === b) this.showTip(entry);
     }
     for (const [key, node] of this.stats) put(node, formatStat(key, p.stats[key] ?? 0));
     put(this.count, `${bag.filter(Boolean).length} / 24 ô`);
+    // Bán hay đổi đồ lúc đang ở cửa hàng: vàng và phần so sánh bên đó cũng đổi.
+    const shop = this.game.ui?.shop;
+    if (shop?.isOpen) shop.refresh();
   }
 
   showTip({ b, item, ref }) {
@@ -99,20 +126,13 @@ export class Inventory {
     this.tip.show(b, (n) => {
       const rarity = RARITIES[item.rarity];
       n.style.setProperty('--r', rarity.color);
-      el('h3', 'rare', n, item.name);
+      el('h3', 'rare', n, fullName(item));
       el('div', 'meta', n, `${SLOTS[item.slot]} ${rarity.name}`);
-      const table = el('div', 'rows', n);
-      for (const key in STAT_LABELS) {
-        const mine = item.stats[key] ?? 0, theirs = worn?.stats[key] ?? 0, diff = mine - theirs;
-        if (!mine && !theirs) continue;
-        el('span', mine ? '' : 'lost', table, STAT_LABELS[key]);
-        el('b', mine ? '' : 'lost', table, formatStat(key, mine));
-        const same = ref.slot || Math.abs(diff) < 0.0005;
-        el('em', same ? '' : diff > 0 ? 'up' : 'down', table, same ? '' : `${diff > 0 ? '▲ +' : '▼ -'}${formatStat(key, Math.abs(diff))}`);
-      }
-      if (!ref.slot) el('div', 'meta', n, worn ? `So với: ${worn.name}` : `Chưa mang ${SLOTS[item.slot].toLowerCase()}`);
+      statTable(n, item, ref.slot ? undefined : worn);
+      powerNote(n, item, this.game.player.skills);
+      if (!ref.slot) el('div', 'meta', n, worn ? `So với: ${fullName(worn)}` : `Chưa mang ${SLOTS[item.slot].toLowerCase()}`);
       if (item.flavor) el('p', 'flavor', n, item.flavor);
-      el('div', 'price', n, `Giá bán ${item.value} vàng`);
+      el('div', 'price', n, `Giá bán ${num(item.value)} vàng`);
     });
   }
 }

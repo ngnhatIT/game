@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { toWorld } from './dungeon.js';
 
-/** Mọi nguồn lửa lớn (đuốc tường và lò than); Lighting và Level dùng chung danh sách này. */
+/** Mọi nguồn lửa lớn (đuốc tường, lò than, `lights` của thành); Lighting và Level dùng chung danh sách này. */
 export function flameSources(dungeon) {
   return [
     ...dungeon.torches.map((t) => ({ ...t, scale: 1 })),
     ...dungeon.obstacles.filter((o) => o.kind === 'brazier')
       .map((o) => ({ x: toWorld(o.x), y: 1.15, z: toWorld(o.z), nx: 0, nz: 0, scale: 1.55 })),
+    ...(dungeon.lights ?? []),
   ].map((s, i) => ({ ...s, phase: (i * 2.399) % 6.283 }));
 }
 
@@ -110,3 +111,52 @@ export function createHalos(sources, uniforms) {
       }`,
   }), 13);
 }
+
+/** Hạt bay lên lặp vô hạn, tính trọn trong vertex shader. sources: [{x,y,z,scale}] */
+function risers(sources, count, uniforms, options) {
+  const g = instancedQuad(sources.length * count), pos = [], info = [];
+  sources.forEach((s, i) => {
+    for (let k = 0; k < count; k++) { pos.push(s.x, s.y, s.z); info.push(s.scale, (k + (i * 0.37) % 1) / count, (k * 0.618) % 1); }
+  });
+  g.setAttribute('aPos', new THREE.InstancedBufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array(info), 3));
+  const { order, body, ...material } = options;
+  return mesh(g, new THREE.ShaderMaterial({
+    ...material, uniforms,
+    vertexShader: /* glsl */`
+      attribute vec3 aPos, aInfo; uniform float uTime; varying vec2 vUv; varying float vAge, vSeed;
+      void main() {
+        vUv = position.xy; vSeed = aInfo.z; float a = aInfo.z * 6.283, size; vec3 p = aPos;
+        ${body}
+        gl_Position = projectionMatrix * (viewMatrix * vec4(p, 1.0) + vec4(position.xy * size, 0.0, 0.0));
+      }`,
+  }), order);
+}
+
+/** Khói ống khói, lò rèn, đống lửa. */
+export const createSmoke = (sources, uniforms) => risers(sources, 9, uniforms, {
+  transparent: true, depthWrite: false, order: 15,
+  body: /* glsl */`
+    vAge = fract(uTime * 0.085 + aInfo.y);
+    p += vec3(vAge * vAge * 2.2 + sin(a + vAge * 3.0) * 0.25, vAge * 4.6, -vAge * 0.8 + cos(a + vAge * 2.0) * 0.2) * aInfo.x;
+    size = mix(0.28, 1.35, vAge) * aInfo.x;`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D uNoise; varying vec2 vUv; varying float vAge, vSeed;
+    void main() {
+      float n = texture2D(uNoise, vUv * 0.13 + vec2(vSeed, vSeed * 3.1 - vAge * 0.3)).r;
+      float a = smoothstep(1.0, 0.1, length(vUv) + (0.5 - n) * 0.9) * smoothstep(0.0, 0.12, vAge) * (1.0 - vAge) * 0.34;
+      gl_FragColor = vec4(mix(vec3(0.17, 0.115, 0.08), vec3(0.085, 0.08, 0.09), min(vAge * 2.0, 1.0)), a);
+    }`,
+});
+
+/** Tàn lửa bay lên từ các ngọn lửa lớn. */
+export const createEmbers = (sources, uniforms) => risers(sources, 14, uniforms, {
+  ...additive, order: 16,
+  body: /* glsl */`
+    vAge = fract(uTime * (0.3 + aInfo.z * 0.22) + aInfo.y);
+    p += vec3(cos(a + vAge * 4.0) * (0.12 + vAge * 0.5), 0.2 + vAge * 2.6, sin(a * 1.7 + vAge * 5.0) * (0.12 + vAge * 0.5)) * aInfo.x;
+    size = 0.03 * (1.0 - vAge * 0.6);`,
+  fragmentShader: /* glsl */`
+    varying vec2 vUv; varying float vAge, vSeed;
+    void main() { gl_FragColor = vec4(vec3(3.2, 1.0, 0.18) * smoothstep(1.0, 0.2, length(vUv)) * smoothstep(1.0, 0.5, vAge), 1.0); }`,
+});

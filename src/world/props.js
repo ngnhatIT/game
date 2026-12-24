@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TEXTURE_SPAN } from './textures.js';
 
 const smooth = (g) => (g.index ? g.toNonIndexed() : g);
-const flat = (g) => { const n = smooth(g); n.computeVertexNormals(); return n; };
+export const flat = (g) => { const n = smooth(g); n.computeVertexNormals(); return n; };
 
 function rock(seed) {
   const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
@@ -165,7 +165,7 @@ function bone(b, rng, x, z, len, y = 0.05) {
   for (const s of [-1, 1]) b.add(SHAPE.ball, [x + dx * s, y, z + dz * s], [0.05, 0.042, 0.05], BONE, null, false);
 }
 
-function skull(b, rng, x, z) {
+export function skull(b, rng, x, z) {
   const base = b.frame.clone();
   b.frame.multiply(new THREE.Matrix4().makeRotationY(rng.range(-0.6, 2.2)).setPosition(x, 0, z));
   b.add(SHAPE.ball, [0, 0.17, 0], [0.14, 0.14, 0.17], BONE, null, false)
@@ -199,6 +199,13 @@ export const DECOR = {
       b.add(SHAPE.stick, [s * 0.34, 0.05, -0.12], [0.025, 0.5, 0.025], BONE, [Math.PI / 2, 0, -s * 0.5], false);
     }
   },
+  tuft(b, rng) {
+    for (let i = rng.int(5, 9); i > 0; i--) {
+      const h = rng.range(0.14, 0.42), k = rng.range(0.7, 1.2);
+      b.add(SHAPE.taper, [rng.range(-0.3, 0.3), h * 0.45, rng.range(-0.3, 0.3)], [0.05, h, 0.03], [0.5 * k, 0.52 * k, 0.22 * k],
+        [rng.range(-0.5, 0.5), rng.range(0, 6.28), rng.range(-0.5, 0.5)], false);
+    }
+  },
   candles(b, rng, flames) {
     for (let i = rng.int(3, 6), k = 0; k < i; k++) {
       const a = k * 2.4 + rng.range(0, 1), r = 0.11 * Math.sqrt(k) + 0.02 * k, h = rng.range(0.1, 0.42);
@@ -210,4 +217,4 @@ export const DECOR = {
     }
   },
 };
-export { SHAPE, STONE, DARK };
+export { SHAPE, STONE, DARK, IRON, WOOD, EMBER };
