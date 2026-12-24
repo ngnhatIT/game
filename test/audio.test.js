@@ -38,7 +38,8 @@ const playFor = (e, seconds) => { for (let t = 0; t < seconds; t += 0.4) { e.a.t
 
 test('đủ mọi tên tiếng trong hợp đồng', () => {
   const names = ('slash hit crit hurt explosion bone drain dash shoot cast gold drop legendary equip meteor roar slam telegraph death step ui levelgate ' +
-    'slash2 slash3 cleave charge novaCharge meteorFall portal buy upgrade upgradeMax gamble reveal potion shield shatter launch deny').split(' ');
+    'slash2 slash3 cleave charge novaCharge meteorFall portal buy upgrade upgradeMax gamble reveal potion shield shatter launch deny ' +
+    'boneSpear boneCage spirit boneStorm corpseBlast tendrils mist bloodWave raise golem curse army').split(' ');
   assert.deepEqual(names.filter((n) => !Object.hasOwn(SOUNDS, n)), []);
 });
 
@@ -56,6 +57,32 @@ test('mỗi tiếng dựng được, rồi trả lại toàn bộ chỗ', () => 
     e.a.play(n, { x: 3, z: 1 });
     assert.equal(e.a.voices, 1, n);
     e.ctx.advance(6);
+    assert.equal(e.a.voices, 0, n);
+  }
+});
+
+test('tiếng chiêu dài đúng tầm', () => {
+  const want = { boneSpear: [0.2, 0.5], boneCage: [0.5, 1], spirit: [0.8, 1.6], boneStorm: [3, 4], corpseBlast: [0.3, 0.5], tendrils: [0.7, 1.2],
+    mist: [2.2, 3], bloodWave: [1, 1.8], raise: [0.4, 0.9], golem: [0.8, 1.6], curse: [0.8, 1.5], army: [2, 3.2] };
+  for (const [n, [min, max]] of Object.entries(want)) {
+    const e = engine(), from = e.started.length;
+    e.a.play(n);
+    const len = Math.max(...e.started.slice(from).map((s) => s.until));
+    assert.ok(len >= min && len <= max, `${n}: ${len.toFixed(2)} giây`);
+  }
+});
+
+test('thương và nổ xác tung liên tục không mất tiếng; nổ cùng lúc chỉ vang một tiếng', () => {
+  for (const [n, every] of [['boneSpear', 0.3], ['corpseBlast', 0.2]]) {
+    const e = engine();
+    for (let i = 0; i < 20; i++) {
+      const before = e.a.voices;
+      e.a.play(n);
+      e.a.play(n);
+      assert.equal(e.a.voices, before + 1, `${n} lần ${i}`);
+      e.ctx.advance(every);
+    }
+    e.ctx.advance(1);
     assert.equal(e.a.voices, 0, n);
   }
 });
