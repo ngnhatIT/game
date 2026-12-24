@@ -48,7 +48,9 @@ export class Boss extends Actor {
     this.wheeled = false;
     this.recover();
     this.last = '';
-    this.slowUntil = 0;
+    this.slowUntil = this.weakUntil = 0;
+    this.marks = null;
+    this.bled = 0;
     this.yaw = Math.PI / 4;
     this.place(toWorld(this.room.cx), toWorld(this.room.cz));
   }
@@ -80,6 +82,12 @@ export class Boss extends Actor {
   }
 
   onHit() {
+    // Giai đoạn đầu không có quân: boss tự rơi xác để lối chơi dùng xác không bị đói.
+    const bled = Math.floor((1 - this.hp / this.maxHp) * 20);
+    for (; this.bled < bled; this.bled++) {
+      const a = this.bled * 2.4;
+      this.game.corpses?.add(this.x + Math.sin(a) * 2.6, this.z + Math.cos(a) * 2.6);
+    }
     if (this.phase === 1 && this.hp <= this.maxHp / 2) this.enterPhase2();
   }
 
@@ -201,7 +209,7 @@ export class Boss extends Actor {
   }
 
   pickTarget() {
-    const allies = this.game.bots.filter((b) => b.alive && this.contains(b));
+    const allies = this.game.heroes.filter((h) => h !== this.game.player && h.alive && this.contains(h));
     return allies.length && this.game.rng.chance(0.3) ? this.game.rng.pick(allies) : this.game.player;
   }
 

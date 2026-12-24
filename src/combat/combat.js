@@ -82,13 +82,16 @@ export class Combat {
   hitEnemy(m, source, mult, { knock = 0, color = 0x9b1010, slow = 0 } = {}) {
     const g = this.game;
     if (!m.alive || m.invulnerable) return 0;
-    const isPlayer = source === g.player;
-    const roll = rollDamage(g.rng, source.stats, mult);
-    const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor) * (m.vulnerable ?? 1)));
+    const isPlayer = source === g.player, credit = isPlayer || source.owner === g.player; // công của lính tính cho chủ
+    const roll = rollDamage(g.rng, source.stats, mult * (source.might?.(m) ?? 1));
+    const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor) * (m.vulnerable ?? 1) * this.frailty(m)));
     m.hp -= amount;
     m.lastHit = g.time;
     m.rig.flash(roll.crit ? 0.5 : 0.28);
-    if (isPlayer) m.byPlayer = true;
+    if (credit) {
+      m.byPlayer = true;
+      g.player.struck?.(m);
+    }
     if (slow) m.slowUntil = g.time + slow;
 
     const dx = m.x - source.x, dz = m.z - source.z, l = Math.hypot(dx, dz) || 1;
@@ -121,6 +124,34 @@ export class Combat {
     return amount;
   }
 
+  // Dấu ấn trên quái: cùng `key` thì làm mới, khác `key` thì cộng dồn.
+  expose(m, key, amp, seconds) {
+    (m.marks ??= {})[key] = { amp, until: this.game.time + seconds };
+  }
+
+  marked(m, key) {
+    return m.marks?.[key]?.until > this.game.time;
+  }
+
+  frailty(m) {
+    let k = 1;
+    for (const key in m.marks) if (m.marks[key].until > this.game.time) k += m.marks[key].amp;
+    return k;
+  }
+
+  weaken(m, share, seconds) {
+    m.weak = share;
+    m.weakUntil = this.game.time + seconds;
+  }
+
+  // Giữ chân: quái thường bị choáng và đứt đòn, tinh anh và boss chỉ bị chậm.
+  hold(m, seconds) {
+    const until = this.game.time + seconds;
+    if (m.heavy) { m.slowUntil = Math.max(m.slowUntil ?? 0, until); return; }
+    m.interrupt?.();
+    m.stunUntil = Math.max(m.stunUntil ?? 0, until);
+  }
+
   // Bộ Canh Mộ: xác nổ thành gai. Trễ một nhịp nên nổ dây chuyền lan dần, không đệ quy.
   corpseBurst({ x, z }) {
     const g = this.game, p = g.player;
@@ -151,7 +182,8 @@ export class Combat {
   hurtHero(h, raw, source = null) {
     const g = this.game;
     if (!h.alive || h.invulnerable) return 0;
-    const amount = this.absorb(h, Math.round(mitigate(raw * g.rng.range(0.9, 1.1), h.stats.armor)));
+    const weak = source?.weakUntil > g.time ? 1 - source.weak : 1;
+    const amount = this.absorb(h, Math.round(mitigate(raw * weak * (h.frailty ?? 1) * g.rng.range(0.9, 1.1), h.stats.armor)));
     if (!amount) return 0;
     h.hp = Math.max(0, h.hp - amount);
     h.lastHit = g.time;

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SkillTree } from '../src/rpg/tree.js';
+import { SKILLS } from '../src/combat/skills.js';
 import { Player } from '../src/entities/player.js';
 
 function thirsty(fields) {
@@ -24,10 +26,58 @@ test('uống bình: không mất bình khi đang hồi, hết bình hoặc đầ
 });
 
 test('lên cấp khi đã gục: giữ máu bằng 0, chờ hồi sinh', () => {
-  const p = thirsty({ alive: false, hp: 0, level: 1, xp: 0, xpNext: 10, x: 0, z: 0, rig: { setOutfit() {} }, inventory: { equipment: {} } });
+  const p = thirsty({ alive: false, hp: 0, level: 1, xp: 0, xpNext: 10, x: 0, z: 0, rig: { setOutfit() {} }, inventory: { equipment: {} }, tree: new SkillTree(), book: Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])) });
   const quiet = new Proxy({}, { get: () => () => {} });
   Object.assign(p.game, { ui: quiet, effects: quiet, particles: quiet });
   p.earn(20);
   assert.equal(p.level, 2);
+  assert.equal(p.tree.points, 3);
   assert.equal(p.hp, 0);
+});
+
+// Người chơi tối thiểu để thử luật bấm chiêu.
+function caster(slots, fields) {
+  const p = thirsty({ tree: new SkillTree(), alive: true, energy: 100, maxEnergy: 100, mistUntil: 0, x: 0, z: 0, aim: { x: 0, z: 1 }, combo: {}, ...fields });
+  p.tree.slots = slots;
+  p.book = Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0, cast: () => { p.act = {}; } }]));
+  p.stats = { regen: 0 };
+  return p;
+}
+
+test('ô trống: bấm không lỗi, chỉ nhắc học chiêu', () => {
+  const p = caster(['cleave', null, null, null]);
+  p.tryCast(1, true);
+  assert.equal(p.said.length, 1);
+  assert.equal(p.act, undefined);
+});
+
+test('chiêu báo lý do thì không mất năng lượng, không vào hồi chiêu', () => {
+  const p = caster(['burst', null, null, null]);
+  p.book.burst.cast = () => 'Không có xác';
+  p.tryCast(0, true);
+  assert.deepEqual([p.energy, p.book.burst.cd, p.said], [100, 0, ['Không có xác']]);
+});
+
+test('Huyết Ước: thiếu năng lượng trả bằng máu, không bao giờ tự giết mình', () => {
+  const p = caster(['nova', null, null, null], { energy: 12, hp: 100 });
+  p.tryCast(0, true);
+  assert.equal(p.act, undefined, 'chưa có chủ chốt thì không tung được');
+  p.tree.ranks.blood_key = 1;
+  p.deniedAt = -9;
+  p.tryCast(0, true);
+  assert.deepEqual([p.energy, p.hp], [0, 84]); // thiếu 20 x 0,4% x 200
+  p.book.nova.cd = 0;
+  p.hp = 20;
+  p.tryCast(0, true);
+  assert.equal(p.hp, 20);
+});
+
+test('đổi ô không xóa hồi chiêu; đang trong Sương Máu thì không bị thương', () => {
+  const p = caster(['cleave', null, null, null]);
+  p.book.cleave.cd = 0.5;
+  p.tree.assign(2, 'cleave');
+  assert.equal(p.skills[2].cd, 0.5);
+  p.dash = { time: 0 };
+  p.mistUntil = 11;
+  assert.equal(p.invulnerable, true);
 });

@@ -38,8 +38,13 @@ export class Zones {
     g.dungeon = map;
     g.lighting?.setMap(map);
     if (monsters) Object.assign(g, { monsters, drops });
-    // Đồng đội chỉ đi hầm; ra hoang dã mà còn trong danh sách thì quái sẽ đuổi bóng của họ.
-    if (g.bots) g.heroes = this.inWild ? [g.player] : [g.player, ...g.bots];
+    this.rally();
+  }
+
+  // Phe người ở vùng đang đứng. Đồng đội chỉ đi hầm; ra hoang dã mà còn trong danh sách thì quái sẽ đuổi bóng của họ.
+  rally() {
+    const g = this.game;
+    if (g.bots) g.heroes = [g.player, ...(this.inWild ? [] : g.bots), ...(g.minions?.active ?? [])];
   }
 
   // `back`: quay lại đúng chỗ đã rời hầm; không có thì về điểm xuất phát.
@@ -52,11 +57,13 @@ export class Zones {
     g.projectiles.clear();
     this.#sweep();
     this.#hideActors();
+    p.mistUntil = p.guardUntil = 0;
     p.shield = 0; // combat.clear() vừa xóa lịch hết hạn của lá chắn
     this.use(name);
     const { start } = this.current.map, at = (back && this.current.back) || { x: toWorld(start.cx), z: toWorld(start.cz) };
     p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
+    g.minions?.regroup();
     g.audio.setMusic(this.inTown ? 'town' : 'explore');
     g.onZone?.(name);
   }
@@ -65,13 +72,17 @@ export class Zones {
   #hideActors() {
     const { monsters, drops } = this.current;
     monsters?.hide();
+    this.game.minions?.hide();
     drops?.hide();
     for (const o of [this.game.boss, ...this.game.bots]) o.rig.group.visible = false;
   }
 
   // Hiệu ứng gắn thẳng vào scene mà các vùng chung hệ tọa độ: không dọn thì vết ở hầm hiện giữa thành.
   #sweep() {
-    const { effects, decals, debris } = this.game;
+    const { effects, decals, debris, corpses, boneFx, bloodFx } = this.game;
+    corpses?.clear();
+    boneFx?.clear();
+    bloodFx?.clear();
     effects.clear();
     decals.clear();
     debris.clear();

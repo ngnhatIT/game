@@ -37,6 +37,7 @@ export class Hud {
     const hints = el('div', 'hints', root);
     const hint = (key, text) => { const n = el('span', '', hints); el('kbd', '', n, key); return el('span', '', n, text); };
     hint('I', 'túi đồ');
+    this.treeHint = hint('K', '');
     hint('J', 'nhiệm vụ');
     this.useHint = hint('F', '');
     this.portalHint = hint('T', 'về thành');
@@ -79,7 +80,12 @@ export class Hud {
       });
     }
     const p = this.game.player, s = i === 4 ? p?.dash : p?.skills[i];
-    if (!s) return;
+    if (!s) {
+      return this.tip.show(this.slots[i].slot, (n) => {
+        el('h3', '', n, 'Ô trống');
+        el('p', '', n, 'Bấm K để học chiêu và gán vào ô này.');
+      });
+    }
     this.tip.show(this.slots[i].slot, (n) => {
       el('h3', '', n, i === 4 ? 'Lướt Bóng' : s.name);
       el('p', '', n, i === 4 ? 'Lao nhanh theo hướng di chuyển, thoát khỏi vùng nguy hiểm.' : s.desc);
@@ -121,18 +127,21 @@ export class Hud {
     const { inTown, inWild } = g.zones;
     put(this.useHint, inTown ? 'nói chuyện, vào cổng' : inWild ? 'nhặt đồ, mở rương, vào cổng' : 'nhặt đồ gần nhất');
     flag(this.portalHint.parentNode, 'gone', inTown);
+    put(this.treeHint, p.tree.points ? `kỹ năng (${p.tree.points} điểm)` : 'kỹ năng');
+    flag(this.treeHint.parentNode, 'fresh', p.tree.points > 0);
     put(this.muteHint, g.audio?.muted ? 'bật tiếng' : 'tắt tiếng');
 
     for (let i = 0; i <= POTION; i++) {
-      const ui = this.slots[i], s = i === 4 ? p.dash : i === POTION ? p.potion : p.skills[i], id = i === 4 ? 'dash' : i === POTION ? 'potion' : s.id;
-      if (ui.id !== id) { ui.id = id; ui.icon.innerHTML = ICONS[id] ?? ''; put(ui.cost, s.cost ? String(s.cost) : ''); }
-      const busy = s.cd > 0.01;
+      const ui = this.slots[i], s = i === 4 ? p.dash : i === POTION ? p.potion : p.skills[i], id = i === 4 ? 'dash' : i === POTION ? 'potion' : s?.id ?? 'empty';
+      if (ui.id !== id) { ui.id = id; ui.icon.innerHTML = ICONS[id] ?? ''; put(ui.cost, s?.cost ? String(s.cost) : ''); }
+      flag(ui.slot, 'empty', !s);
+      const busy = s?.cd > 0.01;
       put(ui.cd, busy ? seconds(s.cd) : '');
       if (busy) cssVar(ui.slot, '--cd', `${Math.min(360, Math.round((s.cd / s.cooldown) * 180) * 2)}deg`);
       flag(ui.slot, 'busy', busy);
       flag(ui.slot, 'ready', ui.busy && !busy);
       if (busy) ui.busy = true;
-      flag(ui.slot, 'poor', i === POTION ? !p.potions : !!s.cost && p.energy < s.cost);
+      flag(ui.slot, 'poor', i === POTION ? !p.potions : !!s?.cost && p.energy < s.cost && !p.tree.has('blood_key'));
     }
     put(this.slots[POTION].cost, String(p.potions));
 

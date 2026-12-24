@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './ui/style.css';
+import './ui/tree.css';
 import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
 import { Zones } from './world/zones.js';
@@ -12,6 +13,10 @@ import { Decals } from './fx/decals.js';
 import { Debris } from './fx/debris.js';
 import { Combat } from './combat/combat.js';
 import { Projectiles } from './combat/projectiles.js';
+import { Corpses } from './combat/corpses.js';
+import { BoneFx } from './fx/boneFx.js';
+import { BloodFx } from './fx/bloodFx.js';
+import { Minions } from './entities/minions.js';
 import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
 import { Boss } from './entities/boss.js';
@@ -24,6 +29,7 @@ import { Town } from './town/town.js';
 import { Wild } from './town/wild.js';
 import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
+import { NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
 import { xpOf } from './rpg/level.js';
@@ -70,12 +76,16 @@ game.zones = new Zones(game, seed);
 game.lighting = new Lighting(scene, game.dungeon);
 game.particles = new Particles(scene);
 game.effects = new Effects(scene, game.particles);
+game.boneFx = new BoneFx(scene, game.particles);
+game.bloodFx = new BloodFx(scene, game.particles);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
 game.combat = new Combat(game);
 game.projectiles = new Projectiles(game);
+game.corpses = new Corpses(game);
 game.player = new Player(game);
+game.minions = new Minions(game);
 const { dungeon, wild } = game.zones;
 Object.assign(dungeon, { monsters: new Monsters(game), drops: new Drops(game) });
 Object.assign(wild, { monsters: new Monsters(game, undefined, { map: wild.map, respawn: 15, apart: 26 }), drops: new Drops(game) });
@@ -118,6 +128,7 @@ const advanced = (q) => {
 game.onKill = (m) => {
   const { player, quests } = game;
   if (m.room) player.earn(xpOf(m)); // quái boss gọi ra không cho kinh nghiệm
+  player.slew(m);
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
   game.events.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
@@ -189,6 +200,28 @@ game.actions = {
     else if (target.kind === 'chest') game.events.open();
     else game.ui.shop.open(target.id);
   },
+  tree: {
+    respecCost: () => 40 * game.player.level,
+    add(id) {
+      const p = game.player, r = p.tree.add(id);
+      if (!r.ok) return r;
+      if (id.endsWith('_sac')) game.minions.dismiss({ warriors: 'skeleton', mages: 'skelmage', golem: 'golem' }[NODES[id].of]);
+      p.refreshStats();
+      return r;
+    },
+    assign: (slot, id) => ({ ok: game.player.tree.assign(slot, id) }),
+    respec() {
+      const p = game.player, cost = game.actions.tree.respecCost();
+      if (!game.zones.inTown) return { ok: false, reason: 'Chỉ tẩy điểm được trong thành' };
+      if (p.gold < cost) return { ok: false, reason: `Còn thiếu ${cost - p.gold} vàng` };
+      p.gold -= cost;
+      p.tree.respec();
+      p.refreshStats();
+      p.energy = Math.min(p.energy, p.maxEnergy);
+      game.minions.clear();
+      return { ok: true };
+    },
+  },
   craft: (id) => traded(craft(game.rng, game.player, id, itemPower(game.zones.depth))),
   quest: {
     accept(npc, i) {
@@ -250,6 +283,7 @@ function findHovered() {
 function handleGlobalKeys() {
   const { pressed, wheel } = game.input;
   if (pressed.has('KeyI')) game.ui.inventory.toggle();
+  if (pressed.has('KeyK')) game.ui.tree.toggle();
   if (pressed.has('KeyJ')) game.ui.quests.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyM')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
@@ -284,7 +318,9 @@ function update(dt) {
     game.patrol.update(dt);
     game.monsters.update(dt);
   }
+  if (!inTown) game.minions.update(dt);
   game.combat.update();
+  game.corpses.update();
   game.projectiles.update(dt);
   if (!game.zones.inTown) game.drops.update(dt);
 }
@@ -302,6 +338,8 @@ function frame(now) {
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
   game.effects.update(dt, visualTime);
+  game.boneFx.update(dt, visualTime);
+  game.bloodFx.update(dt, visualTime);
   game.decals.update(visualTime);
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy

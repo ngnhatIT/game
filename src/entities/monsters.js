@@ -133,6 +133,8 @@ class Monster extends Actor {
     this.slowUntil = this.hastedUntil = this.stunUntil = this.coolUntil = this.calmUntil = this.tokenUntil = 0;
     this.pounceAt = this.emberAt = this.blinkAt = this.rallyAt = 0;
     this.quest = this.dx = undefined;
+    this.marks = null;
+    this.weakUntil = 0;
     this.titan = false;
     this.vy = this.kx = this.kz = this.lag = this.deadFor = this.slot = 0;
     this.slotR = 3.3;
@@ -271,6 +273,7 @@ class Monster extends Actor {
     g.audio.play('death', { x: this.x, z: this.z, volume: this.elite ? 1 : 0.6 });
     g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: this.elite ? 50 : 18, color: 0x7a0c0c, color2: 0x180202, blend: 'normal', radius: 0.4, spread: 1, speed: 5, up: 3, gravity: 14, size: 0.2, life: 1.2 });
     g.particles.emit({ x: this.x, y: 0.6, z: this.z, count: 10, color: 0x3dffb0, color2: 0x04201a, radius: 0.4, spread: 0.3, dir: [0, 1, 0], speed: 2, size: 0.3, life: 1.3 });
+    if (source !== this) g.corpses?.add(this.x, this.z); // tự tan khi boss reset thì không để lại xác
     if (room) {
       room.left--;
       if (this.type === 'cultist') room.casters--;
@@ -717,11 +720,11 @@ export class Monsters {
     return f;
   }
 
-  // Còn lượt đánh vào `hero` cho con `m` không. Bot chịu ít hơn để không bị nghiền.
+  // Còn lượt đánh vào `hero` cho con `m` không. Bot chịu ít hơn để không bị nghiền; lính đông nên mỗi con chỉ một lượt.
   open(hero, m) {
     const f = this.front(hero), mine = hero === this.game.player;
     if (m.type === 'cultist') return f.ranged < (mine ? rangedLimit(this.depth) : 1);
-    return f.melee < (mine ? meleeLimit(this.depth) + (m.room?.rallyUntil > this.game.time ? 2 : 0) : 2);
+    return f.melee < (mine ? meleeLimit(this.depth) + (m.room?.rallyUntil > this.game.time ? 2 : 0) : hero.owner ? 1 : 2);
   }
 
   // Đếm lại từ đầu mỗi khung nên lượt đánh không bao giờ rò khi quái chết hay choáng.

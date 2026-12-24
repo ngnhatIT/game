@@ -4,6 +4,7 @@ import { WeaponTrail } from '../fx/trail.js';
 import { computeStats, equippedPowers } from '../combat/stats.js';
 import { SKILLS } from '../combat/skills.js';
 import { breakCombo, newCombo, nextCombo } from '../combat/combo.js';
+import { SkillTree } from '../rpg/tree.js';
 import { baseAt, gainXp, xpNeed } from '../rpg/level.js';
 import { noMaterials } from '../rpg/materials.js';
 import { setCounts } from '../rpg/sets.js';
@@ -25,7 +26,9 @@ export class Player extends Actor {
     this.trail = new WeaponTrail(game.scene, 0x4dffc0);
     this.inventory = new Inventory();
     this.combo = newCombo();
-    this.skills = SKILLS.map((s) => ({ ...s, cd: 0 }));
+    this.tree = new SkillTree();
+    this.book = Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])); // hồi chiêu gắn với chiêu, đổi ô không xóa được
+    this.mistUntil = this.guardUntil = this.sapAt = 0;
     this.dash = { cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
     this.gold = 0;
     this.potions = 0;
@@ -50,15 +53,56 @@ export class Player extends Actor {
   }
 
   get invulnerable() {
-    return this.dash.time > 0;
+    return this.dash.time > 0 || this.game.time < this.mistUntil;
+  }
+
+  // Hệ số sát thương phải chịu.
+  get frailty() {
+    return this.game.time < this.guardUntil ? 0.75 : 1;
+  }
+
+  // Bốn ô Q W E R; ô trống là null.
+  get skills() {
+    return this.tree.slots.map((id) => this.book[id] ?? null);
+  }
+
+  // Hệ số sát thương theo cây kỹ năng, tính lúc chạm.
+  might(m) {
+    const { tree, game: g } = this;
+    let k = 1 + (tree.has('warriors_sac') ? 0.15 : 0);
+    if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
+    if (this.hp < this.maxHp / 2) k += 0.07 * tree.rank('blood_rage');
+    if (tree.has('grave_call')) k += 0.01 * tree.rank('grave_call') * Math.min(8, g.minions.active.filter((x) => x.alive).length);
+    return k;
+  }
+
+  // Mình hoặc lính vừa đánh trúng `m`.
+  struck(m) {
+    const { game: g } = this;
+    if (!this.tree.has('decrepify_leech') || !(m.weakUntil > g.time) || g.time < this.sapAt) return;
+    this.sapAt = g.time + 0.25;
+    g.combat.heal(this, this.maxHp * 0.005);
+  }
+
+  // Mình hoặc lính vừa hạ `m`.
+  slew(m) {
+    const { game: g, tree } = this;
+    if (tree.has('blood_thirst')) g.combat.heal(this, this.maxHp * 0.007 * tree.rank('blood_thirst'));
+    if (tree.has('amplify_feed') && g.combat.marked(m, 'amplify')) this.energy = Math.min(this.maxEnergy, this.energy + 4);
   }
 
   refreshStats() {
-    this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment);
+    this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment, this.tree.bonus());
     this.sets = setCounts(this.inventory.equipment);
     this.powers = equippedPowers(this.inventory.equipment);
     this.maxHp = this.stats.maxHp;
+    this.maxEnergy = 100 + this.stats.energy;
     this.hp = Math.min(this.hp, this.maxHp);
+    for (const def of SKILLS) {
+      const s = this.book[def.id];
+      s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1));
+      s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1);
+    }
     const { armor, weapon } = this.inventory.equipment;
     this.rig.setOutfit({ armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0 });
   }
@@ -73,7 +117,9 @@ export class Player extends Actor {
   earn(xp) {
     const g = this.game;
     g.ui.damageNumber(this.x, 2.6, this.z, xp, 'xp');
-    if (!gainXp(this, xp)) return;
+    const ups = gainXp(this, xp);
+    if (!ups) return;
+    this.tree.points += ups;
     this.refreshStats();
     if (!this.alive) return; // xác nổ giết quái sau khi đã gục; revive() sẽ hồi đầy
     this.hp = this.maxHp;
@@ -97,7 +143,14 @@ export class Player extends Actor {
 
   tryCast(i, justPressed) {
     const s = this.skills[i];
-    if (s.cd > 0 || this.energy < s.cost) {
+    if (!s) {
+      if (justPressed) this.deny('Ô kỹ năng trống, bấm K để học chiêu');
+      return;
+    }
+    if (this.game.time < this.mistUntil) return;
+    // Huyết Ước: phần năng lượng thiếu trả bằng máu, luôn chừa lại đường sống.
+    const short = Math.max(0, s.cost - this.energy), toll = short * 0.004 * this.maxHp;
+    if (s.cd > 0 || (short && !(this.tree.has('blood_key') && this.hp > toll + 1))) {
       if (justPressed) this.deny(s.cd > 0 ? 'Kỹ năng đang hồi' : 'Không đủ năng lượng');
       return;
     }
@@ -107,9 +160,10 @@ export class Player extends Actor {
       if (justPressed) this.deny(reason);
       return;
     }
-    this.act.skill = s;
+    Object.assign(this.act, { skill: s, energy: s.cost - short, toll });
     breakCombo(this.combo);
-    this.energy -= s.cost;
+    this.energy -= s.cost - short;
+    this.hp -= toll;
     s.cd = s.cooldown;
     this.dest = this.target = this.loot = null;
   }
@@ -119,7 +173,8 @@ export class Player extends Actor {
     // Lướt ngắt chiêu khi chưa kịp tung thì hoàn lại năng lượng và hồi chiêu.
     const { act } = this;
     if (act?.skill && !act.fired) {
-      this.energy = Math.min(this.maxEnergy, this.energy + act.skill.cost);
+      this.energy = Math.min(this.maxEnergy, this.energy + act.energy);
+      this.hp = Math.min(this.maxHp, this.hp + act.toll);
       act.skill.cd = 0;
     }
     const l = Math.hypot(dx, dz) || 1;
@@ -231,9 +286,9 @@ export class Player extends Actor {
     const g = this.game;
     this.dash.cd = Math.max(0, this.dash.cd - dt);
     this.potion.cd = Math.max(0, this.potion.cd - dt);
-    for (const s of this.skills) s.cd = Math.max(0, s.cd - dt);
+    for (const id in this.book) this.book[id].cd = Math.max(0, this.book[id].cd - dt);
     if (this.alive) {
-      this.energy = Math.min(this.maxEnergy, this.energy + 7 * dt);
+      this.energy = Math.min(this.maxEnergy, this.energy + (7 + this.stats.regen) * dt);
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.008 * dt);
       this.readInput();
       this.move(dt);
@@ -303,7 +358,8 @@ export class Player extends Actor {
     const g = this.game;
     this.alive = false;
     this.act = this.dest = this.target = this.loot = null;
-    this.dash.time = 0;
+    this.dash.time = this.mistUntil = this.guardUntil = 0;
+    g.minions.clear();
     Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
     g.audio.play('death', this);
     g.ui.chat.event('playerDeath');

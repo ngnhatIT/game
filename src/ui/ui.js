@@ -6,6 +6,7 @@ import { Inventory } from './inventory.js';
 import { ShopPanel } from './shop.js';
 import { Chat } from './chat.js';
 import { QuestBook } from './quests.js';
+import { TreePanel } from './tree.js';
 import { Overlay } from './overlay.js';
 
 export class UI {
@@ -21,6 +22,7 @@ export class UI {
     this.inventory = new Inventory(game, root, this.tip);
     this.shop = new ShopPanel(game, root);
     this.quests = new QuestBook(game, root);
+    this.tree = new TreePanel(game, root, this.tip);
     this.feats = el('div', 'feats', root);
     this.feats.setAttribute('role', 'status');
     this.gains = el('div', 'gains', root);
@@ -49,6 +51,7 @@ export class UI {
     this.minimap.update(dt);
     this.chat.update(dt);
     this.quests.update(dt);
+    this.tree.update(dt);
     this.overlay.update(dt);
     this.shop.update();
   }
@@ -56,6 +59,7 @@ export class UI {
   // Vào vùng khác thì hầm đã hạ boss coi như xong, nút qua hầm không còn nghĩa.
   zoneChanged() {
     this.shop.close();
+    this.tree.refresh(); // tẩy điểm chỉ mở trong thành
     this.restart?.remove();
     this.restart = null;
   }
@@ -87,7 +91,7 @@ export class UI {
   }
 
   levelUp(level) {
-    this.feat('level', `Lên cấp ${level}`, 'Sát thương và máu gốc tăng 4%, hồi đầy máu');
+    this.feat('level', `Lên cấp ${level}`, '+1 điểm kỹ năng (K), sát thương và máu gốc tăng 4%');
     this.hud.levelUp();
   }
 
@@ -110,6 +114,7 @@ export class UI {
     this.chat.close();
     this.shop.close();
     this.quests.close();
+    this.tree.close();
     if (this.inventory.isOpen) this.inventory.toggle();
     this.game.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
     const m = el('div', `modal ${cls}`, this.root);
@@ -133,7 +138,7 @@ export class UI {
   showStart(onStart) {
     this.modal('start', 'Hầm Mộ Malgrath', 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.', 'Bắt đầu', onStart, (box) => {
       const list = el('dl', 'keys', box);
-      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['Tab', 'đổi giữa chuột và WASD']]) {
+      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['K', 'cây kỹ năng'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['Tab', 'đổi giữa chuột và WASD']]) {
         el('dt', '', list, key);
         el('dd', '', list, what);
       }

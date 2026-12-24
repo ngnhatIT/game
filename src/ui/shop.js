@@ -293,7 +293,7 @@ export class ShopPanel {
         const chip = el('span', r.lost ? 'lost' : '', chips, `${r.label} ${r.value} `);
         if (r.delta) el('em', r.up ? 'up' : 'down', chip, r.delta);
       }
-      powerNote(info, item, this.game.player.skills);
+      powerNote(info, item, Object.values(this.game.player.book));
       this.deal(row, () => this.buy(i, item))('Mua', shop.price(item), fullName(item), this.bagFull);
     });
     if (!any) el('p', 'sold-out', rack, 'Giá trống trơn. Đã bán hết.');
@@ -355,7 +355,7 @@ export class ShopPanel {
     el('h3', 'rare', parent, fullName(item));
     el('div', 'meta', parent, `${SLOTS[item.slot]} ${RARITIES[item.rarity].name}`);
     statTable(parent, item, worn ?? null);
-    powerNote(parent, item, this.game.player.skills);
+    powerNote(parent, item, Object.values(this.game.player.book));
     el('div', 'meta', parent, worn ? `So với: ${fullName(worn)}` : `Chưa mang ${SLOTS[item.slot].toLowerCase()}`);
     if (item.flavor) el('p', 'flavor', parent, item.flavor);
   }

@@ -29,12 +29,15 @@
 - `class SkillTree {points, ranks, slots:[id|null x4], rank(id), has(id), spent(branch), check(id)->{ok,reason?}, add(id)->{ok,reason?}, assign(slot,id)->bool, respec(), bonus()->{chỉ số cộng thêm}}`
 ### Chiêu: `src/combat/skills/{bone,blood,summon}.js`
 - Mỗi file export mảng; phần tử `{id, name, cost, cooldown, nums(rank)->object, desc(n)->string, cast(g,p,aim)->lý do|undefined}`. `cast` lấy số bằng `nums(p, SKILL)` của shared. `cast` phải trả chuỗi TRƯỚC khi gây tác dụng nào nếu không tung được.
+- Mọi hệ số sát thương nhân `n.k`. Mọi chiêu phải mở bằng `windUp` (player.js cần `p.act`), nhịp sau dùng `later`. Chiêu kéo dài đặt `p.mistUntil` hoặc `p.guardUntil`; hồi chiêu đọc ở `p.book?.[id].cd`.
+- Lead đã làm sẵn, KHÔNG làm lại: mọi nội tại, `meteor_quick`, `amplify_feed`, `decrepify_leech`, thưởng của ba nút Hiến Tế, hai chủ chốt xương và máu.
+- Test chiêu dùng `world(powers, spots, learn)` ở `test/world.js`; gọi nhầm tên hiệu ứng thì test đỏ.
 - `shared.js`: `later, windUp, smite, smiteArea, glint, smoke, ash, has(p,power), up(p,upgradeId), numsOf(p,skill), clampAim(g,p,aim,range), ward(g,p,amount,cap,seconds)` và các màu.
-- Quái: `g.combat.hold(m, giây)` (choáng quái thường, làm chậm quái nặng), `g.combat.expose(m, tỉ lệ, giây)` (chịu thêm), `g.combat.weaken(m, tỉ lệ, giây)`.
+- Quái: `g.combat.hold(m, giây)` (choáng quái thường, làm chậm quái nặng), `g.combat.expose(m, khóa, tỉ lệ, giây)` (chịu thêm; cùng khóa thì làm mới, khác khóa thì cộng dồn; `amplify_feed` nhận ra khóa `'amplify'`), `g.combat.weaken(m, tỉ lệ, giây)`.
 ### `game.corpses` (`src/combat/corpses.js`)
 `{list:[{x,z,until}], add(x,z), near(x,z,range)->số, take(x,z,range,n)->[{x,z}] gần nhất trước, clear(), update(dt)}`; `take` tự hồi năng lượng của `blood_scent`.
 ### `game.minions` (`src/entities/minions.js`)
-`{active, count(type), cap(type), summon(type,x,z,{life?, blast?}), dismiss(type?), clear(), regroup(), hide(), update(dt)}`; type `skeleton|skelmage|golem`. `Minion` có `owner = game.player`, `stats`, `alive`, `die()`. Có `life` thì không tính vào giới hạn.
+`{active, count(type), cap(type), summon(type,x,z,{life?, blast?}), dismiss(type?), clear(), regroup(), hide(), update(dt)}`; type `skeleton|skelmage|golem`. `Minion` có `owner = game.player`, `stats`, `alive`, `die()`. Có `life` thì không tính vào giới hạn. `blast` > 0: hết giờ hoặc chết thì nổ hệ số đó trong 3 m, tính cho người chơi. Sau khi đổi `active` gọi `game.zones.rally?.()`. Người chơi đánh dấu `minion_might`, `minion_vigor`, `summon_key`, `warriors_fury`, `mages_frost`, `golem_quake` và bậc chiêu thì lính đọc từ `player.tree`.
 ### Hiệu ứng: `game.boneFx`, `game.bloodFx` (`src/fx/{boneFx,bloodFx}.js`)
 - boneFx: `spear(x,z,yaw,{length,width,duration})`, `cage(x,z,{radius,duration})`, `spirit(from,to,{duration})`, `cyclone(target,{radius,duration,valid})`, `grave(x,z,{duration})`, `curse(x,z,{radius,color,duration})`
 - bloodFx: `corpseBlast(x,z,{radius})`, `rot(x,z,{radius,duration})`, `tendrils(x,z,{radius,duration})`, `mist(target,{radius,duration,valid})`, `wave(x,z,yaw,{width,length,duration})`

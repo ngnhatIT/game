@@ -143,7 +143,7 @@ export class Inventory {
       el('h3', 'rare', n, fullName(item));
       el('div', 'meta', n, `${SLOTS[item.slot]} ${rarity.name}`);
       statTable(n, item, ref.slot ? undefined : worn);
-      powerNote(n, item, this.game.player.skills);
+      powerNote(n, item, Object.values(this.game.player.book));
       setNote(n, item.set, this.game.player.inventory.equipment);
       if (!ref.slot) el('div', 'meta', n, worn ? `So với: ${fullName(worn)}` : `Chưa mang ${SLOTS[item.slot].toLowerCase()}`);
       if (item.flavor) el('p', 'flavor', n, item.flavor);

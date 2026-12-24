@@ -1,54 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SKILLS } from '../src/combat/skills.js';
-import { Combat } from '../src/combat/combat.js';
-import { Actor } from '../src/entities/actor.js';
 import { Particles } from '../src/fx/particles.js';
 import { Effects } from '../src/fx/effects.js';
 import { WeaponTrail } from '../src/fx/trail.js';
+import { C, DT, mults, near, openMap, sum, world } from './world.js';
 
-const noop = () => {};
-const sink = () => new Proxy({}, { get: () => noop });
-const openMap = () => ({ size: 72, cells: new Uint8Array(72 * 72).fill(1) });
-const rig = () => ({ height: 1.9, flash: noop, group: { position: { set: noop }, rotation: {} } });
-const C = 72; // giữa bản đồ trống
-const DT = 1 / 60;
-
-function world(powers, spots = []) {
-  const g = {
-    time: 0, dungeon: openMap(), hits: [], list: [],
-    rng: { next: () => 0.5, range: (a, b) => (a + b) / 2, chance: () => false },
-    effects: sink(), particles: sink(), audio: sink(), lighting: sink(), ui: sink(), postfx: sink(), camera: { shake: noop },
-    enemies: () => g.list,
-  };
-  g.combat = new Combat(g);
-  const real = g.combat.hitEnemy;
-  g.combat.hitEnemy = function hitEnemy(m, source, mult, opts) {
-    const dealt = real.call(this, m, source, mult, opts);
-    if (dealt) g.hits.push({ m, mult, at: g.time, shatter: m.diedShattered });
-    return dealt;
-  };
-  const p = (g.player = new Actor(g, rig(), 0.5));
-  p.place(C, C);
-  Object.assign(p, { hp: 100, maxHp: 200, stats: { damage: 10, armor: 0, crit: 0, critDamage: 2 } });
-  if (powers) p.powers = new Set(powers);
-  g.heroes = [p];
-  g.list = spots.map(([dx, dz, o]) => {
-    const m = { x: C + dx, z: C + dz, r: 0.45, hp: 1e6, armor: 0, alive: true, rig: rig(), launched: 0, ...o };
-    m.launch = (up) => { assert.ok(m.alive && up > 0); m.launched++; };
-    m.die = () => { m.alive = false; m.diedShattered = m.shatter; };
-    return m;
-  });
-  g.run = (seconds) => {
-    for (const end = g.time + seconds; g.time < end;) { g.time += DT; p.stepAct(DT); g.combat.update(); }
-  };
-  g.cast = (id, aim = { x: C, z: C }) => SKILLS.find((s) => s.id === id).cast(g, p, aim);
-  return g;
-}
-const mults = (g, m) => g.hits.filter((h) => h.m === m).map((h) => h.mult);
-const near = (a, b, tol = 0.05) => assert.ok(Math.abs(a - b) <= tol, `${a} khác ${b}`);
-const sum = (list) => list.reduce((a, b) => a + b, 0);
+const OLD = ['cleave', 'nova', 'drain', 'meteor'];
 
 test('bốn chiêu chạy khi chưa có powers, decals, debris; sát thương gốc giữ nguyên', () => {
   // Thiên thạch: khối chính 800% cộng đúng một mảnh vỡ 200% rơi trúng chỗ đứng.
@@ -64,7 +22,7 @@ test('bốn chiêu chạy khi chưa có powers, decals, debris; sát thương g�
 
 test('nhịp còn lại của mọi chiêu dừng khi người chơi chết hoặc đổi vùng', () => {
   const all = ['cleave_double', 'nova_twice', 'nova_shield', 'drain_chain', 'drain_burst', 'meteor_split', 'meteor_burn'];
-  for (const { id } of SKILLS) {
+  for (const id of OLD) {
     for (const stop of [(g) => { g.player.alive = false; g.player.act = null; }, (g) => { g.dungeon = openMap(); }]) {
       const g = world(all, [[1, 0], [2, 1], [4, 1]]);
       g.cast(id);
@@ -78,7 +36,7 @@ test('nhịp còn lại của mọi chiêu dừng khi người chơi chết ho�
 });
 
 test('lướt ngắt chiêu trước nhịp tung thì không gây gì', () => {
-  for (const { id } of SKILLS) {
+  for (const id of OLD) {
     const g = world(['cleave_pull', 'cleave_double', 'nova_shield'], [[5, 0]]);
     g.cast(id);
     g.player.act = null;
