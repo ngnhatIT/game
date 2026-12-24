@@ -1,1 +1,17 @@
-/* Bảng trụ dịch chuyển. */
+/* Bảng trụ dịch chuyển: khung và cách hiện lấy từ .shop, đứng lệch trái để không che nhân vật, cao hơn để tránh bình máu. */
+/* Hai lớp để thắng .shop, vì shop.css nạp sau. */
+.shop.ways { --way: #7fe0ff; left: max(.6rem, calc(50vw - 34rem)); top: 45%; width: 27rem; }
+.way { display: flex; align-items: center; gap: .9rem; width: 100%; padding: .5rem .8rem .55rem .7rem; text-align: left; cursor: pointer; border: 1px solid #000; background: linear-gradient(90deg, #15323c, #14110e 60%); box-shadow: inset 0 0 0 1px #3f6674; }
+.way + .way { margin-top: .45rem; }
+.way-text { flex: 1; min-width: 0; }
+.shop .way b { display: block; font-size: 1.1rem; line-height: 1.3; }
+.way small { display: block; text-wrap: balance; font-size: .86rem; line-height: 1.3; color: var(--bone-dim); }
+.way-tag { font-size: .92rem; white-space: nowrap; color: var(--way); }
+/* Viên đá của trụ: sáng khi đã mở, rỗng khi còn ngủ. */
+.way-mark { flex: none; width: .85rem; height: .85rem; margin: 0 .3rem; rotate: 45deg; background: #0b0908; box-shadow: 0 0 0 1px #5c5244; }
+.way.open .way-mark { background: radial-gradient(#e6fbff, var(--way) 55%, #1c6f94); box-shadow: 0 0 0 1px #050403, 0 0 .7rem #4fd8ffaa; }
+.way[aria-disabled="true"] { cursor: default; background: #12100e; box-shadow: inset 0 0 0 1px #332c24; }
+.way:not(.open) b { color: var(--bone-dim); }
+.way.here { background: linear-gradient(90deg, #2a2317, #14110e 60%); box-shadow: inset 0 0 0 1px #7a6536; }
+.way.here small { color: #dcb75a; }
+.way:hover:not([aria-disabled="true"]) { filter: brightness(1.35); }

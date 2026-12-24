@@ -1,11 +1,36 @@
-// Khung tạm: luật của trụ dịch chuyển. Chưa đi được đâu, chờ bản thật.
+import { REGIONS } from '../world/regions.js';
+
+// Luật của trụ dịch chuyển. Trụ đã mở nhớ ở đây chứ không ở `memo`: sang vòng mới vẫn còn.
 export class Waypoints {
   constructor(game) {
     this.game = game;
     this.open = new Set(['town']);
   }
 
-  list() { return []; }
-  unlock(id) { return false; }
-  travel(id) { return { ok: false, reason: 'Trụ còn ngủ yên' }; }
+  list() {
+    const { id: at } = this.game.zones;
+    return Object.values(REGIONS).filter((r) => r.waypoint).map(({ id, name }) => ({ id, name, open: this.open.has(id), here: id === at }));
+  }
+
+  unlock(id) {
+    if (!REGIONS[id]?.waypoint || this.open.has(id)) return false;
+    this.open.add(id);
+    return true;
+  }
+
+  /** Đi được tới đó ngay lúc này không; bảng dùng chung nên lời báo không lệch với luật. */
+  check(id) {
+    const { player, boss, zones } = this.game;
+    const reason = !player.alive ? 'Đã gục thì không dịch chuyển được'
+      : boss.alive && boss.engaged ? 'Không thể dịch chuyển khi đang đánh boss'
+        : id === zones.id ? 'Bạn đang ở đây'
+          : !this.open.has(id) ? 'Chưa mở: phải tới tận nơi chạm vào trụ' : '';
+    return reason ? { ok: false, reason } : { ok: true };
+  }
+
+  travel(id) {
+    const r = this.check(id);
+    if (r.ok) this.game.actions.travel(id, 'waypoint');
+    return r;
+  }
 }
