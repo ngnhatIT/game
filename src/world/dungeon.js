@@ -10,7 +10,8 @@ const makeRoom = (x, z, w, h, kind) => ({ x, z, w, h, cx: x + (w >> 1), cz: z + 
 const overlaps = (a, b, pad) =>
   a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.z < b.z + b.h + pad && b.z < a.z + a.h + pad;
 
-export function generateDungeon(seed) {
+/** Hầm: phòng và hành lang. `opts` lấy từ REGIONS; không truyền thì ra đúng hầm một tầng có boss như trước. */
+export function generateDungeon(seed, opts = {}) {
   const rng = makeRng(seed);
   const size = GRID;
   const cells = new Uint8Array(size * size);
@@ -97,5 +98,22 @@ export function generateDungeon(seed) {
       if (![-1, 0, 1].some((k) => cellAt(d, x - 1, z + k))) tryTorch(x, z, 1, 0);
     }
   }
-  return d;
+  return opts.region ? dress(d, opts) : d;
+}
+
+// Khung tạm: hầm 72 ô như cũ, chỉ gắn lối đi, trụ và bàn thờ. `size`, `rooms` trong opts chưa dùng.
+function dress(d, { region, tier, links, boss = false, waypoint = false, respawn }) {
+  const { start } = d, end = d.boss;
+  if (!boss) {
+    end.kind = 'normal';
+    d.boss = null;
+  }
+  const spare = d.rooms.filter((r) => r !== start && r !== end);
+  return Object.assign(d, {
+    region, tier, chest: null,
+    exits: links.map((to, i) => ({ x: i ? end.cx : start.cx, z: i ? end.cz : start.z + 1, to, kind: region === 'den' ? 'cave' : 'stairs' })),
+    waypoint: waypoint ? { x: start.cx + 3, z: start.cz } : null,
+    shrines: region === 'den' ? [] : spare.slice(0, 1).map((r) => ({ x: r.cx, z: r.cz })),
+    ...(respawn === undefined ? {} : { respawn }),
+  });
 }

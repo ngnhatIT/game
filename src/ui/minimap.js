@@ -1,5 +1,6 @@
 import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
+import { nextRegion } from '../world/regions.js';
 import { RARITIES } from '../loot/items.js';
 import { el, rimPoint } from './dom.js';
 
@@ -12,6 +13,9 @@ export class Minimap {
     this.acc = 0;
     this.maps = new WeakMap(); // nhớ phần đã khám phá của từng vùng
   }
+
+  // Khung tạm: `M` chuyển góc và giữa, chờ bản đồ phủ màn hình.
+  toggle() {}
 
   resize(dpr) {
     this.canvas.width = this.canvas.height = Math.round(this.canvas.clientWidth * dpr);
@@ -115,9 +119,11 @@ export class Minimap {
     } else {
       for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, o.mat ? o.mat.color : '#b8923a');
       for (const m of this.game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? gem(m, 3.4, '#e0762c') : dot(m, 2.1, '#b3261a');
-      if (!d.wild) for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
+      const { gates, zones } = this.game;
+      for (const o of gates) if (visible(o)) { gem(o, 6.4, '#000'); gem(o, 5, '#4a7dff'); }
+      if (zones.name === 'dungeon') for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
       const boss = this.game.boss;
-      if (!d.wild && boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
+      if (zones.bossHere && boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
     }
 
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), tip = 7 * r, back = -4.5 * r, side = 4.5 * r;
@@ -135,7 +141,7 @@ export class Minimap {
 
   // Mốc cần tới hiện cả khi chưa khám phá; ngoài khung thì thành mũi chỉ hướng ở rìa.
   drawGoals(g, W, k) {
-    const { player: p, wildGate, quests, events } = this.game, u = W / 200;
+    const { player: p, gates, quests, events, zones } = this.game, u = W / 200;
     g.setTransform(1, 0, 0, 1, W / 2, W / 2);
     g.lineWidth = 1.4 * u;
     const mark = (o, color, size) => {
@@ -152,9 +158,12 @@ export class Minimap {
       g.stroke();
       g.restore();
     };
-    if (wildGate) mark(wildGate, '#4a7dff', 6);
+    if (gates[0]) mark(gates[0], '#4a7dff', 6);
     for (const q of quests?.active ?? []) {
-      const at = q.done ? null : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
+      if (q.done) continue;
+      // Bãi ở vùng khác thì chỉ lối đi về phía vùng đó.
+      const away = q.camp && q.camp.region !== zones.id;
+      const at = away ? gates.find((o) => o.to === nextRegion(zones.id, q.camp.region)) : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
       if (at) mark(at, '#ffd84a', 6);
     }
     // Bầy Tràn bám theo người chơi nên không cần mốc.

@@ -94,6 +94,9 @@ kbd { font: inherit; color: var(--bone); }
 .member.dead { opacity: .6; }
 .member.dead .member-class { color: #e0705a; }
 
+.curtain { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .16s linear; }
+.curtain.on { opacity: 1; }
+.boon { position: absolute; left: 1.6rem; bottom: 12.6rem; font-size: .9rem; text-shadow: 0 1px 2px #000, 0 0 5px #000; }
 .minimap { position: absolute; right: 1rem; top: 1rem; width: 14rem; height: 14rem; padding: 8px; }
 .minimap canvas { display: block; width: 100%; height: 100%; box-shadow: 0 0 0 1px #000; }
 .gold { position: absolute; right: 1rem; top: 15.4rem; color: #dcb75a; text-shadow: 0 1px 2px #000, 0 0 5px #000; font-variant-numeric: tabular-nums; }

@@ -14,14 +14,14 @@ const BARK = [0.62, 0.55, 0.52], MOSS = [0.5, 0.62, 0.34], BLOOD = [0.42, 0.03, 
 
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 /** Đoạn cành thuôn từ p tới q. */
-function limb(b, p, q, r, color, ao = false) {
+export function limb(b, p, q, r, color, ao = false) {
   DIR.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
   const len = DIR.length();
   E.setFromQuaternion(Q.setFromUnitVectors(UP, DIR.divideScalar(len)));
   b.add(TWIG, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [r, len * 1.04, r], color, [E.x, E.y, E.z], ao);
 }
 
-function branch(b, rng, p, dir, len, r, depth, color) {
+export function branch(b, rng, p, dir, len, r, depth, color) {
   const q = p.map((v, i) => v + dir[i] * len);
   limb(b, p, q, r, color, depth > 2);
   if (depth === 0) return;
@@ -31,7 +31,7 @@ function branch(b, rng, p, dir, len, r, depth, color) {
   }
 }
 
-function deadTree(b, rng, extra, o = {}) {
+export function deadTree(b, rng, extra, o = {}) {
   const color = tone(BARK, rng.range(0.75, 1.1)), size = o.size ?? rng.range(0.85, 1.15);
   let p = [0, -0.1, 0], r = 0.3 * size;
   for (let i = 0; i < 4; i++) {
@@ -46,7 +46,7 @@ function deadTree(b, rng, extra, o = {}) {
   roots(b, rng, 5, 0.95 * size, color);
 }
 
-function roots(b, rng, n, reach, color) {
+export function roots(b, rng, n, reach, color) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283 + rng.range(-0.3, 0.3), x = Math.cos(a), z = Math.sin(a), k = reach * rng.range(0.75, 1.15);
     limb(b, [x * 0.12, 0.42, z * 0.12], [x * k * 0.55, 0.1, z * k * 0.55], 0.12, color, true);
@@ -55,7 +55,7 @@ function roots(b, rng, n, reach, color) {
 }
 
 /** Nấm phát sáng nhạt: mũ nằm ở lưới tự sáng. */
-function fungus(b, rng, extra, n = rng.int(3, 7)) {
+export function fungus(b, rng, extra, n = rng.int(3, 7)) {
   for (let i = 0; i < n; i++) {
     const a = i * 2.4, r = 0.13 * Math.sqrt(i) + 0.05, h = rng.range(0.08, 0.26), w = h * rng.range(0.42, 0.62), x = Math.cos(a) * r, z = Math.sin(a) * r;
     b.add(SHAPE.stick, [x, h / 2, z], [0.022, h, 0.022], [1.5, 1.8, 1.6], null, false);
@@ -83,7 +83,7 @@ function log(b, rng, extra) {
   b.add(SHAPE.ball, [0.1, y + 0.18, 0], [0.7, 0.2, 0.27], MOSS, null, false);
 }
 
-function boulder(b, rng, extra, o = {}) {
+export function boulder(b, rng, extra, o = {}) {
   const k = o.size ?? 1, c = tone(STONE, rng.range(0.72, 0.95));
   b.add(rng.pick(SHAPE.rocks), [0, 0.42 * k, 0], [0.92 * k, rng.range(0.7, 0.95) * k, 0.84 * k], c, [0.2, rng.range(0, 6.28), 0.15]);
   for (let i = 0; i < 3; i++) {
@@ -101,7 +101,7 @@ function crag(b, rng, extra) {
   for (const [x, z] of [[1.5, 0.6], [0.2, 1.65]]) sub(b, extra, x, z, 0, () => fungus(b, rng, extra));
 }
 
-function headstone(b, rng, x, z, k = 1) {
+export function headstone(b, rng, x, z, k = 1) {
   const c = tone(STONE, rng.range(0.85, 1.15)), h = rng.range(0.75, 1.05) * k, lean = rng.range(-0.16, 0.16), yaw = rng.range(-0.15, 0.15), kind = rng.int(0, 2);
   b.add(SHAPE.box, [x, 0.08, z], [0.95 * k, 0.16, 0.42 * k], DARK);
   if (kind === 2) b.add(SHAPE.box, [x, h * 0.62, z], [0.2 * k, h * 1.2, 0.16], c, [0, yaw, lean]).add(SHAPE.box, [x, h * 0.85, z], [0.72 * k, 0.19, 0.17], c, [0, yaw, lean], false);
@@ -116,7 +116,7 @@ function tomb(b, rng, extra) {
   headstone(b, rng, 0, -0.5, 1.1);
   b.add(SHAPE.ball, [0, 0.02, 0.35], [0.5, 0.2, 0.82], [0.62, 0.55, 0.5]);
   if (rng.chance(0.4)) sub(b, extra, rng.range(-0.5, 0.5), 0.95, 0, () => DECOR.candles(b, rng, extra.flames));
-  else sub(b, extra, 0.3, 0.3, 0, () => grass(b, rng, 'graves'));
+  else sub(b, extra, 0.3, 0.3, 0, () => grass(b, rng, [0.62, 0.66, 0.6]));
 }
 
 function fence(b, rng) {
@@ -167,7 +167,7 @@ function redTent(b, rng, extra) {
 }
 
 const LIFT = new THREE.Matrix4();
-function skullOn(b, rng, extra, x, y, z) {
+export function skullOn(b, rng, extra, x, y, z) {
   sub(b, extra, x, z, 0.6, () => { b.frame.multiply(LIFT.makeTranslation(0, y, 0)); skull(b, rng, 0, 0); });
 }
 
@@ -280,8 +280,6 @@ export function cliffs(d) {
   return { S, PAD, H, D, height: (x, z) => at(H, x, z), distance: (x, z) => at(D, x, z) };
 }
 
-const TINT = { forest: [0.62, 0.68, 0.56], graves: [0.82, 0.86, 0.95], cult: [0.78, 0.6, 0.58] };
-
 /** Dựng bờ vách, rừng dày trên vách và đá tảng men theo mép; mọi thứ gộp vào chunk. */
 export function buildBorder(chunkAt, d, seed) {
   const rng = makeRng(seed), field = cliffs(d), { S, PAD, H, D } = field, lim = d.size - 1;
@@ -303,58 +301,53 @@ export function buildBorder(chunkAt, d, seed) {
     if (cellAt(d, toCell(x), toCell(z))) continue;
     const p = [vert(i, j), vert(i, j + 1), vert(i + 1, j), vert(i + 1, j + 1)];
     if (p.every((v) => v[1] < -5.5)) continue;
-    const out = chunk(x, z).wall, tint = TINT[d.biomeAt(x, z)];
+    const out = chunk(x, z).wall, tint = d.theme.biomes[d.biomeAt(x, z)].cliff;
     if ((i + j) % 2) { tri(out, p[0], p[1], p[2], tint); tri(out, p[2], p[1], p[3], tint); } else { tri(out, p[0], p[1], p[3], tint); tri(out, p[0], p[3], p[2], tint); }
   }
 
   const post = d.gate && { x: toWorld(d.gate.x), z: toWorld(d.gate.z) };
   for (let z = -2; z < d.size + 2; z++) for (let x = -2; x < d.size + 2; x++) {
     if (cellAt(d, x, z)) continue;
-    const px = toWorld(x) + rng.range(-0.7, 0.7), pz = toWorld(z) + rng.range(-0.7, 0.7), y = field.height(px, pz), q = field.distance(px, pz), out = chunk(px, pz).trim, biome = d.biomeAt(px, pz);
+    const px = toWorld(x) + rng.range(-0.7, 0.7), pz = toWorld(z) + rng.range(-0.7, 0.7), y = field.height(px, pz), q = field.distance(px, pz), out = chunk(px, pz).trim, biome = d.theme.biomes[d.biomeAt(px, pz)];
     if (post && Math.abs(px - post.x) < 4 && pz < post.z && pz > post.z - 4) continue;
     // Đá vụn nằm vắt qua mép để giấu đường nối thẳng giữa nền và vách.
-    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (cellAt(d, x + u, z + v)) for (let i = 0; i < 4; i++) {
+    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (cellAt(d, x + u, z + v)) for (let i = 0; i < 3; i++) {
       const s = 0.18 + 0.5 * rng.next() ** 2, side = rng.range(-1, 1), into = 0.98 - s * rng.range(0.1, 0.7);
       out.at(toWorld(x) + u * into + v * side, -0.05, toWorld(z) + v * into + u * side, rng.range(0, 6.28))
-        .add(rng.pick(SHAPE.rocks), [0, s * 0.35, 0], [s * 1.25, s * 0.85, s], tone(TINT[biome], rng.range(0.75, 1.2)), [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)]);
+        .add(rng.pick(SHAPE.rocks), [0, s * 0.35, 0], [s * 1.25, s * 0.85, s], tone(biome.cliff, rng.range(0.75, 1.2)), [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)]);
     }
     // Cây chỉ mọc trên vách phía xa camera: tia nhìn của người chơi không đi qua đó.
     if (y < 1.5 || q > 10) continue;
     let hides = false;
     for (let k = 0.5; k < 9 && !hides; k += 0.5) hides = cellAt(d, toCell(px - k * Math.SQRT1_2), toCell(pz - k * Math.SQRT1_2)) > 0;
-    if (hides || !rng.chance(biome === 'forest' ? 0.62 : 0.3)) continue;
+    if (hides || !rng.chance(biome.rimChance)) continue;
     out.at(px, y - 0.1, pz, rng.range(0, 6.28));
-    if (biome === 'graves' && rng.chance(0.5)) headstone(out, rng, 0, 0, 1.5);
-    else deadTree(out, rng, null, { size: rng.range(0.8, 1.35) });
+    biome.rim(out, rng);
   }
 }
 
-const BLADE = flat(new THREE.ConeGeometry(1, 1, 3, 1, true)), STRAW = { forest: [0.5, 0.62, 0.26], graves: [0.62, 0.66, 0.6], cult: [0.5, 0.36, 0.24] };
+const BLADE = flat(new THREE.ConeGeometry(1, 1, 3, 1, true));
 /** Bụi cỏ khô: lá chỉ ba mặt nên rải dày được. */
-function grass(b, rng, biome) {
+export function grass(b, rng, straw) {
   for (let i = rng.int(16, 30); i > 0; i--) {
     const h = rng.range(0.16, 0.52), a = rng.range(0, 6.28), r = 0.85 * Math.sqrt(rng.next());
-    b.add(BLADE, [Math.cos(a) * r, h * 0.42, Math.sin(a) * r], [0.03, h, 0.03], tone(STRAW[biome], rng.range(0.6, 1.3)), [rng.range(-0.5, 0.5), 0, rng.range(-0.5, 0.5)], false);
+    b.add(BLADE, [Math.cos(a) * r, h * 0.42, Math.sin(a) * r], [0.03, h, 0.03], tone(straw, rng.range(0.6, 1.3)), [rng.range(-0.5, 0.5), 0, rng.range(-0.5, 0.5)], false);
   }
 }
 
 /** Chi tiết nhỏ trên đất theo miền: cỏ khô, rễ, nấm, xương, nến. */
 export function scatterWild(d, rng, free, chunkAt, extra) {
-  const KINDS = {
-    forest: ['tuft', 'tuft', 'tuft', 'fungus', 'roots', 'rubble'],
-    graves: ['tuft', 'tuft', 'rubble', 'bones', 'stone', 'candles'],
-    cult: ['rubble', 'bones', 'bones', 'skeleton', 'tuft', 'ash'],
-  };
   for (const c of free) {
-    const x = toWorld(c.x) + rng.range(-0.8, 0.8), z = toWorld(c.z) + rng.range(-0.8, 0.8), biome = d.biomeAt(x, z);
-    if (!rng.chance({ forest: 0.5, graves: 0.36, cult: 0.2 }[biome]) || d.trailAt(x, z) < 1.7) continue;
-    const kind = rng.pick(KINDS[biome]), b = chunkAt(toCell(x), toCell(z)).trim.at(x, 0, z, rng.range(0, 6.28));
+    const x = toWorld(c.x) + rng.range(-0.8, 0.8), z = toWorld(c.z) + rng.range(-0.8, 0.8), biome = d.theme.biomes[d.biomeAt(x, z)];
+    if (!rng.chance(biome.litter) || d.trailAt(x, z) < 1.7) continue;
+    const kind = rng.pick(biome.small), b = chunkAt(toCell(x), toCell(z)).trim.at(x, 0, z, rng.range(0, 6.28));
     extra.glow.frame.copy(b.frame);
-    if (kind === 'fungus') fungus(b, rng, extra);
+    if (d.theme.scatter[kind]) d.theme.scatter[kind](b, rng, extra);
+    else if (kind === 'fungus') fungus(b, rng, extra);
     else if (kind === 'roots') roots(b, rng, rng.int(3, 5), 1.1, tone(BARK, 0.9));
     else if (kind === 'stone') headstone(b, rng, 0, 0, 0.6);
     else if (kind === 'ash') for (let i = 0; i < 5; i++) b.add(SHAPE.rocks[i % 3], [rng.range(-0.5, 0.5), 0.03, rng.range(-0.5, 0.5)], [0.2, 0.06, 0.16], SOOT, [i, i, 0], false);
-    else if (kind === 'tuft') grass(b, rng, biome);
+    else if (kind === 'tuft') grass(b, rng, biome.straw);
     else DECOR[kind](b, rng, extra.flames);
   }
 }

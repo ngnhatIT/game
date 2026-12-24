@@ -2,19 +2,30 @@ import * as THREE from 'three';
 import { yawTo } from '../entities/actor.js';
 import { makeMaterial, mat, box, ring, rock } from '../entities/models/kit.js';
 import { toWorld } from '../world/dungeon.js';
+import { REGIONS } from '../world/regions.js';
 import { nearestTarget } from './folk.js';
 import { Portal, build, solid } from './portal.js';
+import { Shrines } from './shrines.js';
+import { WaypointStone } from './waypoint.js';
 
-const REACH = 2.6;
+const REACH = 2.6, QUARTER = Math.PI / 2;
+const LOOK = { gate: { color: 0x59c26a, deep: 0x0f5a3a }, stairs: { color: 0x4a7dff, deep: 0x7a2cff }, cave: { color: 0xff5a36, deep: 0x5a0a14 } };
+const HOME = { color: 0xffb45a, deep: 0x8a3a10 };
 
-// Phần tương tác của hoang dã: cổng về thành và rương nguyền rủa.
+// Phần tương tác của một vùng ngoài thành: lối đi, trụ, bàn thờ, rương nguyền rủa. Dựng lại mỗi lần vùng lên cảnh vì cảnh cũ bị hủy cả cụm.
 export class Wild {
-  constructor(game) {
-    const { map, group } = game.zones.wild;
+  constructor(game, record) {
+    const { map, group } = record, start = { x: toWorld(map.start.cx), z: toWorld(map.start.cz) };
     this.game = game;
-    const at = { x: toWorld(map.gate.x), z: toWorld(map.gate.z) }, start = { x: toWorld(map.start.cx), z: toWorld(map.start.cz) };
-    this.gate = new Portal(game, group, { ...at, yaw: Math.round(yawTo(at, start) / (Math.PI / 2)) * (Math.PI / 2), kind: 'gate', name: 'Về Thành Valdrak', color: 0xffb45a, deep: 0x8a3a10 });
+    this.gates = map.exits.map(({ x, z, to, kind }) => {
+      const at = { x: toWorld(x), z: toWorld(z) }, name = to === 'town' ? 'Về Thành Valdrak' : REGIONS[to].name;
+      return Object.assign(new Portal(game, group, { ...at, yaw: Math.round(yawTo(at, start) / QUARTER) * QUARTER, kind, name, ...(to === 'town' ? HOME : LOOK[kind]) }), { to });
+    });
+    this.parts = [new WaypointStone(game, record), new Shrines(game, record)];
+    if (map.wild) this.#cursedChest(group);
+  }
 
+  #cursedChest(group) {
     this.chestMat = makeMaterial(0xb060ff);
     const IRON = mat(0x4a4e5a, 0.9, 0.4), WOOD = mat(0x3a2418, 0, 0.9), EYE = mat(0x1a0a24, 0, 0.4, 1);
     this.chest = new THREE.Group();
@@ -27,24 +38,28 @@ export class Wild {
       for (const [x, z] of [[-0.9, 0.5], [0.95, 0.3], [0.7, -0.7]]) k.add(rock(0.2), IRON, [x, 0.08, z], [x, z, 0], 1, true);
     }), this.chestMat, this.chest);
     this.chest.rotation.y = Math.PI / 4; // mặt khóa quay về camera
-    this.chest.add(game.effects.createAura(0xb060ff, 2));
+    this.chest.add(this.game.effects.createAura(0xb060ff, 2));
     this.chest.visible = false;
     group.add(this.chest);
   }
 
+  get targets() { return [...this.gates, ...this.parts.flatMap((p) => p.targets)]; }
+
   interactAt(x, z, range = REACH) {
-    const e = this.game.events.current;
-    return nearestTarget(e?.phase === 'find' ? [this.gate, e] : [this.gate], x, z, range);
+    const e = this.chest && this.game.events.current;
+    return nearestTarget(e?.phase === 'find' ? [...this.targets, e] : this.targets, x, z, range);
   }
 
   update(dt) {
-    const { game, chest } = this, e = game.events.current, u = this.chestMat.userData.u;
-    this.gate.update(dt, game.nearest);
+    const { game, chest } = this, near = game.nearest;
+    for (const p of [...this.gates, ...this.parts]) p.update(dt, near);
+    if (!chest) return;
+    const e = game.events.current, u = this.chestMat.userData.u, { time } = this.gates[0];
     chest.visible = e?.kind === 'chest';
     if (!chest.visible) return;
     chest.position.set(e.x, 0, e.z);
-    u.uTime.value = this.gate.time;
-    u.uGlow.value = 1 + Math.sin(this.gate.time * 4) * 0.4;
+    u.uTime.value = time;
+    u.uGlow.value = 1 + Math.sin(time * 4) * 0.4;
     // Cột khói tím đủ cao để thấy từ rìa màn hình.
     if (game.running && Math.random() < dt * 30) game.particles.emit({ x: e.x, y: 0.8, z: e.z, count: 2, color: 0xb060ff, color2: 0x1a0430, radius: 0.4, spread: 0.15, dir: [0, 1, 0], speed: 4, drag: 0.6, size: 0.3, life: 2 });
   }

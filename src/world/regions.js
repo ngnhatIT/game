@@ -1,0 +1,33 @@
+import abbey from './themes/abbey.js';
+import ash from './themes/ash.js';
+import swamp from './themes/swamp.js';
+import wild from './themes/wild.js';
+
+// Bảng vùng. `links[0]` là lối về. `slot` là ô cảnh: mỗi ô chỉ dựng một vùng một lúc để bộ nhớ không tăng theo số vùng.
+const outdoor = (name, sub, tier, theme, links) => ({ name, sub, gen: 'wild', slot: 'wild', size: 72, tier, theme, links, waypoint: true });
+const crypt = (n, size, tier, links, more) => ({ name: `Hầm Mộ Malgrath, tầng ${n}`, gen: 'dungeon', slot: 'dungeon', size, tier, links, waypoint: false, ...more });
+
+export const REGIONS = {
+  town: { name: 'Thành Valdrak', sub: 'Nơi trú ẩn cuối cùng trên miệng hầm mộ', gen: 'town', slot: 'town', size: 72, tier: 1, links: ['crypt1', 'wild'], waypoint: true },
+  wild: outdoor('Hoang Dã Valdrak', 'Quái vật kéo về không dứt. Săn, nhặt, và giữ mạng.', 1, wild, ['town', 'swamp', 'den']),
+  swamp: outdoor('Đầm Lầy Sương Độc', 'Nước đen nuốt tiếng chân. Đừng rời đường mòn quá lâu.', 1.6, swamp, ['wild', 'ash']),
+  ash: outdoor('Cao Nguyên Tro Tàn', 'Đất còn ấm từ trận thiêu cuối cùng.', 2.2, ash, ['swamp', 'abbey']),
+  abbey: outdoor('Tu Viện Đổ Nát', 'Chuông đã rơi, lời cầu nguyện thì chưa dứt.', 2.8, abbey, ['ash']),
+  crypt1: crypt(1, 48, 1, ['town', 'crypt2'], { rooms: 6, sub: 'Tìm cầu thang xuống tầng sâu hơn' }),
+  crypt2: crypt(2, 48, 1.4, ['crypt1', 'crypt3'], { rooms: 6, waypoint: true, sub: 'Tiếng xiềng vọng lên từ dưới chân' }),
+  crypt3: crypt(3, 56, 1.8, ['crypt2'], { rooms: 6, boss: true, sub: 'Tìm và hạ Chúa Tể Hài Cốt' }),
+  den: { name: 'Hang Quỷ Đói', sub: 'Diệt sạch lũ quỷ bên trong', gen: 'dungeon', slot: 'wild', size: 40, tier: 1.4, links: ['wild'], rooms: 5, waypoint: false, respawn: Infinity },
+};
+for (const id in REGIONS) REGIONS[id].id = id;
+export const CRYPTS = Object.keys(REGIONS).filter((id) => REGIONS[id].slot === 'dungeon');
+
+/** Vùng kế tiếp phải bước vào để đi từ `from` tới `to`; null nếu đang ở đó. */
+export function nextRegion(from, to) {
+  const back = { [to]: to }, queue = [to];
+  for (const id of queue) for (const n of REGIONS[id].links) {
+    if (back[n]) continue;
+    back[n] = id;
+    queue.push(n);
+  }
+  return from === to ? null : back[from] ?? null;
+}
