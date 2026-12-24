@@ -65,7 +65,7 @@
 .t-node.can:not(.own) .t-face { box-shadow: 0 0 0 2px #e0b93c, 0 0 .5rem #e0b93c66, inset 0 0 .6rem #000; }
 .t-node.can:not(.own) .t-face > svg { filter: grayscale(.3) brightness(.95); }
 .t-node.max .t-face { box-shadow: 0 0 0 2px var(--b), 0 0 .7rem color-mix(in srgb, var(--b) 60%, transparent), inset 0 0 .6rem #000; }
-.t-key.can .t-face > svg { filter: drop-shadow(0 0 .4rem #ffd84a); }
+.t-node.t-key.can:not(.own) .t-face > svg { filter: drop-shadow(0 0 .4rem #ffd84a); }
 .t-key.own .t-face > svg { filter: drop-shadow(0 0 .5rem var(--b)); }
 .t-node.picked .t-face { box-shadow: 0 0 0 3px #fff1c4, 0 0 .9rem #fff1c4aa, inset 0 0 .6rem #000; }
 .t-node:hover { filter: brightness(1.25); }

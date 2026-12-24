@@ -401,7 +401,7 @@ export class TreePanel {
     if ((e.key === 'Enter' || e.key === ' ') && e.repeat) e.preventDefault(); // giữ phím không được cộng liên tục
     const slot = keySlot(e.code, controlMode);
     if (slot >= 0) {
-      if (!e.repeat) this.assign(slot, this.at ?? this.picked);
+      if (!e.repeat) this.assign(slot, this.at ?? on?.dataset.id ?? this.picked);
     } else if (STEPS[e.key]) {
       e.preventDefault();
       this.step(e.key, on);
