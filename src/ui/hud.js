@@ -1,0 +1,122 @@
+import { el, put, flag, cssVar } from './dom.js';
+import { ICONS } from './icons.js';
+import { Globe } from './globe.js';
+
+const KEYS = { click: ['Q', 'W', 'E', 'R'], wasd: ['1', '2', '3', '4'] };
+const num = (v) => Math.max(0, Math.round(v)).toLocaleString('vi-VN');
+const seconds = (v) => (v < 1 ? v.toFixed(1).replace('.', ',') : String(Math.ceil(v)));
+
+export class Hud {
+  constructor(game, root, tip) {
+    this.game = game;
+    this.tip = tip;
+    this.hp = new Globe(root, 'hp', { top: '#a5160f', deep: '#2b0403', glow: [255, 70, 38], edge: '#e2664a' });
+    this.energy = new Globe(root, 'energy', { top: '#1f5c96', deep: '#050f24', glow: [70, 150, 215], edge: '#8fc3dd' });
+
+    const bar = el('div', 'skillbar iron', root);
+    this.slots = [0, 1, 2, 3, 4].map((i) => {
+      const slot = el('div', i === 4 ? 'skill dash' : 'skill', bar);
+      slot.dataset.tip = 'above';
+      const icon = el('div', 'icon', slot);
+      el('div', 'sweep', slot);
+      const cd = el('div', 'cd', slot), key = el('kbd', '', slot), cost = el('div', 'cost', slot);
+      slot.addEventListener('mouseenter', () => this.skillTip(i));
+      slot.addEventListener('mouseleave', () => tip.hide());
+      return { slot, icon, cd, key, cost, id: null, busy: false };
+    });
+
+    const hints = el('div', 'hints', root);
+    const hint = (key, text) => { const n = el('span', '', hints); el('kbd', '', n, key); return el('span', '', n, text); };
+    hint('I', 'túi đồ');
+    hint('F', 'nhặt đồ gần nhất');
+    hint('Enter', 'chat');
+    this.modeHint = hint('Tab', '');
+    this.muteHint = hint('M', '');
+
+    this.boss = el('div', 'boss', root);
+    this.bossName = el('div', 'boss-name', this.boss);
+    const track = el('div', 'boss-track iron', this.boss);
+    this.bossLag = el('div', 'fill lag', track);
+    this.bossFill = el('div', 'fill', track);
+    el('div', 'phase-mark', track);
+    this.bossHp = el('div', 'boss-hp', track);
+    this.bossPhase = el('div', 'boss-phase', this.boss);
+
+    this.party = el('div', 'party', root);
+    this.frames = [];
+    this.gold = el('div', 'gold', root);
+    this.modeChanged(game.controlMode);
+  }
+
+  resize(dpr) {
+    this.hp.resize(dpr);
+    this.energy.resize(dpr);
+  }
+
+  modeChanged(mode) {
+    const keys = KEYS[mode] ?? KEYS.click;
+    this.slots.forEach((s, i) => put(s.key, keys[i] ?? 'Space'));
+    put(this.modeHint, mode === 'wasd' ? 'đổi sang chuột' : 'đổi sang WASD');
+  }
+
+  skillTip(i) {
+    const p = this.game.player, s = i === 4 ? p?.dash : p?.skills[i];
+    if (!s) return;
+    this.tip.show(this.slots[i].slot, (n) => {
+      el('h3', '', n, i === 4 ? 'Lướt Bóng' : s.name);
+      el('p', '', n, i === 4 ? 'Lao nhanh theo hướng di chuyển, thoát khỏi vùng nguy hiểm.' : s.desc);
+      el('div', 'meta', n, `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String(s.cooldown).replace('.', ',')} giây`);
+    });
+  }
+
+  update(dt) {
+    const g = this.game, p = g.player;
+    if (!p) return;
+    this.hp.update(dt, p.hp / p.stats.maxHp);
+    this.energy.update(dt, p.energy / p.maxEnergy);
+    put(this.hp.text, `${num(p.hp)} / ${num(p.stats.maxHp)}`);
+    put(this.energy.text, `${num(p.energy)} / ${num(p.maxEnergy)}`);
+    flag(this.hp.node, 'low', p.alive && p.hp / p.stats.maxHp < 0.3);
+    put(this.gold, `${num(p.gold)} vàng`);
+    put(this.muteHint, g.audio?.muted ? 'bật tiếng' : 'tắt tiếng');
+
+    for (let i = 0; i < 5; i++) {
+      const ui = this.slots[i], s = i === 4 ? p.dash : p.skills[i], id = i === 4 ? 'dash' : s.id;
+      if (ui.id !== id) { ui.id = id; ui.icon.innerHTML = ICONS[id] ?? ''; put(ui.cost, s.cost ? String(s.cost) : ''); }
+      const busy = s.cd > 0.01;
+      put(ui.cd, busy ? seconds(s.cd) : '');
+      if (busy) cssVar(ui.slot, '--cd', `${Math.min(360, Math.round((s.cd / s.cooldown) * 180) * 2)}deg`);
+      flag(ui.slot, 'busy', busy);
+      flag(ui.slot, 'ready', ui.busy && !busy);
+      if (busy) ui.busy = true;
+      flag(ui.slot, 'poor', !!s.cost && p.energy < s.cost);
+    }
+
+    const b = g.boss, show = !!(b?.engaged && b.alive);
+    flag(this.boss, 'on', show);
+    if (show) {
+      const k = `scaleX(${Math.max(0, b.hp / b.maxHp).toFixed(3)})`;
+      if (this.bossScale !== k) this.bossFill.style.transform = this.bossLag.style.transform = this.bossScale = k;
+      put(this.bossName, b.name);
+      put(this.bossHp, `${num(b.hp)} / ${num(b.maxHp)}`);
+      put(this.bossPhase, b.phase === 2 ? 'Giai đoạn II: Cuồng nộ' : 'Giai đoạn I');
+      flag(this.boss, 'rage', b.phase === 2);
+    }
+
+    const bots = g.bots ?? [];
+    while (this.frames.length < bots.length) {
+      const f = el('div', 'member', this.party);
+      this.frames.push({ f, name: el('div', 'member-name', f), cls: el('div', 'member-class', f), bar: el('i', '', el('div', 'member-bar', f)) });
+    }
+    this.frames.forEach((f, i) => {
+      const bot = bots[i];
+      flag(f.f, 'gone', !bot);
+      if (!bot) return;
+      put(f.name, bot.name);
+      put(f.cls, bot.alive ? bot.className : 'Đã gục');
+      cssVar(f.f, '--c', bot.color);
+      cssVar(f.bar, '--v', Math.max(0, bot.alive ? bot.hp / bot.maxHp : 0).toFixed(2));
+      flag(f.f, 'dead', !bot.alive);
+    });
+  }
+}

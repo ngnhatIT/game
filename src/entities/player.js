@@ -117,7 +117,8 @@ export class Player extends Actor {
     if (input.mouse.clicked) {
       const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       if (drop) {
-        this.goLoot(drop);
+        if (drop.item) this.goLoot(drop);
+        else this.setDest(drop); // vàng tự hút khi tới gần
         input.mouse.down = false; // giữ chuột sau khi bấm nhãn đồ không được kéo nhân vật đi chỗ khác
         return;
       }

@@ -1,0 +1,102 @@
+import { el, Tooltip } from './dom.js';
+import { ICONS } from './icons.js';
+import { Hud } from './hud.js';
+import { Minimap } from './minimap.js';
+import { Inventory } from './inventory.js';
+import { Chat } from './chat.js';
+import { Overlay } from './overlay.js';
+
+export class UI {
+  constructor(game) {
+    this.game = game;
+    const root = (this.root = document.getElementById('ui'));
+    this.toasts = el('div', 'toasts', root);
+    this.toasts.setAttribute('role', 'status');
+    this.tip = new Tooltip(root);
+    this.hud = new Hud(game, root, this.tip);
+    this.minimap = new Minimap(game, root);
+    this.chat = new Chat(game, root);
+    this.inventory = new Inventory(game, root, this.tip);
+    this.overlay = new Overlay(game);
+    root.append(this.tip.node); // luôn nằm trên các bảng
+
+    // #ui không nhận chuột, nên sự kiện tới đây chắc chắn từ một bảng. Thả chuột vẫn cho lọt để game không kẹt nút.
+    for (const t of ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'wheel']) {
+      root.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'contextmenu') e.preventDefault(); }, { passive: t === 'wheel' });
+    }
+    this.resize(innerWidth, innerHeight);
+  }
+
+  get isTyping() { return this.chat.isTyping; }
+
+  resize(w, h) {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    this.overlay.resize(w, h);
+    this.hud.resize(dpr);
+    this.minimap.resize(dpr);
+  }
+
+  update(dt) {
+    this.hud.update(dt);
+    this.minimap.update(dt);
+    this.chat.update(dt);
+    this.overlay.update(dt);
+  }
+
+  modeChanged(mode) { this.hud.modeChanged(mode); }
+  damageNumber(x, y, z, amount, kind) { this.overlay.number(x, y, z, amount, kind); }
+  dropAt(mx, my) { return this.overlay.dropAt(mx, my); }
+
+  toast(text, color) {
+    const n = el('div', 'toast', this.toasts, text);
+    if (color) n.style.color = color;
+    n.addEventListener('animationend', () => n.remove());
+    if (this.toasts.childElementCount > 4) this.toasts.firstChild.remove();
+  }
+
+  banner(title, sub) {
+    this.bannerNode?.remove();
+    const n = (this.bannerNode = el('div', 'banner'));
+    this.root.prepend(n); // nằm dưới các bảng
+    el('div', 'banner-title', n, title);
+    if (sub) el('div', 'banner-sub', n, sub);
+    n.addEventListener('animationend', (e) => e.target === n && n.remove());
+  }
+
+  modal(cls, title, text, label, onDone, body) {
+    this.root.querySelector('.modal')?.remove();
+    this.bannerNode?.remove();
+    this.chat.close();
+    if (this.inventory.isOpen) this.inventory.toggle();
+    const m = el('div', `modal ${cls}`, this.root);
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-label', title);
+    const box = el('div', 'modal-box', m);
+    el('div', 'crest', box).innerHTML = ICONS.crest;
+    el('h1', '', box, title);
+    el('p', '', box, text);
+    body?.(box);
+    const b = el('button', 'iron-button', box, label);
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Tab') e.preventDefault(); });
+    b.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); onDone?.(); });
+    b.focus();
+  }
+
+  showStart(onStart) {
+    this.modal('start', 'Hầm Mộ Malgrath', 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.', 'Xuống hầm mộ', onStart, (box) => {
+      const list = el('dl', 'keys', box);
+      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['Tab', 'đổi giữa chuột và WASD']]) {
+        el('dt', '', list, key);
+        el('dd', '', list, what);
+      }
+    });
+  }
+
+  showDeath(onRevive) {
+    this.modal('death', 'Bạn Đã Gục Ngã', 'Hầm mộ nhận thêm một bộ xương. Nhưng tử linh sư thì không nằm yên lâu.', 'Hồi sinh', onRevive);
+  }
+
+  showVictory(onRestart) {
+    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Ngọn đuốc cuối cùng vẫn còn cháy.', 'Vào hầm mộ mới', onRestart);
+  }
+}
