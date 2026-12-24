@@ -19,7 +19,10 @@ class Monster extends Actor {
     this.def = TYPES[type];
     this.elite = Boolean(this.def.elite);
     this.heavy = this.elite;
-    if (this.elite) this.rig.group.add(game.effects.createAura(0xff3a1a, 2.2));
+    if (this.elite) {
+      this.aura = game.effects.createAura(0xff3a1a, 2.2);
+      this.rig.group.add(this.aura);
+    }
     game.scene.add(this.rig.group);
   }
 
@@ -34,6 +37,7 @@ class Monster extends Actor {
     this.level = level;
     this.name = this.elite ? `${this.game.rng.pick(TITLES)}, ${this.def.name}` : this.def.name;
     this.alive = true;
+    if (this.aura) this.aura.visible = true;
     this.byPlayer = false;
     this.target = null;
     this.slowUntil = this.hastedUntil = this.stunUntil = 0;
@@ -65,6 +69,7 @@ class Monster extends Actor {
     this.alive = false;
     this.act = null;
     this.deadFor = 0;
+    if (this.aura) this.aura.visible = false;
     this.hp = 0;
     g.combat.cancelOwner(this);
     Object.assign(this.anim, { state: 'dead', t: 0 });
@@ -75,7 +80,7 @@ class Monster extends Actor {
     if (this.byPlayer) g.drops.fromMonster(this);
     if (this.elite) {
       if (source === g.player) g.camera.shake(0.6);
-      g.ui.chat.event('eliteDead', { who: source === g.player ? 'Bạn' : source.name });
+      g.ui.chat.event('eliteDead', { who: source === g.player ? 'Bạn' : source.name, victim: this.name });
     }
   }
 

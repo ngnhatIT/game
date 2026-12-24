@@ -110,7 +110,7 @@ export function createDropVisual() {
       float x = abs(vP.x), y = vP.y;
       float n = fbm(vec2(vP.x*3.+uTime*.25, y*uH*.7-uTime*1.3));
       float core = exp(-x*x*90.), shaft = exp(-x*x*9.)*(.25+.9*n)*smoothstep(1.,.75,x);
-      float f = pow(1.-y,1.5)*smoothstep(0.,.02,y);
+      float f = pow(max(1.-y,0.),1.5)*smoothstep(0.,.02,y);
       float motes = smoothstep(.93,1.,vn(vec2(vP.x*9., y*uH*4.-uTime*2.4)))*smoothstep(1.,.3,x);
       gl_FragColor = vec4((uColor*(core*2.6+shaft*.8+motes*1.6)+core*.35)*f*uPow, 0.);
     }`));

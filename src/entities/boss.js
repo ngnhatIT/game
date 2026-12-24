@@ -108,7 +108,9 @@ export class Boss extends Actor {
     g.particles.emit({ x: this.x, y: 2, z: this.z, count: 260, color: 0xffb060, color2: 0x501000, radius: 2, spread: 1, speed: 13, up: 5, gravity: 6, drag: 1, size: 0.35, life: 2.2 });
     g.drops.fromBoss(this);
     g.ui.chat.event('bossDead');
-    g.combat.after(6, () => g.ui.showVictory(g.actions.restart));
+    // Chờ người chơi còn sống mới báo thắng, để không đè lên màn hồi sinh.
+    const celebrate = () => (g.player.alive ? g.ui.showVictory(g.actions.restart) : g.combat.after(2, celebrate));
+    g.combat.after(6, celebrate);
   }
 
   update(dt) {

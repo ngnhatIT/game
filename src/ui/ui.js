@@ -63,7 +63,7 @@ export class UI {
     n.addEventListener('animationend', (e) => e.target === n && n.remove());
   }
 
-  modal(cls, title, text, label, onDone, body) {
+  modal(cls, title, text, label, onDone, body, dismissLabel) {
     this.root.querySelector('.modal')?.remove();
     this.bannerNode?.remove();
     this.chat.close();
@@ -77,9 +77,13 @@ export class UI {
     el('p', '', box, text);
     body?.(box);
     const b = el('button', 'iron-button', box, label);
-    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Tab') e.preventDefault(); });
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Tab' && !dismissLabel) e.preventDefault(); });
     b.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); onDone?.(); });
-    b.focus();
+    if (!dismissLabel) return b.focus();
+    // Nút an toàn nhận focus: người chơi đang bấm Space liên tục không được lỡ tay bỏ ván.
+    const stay = el('button', 'iron-button', box, dismissLabel);
+    stay.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); });
+    stay.focus();
   }
 
   showStart(onStart) {
@@ -97,6 +101,6 @@ export class UI {
   }
 
   showVictory(onRestart) {
-    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Ngọn đuốc cuối cùng vẫn còn cháy.', 'Vào hầm mộ mới', onRestart);
+    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Ngọn đuốc cuối cùng vẫn còn cháy.', 'Vào hầm mộ mới', onRestart, null, 'Ở lại nhặt đồ');
   }
 }

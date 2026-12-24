@@ -26,8 +26,8 @@ export class WeaponTrail {
       void main(){
         float age = clamp(vUv.x,0.,1.), v = vUv.y;
         float streak = vn(vec2(age*3., v*22.))*.6+vn(vec2(age*7.,v*55.))*.4;
-        float body = smoothstep(0.,.75,v)*pow(1.-age,1.6)*smoothstep(.15,.75,streak+(1.-age)*.35);
-        float edge = smoothstep(.8,.96,v)*smoothstep(1.,.975,v)*pow(1.-age,1.1);
+        float body = smoothstep(0.,.75,v)*pow(max(1.-age,0.),1.6)*smoothstep(.15,.75,streak+(1.-age)*.35);
+        float edge = smoothstep(.8,.96,v)*smoothstep(1.,.975,v)*pow(max(1.-age,0.),1.1);
         gl_FragColor = vec4(uColor*(body*1.2+edge*2.4)+edge*edge*(1.-age)*.3, body*.12);
       }`));
     this.mesh.frustumCulled = false;

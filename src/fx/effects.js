@@ -37,9 +37,9 @@ const FS_TELEGRAPH = /* glsl */`
 const FS_SHOCK = /* glsl */`
   uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vP;
   void main(){
-    float r=length(vP), a=atan(vP.y,vP.x), k=1.-pow(1.-uK,2.6);
+    float r=length(vP), a=atan(vP.y,vP.x), k=1.-pow(max(1.-uK,0.),2.6);
     float n=fbm(vec2(cos(a),sin(a))*3.+uSeed), wob=(n-.5)*.13;
-    float x=(r+wob)-k*.93, fade=pow(1.-uK,1.3);
+    float x=(r+wob)-k*.93, fade=pow(max(1.-uK,0.),1.3);
     float rim=exp(-x*x*1500.)+.28*exp(-abs(x)*20.);
     float wake=smoothstep(-.6,0.,x)*step(x,0.)*pow(fbm(vec2(a*5.,r*5.-k*4.)+uSeed),2.)*1.5;
     vec2 q=vP*4.5+uSeed; float cr=1.-abs(fbm(q)*2.-1.);
@@ -52,7 +52,7 @@ const FS_WALL = /* glsl */`
   uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vUv;
   void main(){
     float n=fbm(vec2(vUv.x*42.,vUv.y*2.5-uK*5.)+uSeed);
-    float I=pow(1.-vUv.y,2.)*smoothstep(.25,.75,n+.25*(1.-vUv.y))*pow(1.-uK,1.5);
+    float I=pow(max(1.-vUv.y,0.),2.)*smoothstep(.25,.75,n+.25*(1.-vUv.y))*pow(max(1.-uK,0.),1.5);
     gl_FragColor=vec4(uColor*I*1.7,0.);
   }`;
 
@@ -66,7 +66,7 @@ const VS_SLASH = /* glsl */`
 const FS_SLASH = /* glsl */`
   uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vUv;
   void main(){
-    float head=(1.-pow(1.-uK,2.2))*1.25, b=head-vUv.x, v=vUv.y;
+    float head=(1.-pow(max(1.-uK,0.),2.2))*1.25, b=head-vUv.x, v=vUv.y;
     float tail=smoothstep(0.,.03,b)*smoothstep(.95,.05,b)*smoothstep(0.,.12,vUv.x)*smoothstep(1.,.9,vUv.x);
     float s=vn(vec2(vUv.x*5.-uK*3.,v*26.)+uSeed)*.6+vn(vec2(vUv.x*11.,v*70.)+uSeed)*.4;
     float body=smoothstep(.05,.85,v)*smoothstep(1.,.93,v)*smoothstep(.25,.8,s+v*.28);
@@ -281,7 +281,7 @@ export class Effects {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aDelay; uniform float uT, uEnd;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          float rk = clamp((uT-aDelay)/.13, 0., 1.), rise = 1.-pow(1.-rk,3.)+.16*sin(rk*3.1416);
+          float rk = clamp((uT-aDelay)/.13, 0., 1.), rise = 1.-pow(max(1.-rk,0.),3.)+.16*sin(rk*3.1416);
           rise -= smoothstep(uEnd-.35, uEnd, uT+aDelay*.4);
           transformed.y -= (1.-rise)*${(SPIKE_H * 1.1).toFixed(2)};
           vPbr = vec3(0., .55, smoothstep(.7, 0., transformed.y)*.85); vObj = position;`)

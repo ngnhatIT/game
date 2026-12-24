@@ -82,7 +82,7 @@ export class Combat {
     const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor)));
     m.hp -= amount;
     m.lastHit = g.time;
-    m.rig.flash(roll.crit ? 1 : 0.6);
+    m.rig.flash(roll.crit ? 0.5 : 0.28);
     if (isPlayer) m.byPlayer = true;
     if (slow) m.slowUntil = g.time + slow;
 
@@ -115,7 +115,7 @@ export class Combat {
     const amount = Math.round(mitigate(raw * g.rng.range(0.9, 1.1), h.stats.armor));
     h.hp = Math.max(0, h.hp - amount);
     h.lastHit = g.time;
-    h.rig.flash(0.7);
+    h.rig.flash(0.3);
     if (h === g.player) {
       g.ui.damageNumber(h.x, 2.2, h.z, amount, 'hurt');
       g.audio.play('hurt', h);

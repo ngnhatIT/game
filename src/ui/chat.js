@@ -99,7 +99,7 @@ export class Chat {
     if (type === 'bossPhase') this.system('Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#c65343');
     if (type === 'bossDead') this.system('Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');
     if (type === 'playerDeath') this.system('Bạn đã gục ngã.', '#c65343');
-    if (type === 'eliteDead') this.system(`${who || 'Một Elite'} đã bị tiêu diệt.`);
+    if (type === 'eliteDead') this.system(`${who} đã hạ gục ${data.victim}.`);
     if (type === 'botDeath') { this.system(`${who} đã gục ngã.`); this.later(1.5, who, pick(['Đau thế!', 'Chờ tôi hồi sinh với', 'Tôi tham quá rồi…']), this.game.bots?.find((b) => b.name === who)?.color); return; }
     if (!REACT[type] || (type === 'eliteDead' && Math.random() < 0.6)) return;
     const bots = (this.game.bots ?? []).filter((b) => b.alive && b.name !== who);
