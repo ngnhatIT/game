@@ -1,0 +1,173 @@
+/* Đứng cạnh trái túi đồ (25rem, cách phải 15.4rem) để bán và so sánh cùng lúc. */
+.shop { --felt: #1b1613; --ember: #d9682a; position: absolute; left: max(.6rem, calc(100vw - 74.2rem)); top: 50%; width: 33rem; max-height: calc(100vh - 13rem); display: flex; flex-direction: column; padding: .9rem 1.1rem .7rem; transform: translate(-1rem, -54%); opacity: 0; visibility: hidden; transition: opacity .15s, transform .15s, visibility .15s; }
+.shop.on { opacity: 1; visibility: visible; transform: translate(0, -54%); pointer-events: auto; }
+.shop[data-npc="merchant"] { --felt: #351411; }
+.shop[data-npc="seer"] { --felt: #1d1526; }
+#ui .shop:focus-visible { outline: none; }
+#ui .shop h4 { margin: 0; font-weight: normal; }
+.shop [hidden] { display: none !important; }
+.shop header { flex: none; display: flex; align-items: center; gap: .8rem; padding-bottom: .5rem; border-bottom: 1px solid #000; box-shadow: 0 1px 0 #4f4639; }
+.shop h2 { font-size: 1.35rem; line-height: 1.2; }
+.shop .emblem { flex: none; width: 3.2rem; height: 3.2rem; padding: .3rem; background: radial-gradient(circle at 50% 35%, #3a322a, #0c0a08 80%); box-shadow: 0 0 0 1px #5c5244, inset 0 0 .7rem #000; }
+.shop svg { display: block; width: 100%; height: 100%; }
+.shop .who { flex: 1; }
+.shop .who p { font-size: .86rem; line-height: 1.3; font-style: italic; color: var(--bone-dim); }
+.shop .purse { color: #dcb75a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.shop-body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -.5rem; padding: .8rem .5rem .3rem; scrollbar-width: thin; scrollbar-color: #6a6050 #0b0908; }
+.shop-note { flex: none; min-height: 1.4rem; padding-top: .3rem; font-size: .92rem; color: #c9a86a; }
+.shop-note.bad { color: #ec6a53; }
+
+.shop .rare { color: var(--r); }
+.shop .meta { font-size: .85rem; color: var(--bone-dim); }
+.shop .flavor { font-size: .88rem; font-style: italic; color: #c2a173; }
+.shop em, .shop b { font-weight: normal; font-style: normal; }
+.shop .up { color: #85c46f; }
+.shop .down { color: #ec6a53; }
+.shop .lost { color: #8c816b; }
+.shop .sold-out { padding: 1.2rem 0; color: var(--bone-dim); font-style: italic; }
+.shop .rows { display: grid; grid-template-columns: 1fr auto minmax(3.9rem, auto); gap: .05rem .6rem; margin: .4rem 0; padding: .4rem 0; border-block: 1px solid #453d32; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.shop .rows b, .shop .rows em { text-align: right; }
+
+/* Tooltip túi đồ dùng chung khối này. */
+.power { margin: .4rem 0; padding: .35rem .6rem .4rem; border-left: 2px solid #ff8000; background: linear-gradient(90deg, #ff800024, transparent); }
+.power strong { display: block; font-weight: normal; color: #ffb066; }
+#ui .power p { padding: .15rem 0 0; font-size: .88rem; line-height: 1.35; }
+.slot[data-plus] { position: relative; }
+.slot[data-plus]::after { content: attr(data-plus); position: absolute; right: .15rem; bottom: 0; font-size: .8rem; line-height: 1.2; color: #f3e4bd; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 5px #000; }
+
+.deal { display: grid; justify-items: center; align-content: center; min-width: 7.6rem; min-height: 2.9rem; padding: .3rem .8rem; cursor: pointer; line-height: 1.25; border: 1px solid #000; background: var(--grain), linear-gradient(#6d1a13, #3d0b08 60%, #290605); box-shadow: inset 0 0 0 1px #a3593f80, 0 0 0 1px #6a6050; text-shadow: 0 1px 2px #000; }
+.deal b { color: #ecc868; font-variant-numeric: tabular-nums; }
+.deal small, .card-foot small { font-size: .8rem; color: #ff9a84; }
+.deal small:empty, .card-foot small:empty { display: none; }
+.deal:hover:not([aria-disabled="true"]) { filter: brightness(1.3); }
+.deal:active:not([aria-disabled="true"]) { transform: translateY(1px); }
+.deal[aria-disabled="true"] { cursor: not-allowed; background: var(--grain), linear-gradient(#2b2622, #171310); box-shadow: inset 0 0 0 1px #453d32, 0 0 0 1px #332c24; }
+.deal[aria-disabled="true"] > span { color: var(--bone-dim); }
+
+.notches { display: flex; gap: .22rem; }
+.notches i { flex: 1; height: .5rem; background: #070504; box-shadow: 0 0 0 1px #453d32; }
+
+/* Thợ Rèn: than hồng hắt từ dưới đe lên. */
+.forge { display: flex; gap: .9rem; padding: .8rem; background: radial-gradient(ellipse 80% 70% at 62% 115%, #a3421566, transparent), linear-gradient(#0d0a08, #1a110c); box-shadow: 0 0 0 1px #453d32, inset 0 0 1rem #000; }
+.pegs { display: grid; gap: .45rem; align-content: start; }
+.peg { width: 4.1rem; padding: .3rem .3rem .15rem; cursor: pointer; border: 1px solid #000; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--r, #332c24) 28%, #14110e), #0c0a08 85%); box-shadow: 0 0 0 1px #453d32; }
+#ui .peg { color: var(--r); }
+.peg > span:first-child { display: block; height: 2.3rem; }
+.peg svg { width: 2.3rem; margin: auto; }
+.peg.empty svg { opacity: .25; filter: grayscale(1); }
+.peg-name { font-size: .8rem; color: var(--bone-dim); }
+.peg:hover, .gem:hover { filter: brightness(1.3); }
+.peg[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ember), 0 0 .8rem #d9682a66; }
+.peg[aria-pressed="true"] .peg-name { color: var(--bone); }
+.work { position: relative; flex: 1; min-width: 0; min-height: 13.4rem; display: flex; flex-direction: column; }
+.work h3 { font-size: 1.15rem; line-height: 1.3; }
+.work .notches { margin-top: .4rem; }
+.heat .full { background: linear-gradient(#ffd08a, #d9682a 55%, #7a2a0c); box-shadow: 0 0 0 1px #7a3a18, 0 0 .5rem #d9682a80; }
+.shop .rows.forged { grid-template-columns: 1fr auto minmax(3.6rem, auto) minmax(3.9rem, auto); border-bottom: 0; }
+.forged p { grid-column: 1 / -1; color: var(--bone-dim); }
+.forged .after { color: #ffd08a; }
+.work-act { margin-top: auto; align-self: end; }
+.sparks { position: absolute; left: 50%; top: 45%; pointer-events: none; }
+.sparks i { position: absolute; width: .28rem; height: .28rem; border-radius: 50%; background: #ffe2a8; box-shadow: 0 0 .5rem .1rem #ff8a2a; animation: spark .65s cubic-bezier(.1, .7, .5, 1) both; }
+@keyframes spark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+.shelf-title { padding: .9rem 0 .4rem; font-size: 1.1rem; }
+.rack-row { display: flex; align-items: center; gap: .8rem; padding: .55rem .2rem; border-top: 1px solid #000; box-shadow: inset 0 1px 0 #3a332a; }
+.rack-row .ware { flex: none; width: 3.1rem; height: 3.1rem; padding: .3rem; color: var(--r); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--r) 30%, #14110e), #0c0a08 85%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--r) 65%, #2a2520), inset 0 0 .6rem #000; }
+.shop .info { flex: 1; min-width: 0; }
+.rack-row h4 { font-size: 1.05rem; line-height: 1.25; }
+.chips { display: flex; flex-wrap: wrap; gap: 0 .9rem; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.chips > span { white-space: nowrap; }
+
+/* Thương Nhân: khay nhung đỏ, nhẫn cắm trong rãnh. */
+.counter { display: grid; grid-template-columns: 12.6rem 1fr; gap: 1rem; min-height: 19rem; }
+.tray { display: grid; grid-template-columns: repeat(2, 1fr); gap: .55rem; align-content: start; padding: .7rem; background: var(--grain), radial-gradient(circle at 40% 25%, #571d18, var(--felt)); box-shadow: 0 0 0 1px #000, 0 0 0 3px #4a3a26, 0 0 0 4px #000, inset 0 0 1.2rem #000; }
+.gem { padding: .5rem .4rem .25rem; cursor: pointer; border: 1px solid #000; border-radius: .3rem; background: linear-gradient(transparent 58%, #0008 60% 66%, transparent 68%), #0004; box-shadow: inset 0 0 .6rem #000a; }
+#ui .gem { color: var(--r); }
+.gem > span:first-child { display: block; height: 4.4rem; filter: drop-shadow(0 .25rem .2rem #000); }
+.gem-price { font-size: .85rem; color: #ecc868; font-variant-numeric: tabular-nums; }
+.gem[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--r), inset 0 0 .8rem color-mix(in srgb, var(--r) 35%, #000); }
+.look { display: flex; flex-direction: column; }
+.look h3, .fate h3 { font-size: 1.2rem; line-height: 1.25; }
+.look .deal { margin-top: auto; }
+.belt { display: flex; align-items: center; gap: .9rem; margin-top: .9rem; padding: .6rem .8rem; background: linear-gradient(#33241a, #1c130d); border-block: 1px dashed #7a5c3c; box-shadow: 0 0 0 1px #000; }
+.flask { flex: none; width: 3.6rem; height: 3.6rem; }
+.have { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.vials { max-width: 11rem; margin-top: .2rem; }
+.vials i { height: .8rem; border-radius: .1rem .1rem .35rem .35rem; }
+.vials .full { background: linear-gradient(#e2664a, #a5160f 50%, #4d0806); }
+
+/* Bà Đồng: ba lá bài úp trên khăn. Lúc chờ lật, mọi thứ khác tối đi. */
+.cards { display: flex; justify-content: center; gap: 1.5rem; padding: 1.2rem .5rem .8rem; background: var(--grain), radial-gradient(ellipse at 50% 40%, #3b2a4e, var(--felt) 75%); box-shadow: 0 0 0 1px #000, inset 0 0 1.6rem #000; }
+.card { width: 8.2rem; padding: 0; cursor: pointer; border: 0; background: none; perspective: 45rem; transition: opacity .3s, filter .3s; }
+.card-turn { position: relative; display: block; height: 12rem; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.3, .1, .2, 1), translate .4s, scale .4s; }
+.card-back, .card-front { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; padding: .7rem .5rem; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 1px solid #000; }
+.card-back { background: var(--grain), repeating-linear-gradient(45deg, #2a1d38 0 .35rem, #241930 .35rem .7rem); box-shadow: inset 0 0 0 .22rem #17101f, inset 0 0 0 .3rem #8d8069, 0 .4rem .8rem #000; }
+.sigil { width: 4.8rem; height: 4.8rem; }
+.omen { width: 2.5rem; height: 2.5rem; color: #8a6aa8; }
+.card-front { --edge: color-mix(in srgb, var(--r, #888) 75%, #2a2520); transform: rotateY(180deg); background: var(--grain), radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--r, #888) 38%, #14110e), #0f0c0a 75%); box-shadow: inset 0 0 0 .2rem #0c0a08, inset 0 0 0 .28rem var(--edge), 0 0 1.2rem color-mix(in srgb, var(--r, #888) 40%, transparent); line-height: 1.2; }
+.card-front > span:first-child { width: 4.4rem; height: 4.4rem; color: var(--r); }
+.card-front small { font-size: .82rem; color: var(--bone-dim); }
+.card-foot { display: grid; margin-top: .55rem; line-height: 1.3; }
+.card-foot b { color: #ecc868; font-variant-numeric: tabular-nums; }
+.card:hover:not([aria-disabled="true"], .rising) .card-turn { translate: 0 -.35rem; }
+.card[aria-disabled="true"] { cursor: not-allowed; }
+.card[aria-disabled="true"] .card-back { filter: brightness(.55) saturate(.5); }
+.card.shown .card-turn { transform: rotateY(180deg); }
+.hush .card:not(.rising), .hush .fate, .hush .pity { opacity: .3; }
+.fate, .pity { transition: opacity .3s; }
+/* Nhấc bằng transition để lúc lật bài hạ xuống êm, không giật. */
+.card.rising .card-turn { translate: 0 -.8rem; scale: 1.08; animation: rising 1.15s both; }
+.card.rising .card-back { box-shadow: inset 0 0 0 .22rem #17101f, inset 0 0 0 .3rem #d8c8a0, 0 0 2rem #a06ad0; }
+@keyframes rising { 0%, 30%, 100% { rotate: 0deg; } 42% { rotate: -1.2deg; } 54% { rotate: 1.5deg; } 65% { rotate: -1.9deg; } 75% { rotate: 2.2deg; } 84% { rotate: -2.5deg; } 92% { rotate: 2.7deg; } }
+.card.legend .card-front { animation: blaze 1.8s .3s ease-out both; }
+@keyframes blaze { 0% { filter: brightness(3); box-shadow: inset 0 0 0 .28rem #ffd9a0, 0 0 5rem 2rem #ff8000; } 100% { filter: none; } }
+.fate { min-height: 9.5rem; padding: .7rem .2rem .3rem; }
+.pity { padding-top: .5rem; border-top: 1px solid #453d32; }
+.shop .pity p { padding-bottom: .35rem; font-size: .88rem; color: var(--bone-dim); }
+.candles .full { background: linear-gradient(#ffe2a8, #a06ad0 45%, #4a2f66); }
+.shop .pity.due p { color: #ffb066; }
+.pity.due .full { background: linear-gradient(#ffe2a8, #ff8000 50%, #7a3a08); }
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .shop, .card-turn { transition: none; }
+  .card.rising .card-turn, .card.legend .card-front { animation: none; }
+}
+
+/* Hàng tab: thẻ sắt, thẻ đang mở liền vào thân bảng. */
+.tabs { flex: none; display: flex; gap: .3rem; margin-top: .6rem; border-bottom: 1px solid #6a6050; }
+.tab { padding: .3rem 1rem; cursor: pointer; border: 1px solid #000; border-bottom: 0; background: linear-gradient(#1f1b17, #12100d); box-shadow: inset 0 1px 0 #4f4639; }
+#ui .tab { color: var(--bone-dim); }
+#ui .tab:hover { color: var(--bone); }
+#ui .tab[aria-selected="true"] { color: #f3e4bd; background: linear-gradient(#4a3a26, #241d16); box-shadow: inset 0 2px 0 #c9a86a; }
+.tab .mark { display: inline-block; margin-left: .4rem; font-style: normal; font-weight: bold; color: #ffd84a; }
+.tab .mark:empty { display: none; }
+.deal b:empty { display: none; }
+
+.shelf-title small { float: right; font-size: .85rem; line-height: 1.8; color: var(--bone-dim); }
+.shop-body > .shelf-title:first-child { padding-top: 0; }
+.errand { display: flex; align-items: center; gap: .9rem; padding: .6rem .2rem .7rem .7rem; border-top: 1px solid #000; border-left: 3px solid #6a6050; box-shadow: inset 0 1px 0 #3a332a; }
+.errand + .errand { margin-top: .35rem; }
+.errand.done { border-left-color: #ffd84a; background: linear-gradient(90deg, #ffd84a1c, transparent 70%); }
+.errand h4 { font-size: 1.1rem; line-height: 1.25; }
+.errand .chips::before { content: 'Thưởng'; color: var(--bone-dim); }
+.errand p { font-size: .9rem; line-height: 1.35; color: var(--bone-dim); }
+.errand .aim { margin-top: .2rem; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.errand.done .aim { color: #ffd84a; }
+.errand.done .deal:not(.drop) { background: var(--grain), linear-gradient(#8a6a1e, #55390c 60%, #35210a); box-shadow: inset 0 0 0 1px #e8c86a90, 0 0 0 1px #6a6050, 0 0 1rem #ffd84a40; }
+.errand-bar { height: .35rem; margin: .2rem 0 .3rem; background: #070504; box-shadow: 0 0 0 1px #453d32; }
+.errand-bar i { display: block; height: 100%; transform: scaleX(var(--v)); transform-origin: left; background: linear-gradient(#e0b95a, #7d5a18); }
+.deal.drop { min-width: 5rem; max-width: 7.6rem; min-height: 2.4rem; background: var(--grain), linear-gradient(#3a322a, #1c1713); }
+.mat { --m: #888; }
+.mat::before { content: ''; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; rotate: 45deg; background: var(--m); box-shadow: 0 0 0 1px #000; }
+.store { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem 1.6rem; }
+.store .mat { display: flex; align-items: center; padding: .25rem .4rem; border-bottom: 1px solid #453d32; }
+.store b { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* Bộ trang bị: khối riêng, viền theo màu bộ. */
+.set + .set { margin-top: .9rem; }
+.set-note { border-left-color: var(--set); background: linear-gradient(90deg, color-mix(in srgb, var(--set) 16%, transparent), transparent); }
+.set-note strong { display: inline; margin-right: .6rem; color: var(--set); }
+#ui .set-note p { color: #a3977d; }
+#ui .set-note p.on { color: var(--bone); }
+.set .deal { width: 9.4rem; flex: none; }
+.set .deal small { text-wrap: balance; text-align: center; }

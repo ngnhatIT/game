@@ -1,3 +1,6 @@
 node_modules
 dist
 .DS_Store
+.superpowers
+public/models/*-nhap.glb
+__pycache__/

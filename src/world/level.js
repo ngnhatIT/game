@@ -1,0 +1,432 @@
+import * as THREE from 'three';
+import { CELL } from '../core/config.js';
+import { cellAt, toCell, toWorld } from './dungeon.js';
+import { MOON_DIR } from './lighting.js';
+import { Builder, DECOR, DARK, SHAPE, STONE, brazier, pillar, sarcophagus, torch } from './props.js';
+import { TOWN, paving, postern } from './townProps.js';
+import { WILD, buildBorder, scatterWild, sigil } from './wildProps.js';
+import { TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
+import { createEmbers, createFlames, createHalos, createSmoke, flameSources } from './torches.js';
+
+const CHUNK = 12, LOW = 1.0, TALL = 3.4, ABYSS = -4;
+const WHITE = [1, 1, 1];
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/** Chiều cao khối tường tại ô; 0 là sàn, ABYSS là hư không ngoài hầm. */
+function wallHeight(d, x, z) {
+  if (cellAt(d, x, z)) return 0;
+  if (cellAt(d, x - 1, z) || cellAt(d, x, z - 1) || cellAt(d, x - 1, z - 1)) return LOW;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (cellAt(d, x + i, z + j)) return d.wall ?? TALL;
+  return ABYSS;
+}
+
+/** Khoảng cách từ điểm tới ô gần nhất thỏa điều kiện trong vùng 3x3 (tối đa CELL). */
+function nearest(d, x, z, wantFloor) {
+  const cx = toCell(x), cz = toCell(z);
+  let best = CELL;
+  for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+    if ((cellAt(d, i, j) > 0) !== wantFloor) continue;
+    const dx = Math.max(i * CELL - x, 0, x - (i + 1) * CELL), dz = Math.max(j * CELL - z, 0, z - (j + 1) * CELL);
+    best = Math.min(best, Math.hypot(dx, dz));
+  }
+  return best;
+}
+
+/** Lightmap nhìn từ trên: rgb = ánh đuốc và vệt trăng gián tiếp, a = mặt nạ sàn cho sương. */
+function bakeLight(d, sources, shafts) {
+  const n = d.size * 2, unit = CELL / 2, rgba = new Float32Array(n * n * 4);
+  const splat = (x, z, radius, color, power, occlude) => {
+    const lo = (v) => Math.max(0, Math.floor((v - radius) / unit)), hi = (v) => Math.min(n - 1, Math.floor((v + radius) / unit));
+    for (let j = lo(z); j <= hi(z); j++) for (let i = lo(x); i <= hi(x); i++) {
+      const px = (i + 0.5) * unit, pz = (j + 0.5) * unit, dx = px - x, dz = pz - z, r2 = dx * dx + dz * dz;
+      if (r2 >= radius * radius) continue;
+      if (occlude) {
+        const steps = Math.ceil(Math.sqrt(r2) / 0.6), cx = toCell(px), cz = toCell(pz);
+        let blocked = false;
+        for (let s = 1; s < steps && !blocked; s++) {
+          const qx = toCell(x + (dx * s) / steps), qz = toCell(z + (dz * s) / steps);
+          blocked = !cellAt(d, qx, qz) && (qx !== cx || qz !== cz);
+        }
+        if (blocked) continue;
+      }
+      const w = (1 - r2 / (radius * radius)) ** 2 * power / (1 + r2 * 0.12), k = (j * n + i) * 4;
+      for (let c = 0; c < 3; c++) rgba[k + c] += color[c] * w;
+    }
+  };
+  const fire = [1, 0.42, 0.14];
+  for (const s of sources) splat(s.x + s.nx * 0.4, s.z + s.nz * 0.4, 9, s.color ? new THREE.Color(s.color).toArray() : fire, 0.8 * Math.sqrt(s.scale), true);
+  for (const s of shafts) splat(s.x, s.z, s.w * 1.5, [0.42, 0.6, 1], 1.5, false);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba[(j * n + i) * 4 + 3] = cellAt(d, i >> 1, j >> 1) ? 1 : 0;
+  const t = new THREE.DataTexture(Uint16Array.from(rgba, THREE.DataUtils.toHalfFloat), n, n, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+function stoneMaterial(pattern, size, seed, uniforms, soil = false) {
+  const isFloor = pattern === 'floor';
+  const m = new THREE.MeshStandardMaterial({ ...makeStoneTextures({ size, pattern, seed }), vertexColors: true, metalness: 0 });
+  m.normalScale.setScalar(soil ? 0.8 : pattern === 'rock' ? 0.55 : 1);
+  m.customProgramCacheKey = () => (soil ? 'soil' : isFloor ? 'stone-floor' : 'stone');
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uBake = uniforms.uBake;
+    s.uniforms.uNoise = uniforms.uNoise;
+    s.uniforms.uSpan = uniforms.uSpan;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFace;')
+      // Hình học tĩnh đã ở tọa độ world.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position; vFace = normal;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFace; uniform sampler2D uBake, uNoise; uniform float uSpan;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec4 macro = texture2D(uNoise, vWorld.xz * 0.021 + vWorld.y * 0.013);
+        diffuseColor.rgb *= ${isFloor ? '0.44 + macro.r * 0.42' : '0.7 + macro.r * 0.56'};
+        ${soil ? `// Đất nện: mảng ẩm, vụn lá sẫm và sỏi sáng; không có độ bóng để đêm trăng khỏi lấp lánh.
+        // Hai lưới nhiễu xoay lệch nhau nên không lộ ô lặp.
+        vec4 grit = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz * 0.113), fine = texture2D(uNoise, mat2(0.43, -0.9, 0.9, 0.43) * vWorld.xz * 0.271);
+        float clod = grit.a * 0.5 + fine.b * 0.5;
+        diffuseColor.rgb *= (0.55 + 0.5 * smoothstep(0.32, 0.68, grit.r * 0.4 + macro.b * 0.6)) * (0.74 + 0.5 * smoothstep(0.3, 0.72, clod));
+        diffuseColor.rgb *= 1.0 - 0.38 * smoothstep(0.58, 0.64, fine.a * 0.6 + grit.b * 0.4);
+        diffuseColor.rgb *= 1.0 + 0.4 * smoothstep(0.62, 0.68, fine.g * 0.6 + grit.g * 0.4);` : ''}
+        ${isFloor ? 'float damp = smoothstep(0.56, 0.74, macro.b + (macro.g - 0.5) * 0.25); diffuseColor.rgb *= 1.0 - damp * 0.38;' : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        ${isFloor ? 'roughnessFactor = mix(roughnessFactor, 0.3, damp * smoothstep(0.86, 0.96, texture2D(normalMap, vNormalMapUv).z));' : ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, (vWorld.xz + vFace.xz * 0.55) / uSpan).rgb;`);
+  };
+  return m;
+}
+
+/** Vải: đung đưa theo gió, uv.y là độ tự do của đỉnh. */
+function clothMaterial(uniforms) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+  m.customProgramCacheKey = () => 'cloth';
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uTime: uniforms.uTime, uBake: uniforms.uBake, uSpan: uniforms.uSpan });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vWorld;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float gust = uTime * 1.5 + position.x * 0.8 + position.z * 1.1;
+        transformed += vec3(sin(gust) + 0.5 * sin(gust * 2.3 + position.y * 2.0), 0.25 * sin(gust * 1.7), cos(gust * 0.9 + position.y * 1.5)) * uv.y * 0.16;
+        vWorld = position;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld; uniform sampler2D uBake; uniform float uSpan;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, vWorld.xz / uSpan).rgb;');
+  };
+  return m;
+}
+
+function buildFloor(b, d, x, z, obstacles, stains) {
+  const N = 4, first = b.p.length / 3, k = 1 / TEXTURE_SPAN.floor;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const px = (x + i / N) * CELL, pz = (z + j / N) * CELL;
+    let ao = 0.34 + 0.66 * smooth(-0.15, 1.35, nearest(d, px, pz, false));
+    for (const o of obstacles) ao *= 0.45 + 0.55 * smooth(0.55, 1.6, Math.hypot(Math.max(Math.abs(o.wx - px) - o.ex, 0), Math.max(Math.abs(o.wz - pz) - o.ez, 0)));
+    let blood = 0;
+    for (const s of stains) blood = Math.max(blood, 1 - smooth(s.r * 0.3, s.r, Math.hypot(s.x - px, s.z - pz)));
+    blood *= 0.75;
+    const [r, g, bl] = d.paint?.(px, pz) ?? WHITE;
+    b.vertex(px, 0, pz, 0, 1, 0, px * k, -pz * k, r * ao * (1 - blood * 0.45), g * ao * (1 - blood * 0.88), bl * ao * (1 - blood * 0.9));
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const a = first + j * (N + 1) + i, c = a + N + 1;
+    b.i.push(a, c, a + 1, a + 1, c, c + 1);
+  }
+}
+
+function buildWall(wall, trim, d, x, z, h, rng, torchCells) {
+  const wx = toWorld(x), wz = toWorld(z), k = 1 / TEXTURE_SPAN.wall, half = CELL / 2;
+  // Phần xa sàn tan dần vào bóng tối thay vì cắt ngang.
+  const fade = (px, pz) => (d.town ? 0.9 : 1) - (d.town ? 0 : 1) * smooth(0.4, 1.9, nearest(d, px, pz, true));
+
+  for (const [nx, nz] of SIDES) {
+    const base = wallHeight(d, x + nx, z + nz);
+    if (base >= h) continue;
+    const tx = -nz, tz = nx, onFloor = base === 0, flip = nx + nz > 0 ? 1 : -1;
+    const solid = (side) => wallHeight(d, x + side * tx, z + side * tz) > 0;
+    const corner = (side) => onFloor && wallHeight(d, x + nx + side * tx, z + nz + side * tz) > 0;
+    const open = [solid(-1) ? 0 : 1, solid(1) ? 0 : 1], dark = [corner(-1), corner(1)];
+    // [độ nhô ra, cao độ, AO]: chân tường nhô ra rồi vát vào.
+    const profile = onFloor
+      ? [[0.13, 0, 0.36], [0.13, 0.26, 0.62], [0, 0.4, 0.66], [0, 0.95, 0.95], ...(h > 2 ? [[0, 2.2, 1.05], [0, h - 0.18, 0.8]] : [])]
+      : [[0, base, base < 0 ? 0 : 0.7], ...(base < 0 ? [[0, -1.6, 0.12]] : []), [0, h - 0.18, base < 0 ? 0.55 : 0.85]];
+    for (let r = 0; r + 1 < profile.length; r++) {
+      const lo = profile[r], hi = profile[r + 1], slope = Math.atan2(lo[0] - hi[0], hi[1] - lo[1]);
+      const first = wall.p.length / 3, cs = Math.cos(slope), sn = Math.sin(slope);
+      for (const [off, y, ao] of [lo, hi]) for (let i = 0; i <= 4; i++) {
+        let t = (i / 4 - 0.5) * CELL;
+        let shade = ao;
+        if (dark[0]) shade *= 0.5 + 0.5 * smooth(0, 1.1, t + half);
+        if (dark[1]) shade *= 0.5 + 0.5 * smooth(0, 1.1, half - t);
+        if (i === 0) t -= off * open[0];
+        if (i === 4) t += off * open[1];
+        const px = wx + nx * (half + off) + tx * t, pz = wz + nz * (half + off) + tz * t;
+        wall.vertex(px, y, pz, nx * cs, sn, nz * cs, (nx ? pz : px) * k * flip, y * k, shade, shade, shade);
+      }
+      for (let i = 0; i < 4; i++) wall.i.push(first + i, first + i + 5, first + i + 1, first + i + 1, first + i + 5, first + i + 6);
+    }
+
+    if (!onFloor || h < TALL || nx + nz < 0) continue;
+    const along = nx ? z : x, yaw = Math.atan2(nx, nz);
+    if (torchCells.has(`${x + nx},${z + nz}`)) continue;
+    trim.at(wx + nx * half, 0, wz + nz * half, yaw);
+    if (along % 3 === 0) {
+      trim.add(SHAPE.box, [0, h / 2, 0.06], [0.56, h, 0.32], STONE)
+        .add(SHAPE.box, [0, 0.24, 0.12], [0.8, 0.48, 0.44], DARK)
+        .add(SHAPE.taper, [0, h - 0.42, 0.08], [0.78, 0.3, 0.5], STONE, [Math.PI, 0, 0]);
+    } else if (rng.chance(0.16)) banner(trim, rng, wx + nx * (half + 0.09), wz + nz * (half + 0.09), nx, nz);
+  }
+
+  const cover = (y) => {
+    const first = trim.p.length / 3, s = 0.04;
+    for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) trim.vertex(wx + i * half, y, wz + j * half, 0, 1, 0, i, j, s, s, s);
+    trim.i.push(first, first + 1, first + 2, first + 2, first + 1, first + 3);
+  };
+  cover(h - 0.2);
+  // Phiến mũ tường: mỗi ô 4 viên lệch cao độ, thỉnh thoảng vỡ mất một viên.
+  for (const i of [-1, 1]) for (const j of [-1, 1]) {
+    if (rng.chance(0.06)) continue;
+    const ox = wallHeight(d, x + i, z) < h ? 0.09 : 0, oz = wallHeight(d, x, z + j) < h ? 0.09 : 0;
+    const px = wx + i * (0.5 + ox / 2), pz = wz + j * (0.5 + oz / 2), light = fade(px, pz) * rng.range(0.8, 1.1);
+    if (light < 0.03) continue;
+    const lift = rng.range(0, 0.07);
+    trim.at(px, 0, pz).add(SHAPE.box, [0, h - 0.12 + lift, 0], [0.97 + ox, 0.24, 0.97 + oz], STONE.map((c) => c * light),
+      [rng.range(-0.02, 0.02), rng.range(-0.02, 0.02), rng.range(-0.02, 0.02)], false);
+  }
+  if (!d.town) return;
+  // Răng tường thành ở mép ngoài; phía gần camera thấp hơn để không che.
+  const tooth = h > LOW ? 0.75 : 0.34;
+  for (const [i, j] of SIDES) {
+    if (wallHeight(d, x + i, z + j) !== ABYSS) continue;
+    trim.at(wx, 0, wz).add(SHAPE.box, [i * 0.72, h + tooth / 2, j * 0.72], [i ? 0.5 : 1.15, tooth, j ? 0.5 : 1.15], STONE, null, false)
+      .add(SHAPE.taper, [i * 0.72, h + tooth + 0.06, j * 0.72], [i ? 0.62 : 1.27, 0.12, j ? 0.62 : 1.27], DARK, null, false);
+  }
+}
+
+function banner(b, rng, x, z, nx, nz) {
+  const first = b.p.length / 3, top = 2.85, len = rng.range(1.5, 2.1), hue = rng.pick([[1.5, 0.12, 0.1], [0.45, 0.2, 0.75]]);
+  for (let j = 0; j <= 6; j++) for (let i = 0; i <= 4; i++) {
+    const s = i / 4 - 0.5, t = j / 6, tear = j === 6 ? rng.range(-0.3, 0.05) : 0;
+    const wave = 0.05 * Math.sin(i * 1.7 + j * 0.9) * t, gold = i === 0 || i === 4 || j === 0;
+    const c = gold ? [1.5, 1.0, 0.4] : hue, shade = (0.75 + 0.35 * Math.cos(i * 1.7 + j * 0.9)) * (1 - t * 0.35);
+    b.vertex(x + nz * s * 0.95 + nx * wave, top - t * len - tear, z - nx * s * 0.95 + nz * wave, nx, 0.1, nz, s, t, ...c.map((v) => v * shade));
+  }
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) {
+    const a = first + j * 5 + i;
+    b.i.push(a, a + 5, a + 1, a + 1, a + 5, a + 6);
+  }
+  b.at(x, 0, z, Math.atan2(nx, nz)).add(SHAPE.stick, [0, top + 0.02, 0.02], [0.035, 1.2, 0.035], [0.3, 0.26, 0.2], [0, 0, Math.PI / 2], false);
+}
+
+function scatterDecor(d, rng, free) {
+  const items = [];
+  for (const cell of free) {
+    const x = toWorld(cell.x), z = toWorld(cell.z);
+    const side = SIDES.find(([i, j]) => !cellAt(d, cell.x + i, cell.z + j));
+    if (side) {
+      if (!rng.chance(0.24)) continue;
+      const slide = rng.range(-0.6, 0.6);
+      const kind = rng.pick(['rubble', 'rubble', 'rubble', 'bones', 'bones', 'skeleton', 'candles', 'candles']);
+      const inset = kind === 'skeleton' ? 0.1 : 0.45;
+      items.push({ kind, x: x + side[0] * inset + side[1] * slide, z: z + side[1] * inset + side[0] * slide });
+    } else if (rng.chance(0.035)) {
+      items.push({ kind: rng.pick(['rubble', 'bones', 'skeleton']), x: x + rng.range(-0.5, 0.5), z: z + rng.range(-0.5, 0.5) });
+    }
+  }
+  for (let i = 0; d.boss && i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    items.push({ kind: 'candles', x: toWorld(d.boss.cx) + Math.cos(a) * 5.2, z: toWorld(d.boss.cz) + Math.sin(a) * 5.2 });
+  }
+  return items;
+}
+
+/** Cỏ dại và gạch vụn men theo chân nhà, chân tường của thành. */
+function scatterTown(d, rng, free) {
+  const items = [];
+  for (const { x, z } of free) {
+    const side = SIDES.find(([i, j]) => cellAt(d, x + i, z + j) !== 1);
+    if (!side || !rng.chance(0.45)) continue;
+    const slide = rng.range(-0.8, 0.8);
+    items.push({ kind: rng.chance(0.85) ? 'tuft' : 'rubble', x: toWorld(x) + side[0] * 0.75 + side[1] * slide, z: toWorld(z) + side[1] * 0.75 + side[0] * slide });
+  }
+  return items;
+}
+
+function fogPlane(uniforms, { town, wild }) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(76, 76).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      varying vec3 vWorld;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise, uBake; uniform float uTime, uSpan; varying vec3 vWorld;
+      void main() {
+        vec4 bake = texture2D(uBake, vWorld.xz / uSpan);
+        float n = texture2D(uNoise, vWorld.xz * 0.028 + vec2(uTime * 0.006, uTime * 0.004)).r
+          * texture2D(uNoise, vWorld.xz * 0.061 - vec2(uTime * 0.009, -uTime * 0.005)).b;
+        float a = smoothstep(0.13, 0.5, n) * smoothstep(0.35, 1.0, bake.a) * 0.42;
+        gl_FragColor = vec4(vec3(${town ? '0.105, 0.075, 0.075' : wild ? '0.085, 0.115, 0.16' : '0.050, 0.068, 0.10'}) + bake.rgb * 0.16, a${town ? ' * 0.55' : wild ? ' * 0.6' : ''});
+      }`,
+  }));
+  m.renderOrder = 11;
+  m.frustumCulled = false;
+  return m;
+}
+
+/** Biển sương dưới chân vách ngoài trời: đục hẳn nên không bao giờ thấy đáy hay mép bản đồ. */
+function mistSea(uniforms) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(150, 150).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */`
+      varying vec3 vWorld;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; uniform float uTime; varying vec3 vWorld;
+      void main() {
+        vec2 p = vWorld.xz * 0.014;
+        float n = texture2D(uNoise, p + vec2(uTime * 0.0022, uTime * 0.0013)).r * 0.65 + texture2D(uNoise, p * 2.7 - vec2(uTime * 0.003, 0.0)).g * 0.35;
+        gl_FragColor = vec4(mix(vec3(0.012, 0.02, 0.034), vec3(0.06, 0.088, 0.13), smoothstep(0.25, 0.8, n)), 1.0);
+      }`,
+  }));
+  m.frustumCulled = false;
+  return m;
+}
+
+function moonShafts(shafts, uniforms) {
+  const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), g = new THREE.InstancedBufferGeometry();
+  g.index = quad.index;
+  g.setAttribute('position', quad.attributes.position);
+  g.setAttribute('aShaft', new THREE.InstancedBufferAttribute(new Float32Array(shafts.flatMap((s) => [s.x, s.z, s.w, s.seed])), 4));
+  g.instanceCount = shafts.length;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { ...uniforms, uDir: { value: MOON_DIR } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      attribute vec4 aShaft; uniform vec3 uDir; varying vec2 vUv; varying float vSeed;
+      void main() {
+        vUv = vec2(position.x * 2.0, position.y); vSeed = aShaft.w;
+        vec3 foot = vec3(aShaft.x, 0.03, aShaft.y);
+        vec3 side = normalize(cross(uDir, cameraPosition - foot));
+        gl_Position = projectionMatrix * viewMatrix * vec4(foot + uDir * position.y * 11.0 + side * position.x * aShaft.z * 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying float vSeed;
+      void main() {
+        float ray = texture2D(uNoise, vec2(vUv.x * 0.16 + vSeed, uTime * 0.004 + vUv.y * 0.03)).r;
+        float dust = texture2D(uNoise, vec2(vUv.x * 0.25 + vSeed, vUv.y * 0.9 - uTime * 0.012)).g;
+        float a = pow(max(1.0 - vUv.x * vUv.x, 0.0), 2.0) * smoothstep(0.0, 0.1, vUv.y) * pow(max(1.0 - vUv.y, 0.0), 1.4);
+        gl_FragColor = vec4(vec3(0.42, 0.58, 1.0) * a * smoothstep(0.2, 0.8, ray) * (0.5 + dust) * 0.20, 1.0);
+      }`,
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = 12;
+  return m;
+}
+
+export function buildLevel(scene, dungeon, rng) {
+  const d = dungeon, sources = flameSources(d);
+  const flames = sources.filter((s) => s.flame !== false).map((s) => ({ x: s.x, y: s.y + 0.02, z: s.z, scale: s.scale, phase: s.phase, witch: s.witch }));
+  const shafts = [], stains = [];
+  for (const r of d.town ? [] : d.rooms) {
+    for (let i = r.kind === 'boss' ? 3 : rng.int(1, 2); i > 0; i--) {
+      shafts.push({ x: toWorld(rng.int(r.x + 1, r.x + r.w - 2)), z: toWorld(rng.int(r.z + 1, r.z + r.h - 2)), w: rng.range(1.1, 1.9), seed: rng.next() });
+    }
+    for (let i = r.kind === 'boss' ? 6 : r.kind === 'start' ? 0 : rng.int(0, 2); i > 0; i--) {
+      stains.push({ x: toWorld(rng.int(r.x, r.x + r.w - 1)), z: toWorld(rng.int(r.z, r.z + r.h - 1)), r: rng.range(0.8, 1.7) });
+    }
+  }
+  const uniforms = {
+    uTime: { value: 0 }, uSpan: { value: d.size * CELL },
+    uNoise: { value: makeNoiseTexture(rng) }, uBake: { value: bakeLight(d, sources, shafts) },
+  };
+  const materials = {
+    // Ngoài trời là đất nện: vân đá trơn, không mạch gạch.
+    floor: stoneMaterial(d.wild ? 'rock' : 'floor', 1024, rng.int(1, 1e6), uniforms, d.wild),
+    wall: d.wild ? null : stoneMaterial('wall', 512, rng.int(1, 1e6), uniforms),
+    trim: stoneMaterial('rock', 512, rng.int(1, 1e6), uniforms),
+  };
+  materials.wall ??= materials.trim;
+
+  const span = Math.ceil(d.size / CHUNK);
+  const chunks = Array.from({ length: span * span }, () => ({ floor: new Builder(), wall: new Builder(), trim: new Builder() }));
+  const chunkAt = (cx, cz) => chunks[Math.floor(cz / CHUNK) * span + Math.floor(cx / CHUNK)];
+  const obstacles = d.obstacles.map((o) => {
+    const ex = ((o.w ?? 1) - 1) * CELL / 2, ez = ((o.h ?? 1) - 1) * CELL / 2; // phần dài hơn một ô
+    return { ...o, ex, ez, wx: toWorld(o.x) + ex, wz: toWorld(o.z) + ez };
+  });
+  const torchCells = new Set(d.torches.map((t) => `${toCell(t.x)},${toCell(t.z)}`));
+
+  const free = [];
+  for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
+    const chunk = chunkAt(x, z), cell = cellAt(d, x, z);
+    if (cell) {
+      const wx = toWorld(x), wz = toWorld(z), near = (o, r) => Math.abs(o.x - wx) < r && Math.abs(o.z - wz) < r;
+      buildFloor(chunk.floor, d, x, z, obstacles.filter((o) => Math.abs(o.wx - wx) < 4 + o.ex && Math.abs(o.wz - wz) < 4 + o.ez), stains.filter((s) => near(s, 3)));
+      if (cell === 1) free.push({ x, z });
+      continue;
+    }
+    if (d.wild) continue;
+    const h = wallHeight(d, x, z);
+    // Chỗ mở của cổng phụ: vẫn dựng vào bộ gom bỏ đi để chuỗi ngẫu nhiên phía sau không đổi.
+    const out = d.exit && z > d.exit.z && Math.abs(x - d.exit.x) < 2 ? { wall: new Builder(), trim: new Builder() } : chunk;
+    if (h > 0) buildWall(out.wall, out.trim, d, x, z, h, rng, torchCells);
+  }
+  if (d.wild) buildBorder(chunkAt, d, rng.int(1, 1e6));
+  const make = { pillar, sarcophagus, brazier, ...TOWN, ...WILD };
+  // Vải và phần tự sáng của vùng ngoài trời, gộp một mesh mỗi loại.
+  const extra = { cloth: new Builder(), glow: new Builder(), flames, smokes: [...(d.smokes ?? [])] };
+  for (const o of obstacles) {
+    const b = chunkAt(o.x, o.z).trim.at(o.wx, 0, o.wz, o.yaw);
+    extra.cloth.frame.copy(b.frame);
+    extra.glow.frame.copy(b.frame);
+    make[o.kind](b, rng, extra, o);
+  }
+  for (const p of d.paving ?? []) paving(chunkAt(toCell(p.x), toCell(p.z)).trim, rng, p);
+  for (const t of d.torches) {
+    const cx = toCell(t.x), cz = toCell(t.z);
+    torch(chunkAt(cx, cz).trim, t, wallHeight(d, cx - t.nx, cz - t.nz));
+  }
+  if (d.wild) {
+    for (const s of d.sigils) sigil(extra.glow, rng, s);
+    scatterWild(d, rng, free, chunkAt, extra);
+  } else for (const i of (d.town ? scatterTown : scatterDecor)(d, rng, free)) {
+    DECOR[i.kind](chunkAt(toCell(i.x), toCell(i.z)).trim.at(i.x, 0, i.z, rng.range(0, 6.28)), rng, flames);
+  }
+
+  if (d.exit) {
+    const x = toWorld(d.exit.x), z = toWorld(d.exit.z), b = chunkAt(d.exit.x, d.exit.z).trim.at(x, 0, z);
+    extra.cloth.frame.copy(b.frame);
+    extra.glow.frame.copy(b.frame);
+    postern(b, rng, extra);
+  }
+
+  for (const chunk of chunks) for (const key of ['floor', 'wall', 'trim']) {
+    if (!chunk[key].i.length) continue;
+    const m = new THREE.Mesh(chunk[key].build(), materials[key]);
+    m.receiveShadow = true;
+    m.castShadow = key !== 'floor';
+    m.matrixAutoUpdate = false;
+    scene.add(m);
+  }
+
+  const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms);
+  scene.add(mist);
+  if (sea) scene.add(sea);
+  if (shafts.length) scene.add(moonShafts(shafts, uniforms));
+  scene.add(createHalos(sources.filter((s) => s.halo !== false), uniforms), createFlames(flames, uniforms));
+  if (d.town || d.wild) {
+    const cloth = new THREE.Mesh(extra.cloth.build(), clothMaterial(uniforms));
+    cloth.castShadow = cloth.receiveShadow = true;
+    const glow = new THREE.Mesh(extra.glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    if (d.town) {
+      materials.wall.color.setRGB(1.25, 1.06, 0.88);
+      materials.trim.color.setRGB(1.12, 1.0, 0.88);
+    }
+    scene.add(cloth, glow, ...(extra.smokes.length ? [createSmoke(extra.smokes, uniforms)] : []), createEmbers(sources.filter((s) => s.scale > 1.2 && !s.witch), uniforms));
+  }
+  return {
+    update(dt, time, focus) {
+      uniforms.uTime.value = time;
+      mist.position.set(focus.x, 0.24, focus.z);
+      if (sea) sea.position.set(focus.x, -4.2, focus.z);
+    },
+  };
+}

@@ -1,0 +1,325 @@
+import { Actor, dist, turn, yawTo } from './actor.js';
+import { createRig } from './models.js';
+import { WeaponTrail } from '../fx/trail.js';
+import { computeStats, equippedPowers } from '../combat/stats.js';
+import { SKILLS } from '../combat/skills.js';
+import { breakCombo, newCombo, nextCombo } from '../combat/combo.js';
+import { baseAt, gainXp, xpNeed } from '../rpg/level.js';
+import { noMaterials } from '../rpg/materials.js';
+import { setCounts } from '../rpg/sets.js';
+import { Inventory } from '../loot/items.js';
+import { canStand, nearestFree, moveCircle } from '../world/pathfinding.js';
+import { toCell, toWorld } from '../world/dungeon.js';
+
+const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
+const VISIT_POINT = { x: 0, z: 0 };
+const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, DASH_SPEED = 26;
+const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR'], wasd: [] };
+const POTION_HEAL = 0.45;
+const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+
+export class Player extends Actor {
+  constructor(game) {
+    super(game, createRig('necromancer'), 0.5);
+    game.scene.add(this.rig.group);
+    this.trail = new WeaponTrail(game.scene, 0x4dffc0);
+    this.inventory = new Inventory();
+    this.combo = newCombo();
+    this.skills = SKILLS.map((s) => ({ ...s, cd: 0 }));
+    this.dash = { cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
+    this.gold = 0;
+    this.potions = 0;
+    this.level = 1;
+    this.xp = 0;
+    this.xpNext = xpNeed(1);
+    this.mats = noMaterials();
+    this.leechAt = 0;
+    this.potion = { cooldown: 6, cd: 0 };
+    this.shield = this.shieldUntil = 0;
+    this.energy = this.maxEnergy = 100;
+    this.target = null; // quái đang đuổi đánh
+    this.loot = null; // món đồ đang đi tới nhặt
+    this.dest = null;
+    this.visit = null; // NPC hoặc cổng đang đi tới
+    this.deniedAt = -9;
+    this.stepAt = 0;
+    this.aim = { x: 0, z: 0 };
+    this.refreshStats();
+    this.hp = this.maxHp;
+    this.place(toWorld(game.dungeon.start.cx), toWorld(game.dungeon.start.cz));
+  }
+
+  get invulnerable() {
+    return this.dash.time > 0;
+  }
+
+  refreshStats() {
+    this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment);
+    this.sets = setCounts(this.inventory.equipment);
+    this.powers = equippedPowers(this.inventory.equipment);
+    this.maxHp = this.stats.maxHp;
+    this.hp = Math.min(this.hp, this.maxHp);
+    const { armor, weapon } = this.inventory.equipment;
+    this.rig.setOutfit({ armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0 });
+  }
+
+  deny(text) {
+    if (this.game.time - this.deniedAt < 0.6) return;
+    this.deniedAt = this.game.time;
+    this.game.audio.play('deny');
+    this.game.ui.toast(text, '#c9a86a');
+  }
+
+  earn(xp) {
+    const g = this.game;
+    g.ui.damageNumber(this.x, 2.6, this.z, xp, 'xp');
+    if (!gainXp(this, xp)) return;
+    this.refreshStats();
+    if (!this.alive) return; // xác nổ giết quái sau khi đã gục; revive() sẽ hồi đầy
+    this.hp = this.maxHp;
+    this.energy = this.maxEnergy;
+    g.audio.play('upgradeMax', this);
+    g.effects.shockwave(this.x, this.z, { radius: 5, color: 0xffd27a, duration: 0.8 });
+    g.particles.emit({ x: this.x, y: 0.2, z: this.z, count: 60, color: 0xffd98a, color2: 0x6a3200, radius: 1.2, spread: 0.25, dir: [0, 1, 0], speed: 5, drag: 1.2, size: 0.13, life: 1.3 });
+    g.ui.levelUp(this.level);
+  }
+
+  drink() {
+    if (this.potion.cd > 0) return this.deny('Bình máu đang hồi');
+    if (!this.potions) return this.deny('Hết bình máu, hãy mua ở Thương Nhân');
+    if (this.hp >= this.maxHp) return this.deny('Máu đang đầy');
+    this.potions--;
+    this.potion.cd = this.potion.cooldown;
+    this.game.combat.heal(this, this.maxHp * POTION_HEAL);
+    this.game.audio.play('potion', this);
+    this.game.particles.emit({ x: this.x, y: 0.6, z: this.z, count: 26, color: 0xff4a3a, color2: 0x4a0406, radius: 0.6, spread: 0.4, dir: [0, 1, 0], speed: 2.4, drag: 1.5, size: 0.14, life: 0.8 });
+  }
+
+  tryCast(i, justPressed) {
+    const s = this.skills[i];
+    if (s.cd > 0 || this.energy < s.cost) {
+      if (justPressed) this.deny(s.cd > 0 ? 'Kỹ năng đang hồi' : 'Không đủ năng lượng');
+      return;
+    }
+    this.yaw = yawTo(this, this.aim);
+    const reason = s.cast(this.game, this, this.aim);
+    if (reason) {
+      if (justPressed) this.deny(reason);
+      return;
+    }
+    this.act.skill = s;
+    breakCombo(this.combo);
+    this.energy -= s.cost;
+    s.cd = s.cooldown;
+    this.dest = this.target = this.loot = null;
+  }
+
+  tryDash(dx, dz) {
+    if (this.dash.cd > 0) return;
+    // Lướt ngắt chiêu khi chưa kịp tung thì hoàn lại năng lượng và hồi chiêu.
+    const { act } = this;
+    if (act?.skill && !act.fired) {
+      this.energy = Math.min(this.maxEnergy, this.energy + act.skill.cost);
+      act.skill.cd = 0;
+    }
+    const l = Math.hypot(dx, dz) || 1;
+    Object.assign(this.dash, { cd: this.dash.cooldown, time: DASH_TIME, x: dx / l, z: dz / l });
+    this.yaw = Math.atan2(dx, dz);
+    this.act = this.dest = this.target = this.loot = null;
+    breakCombo(this.combo);
+    this.game.audio.play('dash', this);
+    this.game.effects.shockwave(this.x, this.z, { radius: 2, color: 0x2a8a78, duration: 0.3 });
+  }
+
+  attack() {
+    const g = this.game;
+    const { clip, windup, recover, mult, radius, arc, knock, heavy } = nextCombo(this.combo, g.time);
+    this.perform('attack', windup, recover, () => {
+      const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
+      if (hit) this.energy = Math.min(this.maxEnergy, this.energy + (heavy ? 11 : 7));
+      g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: 0x6affd0, duration: 0.24 });
+      if (!heavy) return;
+      // Nhịp bổ xuống: đất nứt ngay mũi hái.
+      const x = this.x + Math.sin(this.yaw) * 1.9, z = this.z + Math.cos(this.yaw) * 1.9;
+      g.effects.shockwave(x, z, { radius: 2.4, color: 0x3dffb0, duration: 0.4 });
+      g.particles.emit({ x, y: 0.2, z, count: 26, color: 0x9a8f80, color2: 0x201c18, blend: 'normal', radius: 0.5, spread: 0.6, dir: [0, 1, 0], speed: 5, gravity: 13, size: 0.22, life: 0.8 });
+      g.audio.play('slam', { x, z, volume: 0.5 });
+      g.camera.shake(0.28);
+    }, clip);
+    g.audio.play(clip === 'attack3' ? 'slash3' : clip === 'attack2' ? 'slash2' : 'slash', this);
+  }
+
+  readInput() {
+    const g = this.game, { input } = g, wasd = g.controlMode === 'wasd';
+    Object.assign(this.aim, g.hovered ? { x: g.hovered.x, z: g.hovered.z } : input.ground);
+
+    let mx = 0, mz = 0;
+    if (wasd) {
+      const up = input.held.has('KeyW') - input.held.has('KeyS'), right = input.held.has('KeyD') - input.held.has('KeyA');
+      // Trục màn hình của camera isometric: lên = (-1,-1), phải = (1,-1).
+      mx = right - up;
+      mz = -right - up;
+    }
+    if (input.pressed.has('Space')) {
+      if (mx || mz) this.tryDash(mx, mz);
+      else this.tryDash(this.aim.x - this.x, this.aim.z - this.z);
+    }
+    for (let i = 0; i < 4; i++) {
+      const codes = [DIGITS[i], KEYS[g.controlMode][i]];
+      if (codes.some((c) => input.held.has(c) || input.pressed.has(c)) && !this.act?.skill) {
+        this.tryCast(i, codes.some((c) => input.pressed.has(c)));
+      }
+    }
+    if (input.pressed.has('Digit5') || input.pressed.has('KeyG')) this.drink();
+    if (input.pressed.has('KeyF')) {
+      if (g.nearest) return g.actions.interact(g.nearest);
+      const near = !g.zones.inTown && g.drops.nearestItem(this.x, this.z, 12);
+      if (near) this.goLoot(near);
+    }
+
+    const standing = wasd || input.held.has('ShiftLeft') || input.held.has('ShiftRight');
+    if (input.mouse.clicked) {
+      // Cắt tia ở ngang ngực để bấm vào người chứ không phải nền sau lưng họ.
+      const seen = !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      if (seen) {
+        this.setDest(seen);
+        this.visit = seen;
+        input.mouse.down = false;
+        return;
+      }
+      const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
+      if (drop) {
+        if (drop.item) this.goLoot(drop);
+        else this.setDest(drop); // vàng tự hút khi tới gần
+        input.mouse.down = false; // giữ chuột sau khi bấm nhãn đồ không được kéo nhân vật đi chỗ khác
+        return;
+      }
+      this.target = standing ? null : g.hovered;
+      this.loot = this.dest = null;
+    }
+    if (input.mouse.down) {
+      if (standing) {
+        if (!this.act && !this.dash.time) {
+          this.yaw = yawTo(this, this.aim);
+          this.dest = this.target = this.loot = null;
+          this.attack();
+        }
+      } else if (this.target?.alive) {
+        // giữ nguyên mục tiêu
+      } else if (g.hovered) this.target = g.hovered;
+      else if (!this.loot && (input.mouse.clicked || dist(this, input.ground) > 1)) this.setDest(input.ground);
+    }
+    if (mx || mz) {
+      this.dest = this.target = this.loot = null;
+      this.wish = { x: mx, z: mz };
+    } else this.wish = null;
+  }
+
+  setDest(p) {
+    this.target = this.loot = this.visit = null;
+    const d = this.game.dungeon, at = nearestFree(d, p.x, p.z);
+    // Sát tường thì thân không đứng vừa: lấy tâm ô, nếu không sẽ chạy tại chỗ mãi.
+    this.dest = canStand(d, at.x, at.z, this.r) ? at : { x: toWorld(toCell(at.x)), z: toWorld(toCell(at.z)) };
+  }
+
+  goLoot(drop) {
+    this.loot = drop;
+    this.target = this.dest = null;
+  }
+
+  update(dt) {
+    const g = this.game;
+    this.dash.cd = Math.max(0, this.dash.cd - dt);
+    this.potion.cd = Math.max(0, this.potion.cd - dt);
+    for (const s of this.skills) s.cd = Math.max(0, s.cd - dt);
+    if (this.alive) {
+      this.energy = Math.min(this.maxEnergy, this.energy + 7 * dt);
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.008 * dt);
+      this.readInput();
+      this.move(dt);
+    } else this.anim.t = Math.min(1, this.anim.t + dt / 1.2);
+    this.syncRig();
+    this.rig.update(dt, this.anim);
+    const swinging = this.act && (this.act.state === 'attack' || this.act.state === 'spin');
+    this.trail.update(dt, this.rig.weaponBase, this.rig.weaponTip, Boolean(swinging));
+    g.audio.setListener(this.x, this.z);
+  }
+
+  move(dt) {
+    const g = this.game;
+    if (this.dash.time > 0) {
+      this.dash.time = Math.max(0, this.dash.time - dt);
+      Object.assign(this.anim, { state: 'walk', clip: 'dash', t: 1 - this.dash.time / DASH_TIME, speed: 2 });
+      moveCircle(g.dungeon, this, this.dash.x * DASH_SPEED * dt, this.dash.z * DASH_SPEED * dt);
+      g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: 5, color: 0x3dffc0, color2: 0x05302a, radius: 0.5, spread: 1, speed: 1, size: 0.3, life: 0.45 });
+      return;
+    }
+    if (this.stepAct(dt)) return;
+    if (this.wish) {
+      const l = Math.hypot(this.wish.x, this.wish.z), { x, z } = this.wish;
+      turn(this, Math.atan2(x, z), 16, dt);
+      this.anim.speed = SPEED / 5;
+      this.step((x / l) * SPEED, (z / l) * SPEED, dt);
+      this.footstep();
+      return;
+    }
+    if (this.visit && this.dest && g.nearest === this.visit) {
+      const { visit } = this;
+      this.visit = this.dest = null;
+      this.yaw = yawTo(this, visit);
+      this.idle();
+      return g.actions.interact(visit);
+    }
+    if (this.target && !this.target.alive) this.target = null;
+    if (this.loot && !this.loot.item) this.loot = null;
+    const goal = this.target ?? this.loot ?? this.dest;
+    if (!goal) return this.idle();
+    if (goal === this.target && dist(this, goal) < REACH + goal.r) {
+      this.yaw = yawTo(this, goal);
+      this.attack();
+      // Nhả chuột thì chỉ đánh một nhát, giữ chuột thì đánh tiếp.
+      if (!g.input.mouse.down) this.target = null;
+      return;
+    }
+    if (goal === this.loot && dist(this, goal) < 1.8) {
+      g.drops.pickUp(goal);
+      this.loot = null;
+      return this.idle();
+    }
+    if (this.travel(goal.x, goal.z, SPEED, dt)) this.footstep();
+    else {
+      if (goal === this.dest) this.dest = null;
+      this.idle();
+    }
+  }
+
+  footstep() {
+    if (this.game.time < this.stepAt) return;
+    this.stepAt = this.game.time + 0.31;
+    this.game.audio.play('step', this);
+  }
+
+  die() {
+    const g = this.game;
+    this.alive = false;
+    this.act = this.dest = this.target = this.loot = null;
+    this.dash.time = 0;
+    Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
+    g.audio.play('death', this);
+    g.ui.chat.event('playerDeath');
+    g.ui.showDeath(() => this.revive());
+  }
+
+  revive() {
+    const { zones } = this.game;
+    zones.enter('town');
+    zones.dungeon.back = zones.wild.back = null; // vào lại từ đầu vùng, không rơi đúng chỗ vừa chết
+    this.rig.reset();
+    this.alive = true;
+    this.hp = this.maxHp;
+    this.energy = this.maxEnergy;
+    breakCombo(this.combo);
+    this.perform('spawn', 0.4, 0.5, null);
+    this.game.input.reset();
+  }
+}

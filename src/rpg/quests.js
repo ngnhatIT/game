@@ -1,0 +1,131 @@
+import { toWorld } from '../world/dungeon.js';
+import { generateItem, itemPower } from '../loot/items.js';
+
+const MAX_ACTIVE = 3, OFFERS = 2, COLLECT_CHANCE = 0.45;
+const FOES = { ghoul: 'Xác Sống', cultist: 'Tà Giáo Đồ', knight: 'Hiệp Sĩ Sa Ngã' };
+const RELICS = { ghoul: { id: 'fang', name: 'Răng Xác Sống', color: '#ffe9a8' }, cultist: { id: 'page', name: 'Trang Kinh Cấm', color: '#ffb0d8' } };
+const NAMES = ['Grumhold Xé Xác', 'Velsine Không Mắt', 'Thống Lĩnh Karr', 'Ozrik Nuốt Mộ', 'Mẹ Đỏ Ysolde', 'Draskar Gãy Kiếm', 'Hollun Lột Da', 'Đao Phủ Merek'];
+
+// Cùng một việc nhưng mỗi NPC có lý do riêng để nhờ.
+const WHY = {
+  smith: {
+    kill: (n, foe) => `Lò rèn cần yên tĩnh. Dọn giúp ta ${n} ${foe} ngoài kia.`,
+    collect: (n, item) => `Mài ra bột thì tôi thép rất tốt. Mang về ${n} ${item}.`,
+    hunt: (name, camp) => `${name} đang giữ một món ta rèn năm xưa. Nó ở ${camp}.`,
+  },
+  merchant: {
+    kill: (n, foe) => `Xe hàng không qua nổi. Hạ ${n} ${foe} thì đường mới thông.`,
+    collect: (n, item) => `Có khách trả giá cao cho ${n} ${item}. Đừng hỏi là ai.`,
+    hunt: (name, camp) => `${name} cướp đoàn buôn của tôi ở ${camp}. Tôi muốn đầu của nó.`,
+  },
+  seer: {
+    kill: (n, foe) => `Lá bài đòi máu: ${n} ${foe} phải nằm xuống trước khi trăng lặn.`,
+    collect: (n, item) => `Đem ta ${n} ${item}, ta sẽ đọc được điều chúng giấu.`,
+    hunt: (name, camp) => `Ta thấy ${name} trong khói, ở ${camp}. Nó cũng thấy ngươi.`,
+  },
+};
+
+export class Quests {
+  constructor(rng, camps, depth = 1) {
+    this.rng = rng;
+    this.camps = camps;
+    this.MAX_ACTIVE = MAX_ACTIVE;
+    this.active = [];
+    this.nextId = 1;
+    this.restock(depth);
+  }
+
+  // Hầm mới mở: việc đang làm giữ nguyên, việc trên bảng đổi theo độ khó mới.
+  restock(depth) {
+    this.depth = depth;
+    this.board = { smith: [], merchant: [], seer: [] };
+    for (const npc in this.board) this.#fill(npc);
+  }
+
+  offers(npc) { return this.board[npc] ?? []; }
+
+  state(npc) {
+    if (this.active.some((q) => q.npc === npc && q.done)) return 'ready';
+    return this.active.length < MAX_ACTIVE && this.offers(npc).length ? 'offer' : null;
+  }
+
+  #fill(npc) {
+    const list = this.board[npc];
+    while (list.length < OFFERS) {
+      const kinds = ['kill', 'collect', 'hunt'].filter((k) => !list.some((q) => q.kind === k));
+      list.push(this.#make(npc, this.rng.pick(kinds)));
+    }
+  }
+
+  #make(npc, kind) {
+    const { rng } = this, rich = 1 + (this.depth - 1) * 0.35, why = WHY[npc][kind];
+    const q = { id: this.nextId++, npc, kind, have: 0, done: false };
+    const reward = (gold, xp, mats, item = false) => ({ gold: Math.round((gold * rich) / 5) * 5, xp: Math.round(xp * rich), mats, item });
+    if (kind === 'hunt') {
+      const taken = [...this.active, ...Object.values(this.board).flat()].filter((o) => o.kind === 'hunt');
+      const free = (list, key) => { const left = list.filter((v) => !taken.some((o) => o[key] === v)); return left.length ? left : list; };
+      const camp = rng.pick(free(this.camps, 'camp')), name = rng.pick(free(NAMES, 'name'));
+      return Object.assign(q, {
+        name, camp, goal: 1, title: `Săn ${name}`, desc: why(name, camp.name), target: { x: toWorld(camp.cx), z: toWorld(camp.cz) },
+        reward: reward(260, 170, { steel: 3, soul: 1 }, true),
+      });
+    }
+    if (kind === 'collect') {
+      const type = rng.pick(Object.keys(RELICS)), goal = rng.int(6, 9);
+      return Object.assign(q, { type, goal, title: `Thu ${RELICS[type].name}`, desc: why(goal, RELICS[type].name), reward: reward(170, 110, type === 'ghoul' ? { bone: 6 } : { cloth: 6 }) });
+    }
+    const type = rng.pick([null, 'ghoul', 'cultist']), goal = type === 'cultist' ? rng.int(10, 14) : rng.int(20, 28), foe = type ? FOES[type] : 'quái vật';
+    return Object.assign(q, { type, goal, title: `Diệt ${foe}`, desc: why(goal, foe), reward: reward(150, 100, type === 'cultist' ? { cloth: 4 } : { bone: 5 }) });
+  }
+
+  accept(npc, index) {
+    const quest = this.offers(npc)[index];
+    if (!quest) return { ok: false, reason: 'Việc này không còn nữa' };
+    if (this.active.length >= MAX_ACTIVE) return { ok: false, reason: `Chỉ nhận được ${MAX_ACTIVE} việc cùng lúc` };
+    this.board[npc].splice(index, 1);
+    this.active.push(quest);
+    this.#fill(npc);
+    return { ok: true, quest };
+  }
+
+  abandon(id) {
+    const i = this.active.findIndex((q) => q.id === id);
+    if (i < 0) return { ok: false, reason: 'Không có việc này' };
+    return { ok: true, quest: this.active.splice(i, 1)[0] };
+  }
+
+  // Vật phẩm quái này rơi ra cho các việc thu thập; chỉ tính khi người chơi nhặt.
+  relics(m) {
+    return this.active.filter((q) => q.kind === 'collect' && !q.done && q.type === m.type && this.rng.chance(COLLECT_CHANCE)).map((q) => ({ ...RELICS[q.type], n: 1, quest: q.id }));
+  }
+
+  collect(id) {
+    const q = this.active.find((o) => o.id === id);
+    if (!q || q.done) return null;
+    q.done = ++q.have >= q.goal;
+    return q;
+  }
+
+  // Trả về các việc vừa nhích lên.
+  kill(m) {
+    return this.active.filter((q) => {
+      if (q.done || q.kind === 'collect') return false;
+      if (q.kind === 'hunt' ? m.quest !== q.id : q.type && q.type !== m.type) return false;
+      q.done = ++q.have >= q.goal;
+      return true;
+    });
+  }
+
+  claim(player, id) {
+    const quest = this.active.find((q) => q.id === id), { inventory } = player;
+    if (!quest?.done) return { ok: false, reason: 'Việc này chưa xong' };
+    const { gold, xp, mats, item: gift } = quest.reward;
+    if (gift && !inventory.bag.includes(null)) return { ok: false, reason: 'Túi đồ đã đầy, hãy bán bớt' };
+    this.active.splice(this.active.indexOf(quest), 1);
+    player.gold += gold;
+    for (const k in mats) player.mats[k] += mats[k];
+    const item = gift ? generateItem(this.rng, itemPower(this.depth), 2) : null;
+    if (item) inventory.add(item);
+    return { ok: true, quest, item, xp }; // bên gọi cộng xp vì lên cấp kéo theo hình và tiếng
+  }
+}
