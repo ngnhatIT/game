@@ -627,10 +627,14 @@ export class Monsters {
     this.depth = depth;
     const { start } = map, far = (r) => Math.hypot(r.cx - start.cx, r.cz - start.cz);
     this.rooms = map.rooms.filter((r) => r.kind === 'normal').sort((a, b) => far(a) - far(b));
+    // Rời vùng rồi quay lại trong cùng vòng: bãi đã dọn mà chưa tới giờ hồi thì vẫn trống.
+    const wait = map.respawn ?? this.respawn, same = map.stocked === depth;
+    map.stocked = depth;
     // Xếp xen kẽ từ gần ra xa: gặp đủ ba kiểu bầy sớm, kiểu dễ đọc nhất trước.
     this.rooms.forEach((r, i) => {
       r.level = roomLevel(far(r), depth, map.tier);
-      if (map.cleared) Object.assign(r, { left: 0, casters: 0, clearedAt: null });
+      const empty = map.cleared || (same && r.clearedAt != null && this.game.time - r.clearedAt <= wait);
+      if (empty) r.left = r.casters = 0;
       else this.populate(r, KINDS[(i + depth - 1) % KINDS.length]);
     });
   }

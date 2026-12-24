@@ -147,3 +147,25 @@ test('Hang Quỷ Đói: báo 5 con cuối, thưởng một điểm một lần, 
   slay();
   assert.equal(g.player.tree.points, 1);
 });
+
+test('dọn một bãi rồi ra vào lại: hang vẫn trống bãi đó, ngoài trời tới giờ hồi mới đầy, sang vòng thì xếp lại', () => {
+  const g = makeGame(), { zones } = g;
+  for (const [id, waits] of [['den', false], ['swamp', true]]) {
+    zones.enter(id);
+    const room = g.monsters.rooms[0], there = () => g.monsters.active.filter((m) => m.room === room).length;
+    assert.ok(there() > 0);
+    for (const m of g.monsters.active) if (m.room === room) { m.alive = false; room.left--; }
+    room.clearedAt = g.time;
+    zones.enter('wild');
+    zones.enter(id);
+    assert.equal(there(), 0, id);
+    assert.ok(g.monsters.active.length > 0, 'bãi khác vẫn còn quái');
+    g.time += 100;
+    zones.enter('wild');
+    zones.enter(id);
+    assert.equal(there() > 0, waits, id);
+  }
+  zones.enter('den');
+  g.monsters.load(zones.wild.map, 2);
+  assert.ok(g.monsters.rooms.every((r) => r.left > 0));
+});
