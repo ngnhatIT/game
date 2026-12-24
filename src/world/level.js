@@ -35,7 +35,7 @@ function nearest(d, x, z, wantFloor) {
 }
 
 /** Lightmap nhìn từ trên: rgb = ánh đuốc và vệt trăng gián tiếp, a = mặt nạ sàn cho sương. */
-function bakeLight(d, sources, shafts) {
+function bakeLight(d, sources, shafts, shaftColor) {
   const n = d.size * 2, unit = CELL / 2, rgba = new Float32Array(n * n * 4);
   const splat = (x, z, radius, color, power, occlude) => {
     const lo = (v) => Math.max(0, Math.floor((v - radius) / unit)), hi = (v) => Math.min(n - 1, Math.floor((v + radius) / unit));
@@ -57,7 +57,7 @@ function bakeLight(d, sources, shafts) {
   };
   const fire = [1, 0.42, 0.14];
   for (const s of sources) splat(s.x + s.nx * 0.4, s.z + s.nz * 0.4, 9, s.color ? new THREE.Color(s.color).toArray() : fire, 0.8 * Math.sqrt(s.scale), true);
-  for (const s of shafts) splat(s.x, s.z, s.w * 1.5, [0.42, 0.6, 1], 1.5, false);
+  for (const s of shafts) splat(s.x, s.z, s.w * 1.5, shaftColor, 1.5, false);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba[(j * n + i) * 4 + 3] = cellAt(d, i >> 1, j >> 1) ? 1 : 0;
   const t = new THREE.DataTexture(Uint16Array.from(rgba, THREE.DataUtils.toHalfFloat), n, n, THREE.RGBAFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
@@ -293,14 +293,14 @@ function mistSea(uniforms, [low, high]) {
   return m;
 }
 
-function moonShafts(shafts, uniforms) {
+function moonShafts(shafts, uniforms, color) {
   const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), g = new THREE.InstancedBufferGeometry();
   g.index = quad.index;
   g.setAttribute('position', quad.attributes.position);
   g.setAttribute('aShaft', new THREE.InstancedBufferAttribute(new Float32Array(shafts.flatMap((s) => [s.x, s.z, s.w, s.seed])), 4));
   g.instanceCount = shafts.length;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uDir: { value: MOON_DIR } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { ...uniforms, uDir: { value: MOON_DIR }, uShaft: { value: new THREE.Vector3(...color) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
       attribute vec4 aShaft; uniform vec3 uDir; varying vec2 vUv; varying float vSeed;
       void main() {
@@ -310,12 +310,12 @@ function moonShafts(shafts, uniforms) {
         gl_Position = projectionMatrix * viewMatrix * vec4(foot + uDir * position.y * 11.0 + side * position.x * aShaft.z * 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying float vSeed;
+      uniform sampler2D uNoise; uniform float uTime; uniform vec3 uShaft; varying vec2 vUv; varying float vSeed;
       void main() {
         float ray = texture2D(uNoise, vec2(vUv.x * 0.16 + vSeed, uTime * 0.004 + vUv.y * 0.03)).r;
         float dust = texture2D(uNoise, vec2(vUv.x * 0.25 + vSeed, vUv.y * 0.9 - uTime * 0.012)).g;
         float a = pow(max(1.0 - vUv.x * vUv.x, 0.0), 2.0) * smoothstep(0.0, 0.1, vUv.y) * pow(max(1.0 - vUv.y, 0.0), 1.4);
-        gl_FragColor = vec4(vec3(0.42, 0.58, 1.0) * a * smoothstep(0.2, 0.8, ray) * (0.5 + dust) * 0.20, 1.0);
+        gl_FragColor = vec4(uShaft * a * smoothstep(0.2, 0.8, ray) * (0.5 + dust) * 0.20, 1.0);
       }`,
   }));
   m.frustumCulled = false;
@@ -326,7 +326,7 @@ function moonShafts(shafts, uniforms) {
 export function buildLevel(scene, dungeon, rng) {
   const d = dungeon, sources = flameSources(d);
   const flames = sources.filter((s) => s.flame !== false).map((s) => ({ x: s.x, y: s.y + 0.02, z: s.z, scale: s.scale, phase: s.phase, witch: s.witch }));
-  const shafts = [], stains = [];
+  const shafts = [], stains = [], moonlight = d.theme?.shaft ?? [0.42, 0.59, 1]; // vệt trăng xanh lạnh, trừ khi chủ đề có màu riêng
   for (const r of d.town ? [] : d.rooms) {
     for (let i = r.kind === 'boss' ? 3 : rng.int(1, 2); i > 0; i--) {
       shafts.push({ x: toWorld(rng.int(r.x + 1, r.x + r.w - 2)), z: toWorld(rng.int(r.z + 1, r.z + r.h - 2)), w: rng.range(1.1, 1.9), seed: rng.next() });
@@ -337,7 +337,7 @@ export function buildLevel(scene, dungeon, rng) {
   }
   const uniforms = {
     uTime: { value: 0 }, uSpan: { value: d.size * CELL },
-    uNoise: { value: makeNoiseTexture(rng) }, uBake: { value: bakeLight(d, sources, shafts) },
+    uNoise: { value: makeNoiseTexture(rng) }, uBake: { value: bakeLight(d, sources, shafts, moonlight) },
   };
   const soil = Boolean(d.wild && d.theme.ground === 'soil');
   const materials = {
@@ -413,7 +413,7 @@ export function buildLevel(scene, dungeon, rng) {
   const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms, d.theme.sea);
   scene.add(mist);
   if (sea) scene.add(sea);
-  if (shafts.length) scene.add(moonShafts(shafts, uniforms));
+  if (shafts.length) scene.add(moonShafts(shafts, uniforms, moonlight));
   scene.add(createHalos(sources.filter((s) => s.halo !== false), uniforms), createFlames(flames, uniforms));
   if (d.town || d.wild) {
     const cloth = new THREE.Mesh(extra.cloth.build(), clothMaterial(uniforms));
