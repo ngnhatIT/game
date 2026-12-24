@@ -244,7 +244,7 @@ export class Player extends Actor {
     if (input.pressed.has('KeyF')) {
       const spot = g.nearest;
       // Đồ rơi cạnh cầu thang: nhặt trước, kẻo bấm một cái là sang tầng khác.
-      const loot = spot?.to && g.drops.nearestItem(this.x, this.z, Math.hypot(spot.x - this.x, spot.z - this.z));
+      const loot = spot?.to && this.inventory.bag.includes(null) && g.drops.nearestItem(this.x, this.z, Math.hypot(spot.x - this.x, spot.z - this.z));
       if (spot && !loot) return g.actions.interact(spot);
       const near = !g.zones.inTown && g.drops.nearestItem(this.x, this.z, 12);
       if (near) this.goLoot(near);
