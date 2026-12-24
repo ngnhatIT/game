@@ -72,8 +72,8 @@ def cracked(m, scale=6.5, width=0.05, lo=0.5, hi=0.6):
 
 
 PASSES = lib.PASSES
-BLACK = cracked(material('k_black', (0.085, 0.08, 0.09), (0.05, 0.045, 0.055), 0.5, 0.8, bump='hammer', scale=34, strength=0.22, edge=(0.42, 0.4, 0.42), edge_amt=0.9, rough2=0.36))
-TRIM = material('k_trim', (0.2, 0.18, 0.18), (0.12, 0.1, 0.1), 0.42, 0.9, bump='hammer', scale=40, strength=0.2, edge=(0.6, 0.55, 0.5), edge_amt=0.9, rough2=0.32)
+BLACK = cracked(material('k_black', (0.085, 0.08, 0.09), (0.05, 0.045, 0.055), 0.5, 0.8, bump='hammer', scale=34, strength=0.22, edge=(0.15, 0.135, 0.14), edge_amt=0.4, rough2=0.4))
+TRIM = material('k_trim', (0.15, 0.135, 0.135), (0.09, 0.075, 0.075), 0.46, 0.9, bump='hammer', scale=40, strength=0.2, edge=(0.3, 0.27, 0.245), edge_amt=0.7, rough2=0.36)
 MAIL = material('k_mail', (0.04, 0.036, 0.04), (0.02, 0.018, 0.022), 0.75, 0.4, bump='weave', scale=60, strength=0.4)
 RAG = material('k_rag', (0.2, 0.018, 0.02), (0.07, 0.008, 0.012), 0.92, bump='weave', scale=45, strength=0.3, edge=(0.32, 0.07, 0.05), edge_amt=0.5)
 HORN = material('k_horn', (0.42, 0.34, 0.25), (0.2, 0.15, 0.11), 0.6, bump='crack', scale=18, strength=0.4, edge=(0.75, 0.66, 0.5), edge_amt=0.7)
@@ -391,4 +391,21 @@ def outward(p):
     return p
 
 
+def export(path):
+    """Như lib.export, nhẹ hơn: bỏ kênh hoạt ảnh của xương không đặt khóa, ảnh nhám/kim loại còn một nửa, JPEG 80."""
+    orm = bpy.data.images.get('orm')
+    if orm:
+        orm.scale(SIZE // 2, SIZE // 2)
+        orm.pack()
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
+        export_force_sampling=True, export_frame_range=False, export_optimize_animation_size=True,
+        export_optimize_animation_keep_anim_armature=False,
+        export_image_format='JPEG', export_image_quality=80, export_tangents=False,
+        export_influence_nb=4, export_def_bones=False, export_morph=False,
+        export_extras=False, export_cameras=False, export_lights=False)
+
+
+lib.export = export
 finish({n: [outward(p) for p in ps] for n, ps in {'body': body, 'armor0': armor0, 'weapon0': sword()}.items()}, make_clips)

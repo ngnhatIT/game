@@ -6,12 +6,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
 from paladin_clips import SHIELD, make_clips
 
-SILVER = material('silver', (0.6, 0.62, 0.67), (0.42, 0.44, 0.5), 0.36, 0.6, bump='hammer', scale=34, strength=0.22, edge=(0.95, 0.95, 0.98), edge_amt=0.8, rough2=0.5)
+SILVER = material('silver', (0.36, 0.375, 0.41), (0.22, 0.235, 0.275), 0.36, 0.6, bump='hammer', scale=34, strength=0.22, edge=(0.95, 0.95, 0.98), edge_amt=0.8, rough2=0.5)
 GILT = material('gilt', (0.8, 0.5, 0.15), (0.55, 0.3, 0.08), 0.38, 0.65, bump='hammer', scale=50, strength=0.2, edge=(1, 0.84, 0.48), edge_amt=0.8)
-IVORY = material('ivory', (0.66, 0.6, 0.47), (0.5, 0.43, 0.32), 0.9, bump='weave', scale=48, strength=0.35, edge=(0.85, 0.8, 0.68), edge_amt=0.5)
+IVORY = material('ivory', (0.5, 0.44, 0.33), (0.35, 0.29, 0.2), 0.9, bump='weave', scale=48, strength=0.35, edge=(0.85, 0.8, 0.68), edge_amt=0.5)
 ROYAL = material('royal', (0.03, 0.085, 0.3), (0.02, 0.05, 0.19), 0.85, bump='weave', scale=45, strength=0.35, edge=(0.16, 0.28, 0.6), edge_amt=0.6)
 ENAMEL = material('enamel', (0.035, 0.1, 0.36), (0.022, 0.06, 0.22), 0.42, 0.3, bump='crack', scale=14, strength=0.25, edge=(0.6, 0.64, 0.75), edge_amt=0.7)
 MAIL = material('mail', (0.13, 0.13, 0.15), (0.07, 0.07, 0.085), 0.6, 0.6, bump='hammer', scale=110, strength=0.8)
+BLADE = material('blade', (0.5, 0.52, 0.57), (0.34, 0.36, 0.42), 0.32, 0.55, bump='crack', scale=22, strength=0.12, edge=(1, 1, 1), edge_amt=0.6, rough2=0.42)
 LIGHT = material('light', (1, 0.8, 0.42), (1, 0.8, 0.42), 0.4, strength=0.0, glow=1.0)
 
 sin, cos, pi = math.sin, math.cos, math.pi
@@ -247,7 +248,7 @@ armor0 += helmet
 def sword():
     rows = [(0.13, 0.05, 0.012), (0.2, 0.052, 0.012), (0.55, 0.045, 0.011), (0.85, 0.041, 0.009), (0.98, 0.034, 0.007), (1.13, 0.001, 0.001)]
     verts = [wp((x * t, y * w, z)) for z, w, t in rows for x, y in ((0, 1), (1, 0.35), (1, -0.35), (0, -1), (-1, -0.35), (-1, 0.35))]
-    out = [Part(verts, [(i * 6 + j, i * 6 + (j + 1) % 6, i * 6 + 6 + (j + 1) % 6, i * 6 + 6 + j) for i in range(5) for j in range(6)], STEEL, 'weapon')]
+    out = [Part(verts, [(i * 6 + j, i * 6 + (j + 1) % 6, i * 6 + 6 + (j + 1) % 6, i * 6 + 6 + j) for i in range(5) for j in range(6)], BLADE, 'weapon')]
     for s in (1, -1):  # rãnh khắc sáng giữa thân kiếm
         line = [(0.17, 0.004), (0.24, 0.013), (0.5, 0.009), (0.8, 0.003)]
         v = [wp((s * (0.0138 - 0.003 * i / 3), y * k, z)) for i, (z, y) in enumerate(line) for k in (1, -1)]
@@ -314,4 +315,31 @@ for x, y in outline(0.915)[3:10:2]:  # đinh tán
     shield += [ellipsoid(sp(s * x, y, dish(x, y) + 0.004), (0.015, 0.015, 0.015), GILT, 'hand_L', seg=5, rings=3) for s in (1, -1)]
 shield += [tube([sp(0, y, n) for y, n in ((-0.13, 0.07), (-0.1, 0.0), (0.1, 0.0), (0.13, 0.07))], [0.013, 0.014], LEATHER, 'hand_L', seg=5, n=6)]
 
-finish({'body': [trousers] + both(leg()) + both(arm_parts()), 'armor0': armor0, 'weapon0': sword() + shield}, make_clips)
+
+def outward(parts):
+    """Lật các mảnh quay mặt vào trong: để nguyên thì AO nướng từ mặt trong ra tối đen. Lưng khiên (WOOD) cố ý quay vào người."""
+    for p in parts:
+        flux = 0
+        for f in p.faces:
+            for i in range(1, len(f) - 1):
+                a, b, c = p.verts[f[0]], p.verts[f[i]], p.verts[f[i + 1]]
+                flux += (b - a).cross(c - a).dot((a + b + c) * V((1, 1, 0)))
+        if flux < 0 and p.mat is not WOOD:
+            p.faces = [tuple(reversed(f)) for f in p.faces]
+    return parts
+
+
+def export(path):
+    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên (xương vải, tỉ lệ) và nén ảnh mạnh hơn chút cho đủ hạn mức."""
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format='GLB', export_animation_mode='ACTIONS', export_frame_range=False,
+        export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
+        export_image_format='JPEG', export_image_quality=80)
+
+
+lib.export = export
+_bake = lib.bake
+# Chân nướng khi áo khoác bỏ ra, nếu không đùi và gối thò khỏi vạt áo sẽ đen bẩn.
+lib.bake = lambda objs, size, hide: _bake(objs, size, {**hide, objs[0]: [objs[1]]})
+finish({'body': outward([trousers] + both(leg()) + both(arm_parts())), 'armor0': outward(armor0), 'weapon0': outward(sword() + shield)}, make_clips)

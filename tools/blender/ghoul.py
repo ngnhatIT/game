@@ -56,7 +56,7 @@ def inside(c, r, k=1.06):
 limbs = [
     curve([(0.03, 0.115, 1.34), (0.12, 0.1, 1.39), (0.2, 0.06, 1.42)], [0.03, 0.036, 0.04], SKIN, 'hips'), curve([(0.1, -0.07, 1.24), (0.155, -0.02, 1.34), (0.2, 0.035, 1.42)], [0.03, 0.034, 0.045], SKIN, 'hips'),
     ball((0.1, 0.05, 1.455), (0.08, 0.045, 0.025), SKIN, 'hips'), curve([(0.02, 0.07, 1.5), (0.1, 0.02, 1.485), (0.2, 0.04, 1.45)], [0.035, 0.04, 0.045], SKIN, 'hips'),
-    ball((0.1, 0.03, 1.0), (0.042, 0.035, 0.05), SKIN, 'hips'), ball((0.1, -0.075, 1.4), (0.062, 0.035, 0.085), SKIN, 'hips'),
+    ball((0.088, 0.01, 0.995), (0.036, 0.032, 0.04), SKIN, 'hips'), ball((0.1, -0.075, 1.4), (0.062, 0.035, 0.085), SKIN, 'hips'),
     curve([(0.03, 0.1, 1.44), (0.12, 0.1, 1.455), (0.2, 0.055, 1.445)], [0.022, 0.02, 0.03], SKIN, 'hips'),
     ball((0.205, 0.045, 1.43), (0.06, 0.06, 0.058), SKIN, 'hips'),
     curve([(0.2, 0.05, 1.43), (0.32, 0.038, 1.29), (0.438, 0.018, 1.149)], [0.05, 0.05, 0.036, 0.03], SKIN, 'hips'), ball((0.44, 0.012, 1.147), 0.04, SKIN, 'hips'),
@@ -96,7 +96,7 @@ for i in range(6):
     x = (i - 2.5) * 0.0145
     d = abs(x) * 0.7
     body += [curve([H(x, 0.096 - d, -0.06), H(x * 1.05, 0.1 - d, -0.098 + (0 if i % 5 else -0.014))], [0.0085, 0.002], BONE, 'head', seg=4, n=1),
-             out(curve([(x, 0.322 - d * 1.2, 1.524), (x, 0.332 - d * 1.2, 1.556 + (0.012 if i in (1, 4) else 0))], [0.008, 0.002], BONE, 'jaw', seg=4, n=1))]
+             curve([(x, 0.322 - d * 1.2, 1.524), (x, 0.332 - d * 1.2, 1.556 + (0.012 if i in (1, 4) else 0))], [0.008, 0.002], BONE, 'jaw', seg=4, n=1)]
 
 
 
@@ -151,7 +151,17 @@ def wrap(a, b, r0, r1, bone, n=5):
 
 
 armor0 = [strip(*k) for k in ((8, 75, 0.52, 0.02), (62, 55, 0.74, 0.012), (112, 55, 0.66, 0.02), (176, 80, 0.46, 0.014), (240, 60, 0.6, 0.022), (300, 60, 0.78, 0.012))]
-armor0 += [grid(16, 2, lambda u, v: C((math.sin(u * 6.2832) * (0.13 + 0.022 * min(1, v * 2)), math.cos(u * 6.2832) * (0.09 + 0.022 * min(1, v * 2)) - 0.008, 1.012 - 0.04 * v + 0.01 * math.sin(u * 12.566))), WRAP, 'hips', closed=True)]
+# Cạp giẻ: hàng trên ôm sát eo để nhìn từ trên cao không thấy vành rỗng.
+WAIST = [(0.078, 0.064, -0.045, 1.088), (0.124, 0.096, -0.022, 1.058), (0.149, 0.111, -0.009, 1.018), (0.15, 0.111, -0.008, 0.978)]
+
+
+def waist(u, v):
+    a, (rx, ry, f, z) = u * 2 * math.pi, WAIST[round(v * 3)]
+    k = 1 + 0.045 * math.sin(a * 5 + v * 4) * v  # nếp vải xoắn
+    return C((math.sin(a) * rx * k, math.cos(a) * ry * k + f, z + (0.012 + 0.008 * v) * math.sin(a * 2 + 1)))
+
+
+armor0 += [grid(18, 3, waist, RAG, 'hips', closed=True)]
 armor0 += [wrap((0.485, 0.032, 1.087), (0.625, 0.074, 0.897), 0.05, 0.036, 'fore_R'), wrap((-0.12, -0.012, 0.36), (-0.125, -0.02, 0.17), 0.053, 0.04, 'shin_L', 4)]
 
 # Còng sắt đứt xích ở cổ tay trái.
@@ -161,4 +171,15 @@ for i, q in enumerate([V((-0.625, 0.128, 0.885)), V((-0.628, 0.142, 0.84))]):
     side = V((1, 0, 0)) if i else V((0.3, 1, 0)).normalized()
     armor0 += [curve([q + side * math.cos(k) * 0.017 + V((0, 0, 1)) * math.sin(k) * 0.028 for k in [x / 6 * 2 * math.pi for x in range(7)]], [0.0075, 0.0075], RUST, 'fore_L', seg=3, n=6)]
 
+
+def export(path):
+    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên: nhẹ file và bớt việc cho mixer khi có 40 con."""
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format='GLB', export_animation_mode='ACTIONS', export_frame_range=False,
+        export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
+        export_image_format='JPEG', export_image_quality=86)
+
+
+lib.export = export
 finish({'body': body, 'armor0': armor0}, make_clips)

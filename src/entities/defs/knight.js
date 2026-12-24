@@ -4,4 +4,5 @@ export default {
   // Hiệp sĩ không có đòn xoáy nên `spin` mượn nhát quét ngang.
   clips: { attack: 'attack1', cast: 'cast', spin: 'attack1' },
   stride: 1.76, // khớp STANCE, REACH trong knight_clips.py để chân không trượt
+  cloth: ['coat', 'cape'],
 };

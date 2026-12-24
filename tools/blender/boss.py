@@ -2,6 +2,7 @@
 import math
 import os
 import sys
+import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import skeleton
 
@@ -31,10 +32,14 @@ skeleton.reshape(BODY)
 import kit
 from kit import *
 from boss_clips import make_clips
+from pack import pack
 kit.O = SEGS['weapon'][0]
 kit.sharpen = lambda o: sharpen(o, 62)  # gai và xương mịn cạnh, bớt đỉnh trùng; mép giáp vẫn gắt
 
-OLD = material('old_bone', (0.56, 0.45, 0.3), (0.33, 0.24, 0.15), 0.6, bump='crack', scale=13, strength=0.6, edge=(0.88, 0.8, 0.62), edge_amt=0.85)
+# Ba bậc sáng để đọc được từ xa: sọ vua và sườn sáng nhất, sọ chiến lợi phẩm ngả nâu, gai sẫm.
+OLD = material('old_bone', (0.4, 0.31, 0.19), (0.24, 0.17, 0.1), 0.62, bump='crack', scale=13, strength=0.6, edge=(0.62, 0.53, 0.37), edge_amt=0.85)
+TROPHY = material('trophy', (0.2, 0.14, 0.08), (0.11, 0.07, 0.042), 0.66, bump='crack', scale=15, strength=0.6, edge=(0.44, 0.35, 0.22), edge_amt=0.85)
+HORN = material('horn', (0.095, 0.062, 0.04), (0.045, 0.03, 0.022), 0.5, bump='crack', scale=12, strength=0.6, edge=(0.36, 0.27, 0.17), edge_amt=0.9)
 CHAR = material('char', (0.035, 0.02, 0.018), (0.075, 0.03, 0.022), 0.8, bump='crack', scale=18, strength=0.7, edge=(0.2, 0.09, 0.06), edge_amt=0.5)
 BLACK = material('black_iron', (0.075, 0.07, 0.08), (0.035, 0.032, 0.04), 0.5, 0.9, bump='hammer', scale=34, strength=0.4, edge=(0.5, 0.46, 0.44), edge_amt=0.9, rough2=0.34)
 CROWN = material('crown', (0.5, 0.29, 0.1), (0.2, 0.1, 0.045), 0.42, 1.0, bump='hammer', scale=40, strength=0.35, edge=(0.95, 0.72, 0.36), edge_amt=0.8)
@@ -43,6 +48,22 @@ BLOOD = material('blood_cloth', (0.13, 0.014, 0.014), (0.045, 0.008, 0.012), 0.9
 SOUL = material('soul', (0.35, 0.1, 0.02), (0.25, 0.05, 0.01), 0.5, strength=0.0, glow=0.62)
 FLAME = material('flame', (0.2, 0.045, 0.012), (0.12, 0.02, 0.008), 0.6, strength=0.1, glow=0.3)
 EMBER = material('ember', (0.09, 0.03, 0.02), (0.05, 0.015, 0.012), 0.7, bump='crack', strength=0.4, glow=0.1)
+
+
+def molten(m, scale, top):
+    """Khe nứt cháy âm ỉ: giai đoạn I gần như tắt, giai đoạn II rực lên khắp người."""
+    N, L = m.node_tree.nodes, m.node_tree.links
+    tc, vo, mr = N.new('ShaderNodeTexCoord'), N.new('ShaderNodeTexVoronoi'), N.new('ShaderNodeMapRange')
+    vo.feature = 'DISTANCE_TO_EDGE'
+    vo.inputs['Scale'].default_value = scale
+    for k, x in (('From Min', 0.0), ('From Max', 0.07), ('To Min', top), ('To Max', 0.0)):
+        mr.inputs[k].default_value = x
+    L.new(tc.outputs['Object'], vo.inputs['Vector'])
+    L.new(vo.outputs['Distance'], mr.inputs['Value'])
+    lib.PASSES[m.name]['glow'] = mr.outputs['Result']
+
+
+molten(CHAR, 11, 0.3)
 
 
 def lathe(a, b, prof, mat, w, seg=12, tilt=0.0, flat=1.0):
@@ -68,7 +89,7 @@ LEAN = [_s[0]] + _s[3::2] + [ellipsoid(C((k * 0.215, 0.46, 0.02)), (0.1, 0.08, 0
 def trophy(c, s, w, yaw=0, pitch=0, roll=0, teeth=True):
     """Đầu lâu trang trí: một sọ gọn dựng sẵn, đặt lại nhiều nơi."""
     m = Matrix.Translation(C(c)) @ (rot('Z', -yaw) @ rot('X', pitch) @ rot('Y', -roll)).to_4x4() @ Matrix.Scale(s, 4)
-    return [Part([m @ v for v in p.verts], p.faces, OLD if p.mat is BONE else p.mat, w) for p in LEAN if teeth or len(p.verts) != 10]
+    return [Part([m @ v for v in p.verts], p.faces, TROPHY if p.mat is BONE else p.mat, w) for p in LEAN if teeth or len(p.verts) != 10]
 
 
 def king_skull(c, s):
@@ -117,7 +138,7 @@ body += both(ribs)
 body += both([curve([(0.03, 0.12, 1.345), (0.15, 0.14, 1.375), (0.3, 0.03, 1.36)], [0.024, 0.022, 0.03], OLD, 'chest', seg=6, n=6)])
 # Lõi hồn: hạt sáng bọc bởi lưỡi lửa, có hốc đen sau lưng nên đọc rõ.
 CORE = (0, 0.075, 1.185)
-body += [ball(CORE, (0.07, 0.062, 0.082), SOUL, 'chest', seg=10, rings=8)]
+body += [ball(CORE, (0.08, 0.075, 0.092), SOUL, 'chest', seg=10, rings=8)]
 for i in range(7):
     a = i / 7 * 2 * math.pi
     x, y = math.cos(a), math.sin(a)
@@ -137,7 +158,7 @@ W_LEG = seg_weights(arm, SEGS, ['hips', 'thigh_R', 'shin_R'], 6)
 leg = [blob([curve([(0.13, 0, 0.78), (0.155, 0.02, 0.6), (0.17, 0.04, 0.42)], [0.092, 0.085, 0.06], CHAR, 'hips', seg=10), curve([(0.17, 0.04, 0.42), (0.18, -0.02, 0.12)], [0.06, 0.05], CHAR, 'hips', seg=10)], CHAR, W_LEG, voxel=0.022, smooth=3, tris=300),
        lathe((0.17, 0.045, 0.45), (0.18, -0.02, 0.09), [(-0.06, 0.098), (0, 0.092), (0.35, 0.088), (0.75, 0.075), (0.9, 0.09), (1.02, 0.1)], BLACK, 'shin_R', seg=11, tilt=0.35),
        curve([(0.17, 0.135, 0.44), (0.178, 0.11, 0.28), (0.185, 0.085, 0.13)], [0.022, 0.028, 0.014], OLD, 'shin_R', seg=6, n=5),
-       spike((0.25, 0.02, 0.36), (0.36, -0.01, 0.46), 0.024, OLD, 'shin_R'), spike((0.255, 0, 0.25), (0.34, -0.03, 0.33), 0.02, OLD, 'shin_R'),
+       spike((0.25, 0.02, 0.36), (0.36, -0.01, 0.46), 0.024, HORN, 'shin_R'), spike((0.255, 0, 0.25), (0.34, -0.03, 0.33), 0.02, HORN, 'shin_R'),
        blob([ball((0.18, -0.03, 0.075), (0.075, 0.09, 0.065), BLACK, 'foot_R'), ball((0.195, 0.09, 0.055), (0.085, 0.12, 0.05), BLACK, 'foot_R')], BLACK, 'foot_R', voxel=0.02, smooth=2, tris=170)]
 leg += trophy((0.172, 0.12, 0.485), 0.08, 'shin_R', yaw=8, pitch=-8, teeth=False)
 for i in range(3):
@@ -156,9 +177,9 @@ limb = [curve([(0.29, 0, 1.33), (0.38, -0.012, 1.2), (0.47, -0.03, 1.07), (0.53,
         curve([(0.36, 0.045, 1.26), (0.42, 0.045, 1.16), (0.47, 0.02, 1.075)], [0.034, 0.02, 0.034], OLD, 'arm_R', seg=6, n=5),
         curve([(0.4, -0.07, 1.27), (0.455, -0.08, 1.17), (0.49, -0.07, 1.08)], [0.03, 0.02, 0.03], OLD, 'arm_R', seg=6, n=5),
         lathe((0.47, -0.03, 1.07), (0.6, 0.02, 0.84), [(-0.02, 0.1), (0.08, 0.098), (0.3, 0.105), (0.6, 0.092), (0.85, 0.07), (0.92, 0.082), (1.0, 0.084)], BLACK, 'fore_R', seg=10, tilt=0.5),
-        ball((0.47, -0.055, 1.075), (0.065, 0.06, 0.065), OLD, 'fore_R', seg=9, rings=6), spike((0.48, -0.09, 1.08), (0.53, -0.25, 1.16), 0.036, OLD, 'fore_R')]
+        ball((0.47, -0.055, 1.075), (0.065, 0.06, 0.065), OLD, 'fore_R', seg=9, rings=6), spike((0.48, -0.09, 1.08), (0.53, -0.25, 1.16), 0.036, HORN, 'fore_R')]
 for i in range(3):
-    limb.append(spike((0.575 + i * 0.03, -0.02 + i * 0.012, 1.04 - i * 0.065), (0.71 + i * 0.012, -0.07 + i * 0.012, 1.1 - i * 0.075), 0.027, OLD, 'fore_R'))
+    limb.append(spike((0.575 + i * 0.03, -0.02 + i * 0.012, 1.04 - i * 0.065), (0.71 + i * 0.012, -0.07 + i * 0.012, 1.1 - i * 0.075), 0.027, HORN, 'fore_R'))
 for t in (0.22, 0.72):  # đai đồng quanh giáp tay
     limb.append(lathe((0.47, -0.03, 1.07), (0.6, 0.02, 0.84), [(t - 0.045, 0.1), (t - 0.03, 0.113 - t * 0.022), (t + 0.03, 0.111 - t * 0.022), (t + 0.045, 0.092)], CROWN, 'fore_R', seg=10))
 
@@ -197,6 +218,10 @@ for i in range(9):  # vương miện quanh sọ
     armor0.append(spike(b, (b[0] * 1.75, 0.1 + (b[1] - 0.1) * 1.6, b[2] + h), 0.021, CROWN, 'head', seg=5, n=3))
 armor0 += [tube([C((math.sin(a) * 0.09, 0.1 + math.cos(a) * 0.108, 1.58)) for a in [i / 14 * 2 * math.pi for i in range(15)]], [0.02, 0.02], CROWN, 'head', seg=5, n=14)]
 
+for i in range(5):  # lửa hồn bốc lên giữa vương miện, từ trên cao nhìn xuống vẫn thấy
+    x, y = math.sin(i / 5 * 6.283) * 0.04, 0.1 + math.cos(i / 5 * 6.283) * 0.05
+    armor0.append(curve([(x, y, 1.57), (x * 1.6, y, 1.615), (x * 0.6, y - 0.03, 1.67 + 0.03 * (i % 3))], [0.026, 0.028, 0.002], SOUL if i % 2 else FLAME, 'head', seg=5, n=4))
+
 
 def gorget(u, v):  # cổ giáp hở trước ngực để không che lõi
     a = math.radians(42 + 276 * u)
@@ -219,7 +244,7 @@ for i in range(3):  # phiến vai xếp lớp
 SH = 'clav_R'
 pad += trophy((0.41, 0.15, 1.43), 0.115, SH, yaw=28, pitch=6) + trophy((0.53, 0.0, 1.4), 0.1, SH, yaw=88, roll=-8) + trophy((0.41, -0.16, 1.43), 0.095, SH, yaw=150, teeth=False) + trophy((0.35, 0.0, 1.53), 0.09, SH, yaw=18, pitch=-6, teeth=False)
 for b, t, r in (((0.3, -0.08, 1.45), (0.36, -0.2, 1.86), 0.04), ((0.42, -0.07, 1.46), (0.58, -0.19, 1.78), 0.038), ((0.5, -0.06, 1.4), (0.74, -0.14, 1.6), 0.034), ((0.52, 0.08, 1.35), (0.7, 0.12, 1.45), 0.028)):
-    pad.append(spike(b, t, r, OLD, SH, bend=(0.05, -0.01, -0.03), seg=6, n=4))
+    pad.append(spike(b, t, r, HORN, SH, bend=(0.05, -0.01, -0.03), seg=6, n=4))
 armor0 += both(pad)
 
 # Đai và váy rách.
@@ -281,8 +306,31 @@ for i in range(5):
     a = i / 5 * 2 * math.pi
     weapon0.append(shaft([(math.cos(a) * 0.1, -0.24, MACE + 0.03 + math.sin(a) * 0.1), (math.cos(a) * 0.14, -0.4, MACE + 0.03 + math.sin(a) * 0.14)], [0.036, 0.003], OLD, seg=5, n=2))
 for k in (1, -1):
-    weapon0.append(shaft([(k * 0.12, 0.0, MACE + 0.1), (k * 0.28, -0.02, MACE + 0.12), (k * 0.36, 0.06, MACE + 0.27)], [0.055, 0.042, 0.004], OLD, seg=7, n=6))
+    weapon0.append(shaft([(k * 0.12, 0.0, MACE + 0.1), (k * 0.28, -0.02, MACE + 0.12), (k * 0.36, 0.06, MACE + 0.27)], [0.055, 0.042, 0.004], HORN, seg=7, n=6))
 weapon0 += [shaft([(0, 0.0, MACE + 0.15), (0, 0.02, MACE + 0.4)], [0.055, 0.004], BLACK, seg=6, n=3)]
 
+
+def outward(p):
+    """Lật mảnh có mặt quay vào trong, nếu không AO nướng ra đen (ellipsoid của lib bị vậy)."""
+    c = sum(p.verts, V()) / len(p.verts)
+    if p.mat is not BLOOD and sum((p.verts[f[0]] - c).dot((p.verts[f[i]] - c).cross(p.verts[f[i + 1]] - c)) for f in p.faces for i in range(1, len(f) - 1)) < 0:
+        return Part(p.verts, [tuple(reversed(f)) for f in p.faces], p.mat, p.weights)
+    return p
+
+
+def export(path):
+    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên, ảnh nhám/kim loại và phát sáng còn nửa cỡ, nén mạnh hơn."""
+    for k in ('orm', 'glow') if SIZE else ():
+        bpy.data.images[k].scale(SIZE // 2, SIZE // 2)
+        bpy.data.images[k].pack()
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format='GLB', export_animation_mode='ACTIONS', export_frame_range=False,
+        export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
+        export_image_format='JPEG', export_image_quality=80)
+    pack(path)
+
+
 if __name__ == '__main__':
-    finish({'body': body, 'armor0': armor0, 'weapon0': weapon0}, make_clips)
+    lib.export = export
+    finish({n: [outward(p) for p in ps] for n, ps in (('body', body), ('armor0', armor0), ('weapon0', weapon0))}, make_clips)

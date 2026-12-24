@@ -6,6 +6,7 @@ import math
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from pack import pack
 
 V = Vector
 
@@ -429,3 +430,4 @@ def export(path):
         export_image_format='JPEG', export_image_quality=88, export_tangents=False,
         export_influence_nb=4, export_def_bones=False, export_morph=False,
         export_extras=False, export_cameras=False, export_lights=False)
+    pack(path)

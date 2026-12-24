@@ -20,7 +20,11 @@ kit.O = O = C(skeleton.JOINTS['weapon'][1])
 
 SKIN = material('skin', (0.25, 0.115, 0.06), (0.17, 0.07, 0.038), 0.58, bump='grain', scale=70, strength=0.18, edge=(0.4, 0.21, 0.12), edge_amt=0.5)
 HAIR = material('hair', (0.42, 0.05, 0.01), (0.24, 0.022, 0.006), 0.6, bump='crack', scale=45, strength=0.6, edge=(0.8, 0.2, 0.04), edge_amt=0.8)
-FUR = material('fur', (0.075, 0.052, 0.038), (0.035, 0.025, 0.02), 0.95, bump='crack', scale=50, strength=0.7, edge=(0.3, 0.22, 0.15), edge_amt=0.9)
+BRAID = material('braid', (0.4, 0.036, 0.008), (0.22, 0.017, 0.005), 0.65, bump='crack', scale=45, strength=0.6, edge=(0.58, 0.085, 0.018), edge_amt=0.6)
+# Game không có ảnh môi trường nên kim loại thuần thành mảng đen: hạ độ kim loại, nâng màu nền.
+IRON = material('axe_iron', (0.27, 0.265, 0.28), (0.15, 0.14, 0.145), 0.5, 0.45, bump='hammer', scale=42, strength=0.3, edge=(0.48, 0.47, 0.46), edge_amt=0.8, rough2=0.36)
+STEEL = material('axe_steel', (0.6, 0.61, 0.64), (0.42, 0.42, 0.45), 0.32, 0.55, bump='crack', scale=22, strength=0.12, rough2=0.42)
+FUR = material('fur', (0.125, 0.088, 0.062), (0.065, 0.045, 0.034), 0.95, bump='crack', scale=50, strength=0.7, edge=(0.3, 0.22, 0.15), edge_amt=0.9)
 FUR_L = material('fur_light', (0.22, 0.165, 0.115), (0.12, 0.085, 0.06), 0.95, bump='crack', scale=50, strength=0.7, edge=(0.45, 0.36, 0.26), edge_amt=0.8)
 HORN = material('horn', (0.07, 0.05, 0.04), (0.16, 0.12, 0.085), 0.42, bump='crack', scale=30, strength=0.5, edge=(0.45, 0.36, 0.25), edge_amt=0.7)
 RED = material('war_cloth', (0.16, 0.022, 0.014), (0.08, 0.01, 0.008), 0.9, bump='weave', scale=45, strength=0.4, edge=(0.32, 0.1, 0.06), edge_amt=0.6)
@@ -59,7 +63,7 @@ def braid(pts, r, n, w, tip=True):
         m = Matrix((side, t.cross(side), t)).transposed()
         c = path[i].lerp(path[i + 1], 0.5)
         h = (path[i + 1] - path[i]).length
-        out.append(ellipsoid(c + side * k * 0.22 * (1 if i % 2 else -1), (k, k * 0.85, h * 0.85), HAIR, w(c), seg=6, rings=4, rot=m))
+        out.append(ellipsoid(c + side * k * 0.22 * (1 if i % 2 else -1), (k, k * 0.85, h * 0.85), BRAID, w(c), seg=6, rings=4, rot=m))
     if tip:
         e, d = path[-1], path[-1] - path[-2]
         d.normalize()
@@ -69,7 +73,19 @@ def braid(pts, r, n, w, tip=True):
 
 
 # ---------- da thịt ----------
-W_SKIN = seg_weights(arm, SEGS, ['hips', 'spine', 'chest', 'neck', 'clav_R', 'arm_R', 'fore_R', 'clav_L', 'arm_L', 'fore_L'], 5)
+_skin_w = seg_weights(arm, SEGS, ['hips', 'spine', 'chest', 'neck', 'clav_R', 'arm_R', 'fore_R', 'clav_L', 'arm_L', 'fore_L'], 5)
+
+
+def W_SKIN(p):
+    """Sườn và lưng xô theo lồng ngực, không theo cánh tay: giơ tay thì sườn không phình ra."""
+    k = max(0, min(1, (abs(p.x) - 0.21) / 0.11))
+    k = k * k * (3 - 2 * k)
+    w = {n: x * (k if n[:3] in ('arm', 'for') else 1) for n, x in _skin_w(p).items()}
+    w['chest'] = w.get('chest', 0) + 1 - sum(w.values())
+    return dict(sorted(w.items(), key=lambda kv: -kv[1])[:4])
+
+
+W_SKIN.by_point = True
 half = [
     ball((0.092, 0.098, 1.375), (0.108, 0.062, 0.078), SKIN, 'hips'), ball((0.165, -0.04, 1.3), (0.075, 0.1, 0.16), SKIN, 'hips'),
     curve([(0.02, -0.03, 1.62), (0.12, -0.035, 1.555), (0.27, -0.02, 1.5)], [0.055, 0.065, 0.06], SKIN, 'hips'),
@@ -236,8 +252,8 @@ fur += [curve([(-0.17, 0.135, 1.5), (-0.08, 0.172, 1.468), (0, 0.178, 1.46), (0.
 fur += both([ball((0.165, 0.15, 1.5), (0.034, 0.018, 0.034), IRON, 'chest', seg=8, rings=5)])
 
 # ---------- đai, khố, bao tay ----------
-gear = [grid(24, 3, lambda u, v: C((math.sin(u * 6.2832) * (0.178 + 0.012 * math.sin(v * math.pi)), math.cos(u * 6.2832) * (0.142 + 0.012 * math.sin(v * math.pi)), 1.115 - v * 0.115)), LEATHER, 'hips', closed=True)]
-gear += [tube([C((math.sin(a) * 0.184, math.cos(a) * 0.148, z)) for a in [i / 12 * 6.2832 for i in range(13)]], [0.01, 0.01], IRON, 'hips', seg=4, n=20) for z in (1.112, 1.004)]
+gear = [grid(24, 3, lambda u, v: C((math.sin(u * 6.2832) * (0.15 + 0.028 * v + 0.012 * math.sin(v * math.pi)), math.cos(u * 6.2832) * (0.11 + 0.032 * v + 0.012 * math.sin(v * math.pi)), 1.115 - v * 0.115)), LEATHER, 'hips', closed=True)]
+gear += [tube([C((math.sin(a) * rx, math.cos(a) * ry, z)) for a in [i / 12 * 6.2832 for i in range(13)]], [0.01, 0.01], GOLD, 'hips', seg=4, n=20) for z, rx, ry in ((1.112, 0.156, 0.117), (1.004, 0.184, 0.148))]
 gear += [ball((0, 0.158, 1.058), (0.068, 0.026, 0.068), IRON, 'hips', seg=10, rings=6)] + skull((0, 0.185, 1.06), 0.042, 'hips', tris=240, jaw=False)
 gear += coat(LEATHER, 24, 150, 0.6, 0.05, 0.02, nu=9, nv=5, top=1.05) + coat(LEATHER, 210, 336, 0.6, 0.05, 0.02, nu=9, nv=5, top=1.05)
 gear += coat(RED, -21, 21, 0.4, 0.07, 0.034, nu=6, nv=8, top=1.05, trim=GOLD) + coat(RED, 157, 203, 0.4, 0.09, 0.03, nu=6, nv=8, top=1.05)
@@ -305,13 +321,33 @@ weapon0 += [tuft(wp((math.sin(a) * 0.03, math.cos(a) * 0.03, 0.5)), V((0, 0, -1)
 
 
 def export(path):
-    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên (xương vải, tỉ lệ): nhẹ gần 200 KB."""
+    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên (xương vải, tỉ lệ), ảnh nhám/kim loại còn nửa cỡ, nén mạnh hơn."""
+    orm = bpy.data.images.get('orm')
+    if orm:
+        orm.scale(orm.size[0] // 2, orm.size[1] // 2)
+        orm.pack()
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', export_animation_mode='ACTIONS', export_frame_range=False,
         export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
-        export_image_format='JPEG', export_image_quality=88)
+        export_image_format='JPEG', export_image_quality=76)
 
+
+def outward(part):
+    """Lật mảnh có mặt quay vào trong (ellipsoid của lib bị vậy), nếu không AO nướng ra đen."""
+    c = sum(part.verts, V()) / len(part.verts)
+    vol = sum((part.verts[f[0]] - c).dot((part.verts[f[i]] - c).cross(part.verts[f[i + 1]] - c)) for f in part.faces for i in range(1, len(f) - 1))
+    if vol < 0:
+        part.faces = [tuple(reversed(f)) for f in part.faces]
+        FLIPS[part.mat.name] = FLIPS.get(part.mat.name, 0) + 1
+
+
+FLIPS = {}
+for p in body + armor0 + weapon0:
+    if p is not pelt:
+        outward(p)
+pelt.faces = [tuple(reversed(f)) for f in pelt.faces]  # tấm phẳng không có thể tích: mặt lông phải quay ra sau
+print('TRIS lật mặt', FLIPS)
 
 lib.export = export
 finish({'body': body, 'armor0': armor0, 'weapon0': weapon0}, make_clips)

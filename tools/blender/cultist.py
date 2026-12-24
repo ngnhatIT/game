@@ -6,6 +6,10 @@ sys.path.insert(0, os.path.dirname(__file__))
 import skeleton
 from skeleton import JOINTS, SEGS, C, reshape
 
+# Không có áo choàng sau lưng: bỏ 9 xương vải thừa.
+for n in [n for n in JOINTS if n.startswith('cape')]:
+    del JOINTS[n], SEGS[n]
+
 # Vai hẹp: kéo cả cánh tay vào trong, giữ nguyên độ dài tay cho bộ giải IK.
 IN = 0.035
 over = {}
@@ -37,6 +41,8 @@ MASK = material('mask', (0.7, 0.42, 0.14), (0.34, 0.16, 0.06), 0.38, 1.0, bump='
 HORN = material('horn', (0.05, 0.035, 0.03), (0.16, 0.11, 0.075), 0.5, bump='crack', scale=24, strength=0.5, edge=(0.45, 0.35, 0.24), edge_amt=0.7)
 SKIN = material('skin', (0.4, 0.33, 0.31), (0.26, 0.17, 0.17), 0.7, bump='grain', scale=40, strength=0.3)
 PAPER = material('paper', (0.62, 0.5, 0.3), (0.42, 0.3, 0.16), 0.95, bump='weave', scale=60, strength=0.3)
+BOOT = material('boot', (0.045, 0.026, 0.02), (0.02, 0.012, 0.012), 0.7, bump='grain', scale=40, strength=0.3)
+PANTS = material('pants', (0.03, 0.012, 0.016), (0.014, 0.007, 0.01), 0.92, bump='weave', scale=45, strength=0.35)
 INK = material('ink', (0.05, 0.01, 0.01), (0.03, 0.005, 0.008), 0.9, strength=0.0)
 FIRE = material('fire', (0.72, 0.42, 1.0), (0.5, 0.2, 0.95), 0.5, strength=0.0, glow=1.0)
 FIRE_S = material('fire_soft', (0.4, 0.15, 0.7), (0.25, 0.06, 0.5), 0.5, strength=0.0, glow=0.45)
@@ -83,8 +89,8 @@ def hands():
 
 
 def limbs():
-    leg = [curve([(0.1, 0, 0.96), (0.115, 0.03, 0.51), (0.123, -0.015, 0.14)], [0.085, 0.062, 0.042], OVER, W_LEG, seg=6, n=5),
-           curve([(0.125, -0.03, 0.2), (0.127, -0.02, 0.1), (0.13, 0.03, 0.055), (0.137, 0.16, 0.035)], [0.054, 0.056, 0.055, 0.03], LEATHER, 'foot_R', seg=7, n=5, flat=0.85)]
+    leg = [curve([(0.1, 0, 0.96), (0.115, 0.03, 0.51), (0.123, -0.015, 0.14)], [0.078, 0.058, 0.042], PANTS, W_LEG, seg=6, n=5),
+           curve([(0.125, -0.03, 0.2), (0.127, -0.02, 0.1), (0.13, 0.03, 0.055), (0.137, 0.16, 0.035)], [0.054, 0.056, 0.055, 0.03], BOOT, 'foot_R', seg=7, n=5, flat=0.85)]
     f = V(SEGS['fore_R'][0]), V(SEGS['fore_R'][1])
     wrap = tube([f[0].lerp(f[1], 0.25), f[1]], [0.045, 0.031], WRAP, W_ARM, seg=8, n=3)
     return both(leg + [wrap])
@@ -160,8 +166,8 @@ def sleeve():
         return P[j] + (hang * x * R[j] + ax * y * R[j] * (1 + 0.05 * math.sin(a * 6))) * k + hang * max(0, x) ** 1.5 * H[j] * k + d * (max(0, x) * H[j] * 0.15)
     wt = lambda u, v, p: W_ARM(p)
     out = [grid(12, n, lambda u, v: at(u, round(v * n)), ROBE, wt, closed=True),
-           grid(10, 2, lambda u, v: at(u, n - round(v * 2), 0.93), SHADOW, 'fore_R', closed=True),
-           grid(12, 1, lambda u, v: at(u, n, 1.03) - d * (0.03 * v), MASK, 'fore_R', closed=True)]
+           grid(10, 2, lambda u, v: at(u, n - round(v * 2), 0.93), SHADOW, wt, closed=True),
+           grid(12, 1, lambda u, v: at(u, n, 1.03) - d * (0.03 * v), MASK, wt, closed=True)]
     return both(out)
 
 
@@ -175,10 +181,12 @@ def scroll_strip(deg, top, bottom, w, grow=0.055, lines=5):
     return out
 
 
-armor0 = [torso_slim(), cowl(ROBE, 0.205, 1.31, 0.035, nu=22), *hood_tall(), *sleeve()]
-armor0 += coat(ROBE, 0, 360, 0.07, 0.07, 0.01, nu=32, nv=8)
-armor0 += coat(OVER, 38, 322, 0.36, 0.2, 0.036, nu=26, nv=5, top=1.08)
-armor0 += coat(OVER, -17, 17, 0.26, 0.05, 0.026, nu=4, nv=6, top=1.04)
+armor0 = [torso_slim(), cowl(OVER, 0.205, 1.33, 0.05, nu=22), *hood_tall(), *sleeve()]
+# Xẻ tà hai bên vạt trước đúng chỗ đùi đưa lên, chân bước ra khe chứ không xuyên vải.
+armor0 += coat(ROBE, 50, 310, 0.07, 0.07, 0.01, nu=26, nv=8)
+armor0 += coat(ROBE, -15, 15, 0.12, 0.05, 0.01, nu=4, nv=7)
+armor0 += coat(OVER, 54, 306, 0.36, 0.2, 0.036, nu=24, nv=5, top=1.08)
+armor0 += coat(OVER, -13, 13, 0.26, 0.05, 0.026, nu=4, nv=6, top=1.04)
 armor0.append(tube([C((math.sin(a) * 0.186, math.cos(a) * 0.153, 1.05 + 0.008 * math.sin(a * 3))) for a in [i / 14 * 2 * math.pi for i in range(15)]], [0.024, 0.024], LEATHER, 'hips', seg=5, n=16))
 # Khóa thắt lưng hình con mắt, phù hiệu trên ngực và dọc vạt trước.
 armor0 += [ball((0, 0.17, 1.05), (0.055, 0.02, 0.04), MASK, 'hips', seg=8, rings=4), ball((0, 0.188, 1.05), (0.012, 0.01, 0.026), FIRE, 'hips', seg=6, rings=3)]
@@ -186,12 +194,12 @@ for i in range(3):
     z = 0.84 - i * 0.16
     p, s = C(coat_point(0, z, 0.034)), 1 - i * 0.18
     armor0.append(Part([p + C((x * s, 0, y * s)) for x, y in ((0, 0.055), (0.03, 0), (0, -0.055), (-0.03, 0))], [(0, 1, 2, 3)], FIRE_S, coat_weights(0, z)))
-armor0 += scroll_strip(52, 1.0, 0.5, 26) + scroll_strip(298, 1.0, 0.62, 24, lines=4) + scroll_strip(180, 1.0, 0.56, 30)
+armor0 += scroll_strip(72, 1.0, 0.5, 26) + scroll_strip(298, 1.0, 0.62, 24, lines=4) + scroll_strip(180, 1.0, 0.56, 30)
 # Ống kinh gài bên hông trái.
 armor0 += [curve([(-0.13, 0.19, 1.0), (-0.27, 0.05, 0.97)], [0.036, 0.036], PAPER, 'hips', seg=7, n=1), curve([(-0.115, 0.205, 1.003), (-0.285, 0.035, 0.967)], [0.014, 0.014], MASK, 'hips', seg=5, n=1)]
 torso_w = lambda p: W_TORSO(p)
 armor0 += chain([(-0.13, 0.13, 1.4), (-0.04, 0.178, 1.29), (0.07, 0.165, 1.18), (0.155, 0.1, 1.07)], 11, torso_w)
-armor0 += chain([(0.17, 0.11, 1.05), (0.2, 0.17, 0.86), (0.13, 0.215, 0.8), (0.06, 0.18, 1.02)], 13, lambda p: coat_weights(35, p.z))
+armor0 += chain([(0.17, 0.11, 1.05), (0.2, 0.17, 0.86), (0.13, 0.215, 0.8), (0.06, 0.18, 1.02)], 13, 'hips')
 
 
 # ---------- quyền trượng đầu lâu ----------
@@ -224,4 +232,20 @@ for i in range(7):
     s = d.cross(V((0.3, 0.2, 1))).normalized()
     weapon0.append(tube([oc + d * 0.055, oc + d * 0.095 + s * 0.03, oc + d * 0.105 + s * 0.095], [0.03, 0.022, 0.001], FIRE_S, 'orb', seg=4, n=3))
 
+
+def export(path):
+    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên; độ nhám và pháp tuyến chỉ cần 512, màu và phát sáng giữ nguyên."""
+    for k in ('orm', 'normal'):
+        if k in bpy.data.images:
+            bpy.data.images[k].scale(512, 512)
+            bpy.data.images[k].pack()
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
+        export_force_sampling=True, export_frame_range=False, export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
+        export_image_format='JPEG', export_image_quality=88, export_tangents=False, export_influence_nb=4,
+        export_def_bones=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False)
+
+
+lib.export = export
 finish({'body': body, 'armor0': armor0, 'weapon0': weapon0}, make_clips)
