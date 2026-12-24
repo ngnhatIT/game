@@ -33,7 +33,7 @@ class Minion extends Actor {
 
   spawn(at, life, blast) {
     this.rig.reset();
-    this.rig.setTint(SOUL);
+    if (!hasModel(this.type)) this.rig.setTint(SOUL); // model thật đã có sẵn màu hồn
     this.alive = true;
     this.timed = life > 0;
     this.left = life;
@@ -161,7 +161,7 @@ class Minion extends Actor {
         g.particles.emit({ x, y: 0.2, z, count: 30, color: 0x9a8f80, color2: 0x201c18, blend: 'normal', radius: 1.6, spread: 0.6, dir: [0, 1, 0], speed: 5, gravity: 13, size: 0.24, life: 0.8 });
         g.audio.play('slam', { x, z, volume: 0.5 });
         this.smash(x, z, SLAM_RADIUS, 1, tree.has('golem_quake') ? 1 : 0);
-      });
+      }, hasModel('golem') ? 'slam' : null);
     }
     const k = this.type === 'skeleton' && tree.has('warriors_fury') ? 1.3 : 1;
     this.perform('attack', def.windup / k, def.recover / k, () => {
