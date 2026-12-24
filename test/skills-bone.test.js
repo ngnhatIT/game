@@ -5,6 +5,7 @@ import { NODES } from '../src/rpg/tree.js';
 import { C, DT, mults, near, openMap, sum, world } from './world.js';
 
 const ALL = Object.fromEntries(Object.values(NODES).filter((n) => n.branch === 'bone' && n.kind !== 'key').map((n) => [n.id, 1]));
+assert.ok(ALL.bonestorm_guard && ALL.spear_echo && ALL.prison_crush);
 const NEW = ['spear', 'prison', 'spirit', 'bonestorm'];
 const crowd = (n) => Array.from({ length: n }, (_, i) => [Math.sin(i) * 2, Math.cos(i) * 2]);
 const same = (got, want) => {
@@ -42,16 +43,17 @@ test('mọi chiêu mới: chết, đổi vùng thì nhịp sau dừng và hết 
   for (const id of NEW) {
     for (const stop of [(g) => { g.player.alive = false; g.player.act = null; }, (g) => { g.dungeon = openMap(); }]) {
       const g = world(null, [[0, 1], [0, 3], [1, 2]], ALL);
-      g.corpses.add(C, C);
       g.cast(id);
       while (!g.player.act.fired) g.run(DT);
       if (id === 'bonestorm') g.run(1.2);
-      const { length } = g.hits, corpses = g.corpses.list.length;
+      const { length } = g.hits;
       stop(g);
+      g.corpses.add(C, C);
       g.run(1);
-      assert.equal(g.hits.length, length, `${id} vẫn đánh`);
-      assert.equal(g.corpses.list.length, corpses);
       assert.ok(g.time >= (g.player.guardUntil ?? 0));
+      g.run(3); // quá mốc ngục sụp
+      assert.equal(g.hits.length, length, `${id} vẫn đánh`);
+      assert.equal(g.corpses.list.length, 1);
     }
   }
 });
