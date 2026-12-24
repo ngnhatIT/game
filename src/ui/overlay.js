@@ -107,7 +107,7 @@ export class Overlay {
     if (!inTown) this.drawSites();
 
     this.labelCount = 0;
-    if (!inTown) this.drawLabels(near);
+    if (!inTown && !this.game.ui.hasModal) this.drawLabels(near);
 
     for (const n of this.numbers) {
       if (n.life <= 0) continue;

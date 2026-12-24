@@ -124,7 +124,7 @@ export class Player extends Actor {
     if (this.game.time - this.deniedAt < 0.6) return;
     this.deniedAt = this.game.time;
     this.game.audio.play('deny');
-    this.game.ui.toast(text, '#c9a86a');
+    this.game.ui.toast(text, '#ffd08a');
   }
 
   earn(xp) {
@@ -270,7 +270,7 @@ export class Player extends Actor {
       this.target = standing ? null : g.hovered;
       this.loot = this.dest = null;
     }
-    if (input.mouse.down) {
+    if (input.mouse.down || input.mouse.clicked) { // chạm nhanh thì nút đã nhả trước khung hình này
       if (standing) {
         if (!this.act && !this.dash.time) {
           this.yaw = yawTo(this, this.aim);

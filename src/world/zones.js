@@ -76,6 +76,8 @@ export class Zones {
   get inTown() { return this.name === 'town'; }
   /** Đang ở ngoài trời; Hang Quỷ Đói nằm chung ô cảnh nhưng không tính. */
   get inWild() { return Boolean(this.current.map.wild); }
+  /** Vùng ngoài trời ghé gần nhất, nơi cổng ở thành dẫn ra. */
+  get outside() { return this.wild.id === 'den' ? 'wild' : this.wild.id; }
   get bossHere() { return Boolean(this.current.map.boss); }
 
   use(slot) {

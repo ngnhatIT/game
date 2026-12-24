@@ -206,7 +206,10 @@ game.actions = {
   renew() {
     if (game.boss.alive) return;
     if (game.zones.treasureLeft) game.ui.toast('Còn đồ hiếm dưới đất. Nhặt hết thì lần sau mới mở hầm mới.', '#ffd84a');
-    else newDungeon();
+    else {
+      newDungeon();
+      game.ui.toast(`Vòng ${game.zones.depth}: mọi vùng khó thêm một bậc`, '#ffd84a');
+    }
   },
   // Bước vào cổng ở thành.
   enterDungeon() {
@@ -225,7 +228,7 @@ game.actions = {
   interact(target) {
     const { actions } = game;
     if (target.kind === 'portal') actions.enterDungeon();
-    else if (target.kind === 'exit') actions.travel(game.zones.wild.id, 'back');
+    else if (target.kind === 'exit') actions.travel(game.zones.outside, 'back');
     else if (target.to) actions.travel(target.to, 'gate');
     else if (target.use) target.use();
     else if (target.kind === 'chest') game.events.open();

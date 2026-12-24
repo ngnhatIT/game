@@ -10,7 +10,7 @@ const NAMES = ['Grumhold Xé Xác', 'Velsine Không Mắt', 'Thống Lĩnh Karr'
 const WHY = {
   smith: {
     kill: (n, foe) => `Lò rèn cần yên tĩnh. Dọn giúp ta ${n} ${foe} ngoài kia.`,
-    collect: (n, item) => `Mài ra bột thì tôi thép rất tốt. Mang về ${n} ${item}.`,
+    collect: (n, item) => `Ném vào lò thì lửa mới đủ nóng. Mang về ${n} ${item}.`,
     hunt: (name, camp) => `${name} đang giữ một món ta rèn năm xưa. Nó ở ${camp}.`,
   },
   merchant: {

@@ -3,7 +3,7 @@ import { cellAt, toCell, toWorld } from '../world/dungeon.js';
 import { REGIONS, nextRegion } from '../world/regions.js';
 import { RARITIES } from '../loot/items.js';
 import { SHRINES, cofferReady, shrineKinds, shrineReady } from '../rpg/shrines.js';
-import { el, flag, put, rimPoint } from './dom.js';
+import { cssVar, el, flag, put, rimPoint } from './dom.js';
 
 const PX = 8, SIGHT = 11, VIEW = 34; // px mỗi ô trên bản vẽ sẵn, tầm soi (ô), số ô hiện theo bề ngang
 // Bản đồ phủ: px mỗi ô trên lớp địa hình, số đơn vị world theo bề cao màn hình, độ dẹt do camera nhìn chếch 45°.
@@ -18,7 +18,7 @@ const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a' }, COFFER = '#ffc04a', SPENT
 /** Lối đi của vùng đang đứng. Trong thành `game.gates` rỗng, hai cổng nằm ở `game.town` và dẫn tới vùng đang có sẵn cảnh. */
 export function waysOf({ town, zones, gates }) {
   if (!zones.inTown) return gates.map((o) => ({ x: o.x, z: o.z, to: o.to, name: REGIONS[o.to].name }));
-  return [[town.portal, 'crypt1', zones.dungeon], [town.exit, 'wild', zones.wild]].map(([o, to, r]) => ({ x: o.x, z: o.z, to, name: REGIONS[r.id].name }));
+  return [[town.portal, 'crypt1', zones.dungeon], [town.exit, 'wild', { id: zones.outside }]].map(([o, to, r]) => ({ x: o.x, z: o.z, to, name: REGIONS[r.id].name }));
 }
 
 /** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
@@ -45,6 +45,10 @@ export class Minimap {
     const title = el('div', 'automap-title', this.wide);
     this.place = el('b', '', title);
     this.foes = el('span', '', title);
+    for (const [mark, name, color] of [['◆', 'lối đi', '#7fa4ff'], ['✦', 'trụ', SITES.waypoint], ['✝', 'bàn thờ', '#e8dcbe'], ['■', 'rương', COFFER], ['●', 'quái', '#e0402f'], ['◆', 'việc cần làm', '#ffd84a']]) {
+      const row = el('span', 'automap-key', title, `${name} `);
+      cssVar(el('i', '', row, mark), 'color', color);
+    }
     this.isOpen = false;
     this.glyphs = {}; // Path2D dựng khi cần
     this.acc = 0;
@@ -274,10 +278,11 @@ export class Minimap {
     put(this.place, REGIONS[zones.id].name);
     const levels = zones.inTown ? [] : (zones.current.monsters?.rooms ?? []).map((r) => Math.round(r.level));
     const low = Math.min(...levels), high = Math.max(...levels);
-    put(this.foes, levels.length ? `Quái cấp ${low}${high > low ? ` đến ${high}` : ''}` : '');
+    put(this.foes, levels.length ? `Độ khó ${low}${high > low ? ` đến ${high}` : ''}` : '');
 
     const ways = waysOf(game), marks = this.marks(ways), goals = goalsOf(game, ways);
-    if (d.wild) goals.unshift({ at: ways[0], color: '#7fa4ff', home: true });
+    // Ngoài trời rộng nên mọi lối đi đều được chỉ hướng từ đầu, kèm tên vùng.
+    if (d.wild) goals.unshift(...ways.map((at) => ({ at, color: '#7fa4ff', home: true, name: at.name })));
     // Đứng yên mà không có gì đổi thì khỏi vẽ lại cả màn hình.
     const n = (v) => Math.round(v * 10), sign = [n(p.x), n(p.z), n(p.yaw), ...marks.flatMap((m) => [n(m.x), n(m.z), m.glyph, m.color]), ...goals.flatMap((o) => [n(o.at.x), n(o.at.z), o.color])].join();
     if (sign === this.drawn) return;
@@ -299,6 +304,13 @@ export class Minimap {
       g.fillStyle = color;
       g.fill(this.glyphs[glyph]);
     };
+    const label = (name, x, y) => {
+      g.setTransform(1, 0, 0, 1, W / 2 + x, H / 2 + y + 25 * u);
+      g.lineWidth = 3.5 * u;
+      g.strokeText(name, 0, 0);
+      g.fillStyle = '#f3e8cb';
+      g.fillText(name, 0, 0);
+    };
     g.strokeStyle = 'rgba(6,4,3,.92)';
     g.lineJoin = 'round';
     g.textAlign = 'center';
@@ -309,11 +321,7 @@ export class Minimap {
       if (at.x > W / 2 - 17 * this.rem && at.y < 6 * this.rem - H / 2) continue; // chỗ của tên vùng
       stamp(m.glyph, at.x, at.y, m.color, m.scale);
       if (!m.name || Math.hypot(m.x - p.x, m.z - p.z) < 12) continue; // đứng sát thì tên đã hiện ngay trong cảnh
-      g.setTransform(1, 0, 0, 1, W / 2 + at.x, H / 2 + at.y + 25 * u);
-      g.lineWidth = 3.5 * u;
-      g.strokeText(m.name, 0, 0);
-      g.fillStyle = '#f3e8cb';
-      g.fillText(m.name, 0, 0);
+      label(m.name, at.x, at.y);
     }
     g.setTransform(k, k * TILT, -k, k * TILT, W / 2 - (p.x - p.z) * k, H / 2 - (p.x + p.z) * k * TILT);
     const r = (2.6 * u) / (k * Math.SQRT2);
@@ -322,12 +330,14 @@ export class Minimap {
 
     // Mốc ngoài khung thành mũi chỉ hướng, chừa chỗ cho thanh boss, thanh chiêu, khung tổ đội và khung nhiệm vụ.
     const hw = W / 2 - 17 * this.rem, hh = H / 2 - 9.5 * this.rem;
-    for (const { at, color, size = 6, home } of goals) {
+    for (const { at, color, size = 6, home, name } of goals) {
       const s = spot(at), known = home && this.seen[toCell(at.z) * d.size + toCell(at.x)];
       if (known && Math.abs(s.x) < W / 2 - 3 * this.rem && Math.abs(s.y) < hh) continue; // cổng về đã nằm trên bản đồ
       const rim = rimPoint(s.x / hw, s.y / hh, 1), x = rim.x * hw, y = rim.y * hh;
-      if (rim.out) stamp('arrow', x, y, color, size / 5, Math.atan2(s.y, s.x));
-      else home ? stamp('way', x, y, color, 1.15) : stamp('pin', x, y - 18 * u, color, size / 5);
+      if (rim.out) {
+        stamp('arrow', x, y, color, size / 5, Math.atan2(s.y, s.x));
+        if (name) label(name, x, y);
+      } else home ? stamp('way', x, y, color, 1.15) : stamp('pin', x, y - 18 * u, color, size / 5);
     }
   }
 }

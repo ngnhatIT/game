@@ -155,13 +155,13 @@ export class UI {
   }
 
   showDeath(onRevive) {
-    this.modal('death', 'Bạn Đã Gục Ngã', 'Hầm mộ nhận thêm một bộ xương. Nhưng tử linh sư thì không nằm yên lâu.', 'Hồi sinh', onRevive);
+    this.modal('death', 'Bạn Đã Gục Ngã', 'Đất này nhận thêm một bộ xương. Nhưng tử linh sư thì không nằm yên lâu.', 'Hồi sinh', onRevive);
   }
 
   showVictory(onRestart) {
     // Nút này ở lại sau khi đóng bảng, nếu không sẽ hết cách sang hầm mới.
     this.restart ??= el('button', 'iron-button restart', this.root, 'Về thành Valdrak');
     this.restart.onclick = onRestart;
-    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Về thành sắm sửa, một hầm mộ sâu hơn đã mở ra.', 'Về thành Valdrak', onRestart, null, 'Ở lại nhặt đồ');
+    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Về thành sắm sửa, rồi hầm mộ sâu hơn sẽ mở ra.', 'Về thành Valdrak', onRestart, null, 'Ở lại nhặt đồ');
   }
 }
