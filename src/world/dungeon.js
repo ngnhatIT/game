@@ -10,21 +10,25 @@ const makeRoom = (x, z, w, h, kind) => ({ x, z, w, h, cx: x + (w >> 1), cz: z + 
 const overlaps = (a, b, pad) =>
   a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.z < b.z + b.h + pad && b.z < a.z + a.h + pad;
 
-/** Hầm: phòng và hành lang. `opts` lấy từ REGIONS; không truyền thì ra đúng hầm một tầng có boss như trước. */
-export function generateDungeon(seed, opts = {}) {
-  const rng = makeRng(seed);
-  const size = GRID;
+/** Hầm: phòng và hành lang. `opts` lấy từ REGIONS, `rooms` là số phòng quái; không truyền thì ra đúng hầm một tầng có boss như trước. */
+export function generateDungeon(seed, opts = {}, attempt = 0) {
+  const { region, size = GRID, rooms = 10, boss = !region } = opts;
+  const rng = makeRng(seed + attempt * 7000003);
   const cells = new Uint8Array(size * size);
   const d = { size, cells, rooms: [], obstacles: [], torches: [], start: null, boss: null };
 
-  // Phòng xuất phát và phòng boss luôn ở hai góc đối diện để hành trình đủ dài.
+  // Phòng xuất phát và phòng cuối (boss hoặc lối xuống) luôn ở hai góc đối diện để hành trình đủ dài.
   const flipX = rng.chance(0.5), flipZ = rng.chance(0.5);
   const corner = (s, flip) => (flip ? size - 2 - s : 2);
   d.start = makeRoom(corner(9, flipX), corner(9, flipZ), 9, 9, 'start');
-  d.boss = makeRoom(corner(17, !flipX), corner(17, !flipZ), 17, 17, 'boss');
-  d.rooms.push(d.start, d.boss);
-  for (let i = 0; i < 600 && d.rooms.length < 12; i++) {
-    const w = rng.int(8, 13), h = rng.int(8, 13);
+  const widest = Math.min(13, size >> 2), last = boss ? 17 : widest; // lưới nhỏ thì phòng nhỏ theo cho đủ chỗ
+  const end = makeRoom(corner(last, !flipX), corner(last, !flipZ), last, last, boss ? 'boss' : 'normal');
+  if (boss) d.boss = end;
+  d.rooms.push(d.start, end);
+  const want = rooms + (boss ? 2 : 1);
+  for (let i = 0; i < (region ? 60000 : 600) && d.rooms.length < want; i++) {
+    if (region && i % 200 === 199) d.rooms.length = 2; // xếp kẹt thì bỏ đi xếp lại
+    const w = rng.int(8, widest), h = rng.int(8, widest);
     const room = makeRoom(rng.int(2, size - w - 2), rng.int(2, size - h - 2), w, h, 'normal');
     if (!d.rooms.some((o) => overlaps(room, o, 3))) d.rooms.push(room);
   }
@@ -43,10 +47,10 @@ export function generateDungeon(seed, opts = {}) {
   };
   for (const r of d.rooms) carve(r.x, r.z, r.w, r.h);
 
-  // Cây khung nhỏ nhất (Prim) nối mọi phòng; boss nối sau cùng nên chỉ là lá.
+  // Cây khung nhỏ nhất (Prim) nối mọi phòng; phòng cuối nối sau cùng nên chỉ là lá.
   const dist = (a, b) => Math.abs(a.cx - b.cx) + Math.abs(a.cz - b.cz);
   const linked = [d.start];
-  const rest = d.rooms.filter((r) => r !== d.start && r !== d.boss);
+  const rest = d.rooms.filter((r) => r !== d.start && r !== end);
   const link = (room) => {
     corridor(linked.reduce((m, r) => (dist(r, room) < dist(m, room) ? r : m)), room);
     linked.push(room);
@@ -59,7 +63,7 @@ export function generateDungeon(seed, opts = {}) {
     link(rest.splice(best, 1)[0]);
   }
   for (let i = 0; i < 2; i++) corridor(rng.pick(linked), rng.pick(linked)); // vài vòng khép để khỏi phải quay đầu
-  link(d.boss);
+  link(end);
 
   // Vật cản chỉ đặt khi cả 8 ô quanh là sàn trống: không bao giờ chia cắt bản đồ.
   const place = (x, z, kind) => {
@@ -98,22 +102,37 @@ export function generateDungeon(seed, opts = {}) {
       if (![-1, 0, 1].some((k) => cellAt(d, x - 1, z + k))) tryTorch(x, z, 1, 0);
     }
   }
-  return opts.region ? dress(d, opts) : d;
+  if (!region) return d;
+  // Hành lang vòng vèo có thể khiến phòng khác thành xa nhất: khoảng một phần mười số lần, xếp lại là được.
+  const near = stepsFrom(d, d.start), walk = (r) => near[r.cz * size + r.cx];
+  if (attempt < 20 && d.rooms.some((r) => walk(r) > walk(end))) return generateDungeon(seed, opts, attempt + 1);
+  return dress(d, end, near, opts);
 }
 
-// Khung tạm: hầm 72 ô như cũ, chỉ gắn lối đi, trụ và bàn thờ. `size`, `rooms` trong opts chưa dùng.
-function dress(d, { region, tier, links, boss = false, waypoint = false, respawn }) {
-  const { start } = d, end = d.boss;
-  if (!boss) {
-    end.kind = 'normal';
-    d.boss = null;
+/** Số bước đi bộ từ tâm phòng tới từng ô trống; -1 là không tới được. */
+function stepsFrom(d, room) {
+  const steps = new Int32Array(d.cells.length).fill(-1), queue = [room.cz * d.size + room.cx];
+  steps[queue[0]] = 0;
+  for (const c of queue) for (const n of [c - 1, c + 1, c - d.size, c + d.size]) {
+    if (d.cells[n] !== 1 || steps[n] >= 0) continue;
+    steps[n] = steps[c] + 1;
+    queue.push(n);
   }
-  const spare = d.rooms.filter((r) => r !== start && r !== end);
+  return steps;
+}
+
+// Lối đi, trụ và bàn thờ của một tầng. Tâm phòng không bao giờ có vật cản nên luôn đứng được.
+function dress(d, end, near, { region, tier, links, waypoint = false, respawn }) {
+  const { start } = d, den = region === 'den';
+  const far = stepsFrom(d, end);
+  // Bàn thờ ở phòng phải đi vòng xa nhất so với đường thẳng xuống tầng dưới.
+  const detour = (r) => near[r.cz * d.size + r.cx] + far[r.cz * d.size + r.cx];
+  const side = d.rooms.filter((r) => r !== start && r !== end).reduce((m, r) => (detour(r) > detour(m) ? r : m));
   return Object.assign(d, {
     region, tier, chest: null,
-    exits: links.map((to, i) => ({ x: i ? end.cx : start.cx, z: i ? end.cz : start.z + 1, to, kind: region === 'den' ? 'cave' : 'stairs' })),
+    exits: links.map((to, i) => ({ x: i ? end.cx : start.cx, z: i ? end.cz : start.z + 1, to, kind: den ? 'cave' : 'stairs' })),
     waypoint: waypoint ? { x: start.cx + 3, z: start.cz } : null,
-    shrines: region === 'den' ? [] : spare.slice(0, 1).map((r) => ({ x: r.cx, z: r.cz })),
+    shrines: den ? [] : [{ x: side.cx, z: side.cz }],
     ...(respawn === undefined ? {} : { respawn }),
   });
 }
