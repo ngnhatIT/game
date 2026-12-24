@@ -55,9 +55,6 @@ function makeGame({ seed = 5, map = null, ranks = {} } = {}) {
   if (map) p.place(C, C);
   else p.place(toWorld(d.start.cx), toWorld(d.start.cz));
   g.monsters = new Monsters(g, makeRig, { map: map ? { ...d, rooms: [], start: { cx: 0, cz: 0 } } : d });
-  // Monsters.clearOf treo cứng khi quái trùng x với anh hùng mà lệch z cỡ 1e-15 (vồ trúng tâm); bỏ đoạn này khi monsters.js đã sửa.
-  const { clearOf } = g.monsters;
-  g.monsters.clearOf = function nudged(map2, m, h) { if (m.x === h.x) m.x += 1e-3; return clearOf.call(this, map2, m, h); };
   g.minions = new Minions(g, makeRig);
   zones.rally();
   return g;

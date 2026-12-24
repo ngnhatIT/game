@@ -247,7 +247,7 @@ class Monster extends Actor {
   }
 
   onHit(source, crit) {
-    if (crit && !this.heavy) {
+    if (crit && !this.heavy && !source.owner) { // cả đàn lính chí mạng liên tục sẽ khóa cứng bầy quái
       this.stunUntil = Math.max(this.stunUntil, this.game.time + 0.4); // không thả sớm quái đang bị giữ chân
       this.interrupt();
     }
@@ -822,8 +822,10 @@ export class Monsters {
   clearOf(d, m, h) {
     const dx = m.x - h.x, dz = m.z - h.z, sq = dx * dx + dz * dz, min = m.r + h.r;
     if (sq >= min * min) return;
-    const l = Math.sqrt(sq) || 1, k = Math.min(0.1, min - l) / l;
-    moveCircle(d, m, (dx || 0.01) * k, dz * k);
+    // Gần như trùng tâm thì hướng đẩy vô nghĩa, chia cho số cực nhỏ sẽ thành bước dài vô tận và treo game.
+    if (sq < 1e-6) return void moveCircle(d, m, 0.1, 0);
+    const l = Math.sqrt(sq), k = Math.min(0.1, min - l) / l;
+    moveCircle(d, m, dx * k, dz * k);
   }
 
   push(d, a, b) {
