@@ -61,7 +61,7 @@ Khung để `export default { ...wild }`, bản thật thay bằng object đủ 
 - `rpg/shrines.js`: `BOONS` có sẵn ba phúc lành kéo dài. `player.bless(id)`, `player.blessing`, `player.boon = {id, until}` đã chạy đủ (sát thương, giáp, kinh nghiệm, hết hạn, mất khi chết, dòng chữ ở HUD). Còn thiếu: Máu, Quỷ, luật dùng một lần, chọn loại cho từng bàn thờ.
 - Quỷ: gọi lại `m.spawn(m.x, m.z, m.room, m.level, {elite:true})` trên quái thường gần nhất, bỏ qua `m.quest`. Khung chưa thử cách này: phải có test rằng số quái còn lại của bãi (`room.left`) không đổi.
 - `town/shrines.js`: `class Shrines(game, record) {targets, update(dt, near)}`, tạo bởi `town/wild.js`; lo cả rương lớn ở `record.map.chest`. Trạng thái đã dùng để trong `record.memo`. Sang vòng khi vùng còn trên cảnh thì không dựng lại, nên `update` phải tự đọc `memo` để bật lại hình.
-- Đồ trong rương: `game.drops.spawn(x, z, vàng, generateItem(rng, itemPower(depth) + tier - 1, 2))`; độ hiếm 2 trở lên là Hiếm.
+- Đồ trong rương: thả món đồ và vàng bằng hai lần `game.drops.spawn` riêng (thả chung thì nhặt vàng xóa luôn món đồ); món là `generateItem(rng, itemPower(depth) + tier - 1, 2)`; độ hiếm 2 trở lên là Hiếm.
 
 ## Task và chủ file
 | # | Việc | File |
