@@ -150,8 +150,8 @@ export class Bot extends Actor {
     const g = this.game;
     if (this.dodge(dt)) return;
     if (g.player.alive && dist(this, g.player) > LOST) this.warp();
+    this.think -= dt; // đếm cả lúc đang ra đòn, nếu không bot đánh liên tay sẽ không bao giờ nghĩ lại
     if (this.stepAct(dt) || this.retreat(dt)) return;
-    this.think -= dt;
     if (this.think <= 0 || !this.target?.alive) {
       this.think = 0.6;
       // Boss reset vẫn còn sống nhưng không đánh được nữa: phải bỏ mục tiêu, không đứng chém gió.

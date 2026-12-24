@@ -303,3 +303,22 @@ test('hết quái thì bot chạy về sát người chơi, lạc quá xa thì h
   run(g, 12);
   for (const b of g.bots) assert.ok(dist(b, g.player) < 6.5);
 });
+
+test('boss đã reset thì bot đang đánh liên tay cũng bỏ mục tiêu trong một giây', () => {
+  const g = makeGame();
+  for (const m of g.monsters.active) m.alive = false;
+  const boss = (g.boss = new Boss(g, makeRig));
+  boss.load(g.dungeon, 1);
+  g.player.place(boss.x + 5, boss.z);
+  g.bots = createBots(g, makeRig);
+  g.heroes.push(...g.bots);
+  for (const b of g.bots) b.place(boss.x + b.slot - 1, boss.z + 2.6);
+  boss.engaged = true;
+  boss.update = () => {};
+  run(g, 3);
+  assert.ok(g.bots.every((b) => b.target === boss));
+  boss.engaged = false;
+  g.player.alive = false;
+  run(g, 1);
+  assert.ok(g.bots.every((b) => b.target !== boss));
+});
