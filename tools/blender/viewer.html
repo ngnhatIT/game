@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><!-- Xem tư thế: ?f=/models/x.glb&c=idle,run&n=8&v=game|front|side|back|close&o=0|3&e=1dffb0&plain=1 -->
+<body style="margin:0;background:#334"><script type="module">
+import * as THREE from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; import {clone} from 'three/addons/utils/SkeletonUtils.js';
+const q=new URLSearchParams(location.search), file=q.get('f'), clips=q.get('c').split(','), n=+(q.get('n')??8), outfit=q.get('o')??'0', view=q.get('v')??'game', off=(q.get('cloth')==='0');
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(innerWidth,innerHeight); document.body.append(r.domElement); r.toneMapping=THREE.ACESFilmicToneMapping; r.setScissorTest(true);
+const s=new THREE.Scene(); s.background=new THREE.Color(0x3a3d48); s.add(new THREE.HemisphereLight(0xbfd0ff,0x40352a,1.6)); const L=new THREE.DirectionalLight(0xffe0b0,3.2); L.position.set(3,6,5); s.add(L); const L2=new THREE.DirectionalLight(0x80a0ff,2); L2.position.set(-5,3,-3); s.add(L2);
+const g=await new GLTFLoader().loadAsync(file); window.G=g; const m=g.scene; s.add(m); s.add(new THREE.GridHelper(4,8,0x777777,0x555555)); m.traverse(o=>{if(o.isMesh){o.frustumCulled=false; const k=o.name.match(/^(armor|weapon)(\d)/); if(k) o.visible=k[2]===outfit; const e=q.get('e'); if(q.get('plain')){o.material=new THREE.MeshStandardMaterial({color:{body:0xc8b890,armor:0x6a4a80,weapon:0xb0b0b8}[k?k[1]:'body'],roughness:.7,side:2});} else if(e){o.material.emissive.set(+('0x'+e)); o.material.emissiveIntensity=2.4;}}});
+const mix=new THREE.AnimationMixer(m), rows=clips.length, w=innerWidth/n, h=innerHeight/rows; const cam=new THREE.PerspectiveCamera(30,w/h,.1,50);
+const views={game:[3.2,4.4,3.2],front:[0,1.2,5.6],side:[-5.6,1.2,0],back:[-2,2.2,-5],close:[1.0,2.0,3.0]};
+clips.forEach((c,j)=>{const a=g.animations.find(x=>x.name===c); mix.stopAllAction(); const act=a&&mix.clipAction(a).play(); for(let i=0;i<n;i++){ if(act){mix.setTime(0); act.time=0; mix.setTime(Math.min(a.duration-1e-4,a.duration*i/(n-1)));} cam.position.set(...views[view]); cam.lookAt(0,view==='close'?1.35:1.05,0); r.setViewport(i*w,innerHeight-(j+1)*h,w,h); r.setScissor(i*w,innerHeight-(j+1)*h,w,h); r.render(s,cam);} }); document.title='done '+g.animations.map(a=>a.name+':'+a.duration.toFixed(2)).join(' ');
+</script>
