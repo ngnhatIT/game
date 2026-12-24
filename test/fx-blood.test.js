@@ -23,7 +23,7 @@ const finite = (scene) => scene.traverse((o) => {
 
 test('hiệu ứng máu: hết vòng đời về pool, không NaN, không phình scene, clear sạch', () => {
   const s = stage(), { fx } = s, me = { x: 3, z: 2 };
-  // Mức chồng chiêu lớn nhất của spec: nổ chuỗi 5 xác, hai sóng.
+  // Nổ chuỗi 5 xác và hai sóng: vừa mức tạo sẵn nên không được sinh thêm vật thể.
   const fire = () => {
     for (let i = 0; i < 5; i++) { fx.corpseBlast(i, 0, { radius: 3.5 }); fx.rot(i, 0, { radius: 3.5, duration: 3 }); }
     fx.tendrils(0, 0); fx.mist(me); fx.wave(0, 0, 1); fx.wave(0, 0, 1);
@@ -59,6 +59,17 @@ test('sương máu bám theo người, chiêu bị ngắt thì tắt trong 0,3 g
   on = false;
   s.run(0.3);
   assert.equal(s.live(), 0);
+});
+
+test('máu của vụ nổ vọt lên, không dính hướng của sóng vừa chạy', () => {
+  const s = stage();
+  s.fx.wave(0, 0, 1);
+  s.run(0.3);
+  assert.notEqual(s.fx.p.dir[1], 1);
+  s.fx.clear();
+  s.fx.corpseBlast(0, 0);
+  s.run(0.2);
+  assert.deepEqual(s.fx.p.dir, [0, 1, 0]);
 });
 
 test('sóng máu bắt đầu ở (x, z), chạy theo yaw tới đúng chiều dài khi hết giờ', () => {

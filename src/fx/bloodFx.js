@@ -253,7 +253,7 @@ export class BloodFx {
     const kind = (n, make, step) => {
       const pool = new Pool(() => { const o = make(); o.obj.visible = false; scene.add(o.obj); return o; });
       pool.step = step;
-      // Tạo sẵn theo mức chồng chiêu lớn nhất, để shader được biên dịch trước trận.
+      // Tạo sẵn cho một lượt tung, để shader được biên dịch trước trận; bấm dồn thì pool tự nở.
       for (let i = 0; i < n; i++) pool.acquire();
       while (pool.active.length) pool.release(pool.active[0]);
       this.kinds.push(pool);
@@ -296,6 +296,13 @@ export class BloodFx {
     return m;
   }
 
+  // Nạp mẫu hạt và trả hướng về thẳng lên: sương và sóng ghi đè hướng, hiệu ứng sau không được dính.
+  grain(preset) {
+    const p = Object.assign(this.p, preset);
+    p.dir[0] = p.dir[2] = 0; p.dir[1] = 1;
+    return p;
+  }
+
   // Số hạt cần nhả khung này với nhịp `rate` hạt mỗi giây.
   drops(o, dt, rate) {
     o.drip += dt * rate;
@@ -336,8 +343,7 @@ export class BloodFx {
     o.crown.scale.set(r * (0.15 + 0.6 * g), r * 0.62 * g + 0.01, r * (0.15 + 0.6 * g));
     if (t >= 0 && !o.burst) {
       o.burst = true;
-      const p = Object.assign(this.p, GORE);
-      Object.assign(p, { x, y: 0.5, z, count: 60, speed: r * 2.6, up: 4.2, radius: 0.35, life: 0.85, size: 0.16 });
+      const p = Object.assign(this.grain(GORE), { x, y: 0.5, z, count: 60, speed: r * 2.6, up: 4.2, radius: 0.35, life: 0.85, size: 0.16 });
       this.particles.emit(p);
       Object.assign(p, HAZE, { count: 14, speed: r * 1.5, spread: 0.95, up: 1.2, drag: 2.4, size: r * 0.24, life: 0.75, radius: 0.4 });
       this.particles.emit(p);
@@ -364,7 +370,7 @@ export class BloodFx {
     o.u.uT.value = o.t;
     if (o.t < o.dur) {
       for (let n = this.drops(o, dt, r * 7); n > 0; n--) {
-        Object.assign(p, Math.random() < 0.35 ? FUME : SPIT);
+        this.grain(Math.random() < 0.35 ? FUME : SPIT);
         p.x = x; p.z = z; p.count = 1; p.radius = r * 0.8;
         this.particles.emit(p);
       }
@@ -407,7 +413,7 @@ export class BloodFx {
     const k = o.u.uK.value = clamp01(o.t / o.dur), { x, z } = o.obj.position;
     if (k > 0.34 && !o.hit) { // các ngọn cùng đập xuống tâm
       o.hit = true;
-      this.particles.emit(Object.assign(this.p, GORE, { x, y: 0.4, z, count: 40, speed: 5, up: 3.5, radius: 0.5, size: 0.15, life: 0.7 }));
+      this.particles.emit(Object.assign(this.grain(GORE), { x, y: 0.4, z, count: 40, speed: 5, up: 3.5, radius: 0.5, size: 0.15, life: 0.7 }));
     }
     return k >= 1;
   }
