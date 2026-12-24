@@ -135,11 +135,12 @@ function reach(g, x, z, yaw, length) {
 
 function lance(g, p, line, mult, onHit, spared) {
   const { x, z, yaw, length, width } = line, dx = Math.sin(yaw), dz = Math.cos(yaw), full = width === SPEAR_WIDTH;
-  g.boneFx.spear(x, z, yaw, { length, width, duration: full ? 0.4 : 0.28 });
+  const duration = full ? 0.22 : 0.18; // sát thương tính ngay lúc phóng nên thương phải bay nhanh
+  g.boneFx.spear(x, z, yaw, { length, width, duration });
   g.particles.emit({ x: x + dx, y: 1, z: z + dz, count: full ? 26 : 8, color: SOUL, color2: 0x06382c, dir: [dx, 0.05, dz], spread: 0.18, speed: 15, drag: 2.5, size: 0.14, life: 0.45 });
   strike(g, p, line, mult, { knock: full ? 0.5 : 0.2, color: 0xcfd8c8, launch: full ? 3.5 : 2.5 }, onHit, spared);
   // Dư chấn: mũi thương vỡ ở cuối đường, bụi xương rơi dọc theo.
-  later(g, p, 0.14, () => {
+  later(g, p, duration, () => {
     const ex = x + dx * length, ez = z + dz * length;
     g.debris?.burst(ex, 0.8, ez, { kind: 'bone', count: full ? 7 : 3, speed: 4, up: 3, color: BONE });
     if (!full) return;
