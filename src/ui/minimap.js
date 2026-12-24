@@ -1,30 +1,77 @@
 import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
-import { nextRegion } from '../world/regions.js';
+import { REGIONS, nextRegion } from '../world/regions.js';
 import { RARITIES } from '../loot/items.js';
-import { el, rimPoint } from './dom.js';
+import { el, flag, put, rimPoint } from './dom.js';
 
 const PX = 8, SIGHT = 11, VIEW = 34; // px mỗi ô trên bản vẽ sẵn, tầm soi (ô), số ô hiện theo bề ngang
+// Bản đồ phủ: px mỗi ô trên lớp địa hình, số đơn vị world theo bề cao màn hình, độ dẹt do camera nhìn chếch 45°.
+const TILE = 20, SPAN = 105, TILT = Math.SQRT1_2;
+const BEAT = 1 / 24; // nhịp vẽ (giây)
+const GLYPHS = {
+  way: 'M-6 7V-1A6 6 0 0 1 6 -1V7Z', waypoint: 'M0 -8L3 -3 8 0 3 3 0 8 -3 3 -8 0 -3 -3Z', shrine: 'M-2.2 -8H2.2V-3.6H6.5V0.6H2.2V8H-2.2V0.6H-6.5V-3.6H-2.2Z',
+  coffer: 'M-7 -1.2A5 5 0 0 1 -2 -6H2A5 5 0 0 1 7 -1.2ZM-7 0.4H7V6H-7Z', gem: 'M0 -6L6 0 0 6 -6 0Z', dot: 'M-5 0A5 5 0 0 1 5 0A5 5 0 0 1 -5 0Z', arrow: 'M8 0L-6 7 -2.5 0 -6 -7Z', pin: 'M0 9L-5.4 1A6.4 6.4 0 1 1 5.4 1Z',
+};
+const SITES = { waypoint: '#6fe0ff', shrine: '#e3a6ff', coffer: '#ffc04a', npc: '#ffc46a' };
+
+/** Lối đi của vùng đang đứng. Trong thành `game.gates` rỗng, hai cổng nằm ở `game.town` và dẫn tới vùng đang có sẵn cảnh. */
+export function waysOf({ town, zones, gates }) {
+  if (!zones.inTown) return gates.map((o) => ({ x: o.x, z: o.z, to: o.to, name: REGIONS[o.to].name }));
+  return [[town.portal, 'crypt1', zones.dungeon], [town.exit, 'wild', zones.wild]].map(([o, to, r]) => ({ x: o.x, z: o.z, to, name: REGIONS[r.id].name }));
+}
+
+/** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
+export function goalsOf({ quests, events, zones }, ways) {
+  const out = [];
+  for (const q of quests?.active ?? []) {
+    if (q.done) continue;
+    const away = q.camp && q.camp.region !== zones.id;
+    const at = away ? ways.find((o) => o.to === nextRegion(zones.id, q.camp.region)) : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
+    if (at) out.push({ at, color: '#ffd84a', size: 6 });
+  }
+  // Bầy Tràn bám theo người chơi nên không cần mốc.
+  if (events?.current && events.current.kind !== 'horde') out.push({ at: events.current, color: '#ff5a36', size: 7.5 });
+  return out;
+}
 
 export class Minimap {
   constructor(game, root) {
     this.game = game;
     this.canvas = el('canvas', '', el('div', 'minimap iron', root));
+    this.wide = el('div', 'automap');
+    root.prepend(this.wide); // dưới thanh chiêu, bình máu, thanh boss và mọi bảng
+    this.wideCanvas = el('canvas', '', this.wide);
+    const title = el('div', 'automap-title', this.wide);
+    this.place = el('b', '', title);
+    this.foes = el('span', '', title);
+    this.isOpen = false;
+    this.glyphs = {}; // Path2D dựng khi cần
     this.acc = 0;
     this.maps = new WeakMap(); // nhớ phần đã khám phá của từng vùng
   }
 
-  // Khung tạm: `M` chuyển góc và giữa, chờ bản đồ phủ màn hình.
-  toggle() {}
+  /** Chuyển giữa bản đồ góc và bản đồ phủ màn hình. */
+  toggle() {
+    this.isOpen = !this.isOpen;
+    flag(this.wide, 'on', this.isOpen);
+    this.acc = BEAT; // vẽ ngay ở khung này
+    this.drawn = null;
+  }
 
   resize(dpr) {
     this.canvas.width = this.canvas.height = Math.round(this.canvas.clientWidth * dpr);
+    const k = Math.min(dpr, 1.5); // phủ toàn màn hình nên giới hạn để đỡ tốn fill
+    this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * k;
+    this.wideCanvas.width = Math.round(this.wide.clientWidth * k);
+    this.wideCanvas.height = Math.round(this.wide.clientHeight * k);
+    this.drawn = null;
   }
 
   // Vẽ trọn hầm ngục một lần; phần đã khám phá được chép dần sang canvas `explored`.
   prerender(d) {
     this.dungeon = d;
     this.last = -1;
+    this.land = null;
     const known = this.maps.get(d);
     if (known) return Object.assign(this, known);
     this.explored = document.createElement('canvas');
@@ -52,6 +99,36 @@ export class Minimap {
     this.maps.set(d, { seen, depth, queue, full, explored });
   }
 
+  // Địa hình của bản phủ: sàn chỉ sẫm nhẹ, nét tường sáng có viền tối để đọc được trên mọi nền. Chỉ giữ một lớp, dựng lại từ `seen` khi đổi vùng.
+  survey() {
+    this.land = document.createElement('canvas');
+    this.land.width = this.land.height = this.dungeon.size * TILE;
+    this.pen = this.land.getContext('2d');
+    this.seen.forEach((on, i) => on && this.tile(i));
+  }
+
+  tile(i) {
+    const { dungeon: d, pen: g } = this, x = i % d.size, z = (i / d.size) | 0, px = x * TILE, pz = z * TILE, c = cellAt(d, x, z);
+    this.drawn = null;
+    if (c) {
+      g.fillStyle = 'rgba(10,8,6,.4)';
+      g.fillRect(px, pz, TILE, TILE);
+      if (c !== 2) return;
+      // Ô chắn liền nhau nối thành một khối, để nhà cửa không vụn ra từng chấm.
+      const l = cellAt(d, x - 1, z) === 2 ? 0 : 5, t = cellAt(d, x, z - 1) === 2 ? 0 : 5;
+      g.fillStyle = 'rgba(214,196,156,.4)';
+      g.fillRect(px + l, pz + t, TILE - l - (cellAt(d, x + 1, z) === 2 ? 0 : 5), TILE - t - (cellAt(d, x, z + 1) === 2 ? 0 : 5));
+      return;
+    }
+    for (const [w, color] of [[8, 'rgba(8,6,4,.8)'], [4, '#e2d1a6']]) {
+      g.fillStyle = color;
+      if (cellAt(d, x + 1, z)) g.fillRect(px + TILE - w, pz, w, TILE);
+      if (cellAt(d, x - 1, z)) g.fillRect(px, pz, w, TILE);
+      if (cellAt(d, x, z + 1)) g.fillRect(px, pz + TILE - w, TILE, w);
+      if (cellAt(d, x, z - 1)) g.fillRect(px, pz, TILE, w);
+    }
+  }
+
   // Loang theo sàn thay vì vẽ hình tròn: không lộ phòng ở bên kia bức tường.
   reveal(start) {
     const { dungeon: d, seen, depth, queue } = this, N = d.size, out = this.explored.getContext('2d');
@@ -60,6 +137,7 @@ export class Minimap {
       seen[i] = 1;
       const x = (i % N) * PX, z = ((i / N) | 0) * PX;
       out.drawImage(this.full, x, z, PX, PX, x, z, PX, PX);
+      if (this.land) this.tile(i);
     };
     depth.fill(-1);
     depth[start] = 0;
@@ -83,8 +161,9 @@ export class Minimap {
     if (d !== this.dungeon) this.prerender(d);
     const cx = toCell(p.x), cz = toCell(p.z), cell = cz * d.size + cx;
     if (cell !== this.last && cellAt(d, cx, cz)) { this.last = cell; this.reveal(cell); }
-    if ((this.acc += dt) < 1 / 24) return;
+    if ((this.acc += dt) < BEAT) return;
     this.acc = 0;
+    if (this.isOpen) return this.drawWide();
 
     const g = this.canvas.getContext('2d'), W = this.canvas.width, unit = W / VIEW / CELL; // px mỗi đơn vị world
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -126,6 +205,12 @@ export class Minimap {
       if (zones.bossHere && boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
     }
 
+    this.drawPlayer(g, r);
+    if (d.wild) this.drawGoals(g, W, k);
+  }
+
+  drawPlayer(g, r) {
+    const p = this.game.player;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), tip = 7 * r, back = -4.5 * r, side = 4.5 * r;
     g.beginPath();
     g.moveTo(p.x + s * tip, p.z + c * tip);
@@ -136,12 +221,11 @@ export class Minimap {
     g.fillStyle = '#f2e6c8';
     g.fill();
     g.stroke();
-    if (d.wild) this.drawGoals(g, W, k);
   }
 
   // Mốc cần tới hiện cả khi chưa khám phá; ngoài khung thì thành mũi chỉ hướng ở rìa.
   drawGoals(g, W, k) {
-    const { player: p, gates, quests, events, zones } = this.game, u = W / 200;
+    const { player: p, gates } = this.game, u = W / 200;
     g.setTransform(1, 0, 0, 1, W / 2, W / 2);
     g.lineWidth = 1.4 * u;
     const mark = (o, color, size) => {
@@ -159,14 +243,86 @@ export class Minimap {
       g.restore();
     };
     if (gates[0]) mark(gates[0], '#4a7dff', 6);
-    for (const q of quests?.active ?? []) {
-      if (q.done) continue;
-      // Bãi ở vùng khác thì chỉ lối đi về phía vùng đó.
-      const away = q.camp && q.camp.region !== zones.id;
-      const at = away ? gates.find((o) => o.to === nextRegion(zones.id, q.camp.region)) : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
-      if (at) mark(at, '#ffd84a', 6);
+    for (const { at, color, size } of goalsOf(this.game, gates)) mark(at, color, size);
+  }
+
+  // Mọi ký hiệu của bản phủ, thứ tự vẽ từ dưới lên. Thứ chưa khám phá thì không có mặt.
+  marks(ways) {
+    const { game } = this, { zones, town } = game, d = this.dungeon, out = [];
+    const visible = (o) => this.seen[toCell(o.z) * d.size + toCell(o.x)];
+    const add = (o, glyph, color, scale = 1, name = '') => out.push({ x: o.x, z: o.z, glyph, color, scale, name });
+    if (!zones.inTown) {
+      for (const o of game.drops?.active ?? []) if (o.item && visible(o)) add(o, 'gem', RARITIES[o.item.rarity].color, 0.6);
+      for (const m of game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? add(m, 'gem', '#ff8a34', 0.9) : add(m, 'dot', '#e0402f', 0.55);
     }
-    // Bầy Tràn bám theo người chơi nên không cần mốc.
-    if (events?.current && events.current.kind !== 'horde') mark(events.current, '#ff5a36', 7.5);
+    for (const o of zones.inTown ? town.targets : zones.current.site?.targets ?? []) if (SITES[o.kind] && visible(o)) add(o, o.kind === 'npc' ? 'gem' : o.kind, SITES[o.kind]);
+    for (const o of ways) if (visible(o)) add(o, 'way', '#7fa4ff', 1.15, o.name);
+    if (zones.name === 'dungeon') for (const b of game.bots ?? []) if (b.alive) add(b, 'dot', b.color);
+    const { boss } = game;
+    if (zones.bossHere && boss?.alive && visible(boss)) add(boss, 'gem', '#ff2a1c', 1.7, boss.name);
+    return out;
+  }
+
+  drawWide() {
+    const { game, dungeon: d } = this, { player: p, zones } = game, W = this.wideCanvas.width, H = this.wideCanvas.height;
+    if (!this.land) this.survey();
+    put(this.place, REGIONS[zones.id].name);
+    const levels = zones.inTown ? [] : (zones.current.monsters?.rooms ?? []).map((r) => Math.round(r.level));
+    const low = Math.min(...levels), high = Math.max(...levels);
+    put(this.foes, levels.length ? `Quái cấp ${low}${high > low ? ` đến ${high}` : ''}` : '');
+
+    const ways = waysOf(game), marks = this.marks(ways), goals = goalsOf(game, ways);
+    if (d.wild) goals.unshift({ at: ways[0], color: '#7fa4ff', home: true });
+    // Đứng yên mà không có gì đổi thì khỏi vẽ lại cả màn hình.
+    const n = (v) => Math.round(v * 10), sign = [n(p.x), n(p.z), n(p.yaw), ...marks.flatMap((m) => [n(m.x), n(m.z), m.glyph, m.color]), ...goals.flatMap((o) => [n(o.at.x), n(o.at.z), o.color])].join();
+    if (sign === this.drawn) return;
+    this.drawn = sign;
+
+    const g = this.wideCanvas.getContext('2d'), k = (H / SPAN) * Math.SQRT1_2, u = this.rem / 16; // u: cỡ ký hiệu và chữ
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.setTransform(k, k * TILT, -k, k * TILT, W / 2 - (p.x - p.z) * k, H / 2 - (p.x + p.z) * k * TILT);
+    g.drawImage(this.land, 0, 0, d.size * CELL, d.size * CELL);
+
+    const spot = (o) => { const dx = o.x - p.x, dz = o.z - p.z; return { x: (dx - dz) * k, y: (dx + dz) * k * TILT }; };
+    const stamp = (glyph, x, y, color, scale, turn = 0) => {
+      g.setTransform(1, 0, 0, 1, W / 2 + x, H / 2 + y);
+      g.rotate(turn);
+      g.scale(scale * u, scale * u);
+      g.lineWidth = 3 / scale;
+      g.stroke((this.glyphs[glyph] ??= new Path2D(GLYPHS[glyph])));
+      g.fillStyle = color;
+      g.fill(this.glyphs[glyph]);
+    };
+    g.strokeStyle = 'rgba(6,4,3,.92)';
+    g.lineJoin = 'round';
+    g.textAlign = 'center';
+    g.font = `600 ${15 * u}px Baskerville, Cambria, "Times New Roman", serif`;
+    for (const m of marks) {
+      const at = spot(m);
+      if (Math.abs(at.x) > W / 2 + 90 * u || Math.abs(at.y) > H / 2 + 30 * u) continue;
+      if (at.x > W / 2 - 17 * this.rem && at.y < 6 * this.rem - H / 2) continue; // chỗ của tên vùng
+      stamp(m.glyph, at.x, at.y, m.color, m.scale);
+      if (!m.name || Math.hypot(m.x - p.x, m.z - p.z) < 12) continue; // đứng sát thì tên đã hiện ngay trong cảnh
+      g.setTransform(1, 0, 0, 1, W / 2 + at.x, H / 2 + at.y + 25 * u);
+      g.lineWidth = 3.5 * u;
+      g.strokeText(m.name, 0, 0);
+      g.fillStyle = '#f3e8cb';
+      g.fillText(m.name, 0, 0);
+    }
+    g.setTransform(k, k * TILT, -k, k * TILT, W / 2 - (p.x - p.z) * k, H / 2 - (p.x + p.z) * k * TILT);
+    const r = (2.6 * u) / (k * Math.SQRT2);
+    g.lineWidth = r * 1.6;
+    this.drawPlayer(g, r);
+
+    // Mốc ngoài khung thành mũi chỉ hướng, chừa chỗ cho thanh boss, thanh chiêu, khung tổ đội và khung nhiệm vụ.
+    const hw = W / 2 - 17 * this.rem, hh = H / 2 - 9.5 * this.rem;
+    for (const { at, color, size = 6, home } of goals) {
+      const s = spot(at), known = home && this.seen[toCell(at.z) * d.size + toCell(at.x)];
+      if (known && Math.abs(s.x) < W / 2 - 3 * this.rem && Math.abs(s.y) < hh) continue; // cổng về đã nằm trên bản đồ
+      const rim = rimPoint(s.x / hw, s.y / hh, 1), x = rim.x * hw, y = rim.y * hh;
+      if (rim.out) stamp('arrow', x, y, color, size / 5, Math.atan2(s.y, s.x));
+      else home ? stamp('way', x, y, color, 1.15) : stamp('pin', x, y - 18 * u, color, size / 5);
+    }
   }
 }
