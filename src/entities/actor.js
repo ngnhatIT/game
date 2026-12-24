@@ -77,7 +77,8 @@ export class Actor {
   travel(tx, tz, speed, dt) {
     const d = this.game.dungeon;
     this.repath -= dt;
-    if (this.repath <= 0 || Math.hypot(tx - this.goalX, tz - this.goalZ) > 2.5) {
+    // Hết đường mà đích đã đổi thì tìm lại ngay, nếu không lệnh đi một ô bị bỏ qua.
+    if (this.repath <= 0 || Math.hypot(tx - this.goalX, tz - this.goalZ) > (this.path.length ? 2.5 : 0.3)) {
       this.goalX = tx;
       this.goalZ = tz;
       this.repath = 0.4 + Math.random() * 0.4; // lệch pha để cả bầy không cùng tìm đường một khung hình

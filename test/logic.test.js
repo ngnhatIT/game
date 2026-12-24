@@ -227,3 +227,15 @@ test('travel: thân to bị xô lệch vẫn lách qua được khe hẹp', () =
   }
   assert.equal(stuck, 0, `kẹt ${stuck}/${total}`);
 });
+
+test('travel: vừa tới nơi mà nhận đích mới sát bên thì đi tiếp ngay', () => {
+  const rig = { group: { position: { set() {} }, rotation: {} } };
+  const d = generateDungeon(7), a = new Actor({ dungeon: d }, rig, 0.5);
+  const x = toWorld(d.start.cx), z = toWorld(d.start.cz);
+  a.place(x, z);
+  for (const goal of [z + 2, z + 4, z + 2]) {
+    let n = 0;
+    while (a.travel(x, goal, 7.4, 1 / 60) && n++ < 120);
+    assert.ok(Math.abs(a.z - goal) < 0.3, `đứng ở ${a.z}, đích ${goal}`);
+  }
+});
