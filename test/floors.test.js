@@ -5,6 +5,7 @@ import { CELL } from '../src/core/config.js';
 import { cellAt, generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { canStand } from '../src/world/pathfinding.js';
 import { CRYPTS, REGIONS } from '../src/world/regions.js';
+import { landing } from '../src/world/zones.js';
 
 const FLOORS = [...CRYPTS, 'den'];
 const SEEDS = [...Array.from({ length: 300 }, (_, i) => i * 7919 + 1), 7, 108, 209, 2147480000, 2147483646 + 202];
@@ -53,6 +54,10 @@ test('mọi ô trống, phòng, lối ra, trụ, bàn thờ tới được từ 
     assert.deepEqual(d.exits.map((e) => e.to), def.links, name);
     assert.equal(d.shrines.length, def.id === 'den' ? 0 : 1, name);
     assert.equal(Boolean(d.waypoint), def.waypoint, name);
+    for (const p of [...d.exits, d.waypoint].filter(Boolean)) {
+      const q = landing(d, p), away = Math.hypot(q.x - toWorld(p.x), q.z - toWorld(p.z));
+      assert.ok(canStand(d, q.x, q.z, 0.5) && away > 1.5 && away < 4, `${name}: đặt chân cách ${away.toFixed(1)}`);
+    }
     for (const p of spots) {
       assert.ok(steps.has(`${p.x},${p.z}`) && canStand(d, toWorld(p.x), toWorld(p.z), 0.5), name);
       for (const o of [...spots, { x: d.start.cx, z: d.start.cz }]) if (o !== p) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) >= 3, name);
@@ -83,4 +88,11 @@ test('không có gì ngoài biên lưới, các phòng không chồng nhau', () 
     for (const o of d.obstacles) assert.equal(cellAt(d, o.x, o.z), 2, name);
     for (const t of d.torches) assert.ok(t.x > 0 && t.z > 0 && t.x < n * CELL && t.z < n * CELL, name);
   });
+});
+
+test('đòi nhiều phòng hơn sức chứa thì vẫn dừng, trả hầm đi được', () => {
+  for (const seed of SEEDS.slice(0, 5)) {
+    const d = generateDungeon(seed, { ...REGIONS.den, region: 'den', rooms: 30 }), steps = walk(d);
+    assert.ok(d.rooms.length > 2 && d.rooms.every((r) => steps.has(`${r.cx},${r.cz}`)));
+  }
 });

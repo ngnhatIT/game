@@ -26,8 +26,8 @@ export function generateDungeon(seed, opts = {}, attempt = 0) {
   if (boss) d.boss = end;
   d.rooms.push(d.start, end);
   const want = rooms + (boss ? 2 : 1);
-  for (let i = 0; i < (region ? 60000 : 600) && d.rooms.length < want; i++) {
-    if (region && i % 200 === 199) d.rooms.length = 2; // xếp kẹt thì bỏ đi xếp lại
+  for (let i = 0; i < (region ? 60150 : 600) && d.rooms.length < want; i++) {
+    if (region && i % 200 === 199) d.rooms.length = 2; // xếp kẹt thì bỏ đi xếp lại; lượt cuối dừng giữa chừng để không trả hầm rỗng
     const w = rng.int(8, widest), h = rng.int(8, widest);
     const room = makeRoom(rng.int(2, size - w - 2), rng.int(2, size - h - 2), w, h, 'normal');
     if (!d.rooms.some((o) => overlaps(room, o, 3))) d.rooms.push(room);
