@@ -438,6 +438,106 @@ export const SOUNDS = {
       v.noise({ at, type: 'lowpass', f: 700, to: 250, dur: 0.05, gain: 0.4 });
     }
   }],
+  // Chiêu của cây kỹ năng.
+  boneSpear: [1.3, 0.2, 0.05, (v) => { // phát dồn nên ngắn và ít lớp
+    const p = rand(0.92, 1.1);
+    v.noise({ f: 1500 * p, mid: 5200 * p, to: 900, dur: 0.3, q: 4, gain: 0.8, attack: 0.03 });
+    v.tone({ type: 'triangle', f: 1500 * p, to: 420, dur: 0.24, gain: 0.14, attack: 0.02 });
+    thump(v, 165, 60, 0.13, 0.55);
+    for (let i = 0; i < 3; i++) {
+      const at = 0.07 + i * 0.035 + rand(0, 0.012), f = rand(620, 1300);
+      v.tone({ at, type: 'triangle', f, to: f * 0.7, dur: 0.045, gain: 0.34 });
+      v.noise({ at, f: f * 2.6, dur: 0.03, q: 3, gain: 0.55 });
+    }
+  }],
+  boneCage: [0.95, 0.3, 0.1, (v) => { // song xương mọc dồn, chốt lại ở 0,34 giây
+    for (let i = 0; i < 10; i++) {
+      const at = i * 0.032 + rand(0, 0.012), f = 420 + i * 70 + rand(-40, 40);
+      v.tone({ at, type: 'triangle', f, to: f * 0.85, dur: 0.06, gain: 0.3 });
+      v.noise({ at, f: f * 2.5, dur: 0.03, q: 5, gain: 0.5 });
+    }
+    thump(v, 140, 48, 0.3, 0.8, 0.34);
+    body(v, 0.45, 0.34);
+    for (const at of [0.34, 0.42]) v.tone({ at, type: 'triangle', f: 540, to: 390, dur: 0.12, gain: 0.4 });
+    debris(v, 4, 0.45, 0.75, 0.3);
+  }],
+  spirit: [1.2, 0.6, 0.1, (v) => {
+    const p = rand(0.94, 1.06);
+    v.formant({ f: 233 * p, to: 139 * p, dur: 1.25, gain: 0.5, attack: 0.22, hold: 0.25, vowels: [420, 860, 2300], q: 9, detunes: [-15, 13], vibrato: 6 });
+    v.formant({ at: 0.12, f: 247 * p, to: 131 * p, dur: 1.2, gain: 0.25, attack: 0.3, vowels: [700, 1150, 2700], q: 10, vibrato: 8 });
+    v.noise({ f: 900, mid: 2200, to: 500, dur: 1.2, q: 5, gain: 0.4, attack: 0.25 });
+  }],
+  boneStorm: [0.65, 0.35, 0.3, (v) => { // dài 3,4 giây; chiêu dài hơn thì phát lại mỗi 2,5 giây
+    v.noise({ type: 'lowpass', f: 170, mid: 620, to: 150, dur: 3.4, gain: 0.8, attack: 0.5, hold: 1.7 });
+    v.tone({ f: 48, to: 56, dur: 3.3, gain: 0.45, attack: 0.5, hold: 1.7, vibrato: [5, 120] });
+    for (let i = 0; i < 6; i++) v.noise({ at: i * 0.48, f: 380, mid: 1500, to: 340, dur: 0.75, q: 1.8, gain: 0.5, attack: 0.3 });
+    for (let i = 0; i < 18; i++) {
+      const at = 0.2 + i * 0.15 + rand(0, 0.1), f = rand(480, 1250);
+      v.tone({ at, type: 'triangle', f, to: f * 0.8, dur: 0.05, gain: rand(0.12, 0.28) });
+    }
+    debris(v, 10, 0.2, 2.9, 0.4);
+  }],
+  corpseBlast: [1.1, 0.2, 0.06, (v) => { // phát dồn nên ngắn và ít lớp
+    const p = rand(0.88, 1.12);
+    thump(v, 125 * p, 32, 0.38, 1);
+    body(v, 0.5);
+    v.noise({ type: 'lowpass', f: 1900 * p, to: 130, dur: 0.3, gain: 0.9 });
+    for (let i = 0; i < 3; i++) { // cao độ vọt lên nghe thành bọt nước
+      const f = rand(170, 300);
+      v.tone({ at: 0.04 + i * 0.06 + rand(0, 0.02), f, to: f * 2.4, dur: 0.07, gain: 0.32, attack: 0.015 });
+    }
+    v.noise({ at: 0.06, f: 700 * p, to: 260, dur: 0.32, q: 3, gain: 0.6, attack: 0.02 });
+  }],
+  tendrils: [1.2, 0.25, 0.1, (v) => {
+    for (let i = 0; i < 5; i++) v.noise({ at: i * 0.13 + rand(0, 0.04), f: rand(260, 420), mid: rand(800, 1300), to: 240, dur: 0.3, q: 5, gain: 0.8, attack: 0.12 });
+    v.tone({ type: 'sawtooth', f: 58, to: 92, dur: 0.85, gain: 0.3, attack: 0.4, lowpass: 380, vibrato: [13, 160] });
+    for (let i = 0; i < 6; i++) { const f = rand(150, 260); v.tone({ at: 0.08 + i * 0.11, f, to: f * 1.8, dur: 0.07, gain: 0.25, attack: 0.02 }); }
+    thump(v, 120, 45, 0.2, 0.6, 0.72);
+  }],
+  mist: [1.4, 0.5, 0.2, (v) => { // dài 2,5 giây, bằng thời gian chiêu gốc
+    v.noise({ f: 700, mid: 1500, to: 500, dur: 2.5, q: 0.9, gain: 0.35, attack: 0.35, hold: 1.1 });
+    for (let i = 0; i < 9; i++) v.noise({ at: 0.15 + i * 0.22 + rand(0, 0.08), f: rand(1700, 3600), to: rand(1500, 3000), dur: rand(0.12, 0.26), q: 6, gain: rand(0.4, 0.7), attack: 0.05 });
+    v.formant({ f: 82, to: 73.4, dur: 2.3, gain: 0.25, attack: 0.5, hold: 0.8, vowels: [330, 800, 2100], detunes: [-13, 12], vibrato: 4 });
+  }],
+  bloodWave: [1, 0.4, 0.15, (v) => { // sóng dâng, đổ ở 0,3 giây rồi rút
+    v.noise({ type: 'lowpass', f: 220, mid: 2100, to: 140, dur: 1.4, gain: 0.95, attack: 0.3, hold: 0.15 });
+    v.noise({ f: 420, mid: 1300, to: 300, dur: 1.2, q: 1.2, gain: 0.55, attack: 0.32 });
+    thump(v, 105, 30, 0.8, 0.95, 0.28);
+    body(v, 0.45, 0.28);
+    for (let i = 0; i < 7; i++) { const f = rand(180, 380); v.tone({ at: rand(0.4, 1.1), f, to: f * 2, dur: 0.07, gain: 0.2, attack: 0.02 }); }
+  }],
+  raise: [1.1, 0.25, 0.08, (v) => {
+    for (let i = 0; i < 4; i++) v.noise({ at: i * 0.1 + rand(0, 0.03), type: 'lowpass', f: rand(700, 1100), to: 220, dur: 0.17, gain: 0.8, attack: 0.04 });
+    thump(v, 62, 98, 0.45, 0.6);
+    debris(v, 7, 0.05, 0.6, 0.45);
+    for (let i = 0; i < 4; i++) { const f = 430 + i * 130; v.tone({ at: 0.4 + i * 0.05, type: 'triangle', f, to: f * 0.85, dur: 0.05, gain: 0.3 }); }
+  }],
+  golem: [1, 0.4, 0.1, (v) => { // hai bước nện, cú sau nặng hơn
+    [0, 0.34].forEach((at, i) => {
+      thump(v, 112, 27, 0.5 + i * 0.25, 0.75 + i * 0.25, at);
+      body(v, 0.4 + i * 0.2, at);
+      v.noise({ at, type: 'lowpass', f: 1500, to: 90, dur: 0.35, gain: 0.7 });
+    });
+    v.formant({ at: 0.36, f: 62, to: 41, dur: 0.9, gain: 0.4, attack: 0.12, vowels: [300, 620, 1300], q: 4, detunes: [-18, 16], vibrato: 15, drive: true });
+    debris(v, 8, 0.38, 0.95, 0.35);
+  }],
+  curse: [1.1, 0.5, 0.1, (v) => { // dâng rồi tắt phụt ở 0,75 giây như băng tua ngược
+    for (const [f, d] of [[73.4, -8], [77.8, 7], [103.8, 0]]) v.tone({ type: 'sawtooth', f: f * 1.5, to: f, detune: d, dur: 0.94, gain: 0.3, attack: 0.75, lowpass: 750 });
+    v.formant({ f: 110, to: 73.4, dur: 0.94, gain: 0.45, attack: 0.75, vowels: [330, 700, 1900], detunes: [-14, 12], vibrato: 11 });
+    v.noise({ f: 2400, to: 420, dur: 0.94, q: 2.5, gain: 0.4, attack: 0.75 });
+    thump(v, 88, 34, 0.45, 0.7, 0.75);
+  }],
+  army: [0.9, 0.6, 0.4, (v) => { // đất nứt dần, đồng thanh gầm từ 0,7 giây
+    v.noise({ type: 'lowpass', f: 130, mid: 700, to: 110, dur: 2.4, gain: 0.8, attack: 0.7, hold: 0.5 });
+    for (let i = 0; i < 8; i++) {
+      const at = 0.15 + i * 0.13 + rand(0, 0.05), f = rand(480, 1100);
+      thump(v, 120, 48, 0.18, 0.4, at);
+      v.tone({ at, type: 'triangle', f, to: f * 0.8, dur: 0.06, gain: 0.28 });
+    }
+    v.formant({ at: 0.45, f: 73.4, to: 110, dur: 2.2, gain: 0.6, attack: 0.5, hold: 0.7, vowels: [430, 820, 2400], q: 6, detunes: [-22, -7, 9, 24], vibrato: 7, drive: true });
+    v.metal(98, 2, 0.13, 0.7);
+    debris(v, 10, 0.2, 1.5, 0.35);
+  }],
 };
 
 // Âm nhạc: hợp âm theo Hz, gốc Rê thứ với quãng nửa cung và tam cung cho cảm giác bất an.
