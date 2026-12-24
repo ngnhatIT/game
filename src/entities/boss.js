@@ -201,7 +201,7 @@ export class Boss extends Actor {
     if (!this.target?.alive || !this.contains(this.target)) this.target = this.pickTarget();
     const t = this.target, d = dist(this, t);
     if (g.time >= this.next) return this.chooseAttack(t, d);
-    if (d > 3.6) this.travel(t.x, t.z, SPEED * (this.phase === 2 ? 1.35 : 1), dt);
+    if (d > 3.6) this.travel(t.x, t.z, SPEED * (this.phase === 2 ? 1.35 : 1) * (g.time < this.slowUntil ? 0.7 : 1), dt);
     else {
       turn(this, yawTo(this, t), 5, dt);
       this.idle();
