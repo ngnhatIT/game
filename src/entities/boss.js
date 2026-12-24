@@ -13,9 +13,14 @@ export class Boss extends Actor {
     this.name = 'Malgrath, Chúa Tể Hài Cốt';
     this.heavy = true;
     this.boss = true;
-    this.room = game.dungeon.boss;
-    this.maxHp = 6500;
     this.armor = 40;
+    this.load(game.zones.dungeon.map, 1);
+  }
+
+  load(map, depth) {
+    this.room = map.boss;
+    this.alive = true;
+    this.maxHp = Math.round(6500 * (1 + (depth - 1) * 0.35));
     this.reset();
   }
 

@@ -41,6 +41,10 @@ export class Drops {
     return d;
   }
 
+  clear() {
+    while (this.active.length) this.remove(this.active[0]);
+  }
+
   // Đầy thì bỏ thứ ít giá trị nhất, cũ nhất trước.
   rank(d) {
     return (d.item ? 1 + d.item.rarity : 0) * 1e6 + d.born;

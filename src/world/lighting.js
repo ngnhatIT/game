@@ -10,8 +10,6 @@ export class Lighting {
   constructor(scene, dungeon) {
     scene.fog = new THREE.FogExp2(FOG, 0.0175);
     scene.background = new THREE.Color(FOG);
-    this.sources = flameSources(dungeon);
-    for (const s of this.sources) s.slot = null;
 
     scene.add(new THREE.HemisphereLight(0x93a0bd, 0x4a4038, 0.75));
 
@@ -40,10 +38,17 @@ export class Lighting {
     this.slots = Array.from({ length: TORCH_SLOTS }, () => ({ light: point(0xff8a3c, 13), source: null, level: 0, wanted: false }));
     this.flashes = Array.from({ length: 2 }, () => ({ light: point(0xffffff, 16), life: 0, duration: 1, power: 0 }));
     this.nextFlash = 0;
+    this.setMap(dungeon);
 
     // Lưới texel của shadow map theo hệ trục ánh sáng, để bóng không rung khi camera trượt.
     this.right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), MOON_DIR).normalize();
     this.up = new THREE.Vector3().crossVectors(MOON_DIR, this.right);
+  }
+
+  setMap(map) {
+    this.sources = flameSources(map);
+    for (const s of this.sources) s.slot = null;
+    for (const s of this.slots) Object.assign(s, { source: null, level: 0, wanted: false });
   }
 
   #assignTorches(focus) {

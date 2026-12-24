@@ -38,6 +38,12 @@ export class Combat {
     });
   }
 
+  clear() {
+    for (const s of this.strikes) s.view.cancel();
+    this.tasks = [];
+    this.strikes = [];
+  }
+
   update() {
     const now = this.game.time;
     for (let i = 0; i < this.tasks.length;) {

@@ -251,7 +251,9 @@ export class Player extends Actor {
   }
 
   revive() {
-    const { start } = this.game.dungeon;
+    const { zones } = this.game;
+    zones.enter('town');
+    zones.dungeon.back = null; // vào lại hầm từ đầu, không rơi đúng chỗ vừa chết
     this.rig.reset();
     this.alive = true;
     this.hp = this.maxHp;
@@ -259,6 +261,5 @@ export class Player extends Actor {
     breakCombo(this.combo);
     this.perform('spawn', 0.4, 0.5, null);
     this.game.input.reset();
-    this.place(toWorld(start.cx), toWorld(start.cz));
   }
 }

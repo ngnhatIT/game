@@ -317,7 +317,7 @@ export class AudioEngine {
     this.music = gain(0.26, comp);
     this.bus = {};
     // Vang của nhạc lấy sau bus để nhỏ dần cùng bus khi đổi nhạc.
-    for (const [m, wet] of [['explore', 0.26], ['boss', 0.13], ['victory', 0.24]]) {
+    for (const [m, wet] of [['explore', 0.26], ['boss', 0.13], ['victory', 0.24], ['town', 0.3]]) {
       this.bus[m] = gain(m === this.mode ? 1 : 0, this.music);
       this.bus[m].connect(gain(wet, this.reverb));
     }

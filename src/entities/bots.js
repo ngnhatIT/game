@@ -25,8 +25,13 @@ export class Bot extends Actor {
     this.potionAt = 0;
     this.respawnAt = 0;
     this.lootAt = 40 + i * 35;
-    const { start } = game.dungeon;
-    this.place(toWorld(start.cx + [-2, 2, 0][i]), toWorld(start.cz + [1, 1, -2][i]));
+    this.slot = i;
+    this.load(game.zones.dungeon.map);
+  }
+
+  load({ start }) {
+    this.act = this.target = null;
+    this.place(toWorld(start.cx + [-2, 2, 0][this.slot]), toWorld(start.cz + [1, 1, -2][this.slot]));
   }
 
   die() {

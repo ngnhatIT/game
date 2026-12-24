@@ -195,7 +195,7 @@ function scatterDecor(d, rng, free) {
       items.push({ kind: rng.pick(['rubble', 'bones', 'skeleton']), x: x + rng.range(-0.5, 0.5), z: z + rng.range(-0.5, 0.5) });
     }
   }
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; d.boss && i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     items.push({ kind: 'candles', x: toWorld(d.boss.cx) + Math.cos(a) * 5.2, z: toWorld(d.boss.cz) + Math.sin(a) * 5.2 });
   }

@@ -175,10 +175,20 @@ export class Monsters {
     this.pools = {};
     this.active = []; // gộp mọi loại, cho UI và va chạm duyệt một mảng
     for (const type of Object.keys(TYPES)) this.pools[type] = new Pool(() => new Monster(game, type));
-    this.rooms = game.dungeon.rooms.filter((r) => r.kind === 'normal');
-    const { start } = game.dungeon;
+    this.load(game.zones.dungeon.map, 1);
+  }
+
+  load(map, depth) {
+    for (const m of this.active) {
+      m.rig.group.visible = false;
+      this.pools[m.type].release(m);
+    }
+    this.active.length = 0;
+    this.map = map;
+    this.rooms = map.rooms.filter((r) => r.kind === 'normal');
+    const { start } = map;
     for (const r of this.rooms) {
-      r.level = 1 + Math.hypot(r.cx - start.cx, r.cz - start.cz) / 60;
+      r.level = (1 + Math.hypot(r.cx - start.cx, r.cz - start.cz) / 60) * (1 + (depth - 1) * 0.35);
       this.populate(r);
     }
   }
@@ -192,7 +202,7 @@ export class Monsters {
   }
 
   populate(room) {
-    const { rng, dungeon } = this.game;
+    const { rng } = this.game, dungeon = this.map;
     room.left = 0;
     room.clearedAt = null;
     const types = rng.chance(0.5) ? ['knight'] : [];

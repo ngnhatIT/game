@@ -43,3 +43,37 @@ Không cấp phát object mỗi frame trong đường nóng; hiệu ứng lặp 
 ### Vật phẩm (`src/loot/items.js`, lead viết)
 `RARITIES=[{name:'Thường',color:'#d8d8d8'},{name:'Ma Thuật',color:'#5b8cff'},{name:'Hiếm',color:'#ffd84a'},{name:'Huyền Thoại',color:'#ff8000'}]`; `SLOTS={weapon:'Vũ Khí',armor:'Giáp',ring:'Nhẫn'}`; `STAT_LABELS={damage,armor,crit,critDamage,maxHp}` nhãn tiếng Việt; `formatStat(key,value) -> string`
 item = `{id, slot:'weapon'|'armor'|'ring', rarity:0..3, name, stats:{damage?,armor?,crit?,critDamage?,maxHp?}, value, flavor?}`; `inventory {bag:Array(24) item|null, equipment:{weapon,armor,ring}}`
+
+---
+# Phần bổ sung: Chặng 2 (kỹ năng, bầy quái) và Chặng 3 (thành trì)
+
+Mỗi file chỉ có MỘT chủ. Cần đổi file của người khác thì ghi vào báo cáo mục `requests`, người tích hợp sẽ làm. Test riêng đặt ở file riêng `test/<mảng>.test.js`. Không dùng asset bên thứ ba. UI và chú thích tiếng Việt.
+
+## Vùng (lead đã viết: `src/world/zones.js`, `src/main.js`)
+- `game.zones {name:'town'|'dungeon', inTown, depth (1 tăng dần), town:{map,group,level}, dungeon:{map,group,level,back}, enter(name,{back}), newDungeon()}`; `game.dungeon` luôn là map của vùng đang đứng. Hai vùng nằm sẵn trong bộ nhớ; ở thành thì quái, boss, bot, drops không update và bị ẩn.
+- `game.actions.{townPortal(), enterDungeon(), restart()}`; `game.onZone?.(name)` gọi sau mỗi lần đổi vùng. URL `?zone=dungeon` vào thẳng hầm.
+- `generateTown()` trả cùng cấu trúc `generateDungeon` thêm `{town:true, portal:{x,z}, npcs:[{id:'smith'|'merchant'|'seer',x,z}]}` (ô). Kích thước lưới giữ `GRID`.
+
+## Thành: `src/town/town.js`
+`class Town(game)` tự thêm hình vào `game.zones.town.group`: `{npcs:[{id,name,title,x,z,r}], update(dt), interactAt(x,z) -> {kind:'npc'|'portal', id?}|null (vật tương tác gần nhất trong 2.6), nearest}`. Chỉ update khi `game.zones.inTown`. Dân và lính đi lại dùng `Actor` + `createRig(type)` có sẵn.
+Người tích hợp nối: đứng gần bấm `F` hoặc click vào NPC thì đi tới rồi `game.ui.shop.open(id)`; tới cổng thì `game.actions.enterDungeon()`.
+
+## Cửa hàng: `src/town/shop.js` (logic thuần, không DOM, không Three)
+- `class Shop(rng)`: `{stock:{smith:[item], merchant:[item]}, restock(depth), price(item), buy(player,npcId,index) , upgrade(player,slot), upgradeCost(item), gamble(player,slot,depth), gambleCost(slot,depth), buyPotion(player), potionCost, POTION_MAX}`; mọi giao dịch trả `{ok:true,item?}` hoặc `{ok:false,reason:'chuỗi tiếng Việt'}` và không đổi gì khi thất bại.
+- Thợ Rèn: vũ khí, giáp, nâng cấp món đang mặc (`item.plus` 0..10, tăng stats chính). Thương Nhân: nhẫn, bình máu. Bà Đồng: đổi vàng lấy món ngẫu nhiên theo ô, Huyền Thoại khoảng 5%, bảo hiểm sau 15 lần trượt. Giá bán luôn thấp hơn giá mua.
+- `player.potions` (số bình). Phím uống: `Digit5` hoặc `KeyG`, hồi 45% máu, hồi chiêu 6 giây.
+
+## Giao diện cửa hàng: `src/ui/shop.js`, `src/ui/shop.css`
+`class ShopPanel(game, root, tip)`: `{open(npcId), close(), toggle?, isOpen, refresh()}`; chỉ gọi `game.actions.shop.{buy(npc,i), upgrade(slot), gamble(slot), potion()}` rồi `refresh()`. Hiện chênh lệch chỉ số so với món đang mặc. Esc hoặc đi xa thì đóng.
+
+## Biến thể chiêu
+- Món Huyền Thoại có `item.power = id`; `POWERS` ở `src/loot/powers.js`: `[{id, skill:'cleave'|'nova'|'drain'|'meteor', name, desc}]`, đúng 2 biến thể mỗi chiêu, 8 tất cả. `rollPower(rng) -> id`.
+- `player.powers:Set<id>` do `refreshStats` tính từ đồ đang mặc; `skills.js` đọc `p.powers.has(id)`.
+
+## Hiệu ứng mới: `src/fx/decals.js`, `src/fx/debris.js`
+- `class Decals(scene)`: `{add(x,z,{kind:'crack'|'scorch'|'blood'|'rune', radius, color, life, yaw}), update(time), clear()}` một InstancedMesh, tối đa 96, mờ dần, polygonOffset.
+- `class Debris(scene)`: `{burst(x,y,z,{kind:'bone'|'stone', count, speed, up, color}), update(dt), clear()}` InstancedMesh tối đa 400 mảnh, nảy trên đất, tan dần.
+- `game.decals`, `game.debris` do người tích hợp tạo; `skills.js` gọi dạng `g.decals?.add(...)`.
+
+## Quái theo bầy
+- `Monsters.populate` đông hơn (mục tiêu 10–16 con mỗi phòng), xếp cụm; 3 kiểu bầy khác nhau. Boss nhận `launch`: `m.launch(up)` hất tung quái không `heavy` (bay lên rồi rơi, choáng khi đang bay), `m.shatter = true` để khi chết thì rã xương qua `g.debris`.

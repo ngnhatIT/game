@@ -9,8 +9,8 @@ export class Minimap {
   constructor(game, root) {
     this.game = game;
     this.canvas = el('canvas', '', el('div', 'minimap iron', root));
-    this.explored = document.createElement('canvas');
     this.acc = 0;
+    this.maps = new WeakMap(); // nhớ phần đã khám phá của từng vùng
   }
 
   resize(dpr) {
@@ -20,10 +20,13 @@ export class Minimap {
   // Vẽ trọn hầm ngục một lần; phần đã khám phá được chép dần sang canvas `explored`.
   prerender(d) {
     this.dungeon = d;
+    this.last = -1;
+    const known = this.maps.get(d);
+    if (known) return Object.assign(this, known);
+    this.explored = document.createElement('canvas');
     this.seen = new Uint8Array(d.size * d.size);
     this.depth = new Int16Array(d.size * d.size);
     this.queue = new Int32Array(d.size * d.size);
-    this.last = -1;
     this.full = document.createElement('canvas');
     for (const c of [this.full, this.explored]) c.width = c.height = d.size * PX;
     const g = this.full.getContext('2d');
@@ -41,6 +44,8 @@ export class Minimap {
       if (cellAt(d, x, z + 1)) g.fillRect(px, pz + PX - 2, PX, 2);
       if (cellAt(d, x, z - 1)) g.fillRect(px, pz, PX, 2);
     }
+    const { seen, depth, queue, full, explored } = this;
+    this.maps.set(d, { seen, depth, queue, full, explored });
   }
 
   // Loang theo sàn thay vì vẽ hình tròn: không lộ phòng ở bên kia bức tường.
@@ -101,11 +106,13 @@ export class Minimap {
     };
     g.lineWidth = r;
     g.strokeStyle = '#000';
-    for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, '#b8923a');
-    for (const m of this.game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? gem(m, 3.4, '#e0762c') : dot(m, 2.1, '#b3261a');
-    for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
-    const boss = this.game.boss;
-    if (boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
+    if (!d.town) {
+      for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, '#b8923a');
+      for (const m of this.game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? gem(m, 3.4, '#e0762c') : dot(m, 2.1, '#b3261a');
+      for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
+      const boss = this.game.boss;
+      if (boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
+    }
 
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), tip = 7 * r, back = -4.5 * r, side = 4.5 * r;
     g.beginPath();

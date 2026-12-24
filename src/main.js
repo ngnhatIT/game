@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import './ui/style.css';
 import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
-import { generateDungeon } from './world/dungeon.js';
-import { buildLevel } from './world/level.js';
+import { Zones } from './world/zones.js';
 import { Lighting } from './world/lighting.js';
 import { CameraRig } from './fx/cameraRig.js';
 import { PostFX } from './fx/postfx.js';
@@ -47,7 +46,7 @@ const game = {
   controlMode: 'click',
   hovered: null,
   rng: makeRng(seed + 1),
-  dungeon: generateDungeon(seed),
+  dungeon: null, // bản đồ của vùng đang đứng, do Zones đặt
   camera: rig.camera,
   audio: new AudioEngine(),
   enemies: () => game.enemyList,
@@ -56,7 +55,7 @@ const game = {
 // Combat gọi game.camera.shake(); UI cần camera Three.js để chiếu tọa độ.
 game.camera.shake = (amount) => rig.shake(amount);
 
-const level = buildLevel(scene, game.dungeon, makeRng(seed + 2));
+game.zones = new Zones(game, seed);
 game.lighting = new Lighting(scene, game.dungeon);
 game.particles = new Particles(scene);
 game.effects = new Effects(scene, game.particles);
@@ -93,9 +92,27 @@ game.actions = {
     game.ui.toast(`Đã bán ${item.name}: +${item.value} vàng`, RARITIES[item.rarity].color);
     game.ui.inventory.refresh();
   },
+  // Hạ boss xong: về thành, hầm sau là hầm mới; đồ và vàng giữ nguyên.
   restart() {
-    location.href = location.pathname; // trang mới, seed mới
+    game.zones.enter('town');
+    game.zones.newDungeon();
   },
+  townPortal() {
+    const p = game.player;
+    if (game.zones.inTown || !p.alive) return;
+    if (game.boss.alive && game.boss.engaged) return p.deny('Không thể mở cổng khi đang đánh boss');
+    if (!p.act) p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
+  },
+  // Bước vào cổng ở thành.
+  enterDungeon() {
+    if (!game.boss.alive) game.zones.newDungeon();
+    game.zones.enter('dungeon', { back: true });
+  },
+};
+game.setDungeonVisible = (on) => {
+  if (on) return; // mỗi hệ thống tự bật lại hình của mình ở lượt cập nhật kế
+  for (const o of [...game.monsters.active, game.boss, ...game.bots]) o.rig.group.visible = false;
+  for (const d of game.drops.active) d.visual.group.visible = false;
 };
 game.ui = new UI(game);
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
@@ -123,6 +140,7 @@ function findHovered() {
 function handleGlobalKeys() {
   const { pressed, wheel } = game.input;
   if (pressed.has('KeyI')) game.ui.inventory.toggle();
+  if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyM')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
   if (pressed.has('Tab')) {
     game.controlMode = game.controlMode === 'click' ? 'wasd' : 'click';
@@ -135,18 +153,21 @@ function handleGlobalKeys() {
 function update(dt) {
   game.time += dt;
   game.enemyList.length = 0;
-  for (const m of game.monsters.active) if (m.alive) game.enemyList.push(m);
-  if (game.boss.alive && game.boss.engaged) game.enemyList.push(game.boss);
+  const inTown = game.zones.inTown;
+  if (!inTown) for (const m of game.monsters.active) if (m.alive) game.enemyList.push(m);
+  if (!inTown && game.boss.alive && game.boss.engaged) game.enemyList.push(game.boss);
   game.input.aim(rig.camera);
   game.hovered = findHovered();
   handleGlobalKeys();
   game.player.update(dt);
-  for (const b of game.bots) b.update(dt);
-  game.monsters.update(dt);
-  game.boss.update(dt);
+  if (!game.zones.inTown) {
+    for (const b of game.bots) b.update(dt);
+    game.monsters.update(dt);
+    game.boss.update(dt);
+  }
   game.combat.update();
   game.projectiles.update(dt);
-  game.drops.update(dt);
+  if (!game.zones.inTown) game.drops.update(dt);
 }
 
 let last = performance.now();
@@ -157,7 +178,7 @@ function frame(now) {
   if (game.running) update(dt);
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
-  level.update(real, now / 1000, focus);
+  game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
   game.effects.update(dt, visualTime);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
@@ -171,11 +192,15 @@ function frame(now) {
 }
 
 if (import.meta.env.DEV) window.__game = game;
+// ?zone=dungeon: kịch bản kiểm thử vào thẳng hầm.
+const firstZone = new URLSearchParams(location.search).get('zone') === 'dungeon' ? 'dungeon' : 'town';
+game.zones.enter(firstZone);
 game.ui.showStart(() => {
   game.audio.unlock();
-  game.audio.setMusic('explore');
+  game.audio.setMusic(game.zones.inTown ? 'town' : 'explore');
   game.input.reset();
   game.running = true;
-  game.ui.banner('HẦM MỘ MALGRATH', 'Tìm và hạ Chúa Tể Hài Cốt');
+  if (game.zones.inTown) game.ui.banner('THÀNH VALDRAK', 'Nơi trú ẩn cuối cùng trên miệng hầm mộ');
+  else game.ui.banner('HẦM MỘ MALGRATH', 'Tìm và hạ Chúa Tể Hài Cốt');
 });
 requestAnimationFrame(frame);
