@@ -7,6 +7,7 @@ import { CLIP, DEFS } from '../src/entities/defs/index.js';
 const LIMITS = {
   necromancer: [26000, 6e6], barbarian: [14000, 1.6e6], sorceress: [14000, 1.6e6], paladin: [14000, 1.6e6],
   ghoul: [6000, 1.2e6], cultist: [7000, 1.2e6], knight: [10000, 1.3e6], boss: [24000, 2.3e6],
+  skeleton: [5000, 5e5], skelmage: [5000, 5e5],
 };
 let total = 0;
 
@@ -35,4 +36,4 @@ for (const [type, def] of Object.entries(DEFS)) {
   });
 }
 
-test('tổng dung lượng model dưới 15 MB', () => assert.ok(total < 15e6, `${total} byte`));
+test('tổng dung lượng model dưới 16,5 MB', () => assert.ok(total < 16.5e6, `${total} byte`));
