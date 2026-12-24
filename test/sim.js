@@ -153,8 +153,6 @@ function pilot(g, order) {
       if (p.energy < s.cost && !(p.tree.has('blood_key') && p.hp > p.maxHp * 0.6)) break;
       aim(at);
       pressed.add(`Digit${i + 1}`);
-      const before = p.act;
-      g.after = () => { if (p.act !== before && p.act?.skill === s) g.log.casts[id] = (g.log.casts[id] ?? 0) + 1; };
       return;
     }
   }
@@ -170,10 +168,11 @@ function step(g, order) {
   g.enemyList.length = 0;
   for (const m of g.monsters.active) if (m.alive) g.enemyList.push(m);
   if (g.boss.alive && g.boss.engaged) g.enemyList.push(g.boss);
-  g.after = null;
   pilot(g, order);
   p.update(STEP);
-  g.after?.();
+  // Lướt có thể hủy chiêu trước nhịp tung nên chỉ đếm khi đã tung thật.
+  const { act } = p;
+  if (act?.skill && act.fired && !act.counted) { act.counted = true; log.casts[act.skill.id] = (log.casts[act.skill.id] ?? 0) + 1; }
   for (const b of g.bots) b.update(STEP);
   g.monsters.update(STEP);
   if (g.boss.update) g.boss.update(STEP);
@@ -200,7 +199,8 @@ const fill = (g) => {
 const report = (g, extra) => ({ time: g.time, dps: g.log.damage / g.time, alive: g.player.alive, hp: g.player.hp / g.player.maxHp, ...g.log, minions: g.minions.active.length, ...extra });
 
 // Luôn có 8 quái thường quanh người trong `seconds` giây; gục là hết trận.
-export function horde(build, level, seed, { seconds = 40, stage = STAGES[level], size = 8 } = {}) {
+// `bulk`: nhân máu quái, vì quái chết một đòn thì chỉ đo được tốc độ bù quái, không đo được sát thương.
+export function horde(build, level, seed, { seconds = 40, stage = STAGES[level], size = 8, bulk = 5 } = {}) {
   return seeded(seed, () => {
     const map = { ...openMap(), rooms: [], start: { cx: 36, cz: 36 } }, g = makeGame(seed, map, { level, ...stage }, build);
     g.player.place(C, C);
@@ -209,7 +209,9 @@ export function horde(build, level, seed, { seconds = 40, stage = STAGES[level],
     const tier = roomLevel(30, stage.depth), queue = [];
     const enter = (type, far) => {
       const a = g.rng.range(0, Math.PI * 2);
-      g.monsters.spawn(type, g.player.x + Math.sin(a) * far, g.player.z + Math.cos(a) * far, null, tier).target = g.player;
+      const m = g.monsters.spawn(type, g.player.x + Math.sin(a) * far, g.player.z + Math.cos(a) * far, null, tier);
+      m.target = g.player;
+      m.hp = m.maxHp *= bulk;
     };
     for (let i = 0; i < size; i++) enter(i % 4 === 3 ? 'cultist' : 'ghoul', 7);
     g.onSlain = (m) => queue.push({ type: m.type, at: g.time + 0.3 });
