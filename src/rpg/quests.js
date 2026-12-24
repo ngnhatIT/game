@@ -35,6 +35,11 @@ export class Quests {
     this.restock(depth);
   }
 
+  // Bãi của vùng vừa đặt chân tới; việc săn không trỏ vào nơi chưa từng tới.
+  chart(camps) {
+    this.camps = [...new Set([...this.camps, ...camps])];
+  }
+
   // Hầm mới mở: việc đang làm giữ nguyên, việc trên bảng đổi theo độ khó mới.
   restock(depth) {
     this.depth = depth;

@@ -6,6 +6,7 @@ import { Inventory } from './inventory.js';
 import { ShopPanel } from './shop.js';
 import { Chat } from './chat.js';
 import { QuestBook } from './quests.js';
+import { WaypointPanel } from './waypoints.js';
 import { TreePanel } from './tree.js';
 import { Overlay } from './overlay.js';
 
@@ -23,10 +24,12 @@ export class UI {
     this.shop = new ShopPanel(game, root);
     this.quests = new QuestBook(game, root);
     this.tree = new TreePanel(game, root, this.tip);
+    this.waypoints = new WaypointPanel(game, root);
     this.feats = el('div', 'feats', root);
     this.feats.setAttribute('role', 'status');
     this.gains = el('div', 'gains', root);
     this.overlay = new Overlay(game);
+    this.curtain = el('div', 'curtain', root);
     root.append(this.tip.node); // luôn nằm trên các bảng
 
     // #ui không nhận chuột, nên sự kiện tới đây chắc chắn từ một bảng. Thả chuột vẫn cho lọt để game không kẹt nút.
@@ -54,15 +57,20 @@ export class UI {
     this.tree.update(dt);
     this.overlay.update(dt);
     this.shop.update();
+    this.waypoints.update(dt);
   }
 
   // Vào vùng khác thì hầm đã hạ boss coi như xong, nút qua hầm không còn nghĩa.
   zoneChanged() {
     this.shop.close();
+    this.waypoints.close();
     this.tree.refresh(); // tẩy điểm chỉ mở trong thành
     this.restart?.remove();
     this.restart = null;
   }
+
+  /** Màn tối khi dựng vùng mới. */
+  fade(on) { this.curtain.classList.toggle('on', on); }
 
   modeChanged(mode) { this.hud.modeChanged(mode); }
   damageNumber(x, y, z, amount, kind) { this.overlay.number(x, y, z, amount, kind); }
@@ -90,8 +98,8 @@ export class UI {
     el('span', '', n, sub);
   }
 
-  levelUp(level) {
-    this.feat('level', `Lên cấp ${level}`, '+1 điểm kỹ năng (K), sát thương và máu gốc tăng 4%');
+  levelUp(level, points) {
+    this.feat('level', `Lên cấp ${level}`, `+${points} điểm kỹ năng (K), sát thương và máu gốc tăng ${4 * points}%`);
     this.hud.levelUp();
   }
 
@@ -115,6 +123,7 @@ export class UI {
     this.shop.close();
     this.quests.close();
     this.tree.close();
+    this.waypoints.close();
     if (this.inventory.isOpen) this.inventory.toggle();
     this.game.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
     const m = el('div', `modal ${cls}`, this.root);
@@ -138,7 +147,7 @@ export class UI {
   showStart(onStart) {
     this.modal('start', 'Hầm Mộ Malgrath', 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.', 'Bắt đầu', onStart, (box) => {
       const list = el('dl', 'keys', box);
-      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['K', 'cây kỹ năng'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['Tab', 'đổi giữa chuột và WASD']]) {
+      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['K', 'cây kỹ năng'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['M', 'mở bản đồ lớn'], ['Tab', 'đổi giữa chuột và WASD']]) {
         el('dt', '', list, key);
         el('dd', '', list, what);
       }

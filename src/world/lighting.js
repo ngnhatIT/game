@@ -56,7 +56,7 @@ export class Lighting {
   }
 
   setMap(map) {
-    const mood = MOODS[map.town ? 'town' : map.wild ? 'wild' : 'dungeon'], { scene, sky, moon, lamp } = this;
+    const mood = map.mood ?? MOODS[map.town ? 'town' : map.wild ? 'wild' : 'dungeon'], { scene, sky, moon, lamp } = this;
     scene.fog.color.set(mood.fog);
     scene.fog.density = mood.density;
     scene.background.set(mood.fog);

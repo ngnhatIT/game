@@ -251,20 +251,22 @@ function scatterTown(d, rng, free) {
   return items;
 }
 
-function fogPlane(uniforms, { town, wild }) {
+function fogPlane(uniforms, { town, theme }) {
+  // Màu là uniform nên mọi vùng dùng chung một chương trình shader.
+  const [r, g, b, a] = town ? [0.105, 0.075, 0.075, 0.55] : theme?.mist ?? [0.05, 0.068, 0.1, 1];
   const m = new THREE.Mesh(new THREE.PlaneGeometry(76, 76).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false,
+    uniforms: { ...uniforms, uMist: { value: new THREE.Vector4(r, g, b, a) } }, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`
       varying vec3 vWorld;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise, uBake; uniform float uTime, uSpan; varying vec3 vWorld;
+      uniform sampler2D uNoise, uBake; uniform float uTime, uSpan; uniform vec4 uMist; varying vec3 vWorld;
       void main() {
         vec4 bake = texture2D(uBake, vWorld.xz / uSpan);
         float n = texture2D(uNoise, vWorld.xz * 0.028 + vec2(uTime * 0.006, uTime * 0.004)).r
           * texture2D(uNoise, vWorld.xz * 0.061 - vec2(uTime * 0.009, -uTime * 0.005)).b;
         float a = smoothstep(0.13, 0.5, n) * smoothstep(0.35, 1.0, bake.a) * 0.42;
-        gl_FragColor = vec4(vec3(${town ? '0.105, 0.075, 0.075' : wild ? '0.085, 0.115, 0.16' : '0.050, 0.068, 0.10'}) + bake.rgb * 0.16, a${town ? ' * 0.55' : wild ? ' * 0.6' : ''});
+        gl_FragColor = vec4(uMist.rgb + bake.rgb * 0.16, a * uMist.a);
       }`,
   }));
   m.renderOrder = 11;
@@ -273,18 +275,18 @@ function fogPlane(uniforms, { town, wild }) {
 }
 
 /** Biển sương dưới chân vách ngoài trời: đục hẳn nên không bao giờ thấy đáy hay mép bản đồ. */
-function mistSea(uniforms) {
+function mistSea(uniforms, [low, high]) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(150, 150).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms,
+    uniforms: { ...uniforms, uLow: { value: new THREE.Vector3(...low) }, uHigh: { value: new THREE.Vector3(...high) } },
     vertexShader: /* glsl */`
       varying vec3 vWorld;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uTime; varying vec3 vWorld;
+      uniform sampler2D uNoise; uniform float uTime; uniform vec3 uLow, uHigh; varying vec3 vWorld;
       void main() {
         vec2 p = vWorld.xz * 0.014;
         float n = texture2D(uNoise, p + vec2(uTime * 0.0022, uTime * 0.0013)).r * 0.65 + texture2D(uNoise, p * 2.7 - vec2(uTime * 0.003, 0.0)).g * 0.35;
-        gl_FragColor = vec4(mix(vec3(0.012, 0.02, 0.034), vec3(0.06, 0.088, 0.13), smoothstep(0.25, 0.8, n)), 1.0);
+        gl_FragColor = vec4(mix(uLow, uHigh, smoothstep(0.25, 0.8, n)), 1.0);
       }`,
   }));
   m.frustumCulled = false;
@@ -337,9 +339,10 @@ export function buildLevel(scene, dungeon, rng) {
     uTime: { value: 0 }, uSpan: { value: d.size * CELL },
     uNoise: { value: makeNoiseTexture(rng) }, uBake: { value: bakeLight(d, sources, shafts) },
   };
+  const soil = Boolean(d.wild && d.theme.ground === 'soil');
   const materials = {
     // Ngoài trời là đất nện: vân đá trơn, không mạch gạch.
-    floor: stoneMaterial(d.wild ? 'rock' : 'floor', 1024, rng.int(1, 1e6), uniforms, d.wild),
+    floor: stoneMaterial(soil ? 'rock' : 'floor', 1024, rng.int(1, 1e6), uniforms, soil),
     wall: d.wild ? null : stoneMaterial('wall', 512, rng.int(1, 1e6), uniforms),
     trim: stoneMaterial('rock', 512, rng.int(1, 1e6), uniforms),
   };
@@ -370,7 +373,7 @@ export function buildLevel(scene, dungeon, rng) {
     if (h > 0) buildWall(out.wall, out.trim, d, x, z, h, rng, torchCells);
   }
   if (d.wild) buildBorder(chunkAt, d, rng.int(1, 1e6));
-  const make = { pillar, sarcophagus, brazier, ...TOWN, ...WILD };
+  const make = { pillar, sarcophagus, brazier, ...TOWN, ...WILD, ...d.theme?.make };
   // Vải và phần tự sáng của vùng ngoài trời, gộp một mesh mỗi loại.
   const extra = { cloth: new Builder(), glow: new Builder(), flames, smokes: [...(d.smokes ?? [])] };
   for (const o of obstacles) {
@@ -407,7 +410,7 @@ export function buildLevel(scene, dungeon, rng) {
     scene.add(m);
   }
 
-  const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms);
+  const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms, d.theme.sea);
   scene.add(mist);
   if (sea) scene.add(sea);
   if (shafts.length) scene.add(moonShafts(shafts, uniforms));

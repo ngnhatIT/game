@@ -265,6 +265,7 @@ test('đổi vùng: sang theo người chơi, về thành thì ẩn, bỏ mục 
     for (const m of minions.active) assert.ok(canStand(g.dungeon, m.x, m.z, m.r) && dist(m, p) < 8 && !m.target && g.heroes.includes(m));
   };
   assert.equal(shown(), 5);
+  for (let i = 0; i < 8; i++) minions.summon('skeleton', p.x, p.z, { life: 12 }); // Đạo Quân không theo sang vùng mới
   move('town');
   assert.equal(shown(), 0);
   minions.summon('golem', p.x, p.z);
@@ -354,4 +355,20 @@ test('60 giây với bầy quái thật: có đánh, có bị đánh, không NaN
     assert.ok(g.log.kills.length > 25, `seed ${seed}: hạ ${g.log.kills.length}`);
     assert.ok(hurt > 5, `seed ${seed}: bị đánh ${hurt}`);
   }
+});
+
+test('đạn của lính hạ boss: đạn bị dọn ngay giữa vòng lặp mà không lỗi', () => {
+  const g = arena({}), p = g.player, foe = dummy(g, 2, 0);
+  for (let i = 0; i < 4; i++) g.projectiles.fire({ x: foe.x, z: foe.z, yaw: 0, speed: 0, source: p, mult: 1 });
+  g.enemies = () => [foe];
+  g.combat.hitEnemy = () => g.projectiles.clear();
+  g.projectiles.update(STEP);
+  assert.equal(g.projectiles.pool.active.length, 0);
+});
+
+test('làm chậm ngắn không cắt ngắn làm chậm dài', () => {
+  const g = arena({}), foe = dummy(g, 2, 0);
+  foe.slowUntil = g.time + 8;
+  g.combat.hitEnemy(foe, g.player, 0.1, { slow: 1.5 });
+  assert.equal(foe.slowUntil, g.time + 8);
 });

@@ -10,7 +10,7 @@ const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
 const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
 
 export class Boss extends Actor {
-  constructor(game, makeRig = createRig) {
+  constructor(game, makeRig = createRig, map = game.zones.dungeon.map) {
     super(game, makeRig('boss'), 0.95);
     game.scene.add(this.rig.group);
     this.name = 'Malgrath, Chúa Tể Hài Cốt';
@@ -20,7 +20,7 @@ export class Boss extends Actor {
     // Vòng xanh dưới chân: lúc này đánh thoải mái. Đỏ là né, xanh là vào.
     this.opening = game.effects.createAura(0x3dffb0, 3.4);
     this.rig.group.add(this.opening);
-    this.load(game.zones.dungeon.map, 1);
+    this.load(map, 1);
   }
 
   load(map, depth) {
@@ -201,7 +201,7 @@ export class Boss extends Actor {
     if (!this.target?.alive || !this.contains(this.target)) this.target = this.pickTarget();
     const t = this.target, d = dist(this, t);
     if (g.time >= this.next) return this.chooseAttack(t, d);
-    if (d > 3.6) this.travel(t.x, t.z, SPEED * (this.phase === 2 ? 1.35 : 1), dt);
+    if (d > 3.6) this.travel(t.x, t.z, SPEED * (this.phase === 2 ? 1.35 : 1) * (g.time < this.slowUntil ? 0.7 : 1), dt);
     else {
       turn(this, yawTo(this, t), 5, dt);
       this.idle();

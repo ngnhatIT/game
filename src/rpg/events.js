@@ -13,7 +13,7 @@ const TITANS = ['Gorvak, Kẻ Gác Nghĩa Địa', 'Ulmar Nghìn Xiềng', 'Th�
 const FAR = 30; // ngoài khoảng này người chơi không thấy
 
 const newBand = (x, z, level) => ({ left: 0, casters: 0, rallyUntil: 0, hexAt: 0, pack: 'swarm', px: x, pz: z, level });
-const levelAt = (map, x, z, depth) => roomLevel(Math.hypot(toCell(x) - map.start.cx, toCell(z) - map.start.cz), depth);
+const levelAt = (map, x, z, depth) => roomLevel(Math.hypot(toCell(x) - map.start.cx, toCell(z) - map.start.cz), depth, map.tier);
 
 // Chuyện bất ngờ ngoài hoang dã. `current` là thứ duy nhất giao diện đọc.
 export class WildEvents {
@@ -86,7 +86,7 @@ export class WildEvents {
   }
 
   win() {
-    const g = this.game, e = this.current, { rng, drops } = g, power = itemPower(g.zones.depth);
+    const g = this.game, e = this.current, { rng, drops } = g, power = itemPower(g.zones.depth) + (g.dungeon.tier ?? 1) - 1;
     const loot = (min, rarity) => drops.spawn(e.x, e.z, 0, generateItem(rng, power, min, rarity ? { rarity } : {}));
     if (e.kind === 'horde') Object.assign(e, { x: g.player.x, z: g.player.z });
     const gold = { horde: 5, chest: 6, boss: 9 }[e.kind];
@@ -153,13 +153,12 @@ const MARCH = 2, PATROL_REST = 50;
 export class Patrol {
   constructor(game, map) {
     this.game = game;
-    this.map = map;
-    this.camps = map.rooms.filter((r) => r.kind === 'normal');
-    this.team = [];
-    this.rest = 0;
+    this.reset(map);
   }
 
-  reset() {
+  reset(map = this.map) {
+    this.map = map;
+    this.camps = map.rooms.filter((r) => r.kind === 'normal');
     this.team = [];
     this.rest = 0;
   }

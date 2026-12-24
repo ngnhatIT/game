@@ -263,6 +263,8 @@ export class Minions {
   regroup() {
     const { player: p, zones } = this.game;
     this.focus = null;
+    // Đạo Quân không theo sang vùng mới: ở thành đồng hồ của nó đứng yên nên tích trữ được vô hạn.
+    for (const m of this.active.filter((o) => o.timed)) this.remove(m, true);
     Object.assign(this.anchor, { x: p.x, z: p.z });
     for (const m of this.active) m.x = m.z = -99; // tọa độ vùng cũ không được giữ chỗ ở vùng mới
     for (const m of this.active) {

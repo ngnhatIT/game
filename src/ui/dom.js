@@ -1,6 +1,7 @@
 import { RARITIES, STAT_LABELS, formatStat } from '../loot/items.js';
 import { MATERIALS } from '../rpg/materials.js';
 import { SETS } from '../rpg/sets.js';
+import { REGIONS } from '../world/regions.js';
 
 export function el(tag, cls, parent, text) {
   const n = document.createElement(tag);
@@ -32,7 +33,7 @@ export const itemColor = (item) => SETS[item.set]?.color ?? RARITIES[item.rarity
 
 const DEEDS = { kill: 'Đã diệt', hunt: 'Đã hạ', collect: 'Đã thu' };
 // Săn tinh anh chỉ có một con nên nói chỗ tìm, không đếm 0/1.
-export const questLine = (q, who) => (q.done ? `Về gặp ${who}` : q.kind === 'hunt' && q.camp ? `Tìm ở ${q.camp.name}` : `${DEEDS[q.kind]} ${Math.min(q.have, q.goal)}/${q.goal}`);
+export const questLine = (q, who) => (q.done ? `Về gặp ${who}` : q.kind === 'hunt' && q.camp ? `Tìm ở ${q.camp.name}${q.camp.region ? `, ${REGIONS[q.camp.region].name}` : ''}` : `${DEEDS[q.kind]} ${Math.min(q.have, q.goal)}/${q.goal}`);
 
 export function rewardList(reward = {}) {
   const out = [];

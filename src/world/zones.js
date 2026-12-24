@@ -1,38 +1,86 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
+import { Drops, isPrecious } from '../loot/drops.js';
 import { generateDungeon, toWorld } from './dungeon.js';
 import { buildLevel } from './level.js';
+import { findPath } from './pathfinding.js';
+import { CRYPTS, REGIONS } from './regions.js';
 import { generateTown } from './town.js';
 import { generateWild } from './wild.js';
 
-// Ba vùng cùng nằm trong bộ nhớ; hầm và hoang dã đứng yên khi người chơi đi khỏi.
-// Mỗi vùng đánh nhau có `monsters` và `drops` riêng do main.js gắn vào, đổi vùng là đổi luôn game.monsters, game.drops.
+const ORDER = Object.keys(REGIONS), LANDING = 3.2;
+
+// Ba ô cảnh `town`, `dungeon`, `wild`; mỗi ô chỉ dựng một vùng một lúc. Dữ liệu map, đồ rơi và `memo` của mọi vùng đã sinh thì giữ lại.
+// Ô đánh nhau có `monsters` dùng chung cho các vùng thay nhau ở đó; `drops` riêng từng vùng.
 export class Zones {
   constructor(game, seed) {
     this.game = game;
-    this.seed = seed;
+    this.seed = this.wildSeed = seed;
     this.name = null;
-    this.town = this.#build(generateTown(), 1);
-    this.dungeon = this.#build(generateDungeon(seed), seed + 2);
-    this.wild = this.#build(generateWild(seed + 5), seed + 6);
-    this.depth = 1; // số hầm đã mở, dùng để tăng độ khó
+    this.packs = {};
+    this.records = {};
+    this.trash = [];
+    this.depth = 1; // Vòng: số lần đã xuống Hầm Mộ, dùng để tăng độ khó
+    for (const id of ['town', 'crypt1', 'wild']) this.#mount(id);
     this.use('dungeon');
   }
 
-  #build(map, seed) {
-    const group = new THREE.Group();
+  // Bản ghi của một vùng; dữ liệu map chỉ sinh khi có người hỏi tới.
+  record(id) {
+    const r = (this.records[id] ??= { id, back: null, memo: {}, drops: id === 'town' ? null : new Drops(this.game) });
+    r.map ??= this.#generate(id);
+    return r;
+  }
+
+  #generate(id) {
+    const def = REGIONS[id], opts = { ...def, region: id };
+    if (def.gen === 'town') return generateTown();
+    return def.gen === 'wild' ? generateWild(this.#seedOf(id), opts) : generateDungeon(this.#seedOf(id), opts);
+  }
+
+  // Tầng hầm đổi theo vòng, vùng ngoài trời và hang giữ nguyên cả ván.
+  #seedOf(id) {
+    if (id === 'town') return 1;
+    return REGIONS[id].slot === 'dungeon' ? this.seed + CRYPTS.indexOf(id) * 101 : this.wildSeed + 5 + (ORDER.indexOf(id) - 1) * 101;
+  }
+
+  #mount(id) {
+    const { slot } = REGIONS[id], old = this[slot], r = this.record(id), group = new THREE.Group();
+    if (old) { // ghi lại trước: sang vòng mới thì tầng 1 thế chỗ chính nó
+      old.group.visible = false;
+      this.trash.push(old.group);
+      old.group = old.level = old.monsters = old.site = null;
+    }
     group.visible = false;
     this.game.scene.add(group);
-    return { map, group, level: buildLevel(group, map, makeRng(seed)), back: null };
+    Object.assign(r, { group, level: buildLevel(group, r.map, makeRng(this.#seedOf(id) + (slot === 'dungeon' ? 2 : 1))), monsters: this.packs[slot] ?? null });
+    this[slot] = r;
+    r.monsters?.load(r.map, this.depth);
+    this.game.onMount?.(r);
+  }
+
+  // Hủy cảnh cũ sau khi cảnh mới đã lên hình một lần: three.js bỏ shader không còn ai dùng, hủy sớm thì phải biên dịch lại.
+  flush() {
+    for (const group of this.trash) this.#dispose(group);
+    this.trash.length = 0;
+  }
+
+  // Bầy quái của hai ô, gắn sau khi mọi hệ thống khác đã sẵn sàng.
+  arm(packs) {
+    this.packs = packs;
+    for (const slot in packs) this[slot].monsters = packs[slot];
   }
 
   get current() { return this[this.name]; }
+  get id() { return this.current.id; }
   get inTown() { return this.name === 'town'; }
-  get inWild() { return this.name === 'wild'; }
+  /** Đang ở ngoài trời; Hang Quỷ Đói nằm chung ô cảnh nhưng không tính. */
+  get inWild() { return Boolean(this.current.map.wild); }
+  get bossHere() { return Boolean(this.current.map.boss); }
 
-  use(name) {
+  use(slot) {
     if (this.name) this.current.group.visible = false;
-    this.name = name;
+    this.name = slot;
     this.current.group.visible = true;
     const g = this.game, { map, monsters, drops } = this.current;
     g.dungeon = map;
@@ -41,17 +89,20 @@ export class Zones {
     this.rally();
   }
 
-  // Phe người ở vùng đang đứng. Đồng đội chỉ đi hầm; ra hoang dã mà còn trong danh sách thì quái sẽ đuổi bóng của họ.
+  // Phe người ở vùng đang đứng. Đồng đội chỉ đi Hầm Mộ; ra ô ngoài trời mà còn trong danh sách thì quái sẽ đuổi bóng của họ.
   rally() {
     const g = this.game;
-    if (g.bots) g.heroes = [g.player, ...(this.inWild ? [] : g.bots), ...(g.minions?.active ?? [])];
+    if (g.bots) g.heroes = [g.player, ...(this.name === 'wild' ? [] : g.bots), ...(g.minions?.active ?? [])];
   }
 
-  // `back`: quay lại đúng chỗ đã rời hầm; không có thì về điểm xuất phát.
-  enter(name, { back = false } = {}) {
-    const g = this.game, p = g.player;
+  /** Vùng này đã có cảnh sẵn, vào là tới ngay. */
+  mounted(id) { return this[REGIONS[id].slot].id === id; }
+
+  // `arrive`: 'start' điểm xuất phát, 'back' đúng chỗ đã rời, 'gate' lối nối với vùng vừa rời, 'waypoint' cạnh trụ.
+  enter(id, arrive = 'start') {
+    const g = this.game, p = g.player, from = this.id, fresh = !this.mounted(id);
     if (!this.inTown) this.current.back = { x: p.x, z: p.z };
-    if (this.name === 'dungeon' && g.boss.alive && g.boss.engaged) g.boss.disengage();
+    if (g.boss.alive && g.boss.engaged) g.boss.disengage();
     if (this.inWild) g.events.clear();
     g.combat.clear();
     g.projectiles.clear();
@@ -59,13 +110,22 @@ export class Zones {
     this.#hideActors();
     p.mistUntil = p.guardUntil = 0;
     p.shield = 0; // combat.clear() vừa xóa lịch hết hạn của lá chắn
-    this.use(name);
-    const { start } = this.current.map, at = (back && this.current.back) || { x: toWorld(start.cx), z: toWorld(start.cz) };
+    if (fresh) this.#mount(id);
+    this.use(REGIONS[id].slot);
+    const at = this.#arrival(arrive, from);
     p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
+    if (fresh && this.name === 'dungeon') for (const b of g.bots) if (b.alive) { b.act = null; b.warp(); }
     g.minions?.regroup();
     g.audio.setMusic(this.inTown ? 'town' : 'explore');
-    g.onZone?.(name);
+    g.onZone?.(id);
+  }
+
+  #arrival(arrive, from) {
+    const { map, back } = this.current;
+    const cell = arrive === 'gate' ? map.exits.find((e) => e.to === from) : arrive === 'waypoint' ? map.waypoint : null;
+    if (cell) return landing(map, cell);
+    return (arrive === 'back' && back) || { x: toWorld(map.start.cx), z: toWorld(map.start.cz) };
   }
 
   // Hình gắn thẳng vào scene; vùng mới tự bật lại hình của mình ở lượt cập nhật kế.
@@ -88,23 +148,30 @@ export class Zones {
     debris.clear();
   }
 
+  /** Còn đồ hiếm dưới đất ở tầng nào đó của Hầm Mộ. */
+  get treasureLeft() { return CRYPTS.some((id) => this.records[id]?.drops.active.some(isPrecious)); }
+
+  // Sang vòng mới: sinh lại cả ba tầng; vùng khác giữ địa hình, chỉ quên những gì đã dùng.
   newDungeon() {
     const g = this.game;
-    this.#dispose(this.dungeon);
     this.depth++;
     this.seed = (this.seed * 48271 + 11) % 2147483647;
-    const { monsters, drops } = this.dungeon;
-    this.dungeon = Object.assign(this.#build(generateDungeon(this.seed), this.seed + 2), { monsters, drops });
-    if (this.name === 'dungeon') this.use('dungeon');
+    for (const r of Object.values(this.records)) r.memo = {};
+    for (const id of CRYPTS) {
+      const r = this.records[id];
+      if (!r) continue;
+      r.drops.clear();
+      r.map = r.back = null;
+    }
     g.combat.clear();
-    drops.clear();
     this.#sweep();
-    monsters.load(this.dungeon.map, this.depth);
-    g.boss.load(this.dungeon.map, this.depth);
+    this.#mount('crypt1');
+    if (this.name === 'dungeon') this.use('dungeon');
+    g.boss.load(this.record('crypt3').map, this.depth);
     for (const b of g.bots) b.load(this.dungeon.map);
   }
 
-  #dispose({ group }) {
+  #dispose(group) {
     group.removeFromParent();
     const seen = new Set();
     group.traverse((o) => {
@@ -118,4 +185,17 @@ export class Zones {
       }
     });
   }
+}
+
+/** Chỗ đặt chân cách cổng hoặc trụ vài bước, về phía trong vùng. */
+export function landing(map, cell) {
+  const from = { x: toWorld(cell.x), z: toWorld(cell.z) };
+  let left = LANDING, at = from;
+  for (const q of findPath(map, from.x, from.z, toWorld(map.start.cx), toWorld(map.start.cz), 0.5)) {
+    const l = Math.hypot(q.x - at.x, q.z - at.z);
+    if (l >= left) return { x: at.x + ((q.x - at.x) / l) * left, z: at.z + ((q.z - at.z) / l) * left };
+    left -= l;
+    at = q;
+  }
+  return at;
 }

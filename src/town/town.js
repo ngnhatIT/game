@@ -4,6 +4,7 @@ import { Kit, makeMaterial, mat, ball, box, cyl, rock, ring, tube } from '../ent
 import { makeRng } from '../core/rng.js';
 import { toWorld } from '../world/dungeon.js';
 import { Portal, billboard, build, solid } from './portal.js';
+import { WaypointStone } from './waypoint.js';
 import { NPCS, Person, TALKERS, WALKERS, nearestTarget, walkSpots } from './folk.js';
 
 const REACH = 2.6;
@@ -67,7 +68,8 @@ export class Town {
     const gate = ({ x, z }, look) => { const at = { x: toWorld(x), z: toWorld(z) }; return { ...at, yaw: facing(at, start), ...look }; };
     this.portal = new Portal(game, group, gate(map.portal, { kind: 'portal', name: 'Cổng Hầm Mộ' }));
     this.exit = new Portal(game, group, gate(map.exit, { kind: 'exit', name: 'Ra Hoang Dã', color: 0x59c26a, deep: 0x0f5a3a }));
-    this.targets = [...this.npcs, this.portal, this.exit];
+    this.stone = new WaypointStone(game, game.zones.town);
+    this.targets = [...this.npcs, this.portal, this.exit, ...this.stone.targets];
     this.update(0); // đặt mọi thứ vào chỗ trước khi màn hình bắt đầu được vẽ
   }
 
@@ -157,5 +159,6 @@ export class Town {
     }
     this.portal.update(dt, nearest);
     this.exit.update(dt, nearest);
+    this.stone.update(dt, nearest);
   }
 }

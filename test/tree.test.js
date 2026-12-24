@@ -101,3 +101,13 @@ test('công của lính tính cho chủ; dấu ấn cộng dồn theo khóa; qu�
   g.combat.hurtHero(p, 40, m);
   assert.equal(p.hp, 170);
 });
+
+test('mô tả chiêu kể thêm nâng cấp và nội tại đã học, chưa học thì để nguyên', () => {
+  const t = new SkillTree();
+  assert.equal(t.extras('drain'), '');
+  t.ranks = { cleave: 1, drain: 1, drain_wide: 1, warriors: 1, summon_key: 1, amplify: 1, curse_deep: 2 };
+  assert.match(t.extras('drain'), /^ Khát Bầy: Hút tối đa 8/);
+  assert.match(t.extras('warriors'), /Chúa Tể Vong Linh: Thêm 2/);
+  assert.match(t.extras('amplify'), /Lời Nguyền Ăn Sâu bậc 2:/);
+  assert.equal(t.extras('cleave'), '');
+});

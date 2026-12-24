@@ -63,7 +63,7 @@ export const PACKS = {
 const KINDS = Object.keys(PACKS);
 
 export const packSize = (area, depth) => Math.min(16, Math.max(10, Math.round(10 + (area - 64) / 26 + (depth - 1) * 0.5)));
-export const roomLevel = (far, depth) => (1 + far / 60) * (1 + (depth - 1) * 0.3);
+export const roomLevel = (far, depth, tier = 1) => (tier + far / 60) * (1 + (depth - 1) * 0.3);
 // Số quái cận chiến được cùng lúc áp sát người chơi.
 export const meleeLimit = (depth) => Math.min(6, 3 + Math.floor((depth - 1) / 2));
 const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
@@ -320,7 +320,7 @@ class Monster extends Actor {
       if (m.room !== this.room || !m.alive || m.heavy) continue;
       m.interrupt();
       m.hastedUntil = 0;
-      m.stunUntil = g.time + 1.4;
+      m.stunUntil = Math.max(m.stunUntil, g.time + 1.4);
     }
   }
 
@@ -617,6 +617,7 @@ export class Monsters {
 
   load(map, depth) {
     for (const m of this.active) {
+      m.alive = false; // người đang nhắm nó phải buông ra
       this.show(m, false);
       this.pools[m.type].release(m);
     }
@@ -626,10 +627,15 @@ export class Monsters {
     this.depth = depth;
     const { start } = map, far = (r) => Math.hypot(r.cx - start.cx, r.cz - start.cz);
     this.rooms = map.rooms.filter((r) => r.kind === 'normal').sort((a, b) => far(a) - far(b));
+    // Rời vùng rồi quay lại trong cùng vòng: bãi đã dọn mà chưa tới giờ hồi thì vẫn trống.
+    const wait = map.respawn ?? this.respawn, same = map.stocked === depth;
+    map.stocked = depth;
     // Xếp xen kẽ từ gần ra xa: gặp đủ ba kiểu bầy sớm, kiểu dễ đọc nhất trước.
     this.rooms.forEach((r, i) => {
-      r.level = roomLevel(far(r), depth);
-      this.populate(r, KINDS[(i + depth - 1) % KINDS.length]);
+      r.level = roomLevel(far(r), depth, map.tier);
+      const empty = map.cleared || (same && r.clearedAt != null && this.game.time - r.clearedAt <= wait);
+      if (empty) r.left = r.casters = 0;
+      else this.populate(r, KINDS[(i + depth - 1) % KINDS.length]);
     });
   }
 
@@ -792,7 +798,7 @@ export class Monsters {
       if (r.left > 0) continue;
       r.clearedAt ??= g.time;
       const far = Math.hypot(toWorld(r.cx) - p.x, toWorld(r.cz) - p.z) > this.apart;
-      if (far && g.time - r.clearedAt > this.respawn) this.populate(r);
+      if (far && g.time - r.clearedAt > (this.map.respawn ?? this.respawn)) this.populate(r);
     }
   }
 
