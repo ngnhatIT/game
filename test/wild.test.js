@@ -21,7 +21,7 @@ each('9-11 bãi 7-10 ô, cách nhau xa, đủ ba miền, tên không trùng', (d
   for (const r of list) {
     assert.ok(r.name && Math.min(r.w, r.h) >= 7 && Math.max(r.w, r.h) <= 10, s);
     const near = Math.min(...d.rooms.filter((o) => o !== r).map((o) => roomGap(o, r)));
-    assert.ok(near >= 8 && near <= 12, `${s}: ${r.name} cách bãi kế ${near.toFixed(1)} ô`);
+    assert.ok(near >= 10 && near <= 14, `${s}: ${r.name} cách bãi kế ${near.toFixed(1)} ô`);
   }
 });
 

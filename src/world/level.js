@@ -420,8 +420,7 @@ export function buildLevel(scene, dungeon, rng) {
       materials.wall.color.setRGB(1.25, 1.06, 0.88);
       materials.trim.color.setRGB(1.12, 1.0, 0.88);
     }
-    if (extra.smokes.length) scene.add(createSmoke(extra.smokes, uniforms));
-    scene.add(cloth, glow, createEmbers(sources.filter((s) => s.scale > 1.2 && !s.witch), uniforms));
+    scene.add(cloth, glow, ...(extra.smokes.length ? [createSmoke(extra.smokes, uniforms)] : []), createEmbers(sources.filter((s) => s.scale > 1.2 && !s.witch), uniforms));
   }
   return {
     update(dt, time, focus) {

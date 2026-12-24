@@ -33,15 +33,23 @@ export const roomGap = (a, b) => Math.hypot(Math.max(a.x - b.x - b.w, b.x - a.x 
 const far = (a, b) => Math.hypot(a.cx - b.cx, a.cz - b.cz);
 
 function placeRooms(rng) {
+  const make = (x, z, w, h, kind) => ({ x, z, w, h, cx: x + (w >> 1), cz: z + (h >> 1), kind });
   let best = [];
-  // Gieo lại vài lượt để lấy bản đồ nhiều bãi nhất; lượt nào cũng giữ khoảng cách.
-  for (let t = 0; best.length < 10 || (t < 12 && best.length < 11); t++) {
-    const make = (x, z, w, h, kind) => ({ x, z, w, h, cx: x + (w >> 1), cz: z + (h >> 1), kind });
-    const rooms = [make(rng.int(8, 20), 8, 9, 7, 'start')];
-    for (let i = 0; i < 500 && rooms.length < 12; i++) {
-      const w = rng.int(7, 10), h = rng.int(7, 10), r = make(rng.int(6, 66 - w), rng.int(6, 66 - h), w, h, 'normal');
-      const gap = Math.min(...rooms.map((o) => roomGap(o, r)));
-      if (gap >= 8 && gap <= 11) rooms.push(r);
+  // Khoảng hở 10-14 ô gần kín lưới nên phải xếp khít; thiếu bãi thì gieo lại (đo 500 seed: tối đa vài chục lượt).
+  for (let t = 0; t < 400 && best.length < 10; t++) {
+    const rooms = [make(rng.int(6, 16), 5, 9, 7, 'start')];
+    while (rooms.length < 12) {
+      let pick = null, tight = Infinity;
+      for (let i = 0; i < 120; i++) {
+        const size = () => (rng.chance(0.7) ? rng.int(7, 8) : rng.int(9, 10));
+        const w = size(), h = size(), r = make(rng.int(4, 68 - w), rng.int(4, 68 - h), w, h, 'normal');
+        const [a, b = 20, c = 20] = rooms.map((o) => roomGap(o, r)).sort((p, q) => p - q);
+        if (a < 10 || a > 14) continue;
+        const score = a + b * 0.6 + c * 0.2;
+        if (score < tight) { tight = score; pick = r; }
+      }
+      if (!pick) break;
+      rooms.push(pick);
     }
     if (rooms.length > best.length) best = rooms;
   }
@@ -63,7 +71,7 @@ export function generateWild(seed) {
   });
 
   // Bờ đất: hình vuông bo tròn, mép lượn theo nhiễu.
-  const wave = Array.from({ length: 5 }, (_, i) => ({ f: i + 2, a: 2.4 / (1 + i * 0.2), p: rng.range(0, 6.28) }));
+  const wave = Array.from({ length: 5 }, (_, i) => ({ f: i + 2, a: 2.8 / (1 + i * 0.2), p: rng.range(0, 6.28) }));
   // Vịnh ăn sâu vào bờ để không còn cạnh thẳng.
   const bays = Array.from({ length: 11 }, (_, i) => {
     const a = (i / 11) * 6.283 + rng.range(-0.22, 0.22), r = rng.range(33, 39);
@@ -75,7 +83,7 @@ export function generateWild(seed) {
     const blob = 1.6 + 1.1 * Math.sin(x * 0.8 + wave[2].p) * Math.sin(z * 0.7 + wave[3].p);
     const inRoom = rooms.some((r) => roomGap(r, { x, z, w: 1, h: 1 }) <= blob);
     const bitten = bays.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + 0.9 * Math.sin(a * 23 + b.r));
-    if ((!bitten && (Math.abs(u) ** 3 + Math.abs(v) ** 3) ** (1 / 3) < edge) || inRoom) cells[z * size + x] = 1;
+    if ((!bitten && (Math.abs(u) ** 2.4 + Math.abs(v) ** 2.4) ** (1 / 2.4) < edge) || inRoom) cells[z * size + x] = 1;
   }
 
   // Đường mòn: cây khung ngắn nhất từ cổng cộng hai lối tắt, mỗi đoạn uốn nhẹ.
@@ -85,7 +93,9 @@ export function generateWild(seed) {
     const bow = rng.range(-0.22, 0.22), wob = rng.range(0, 6.28), n = Math.ceil(len / 0.6);
     for (let i = 0; i <= n; i++) {
       const t = i / n, off = (bow * Math.sin(t * Math.PI) + 0.035 * Math.sin(t * 11 + wob) * Math.sin(t * Math.PI)) * len;
-      const x = ax + (bx - ax) * t - ((bz - az) / len) * off, z = az + (bz - az) * t + ((bx - ax) / len) * off;
+      const x = ax + (bx - ax) * t - ((bz - az) / len) * off;
+      // Không để lối mòn vòng ra sau lưng cổng thành.
+      const z = Math.max(az + (bz - az) * t + ((bx - ax) / len) * off, Math.abs(x - toWorld(start.cx)) < 22 ? toWorld(start.z + 2) : 0);
       for (let j = Math.max(0, Math.floor(z) - 3); j <= Math.min(S - 1, z + 4); j++) for (let k = Math.max(0, Math.floor(x) - 3); k <= Math.min(S - 1, x + 4); k++) {
         trail[j * S + k] = Math.min(trail[j * S + k], Math.hypot(k - x, j - z));
       }
@@ -151,7 +161,7 @@ export function generateWild(seed) {
   // Khung bãi: vật miền đó mọc dày hơn ở vành ngoài, chỗ đường mòn vẫn hở.
   for (const r of camps) for (let z = r.z - 3; z <= r.z + r.h + 2; z++) for (let x = r.x - 3; x <= r.x + r.w + 2; x++) {
     const out = x < r.x || z < r.z || x >= r.x + r.w || z >= r.z + r.h;
-    if (out && rng.chance(0.22)) place(rng.pick(BIOMES[r.biome].edge), x, z);
+    if (out && rng.chance(0.18)) place(rng.pick(BIOMES[r.biome].edge), x, z);
   }
   const biomeAt = (x, z) => {
     let best = 'forest', bestD = Math.hypot(x - start.cx, z - start.cz);
@@ -161,7 +171,7 @@ export function generateWild(seed) {
   d.biomeAt = (px, pz) => biomeAt(px / CELL - 0.5, pz / CELL - 0.5);
   for (let i = 0; i < 4000; i++) {
     const x = rng.int(2, size - 3), z = rng.int(2, size - 3), b = BIOMES[biomeAt(x, z)];
-    if (cells[z * size + x] !== 1 || !rng.chance(b.density * 2.2)) continue;
+    if (cells[z * size + x] !== 1 || !rng.chance(b.density * 1.8)) continue;
     if (rooms.some((r) => x >= r.x - 1 && z >= r.z - 1 && x <= r.x + r.w && z <= r.z + r.h)) continue;
     place(rng.pick(b.stray), x, z);
   }
