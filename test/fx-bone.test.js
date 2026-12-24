@@ -102,3 +102,26 @@ test('hình khớp tầm chiêu: thương dừng ở đúng chiều dài, hồn 
   near(curse.obj.scale.x / curse.u.uExt.value.x, 5);
   near(spear.path.mesh.scale.x - spear.path.u.uExt.value.x, 0);
 });
+
+test('hồn vẫn bay tới chỗ xác khi mục tiêu chết giữa đường', () => {
+  const s = stage(), foe = { x: 6, z: 2, alive: true };
+  s.fx.spirit({ x: 0, z: 0 }, foe, { duration: 0.6 });
+  const [o] = s.fx.spirits.active;
+  s.run(0.3);
+  foe.alive = false;
+  s.run(0.25);
+  assert.equal(s.live(), 1);
+  s.run(0.1);
+  near(o.obj.position.x, 6); near(o.obj.position.z, 2);
+  s.run(0.3);
+  assert.equal(s.live(), 0);
+});
+
+test('lốc 13 giây tắt theo valid() ở giây thứ 8, không chờ hết duration', () => {
+  const s = stage();
+  s.fx.cyclone({ x: 0, z: 0 }, { duration: 13, valid: () => s.time < 8 });
+  s.run(7.9);
+  assert.equal(s.live(), 1);
+  s.run(0.4);
+  assert.equal(s.live(), 0);
+});
