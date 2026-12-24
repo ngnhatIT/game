@@ -90,8 +90,8 @@ export class UI {
     el('span', '', n, sub);
   }
 
-  levelUp(level) {
-    this.feat('level', `Lên cấp ${level}`, '+1 điểm kỹ năng (K), sát thương và máu gốc tăng 4%');
+  levelUp(level, points) {
+    this.feat('level', `Lên cấp ${level}`, `+${points} điểm kỹ năng (K), sát thương và máu gốc tăng ${4 * points}%`);
     this.hud.levelUp();
   }
 

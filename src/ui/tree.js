@@ -51,7 +51,7 @@ export function tipOf(tree, id, book = SKILL) {
   const tip = { name: nameOf(id), sub: n.of ? `Nâng cấp của ${nameOf(n.of)}` : `${KINDS[n.kind]} ${BRANCHES[n.branch]}`, meta: '', now: n.desc ?? '', next: '', rank, why };
   if (n.max > 1) tip.sub += `, bậc ${rank}/${n.max}`;
   if (!s) return tip;
-  const at = (r) => s.desc(s.nums(r));
+  const at = (r) => s.desc(s.nums(r)) + (r === rank ? tree.extras(id) : '');
   tip.meta = `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String((book[id] ?? s).cooldown).replace('.', ',')} giây`;
   tip.now = rank ? at(rank) : '';
   tip.next = max ? '' : at(rank + 1);
@@ -228,7 +228,14 @@ export class TreePanel {
     this.acc = 0;
     const { ui } = this.game;
     if (ui.shop.isOpen || ui.quests.isOpen || ui.inventory.isOpen) return this.close();
+    this.vitals();
     if (this.stamp() !== this.seen) this.refresh();
+  }
+
+  // Bảng che bình máu mà trận đánh vẫn chạy.
+  vitals() {
+    const p = this.game.player;
+    put(this.who, `Tử Linh Sư cấp ${p.level}, máu ${Math.max(0, Math.round(p.hp))} / ${Math.round(p.maxHp)}`);
   }
 
   stamp() {
@@ -240,7 +247,7 @@ export class TreePanel {
     if (!this.isOpen) return;
     const { game: g, tree } = this, p = g.player;
     this.seen = this.stamp();
-    put(this.who, `Tử Linh Sư cấp ${p.level}`);
+    this.vitals();
     put(this.pointsNum, String(tree.points));
     flag(this.points, 'some', tree.points > 0);
 
@@ -394,7 +401,7 @@ export class TreePanel {
     const { ui, input, controlMode } = this.game;
     if (!this.isOpen || ui.isTyping || ui.hasModal || e.ctrlKey || e.metaKey || e.altKey || PASS.test(e.code)) return;
     const on = this.panel.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
-    if (e.key === 'Enter' && !on) return; // mở khung chat như thường
+    if (e.key === 'Enter' && !on) return this.close(); // Enter mở khung chat, mà bảng thì che mất khung
     e.stopPropagation();
     input?.muted.add(e.code); // còn giữ phím sau khi đóng bảng cũng không thành chiêu, tới khi nhả
     if (e.key === 'Escape') return this.close();

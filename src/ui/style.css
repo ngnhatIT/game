@@ -117,7 +117,7 @@ kbd { font: inherit; color: var(--bone); }
 
 /* Dưới thanh boss, trên chỗ đánh nhau. */
 .feats { position: absolute; left: 50%; top: 7.2rem; transform: translateX(-50%); display: flex; gap: 1.2rem; }
-#ui:has(.shop.on):not(:has(.boss.on)) .feats { top: .8rem; } /* bảng đang mở: lên trên đầu bảng */
+#ui:has(:is(.shop, .tree).on):not(:has(.boss.on)) .feats { top: .8rem; } /* bảng đang mở: lên trên đầu bảng */
 .feat { padding: .3rem 1.6rem .4rem; text-align: center; white-space: nowrap; background: linear-gradient(90deg, transparent, #070504d0 20% 80%, transparent); text-shadow: 0 1px 2px #000, 0 0 6px #000; animation: toast 3.2s both; }
 .feat b { display: block; font-weight: normal; font-size: 1.4rem; line-height: 1.2; color: #ffd84a; }
 .feat.level b { color: #cfe4f6; }
@@ -174,6 +174,7 @@ kbd { font: inherit; color: var(--bone); }
 .tip .price { color: #dcb75a; font-size: .85rem; }
 
 .toasts { position: absolute; left: 50%; bottom: 10.2rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .15rem; }
+#ui:has(.tree.on) .toasts { z-index: 1; }
 .toast { font-size: 1.05rem; text-shadow: 0 1px 3px #000, 0 0 6px #000; animation: toast 2.6s both; }
 @keyframes toast { from { opacity: 0; transform: translateY(.5rem); } 8%, 75% { opacity: 1; transform: none; } to { opacity: 0; } }
 .banner { position: absolute; left: 0; right: 0; top: 22%; padding: 1rem 0 1.2rem; text-align: center; background: linear-gradient(90deg, transparent, #070504d9 32% 68%, transparent); animation: banner 3.6s both; }

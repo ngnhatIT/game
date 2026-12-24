@@ -100,7 +100,7 @@ export class Player extends Actor {
     this.hp = Math.min(this.hp, this.maxHp);
     for (const def of SKILLS) {
       const s = this.book[def.id];
-      s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1));
+      s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1)) + this.tree.extras(def.id);
       s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1);
     }
     const { armor, weapon } = this.inventory.equipment;
@@ -127,7 +127,7 @@ export class Player extends Actor {
     g.audio.play('upgradeMax', this);
     g.effects.shockwave(this.x, this.z, { radius: 5, color: 0xffd27a, duration: 0.8 });
     g.particles.emit({ x: this.x, y: 0.2, z: this.z, count: 60, color: 0xffd98a, color2: 0x6a3200, radius: 1.2, spread: 0.25, dir: [0, 1, 0], speed: 5, drag: 1.2, size: 0.13, life: 1.3 });
-    g.ui.levelUp(this.level);
+    g.ui.levelUp(this.level, ups);
   }
 
   drink() {

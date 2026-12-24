@@ -313,6 +313,7 @@ function bonestorm(g, p) {
       g.camera.shake(0.12);
       if (i % 4 === 0) g.decals?.add(x, z, { kind: 'crack', radius: STORM_RADIUS * 0.7, color: SOUL_DEEP, life: 2.4, yaw: i });
       if (i >= beats) return fade();
+      if (i % 5 === 0 && beats - i > 3) g.audio.play('boneStorm', p); // tiếng dài 3,4 giây, lốc dài hơn nhiều
       brace();
       beat(i + 1);
     });
