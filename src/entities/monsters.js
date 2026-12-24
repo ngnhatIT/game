@@ -63,7 +63,7 @@ export const PACKS = {
 const KINDS = Object.keys(PACKS);
 
 export const packSize = (area, depth) => Math.min(16, Math.max(10, Math.round(10 + (area - 64) / 26 + (depth - 1) * 0.5)));
-export const roomLevel = (far, depth) => (1 + far / 60) * (1 + (depth - 1) * 0.3);
+export const roomLevel = (far, depth, tier = 1) => (tier + far / 60) * (1 + (depth - 1) * 0.3);
 // Số quái cận chiến được cùng lúc áp sát người chơi.
 export const meleeLimit = (depth) => Math.min(6, 3 + Math.floor((depth - 1) / 2));
 const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
@@ -617,6 +617,7 @@ export class Monsters {
 
   load(map, depth) {
     for (const m of this.active) {
+      m.alive = false; // người đang nhắm nó phải buông ra
       this.show(m, false);
       this.pools[m.type].release(m);
     }
@@ -628,8 +629,9 @@ export class Monsters {
     this.rooms = map.rooms.filter((r) => r.kind === 'normal').sort((a, b) => far(a) - far(b));
     // Xếp xen kẽ từ gần ra xa: gặp đủ ba kiểu bầy sớm, kiểu dễ đọc nhất trước.
     this.rooms.forEach((r, i) => {
-      r.level = roomLevel(far(r), depth);
-      this.populate(r, KINDS[(i + depth - 1) % KINDS.length]);
+      r.level = roomLevel(far(r), depth, map.tier);
+      if (map.cleared) Object.assign(r, { left: 0, casters: 0, clearedAt: null });
+      else this.populate(r, KINDS[(i + depth - 1) % KINDS.length]);
     });
   }
 
@@ -792,7 +794,7 @@ export class Monsters {
       if (r.left > 0) continue;
       r.clearedAt ??= g.time;
       const far = Math.hypot(toWorld(r.cx) - p.x, toWorld(r.cz) - p.z) > this.apart;
-      if (far && g.time - r.clearedAt > this.respawn) this.populate(r);
+      if (far && g.time - r.clearedAt > (this.map.respawn ?? this.respawn)) this.populate(r);
     }
   }
 

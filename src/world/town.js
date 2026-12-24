@@ -79,6 +79,12 @@ export function generateTown() {
     torches: [-3, 3].map((dx) => ({ x: toWorld(C + dx), y: 2.1, z: wall, nx: 0, nz: 1 })),
     portal: { x: C, z: C - 8 },
     exit: { x: C, z: C + 9 }, // cổng phụ cuối trục chính, ra hoang dã
+    waypoint: { x: C + 4, z: C + 4 },
+    region: 'town',
+    tier: 1,
+    exits: [{ x: C, z: C - 8, to: 'crypt1', kind: 'stairs' }, { x: C, z: C + 9, to: 'wild', kind: 'gate' }], // trùng chỗ với portal và exit
+    shrines: [],
+    chest: null,
     // Vòng đá lát quanh giếng và bệ dưới cổng dịch chuyển.
     paving: [{ x: toWorld(C), z: toWorld(C), inner: 1.35, outer: 8.6 }, { x: toWorld(C), z: toWorld(C - 8), inner: 1, outer: 2.6 }],
     npcs: [{ id: 'smith', x: C - 4, z: C }, { id: 'merchant', x: C + 3, z: C - 3 }, { id: 'seer', x: C - 4, z: C + 4 }],

@@ -10,8 +10,7 @@ const KINDS = {
   xp: [XP, 16, 1.2, 34, '+', ' KN'],
 };
 const MAX = 90, LABEL_RANGE = 30, NAME_RANGE = 28;
-const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', chest: 'Mở rương' };
-const BIOMES = { forest: '#a9c28a', graves: '#b9bccb', cult: '#d79a8a' };
+const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', stairs: 'Đi cầu thang', cave: 'Vào hang', chest: 'Mở rương', waypoint: 'Chạm vào trụ', shrine: 'Cầu nguyện', coffer: 'Mở rương lớn' };
 const v = new Vector3();
 
 export class Overlay {
@@ -98,13 +97,14 @@ export class Overlay {
       this.bar(v.x, v.y, w, (m.elite ? 6 : 4) * k, m.hp / m.maxHp, m.elite ? '#c8641f' : '#a3211a');
       if (m.elite || m === game.hovered) this.text(m.name, v.x, v.y - 6 * k, m.elite ? '#f0a45c' : '#ddd0b4');
     }
-    if (!inTown && !game.zones.inWild) for (const b of game.bots ?? []) {
+    if (game.zones.name === 'dungeon') for (const b of game.bots ?? []) {
       if (!b.alive || !this.project(b.x, 2.45, b.z)) continue;
       this.bar(v.x, v.y, 44 * k, 3 * k, b.hp / b.maxHp, '#6f9a58');
       this.text(b.name, v.x, v.y - 5 * k, b.color);
     }
 
-    if (game.zones.inWild) this.drawWild();
+    if (game.zones.inWild) this.drawCamps();
+    if (!inTown) this.drawSites();
 
     this.labelCount = 0;
     if (!inTown) this.drawLabels(near);
@@ -151,19 +151,23 @@ export class Overlay {
     this.place(town.exit, '#b9d79a');
   }
 
-  drawWild() {
-    const { game, g, nearest } = this, p = game.player;
+  drawCamps() {
+    const { game, g } = this, p = game.player, { biomes } = game.dungeon.theme;
     // Tên bãi như biển chỉ đường: rõ khi nhìn từ xa, tắt dần khi đã vào giữa bãi.
     for (const r of game.dungeon.rooms) {
       if (!r.name || r.kind === 'start') continue;
       const x = toWorld(r.cx), z = toWorld(r.cz), d = Math.hypot(x - p.x, z - p.z);
       if (d < 5 || d > 30 || !this.project(x, 0, z)) continue;
       g.globalAlpha = Math.min(1, (d - 5) / 6);
-      this.text(r.name, v.x, v.y, BIOMES[r.biome] ?? '#ddd0b1');
+      this.text(r.name, v.x, v.y, biomes[r.biome].label);
     }
     g.globalAlpha = 1;
-    this.place(game.wildGate, '#ffdca8');
-    if (nearest && nearest !== game.wildGate) this.place(nearest, '#ffd84a');
+  }
+
+  drawSites() {
+    const { gates, player } = this.game, { nearest } = this;
+    for (const o of gates) if (Math.hypot(o.x - player.x, o.z - player.z) < NAME_RANGE) this.place(o, '#ffdca8');
+    if (nearest && !gates.includes(nearest)) this.place(nearest, '#ffd84a');
   }
 
   // Vùng thanh máu boss ở mép trên: nhãn rơi vào đây thì bỏ, không để chui bên dưới.

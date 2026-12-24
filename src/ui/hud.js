@@ -43,7 +43,8 @@ export class Hud {
     this.portalHint = hint('T', 'về thành');
     hint('Enter', 'chat');
     this.modeHint = hint('Tab', '');
-    this.muteHint = hint('M', '');
+    hint('M', 'bản đồ');
+    this.muteHint = hint('N', '');
 
     this.boss = el('div', 'boss', root);
     this.bossName = el('div', 'boss-name', this.boss);
@@ -57,6 +58,7 @@ export class Hud {
     this.party = el('div', 'party', root);
     this.frames = [];
     this.gold = el('div', 'gold', root);
+    this.boon = el('div', 'boon', root);
     this.modeChanged(game.controlMode);
   }
 
@@ -119,13 +121,16 @@ export class Hud {
     put(this.energy.text, `${num(p.energy)} / ${num(p.maxEnergy)}`);
     flag(this.hp.node, 'low', p.alive && p.hp / p.stats.maxHp < 0.3);
     put(this.gold, `${num(p.gold)} vàng`);
+    const blessed = p.blessing;
+    put(this.boon, blessed ? `Phúc lành ${blessed.name}: ${Math.ceil(p.boon.until - g.time)} giây` : '');
+    cssVar(this.boon, 'color', blessed?.color ?? '');
     flag(this.xp, 'on', Boolean(p.level));
     if (p.level) {
       put(this.level, `Cấp ${p.level}`);
       cssVar(this.xpFill, '--v', xpShare(p).toFixed(3));
     }
     const { inTown, inWild } = g.zones;
-    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : inWild ? 'nhặt đồ, mở rương, vào cổng' : 'nhặt đồ gần nhất');
+    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : inWild ? 'nhặt đồ, mở rương, vào cổng' : 'nhặt đồ, đi cầu thang');
     flag(this.portalHint.parentNode, 'gone', inTown);
     put(this.treeHint, p.tree.points ? `kỹ năng (${p.tree.points} điểm)` : 'kỹ năng');
     flag(this.treeHint.parentNode, 'fresh', p.tree.points > 0);

@@ -5,6 +5,7 @@ import { computeStats, equippedPowers } from '../combat/stats.js';
 import { SKILLS } from '../combat/skills.js';
 import { breakCombo, newCombo, nextCombo } from '../combat/combo.js';
 import { SkillTree } from '../rpg/tree.js';
+import { BOONS } from '../rpg/shrines.js';
 import { baseAt, gainXp, xpNeed } from '../rpg/level.js';
 import { noMaterials } from '../rpg/materials.js';
 import { setCounts } from '../rpg/sets.js';
@@ -36,6 +37,7 @@ export class Player extends Actor {
     this.xp = 0;
     this.xpNext = xpNeed(1);
     this.mats = noMaterials();
+    this.boon = null; // phúc lành bàn thờ {id, until}
     this.leechAt = 0;
     this.potion = { cooldown: 6, cd: 0 };
     this.shield = this.shieldUntil = 0;
@@ -61,6 +63,16 @@ export class Player extends Actor {
     return this.game.time < this.guardUntil ? 0.75 : 1;
   }
 
+  // Phúc lành đang có hiệu lực, theo bảng BOONS.
+  get blessing() {
+    return this.boon && this.game.time < this.boon.until ? BOONS[this.boon.id] : null;
+  }
+
+  bless(id) {
+    this.boon = { id, until: this.game.time + BOONS[id].seconds };
+    this.refreshStats();
+  }
+
   // Bốn ô Q W E R; ô trống là null.
   get skills() {
     return this.tree.slots.map((id) => this.book[id] ?? null);
@@ -69,7 +81,7 @@ export class Player extends Actor {
   // Hệ số sát thương theo cây kỹ năng, tính lúc chạm.
   might(m) {
     const { tree, game: g } = this;
-    let k = 1 + (tree.has('warriors_sac') ? 0.15 : 0);
+    let k = 1 + (tree.has('warriors_sac') ? 0.15 : 0) + (this.blessing?.might ?? 0);
     if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
     if (this.hp < this.maxHp / 2) k += 0.07 * tree.rank('blood_rage');
     if (tree.has('grave_call')) k += 0.01 * tree.rank('grave_call') * Math.min(8, g.minions.active.filter((x) => x.alive).length);
@@ -93,6 +105,7 @@ export class Player extends Actor {
 
   refreshStats() {
     this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment, this.tree.bonus());
+    this.stats.armor += this.blessing?.armor ?? 0;
     this.sets = setCounts(this.inventory.equipment);
     this.powers = equippedPowers(this.inventory.equipment);
     this.maxHp = this.stats.maxHp;
@@ -116,6 +129,7 @@ export class Player extends Actor {
 
   earn(xp) {
     const g = this.game;
+    xp = Math.round(xp * (1 + (this.blessing?.xp ?? 0)));
     g.ui.damageNumber(this.x, 2.6, this.z, xp, 'xp');
     const ups = gainXp(this, xp);
     if (!ups) return;
@@ -287,6 +301,7 @@ export class Player extends Actor {
     this.dash.cd = Math.max(0, this.dash.cd - dt);
     this.potion.cd = Math.max(0, this.potion.cd - dt);
     for (const id in this.book) this.book[id].cd = Math.max(0, this.book[id].cd - dt);
+    if (this.boon && !this.blessing) { this.boon = null; this.refreshStats(); }
     if (this.alive) {
       this.energy = Math.min(this.maxEnergy, this.energy + (7 + this.stats.regen) * dt);
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.008 * dt);
@@ -359,6 +374,8 @@ export class Player extends Actor {
     this.alive = false;
     this.act = this.dest = this.target = this.loot = null;
     this.dash.time = this.mistUntil = this.guardUntil = 0;
+    this.boon = null;
+    this.refreshStats();
     g.minions.clear();
     Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
     g.audio.play('death', this);
