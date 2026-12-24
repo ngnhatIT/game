@@ -92,7 +92,7 @@ export class Combat {
       m.byPlayer = true;
       g.player.struck?.(m);
     }
-    if (slow) m.slowUntil = g.time + slow;
+    if (slow) m.slowUntil = Math.max(m.slowUntil ?? 0, g.time + slow);
 
     const dx = m.x - source.x, dz = m.z - source.z, l = Math.hypot(dx, dz) || 1;
     if (knock && !m.heavy) m.shove?.((dx / l) * knock, (dz / l) * knock);

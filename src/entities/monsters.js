@@ -320,7 +320,7 @@ class Monster extends Actor {
       if (m.room !== this.room || !m.alive || m.heavy) continue;
       m.interrupt();
       m.hastedUntil = 0;
-      m.stunUntil = g.time + 1.4;
+      m.stunUntil = Math.max(m.stunUntil, g.time + 1.4);
     }
   }
 

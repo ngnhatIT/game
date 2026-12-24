@@ -44,6 +44,7 @@ export class Projectiles {
     // Duyệt lùi vì release hoán đổi phần tử cuối vào chỗ trống.
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i];
+      if (!p) return; // viên vừa rồi hạ boss, boss chết dọn sạch đạn ngay giữa vòng lặp
       p.x += p.vx * dt;
       p.z += p.vz * dt;
       p.life -= dt;
