@@ -248,7 +248,7 @@ class Monster extends Actor {
 
   onHit(source, crit) {
     if (crit && !this.heavy) {
-      this.stunUntil = this.game.time + 0.4;
+      this.stunUntil = Math.max(this.stunUntil, this.game.time + 0.4); // không thả sớm quái đang bị giữ chân
       this.interrupt();
     }
     if (!this.target) this.engage(source);
