@@ -360,6 +360,7 @@ test('60 giây với bầy quái thật: có đánh, có bị đánh, không NaN
 test('đạn của lính hạ boss: đạn bị dọn ngay giữa vòng lặp mà không lỗi', () => {
   const g = arena({}), p = g.player, foe = dummy(g, 2, 0);
   for (let i = 0; i < 4; i++) g.projectiles.fire({ x: foe.x, z: foe.z, yaw: 0, speed: 0, source: p, mult: 1 });
+  g.enemies = () => [foe];
   g.combat.hitEnemy = () => g.projectiles.clear();
   g.projectiles.update(STEP);
   assert.equal(g.projectiles.pool.active.length, 0);
