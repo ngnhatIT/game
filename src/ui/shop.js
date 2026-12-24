@@ -141,7 +141,7 @@ export class ShopPanel {
   settle(result, sound, text) {
     const ok = Boolean(result?.ok);
     this.say(ok ? text : result?.reason ?? 'Giao dịch không thành', !ok);
-    this.game.audio?.play(ok ? sound : 'ui');
+    this.game.audio?.play(ok ? sound : 'deny');
     this.refresh();
     return ok;
   }
@@ -154,7 +154,7 @@ export class ShopPanel {
     const b = el('button', 'deal', parent), label = el('span', '', b), price = el('b', '', b), lack = el('small', '', b);
     let why = '';
     b.addEventListener('click', () => {
-      if (why) { this.say(why, true); this.game.audio?.play('ui'); } else onDeal();
+      if (why) { this.say(why, true); this.game.audio?.play('deny'); } else onDeal();
     });
     return (text, cost, what, block = '') => {
       why = block || shortBy(cost, this.game.player.gold);
@@ -167,7 +167,7 @@ export class ShopPanel {
   }
 
   buy(i, item) {
-    this.settle(this.game.actions.shop.buy(this.npc, i), 'gold', `Đã mua ${fullName(item)}`);
+    this.settle(this.game.actions.shop.buy(this.npc, i), 'buy', `Đã mua ${fullName(item)}`);
   }
 
   // ---- Thợ Rèn: đe ở trên, giá vũ khí ở dưới ----
@@ -187,7 +187,8 @@ export class ShopPanel {
     const name = el('h3', 'rare', work), mark = notches(work, 'heat'), table = el('div', 'rows forged', work);
     const act = el('div', 'work-act', work);
     const deal = this.deal(act, () => {
-      if (!this.settle(this.game.actions.shop.upgrade(slot), 'equip', `Đã rèn ${fullName(this.worn[slot])}`)) return;
+      const r = this.game.actions.shop.upgrade(slot);
+      if (!this.settle(r, r.item?.plus >= 10 ? 'upgradeMax' : 'upgrade', `Đã rèn ${fullName(this.worn[slot])}`)) return;
       this.strike(work);
     });
 
@@ -269,7 +270,7 @@ export class ShopPanel {
     el('h3', '', info, 'Bình máu');
     el('div', 'meta', info, 'Hồi 45% máu tối đa, hồi chiêu 6 giây');
     const have = el('div', 'have', info), mark = notches(info, 'vials');
-    const deal = this.deal(belt, () => this.settle(this.game.actions.shop.potion(), 'gold', 'Thêm một bình vào đai'));
+    const deal = this.deal(belt, () => this.settle(this.game.actions.shop.potion(), 'buy', 'Thêm một bình vào đai'));
 
     return () => {
       const { stock } = shop, potions = this.game.player.potions ?? 0;
@@ -347,18 +348,18 @@ export class ShopPanel {
   // Chỉ trả vàng lúc bài lật: đóng bảng giữa chừng thì chưa mất gì.
   draw(card) {
     if (this.timer) return;
-    if (card.why) { this.game.audio?.play('ui'); return this.say(card.why, true); }
+    if (card.why) { this.game.audio?.play('deny'); return this.say(card.why, true); }
     card.b.classList.remove('shown', 'legend');
     card.b.classList.add('rising');
     this.panel.classList.add('hush');
     this.say('Lá bài nhấc khỏi mặt bàn...');
-    this.game.audio?.play('telegraph');
+    this.game.audio?.play('gamble');
     this.timer = setTimeout(() => { this.stopDraw(); this.reveal(card); }, calm.matches ? 250 : SUSPENSE);
   }
 
   reveal(card) {
     const result = this.game.actions.shop.gamble(card.slot), item = result?.item;
-    if (!this.settle(result, item?.rarity === 3 ? 'legendary' : 'drop', '') || !item) return;
+    if (!this.settle(result, item?.rarity === 3 ? 'legendary' : 'reveal', '') || !item) return;
     tint(card.b, item);
     card.front.replaceChildren();
     icon('', card.front, item.slot);

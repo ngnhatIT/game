@@ -43,13 +43,23 @@ export class Zones {
     }
     g.combat.clear();
     g.projectiles.clear();
+    this.#sweep();
+    p.shield = 0; // combat.clear() vừa xóa lịch hết hạn của lá chắn
     this.use(name);
     const { start } = this.current.map, at = (back && this.current.back) || { x: toWorld(start.cx), z: toWorld(start.cz) };
-    p.dest = p.target = p.loot = p.act = null;
+    p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
     g.setDungeonVisible(!this.inTown);
     g.audio.setMusic(this.inTown ? 'town' : 'explore');
     g.onZone?.(name);
+  }
+
+  // Hiệu ứng gắn thẳng vào scene mà hai vùng chung hệ tọa độ: không dọn thì vết ở hầm hiện giữa thành.
+  #sweep() {
+    const { effects, decals, debris } = this.game;
+    effects.clear();
+    decals.clear();
+    debris.clear();
   }
 
   newDungeon() {
@@ -61,6 +71,7 @@ export class Zones {
     if (!this.inTown) this.use('dungeon');
     g.combat.clear();
     g.drops.clear();
+    this.#sweep();
     g.monsters.load(this.dungeon.map, this.depth);
     g.boss.load(this.dungeon.map, this.depth);
     for (const b of g.bots) b.load(this.dungeon.map);

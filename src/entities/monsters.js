@@ -202,6 +202,7 @@ class Monster extends Actor {
 
   launch(up) {
     if (this.heavy) return;
+    this.game.audio.play('launch', { x: this.x, z: this.z, volume: 0.6 });
     this.interrupt();
     this.vy = up;
     this.y = Math.max(this.y, 0.01);
@@ -289,7 +290,7 @@ class Monster extends Actor {
     this.rig.group.visible = false;
     this.deadFor = Math.max(this.deadFor, 2);
     g.debris.burst(this.x, this.y + 0.9, this.z, { kind: 'bone', count: this.elite ? 30 : 13, speed: 5.5, up: 5, color: 0xe6d9b8 });
-    g.audio.play('bone', { x: this.x, z: this.z, volume: 0.35 });
+    g.audio.play('shatter', { x: this.x, z: this.z, volume: 0.6 });
   }
 
   // Vòng cảnh báo không gắn chủ vì chủ đã chết và có thể được tái sử dụng.

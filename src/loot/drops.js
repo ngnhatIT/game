@@ -3,6 +3,7 @@ import { createDropVisual } from '../fx/visuals.js';
 import { generateItem, RARITIES } from './items.js';
 import { canStand } from '../world/pathfinding.js';
 
+const LAND = 0.45; // thời gian bay, bằng LAND trong fx/visuals.js
 const MAX = 70, LIFETIME = 240;
 const CHANCE = { ghoul: 0.14, cultist: 0.2, knight: 1 };
 
@@ -38,6 +39,7 @@ export class Drops {
     d.visual.group.visible = true;
     d.visual.group.position.set(x, 0, z);
     if (item) g.audio.play(item.rarity === 3 ? 'legendary' : 'drop', d);
+    if (item?.rarity === 3) g.combat.after(LAND, () => { g.lighting.flash(tx, 2, tz, 0xff8000, 70, 0.8); g.camera.shake(0.25); });
     return d;
   }
 
@@ -96,7 +98,7 @@ export class Drops {
   update(dt) {
     const g = this.game, p = g.player, list = this.active;
     for (let i = list.length - 1; i >= 0; i--) {
-      const d = list[i], age = g.time - d.born, t = Math.min(1, age / 0.45);
+      const d = list[i], age = g.time - d.born, t = Math.min(1, age / LAND);
       let y = 0;
       if (t < 1) {
         d.x = d.fromX + (d.tx - d.fromX) * t;

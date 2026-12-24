@@ -1,7 +1,7 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { WeaponTrail } from '../fx/trail.js';
-import { computeStats } from '../combat/stats.js';
+import { computeStats, equippedPowers } from '../combat/stats.js';
 import { SKILLS } from '../combat/skills.js';
 import { breakCombo, newCombo, nextCombo } from '../combat/combo.js';
 import { Inventory } from '../loot/items.js';
@@ -9,8 +9,10 @@ import { canStand, nearestFree, moveCircle } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
 
 const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
+const VISIT_POINT = { x: 0, z: 0 };
 const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, DASH_SPEED = 26;
 const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR'], wasd: [] };
+const POTION_HEAL = 0.45;
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
 export class Player extends Actor {
@@ -23,10 +25,14 @@ export class Player extends Actor {
     this.skills = SKILLS.map((s) => ({ ...s, cd: 0 }));
     this.dash = { cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
     this.gold = 0;
+    this.potions = 0;
+    this.potion = { cooldown: 6, cd: 0 };
+    this.shield = this.shieldUntil = 0;
     this.energy = this.maxEnergy = 100;
     this.target = null; // quái đang đuổi đánh
     this.loot = null; // món đồ đang đi tới nhặt
     this.dest = null;
+    this.visit = null; // NPC hoặc cổng đang đi tới
     this.deniedAt = -9;
     this.stepAt = 0;
     this.aim = { x: 0, z: 0 };
@@ -41,6 +47,7 @@ export class Player extends Actor {
 
   refreshStats() {
     this.stats = computeStats(BASE, this.inventory.equipment);
+    this.powers = equippedPowers(this.inventory.equipment);
     this.maxHp = this.stats.maxHp;
     this.hp = Math.min(this.hp, this.maxHp);
     const { armor, weapon } = this.inventory.equipment;
@@ -50,7 +57,19 @@ export class Player extends Actor {
   deny(text) {
     if (this.game.time - this.deniedAt < 0.6) return;
     this.deniedAt = this.game.time;
+    this.game.audio.play('deny');
     this.game.ui.toast(text, '#c9a86a');
+  }
+
+  drink() {
+    if (this.potion.cd > 0) return this.deny('Bình máu đang hồi');
+    if (!this.potions) return this.deny('Hết bình máu, hãy mua ở Thương Nhân');
+    if (this.hp >= this.maxHp) return this.deny('Máu đang đầy');
+    this.potions--;
+    this.potion.cd = this.potion.cooldown;
+    this.game.combat.heal(this, this.maxHp * POTION_HEAL);
+    this.game.audio.play('potion', this);
+    this.game.particles.emit({ x: this.x, y: 0.6, z: this.z, count: 26, color: 0xff4a3a, color2: 0x4a0406, radius: 0.6, spread: 0.4, dir: [0, 1, 0], speed: 2.4, drag: 1.5, size: 0.14, life: 0.8 });
   }
 
   tryCast(i, justPressed) {
@@ -104,7 +123,7 @@ export class Player extends Actor {
       g.audio.play('slam', { x, z, volume: 0.5 });
       g.camera.shake(0.28);
     }, clip);
-    g.audio.play('slash', this);
+    g.audio.play(clip === 'attack3' ? 'slash3' : clip === 'attack2' ? 'slash2' : 'slash', this);
   }
 
   readInput() {
@@ -128,13 +147,26 @@ export class Player extends Actor {
         this.tryCast(i, codes.some((c) => input.pressed.has(c)));
       }
     }
+    if (input.pressed.has('Digit5') || input.pressed.has('KeyG')) this.drink();
     if (input.pressed.has('KeyF')) {
-      const near = g.drops.nearestItem(this.x, this.z, 12);
+      if (g.zones.inTown) {
+        const { nearest } = g.town;
+        if (nearest) return g.actions.interact(nearest);
+      }
+      const near = !g.zones.inTown && g.drops.nearestItem(this.x, this.z, 12);
       if (near) this.goLoot(near);
     }
 
     const standing = wasd || input.held.has('ShiftLeft') || input.held.has('ShiftRight');
     if (input.mouse.clicked) {
+      // Cắt tia ở ngang ngực để bấm vào người chứ không phải nền sau lưng họ.
+      const seen = g.zones.inTown && g.town.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      if (seen) {
+        this.setDest(seen);
+        this.visit = seen;
+        input.mouse.down = false;
+        return;
+      }
       const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       if (drop) {
         if (drop.item) this.goLoot(drop);
@@ -164,7 +196,7 @@ export class Player extends Actor {
   }
 
   setDest(p) {
-    this.target = this.loot = null;
+    this.target = this.loot = this.visit = null;
     const d = this.game.dungeon, at = nearestFree(d, p.x, p.z);
     // Sát tường thì thân không đứng vừa: lấy tâm ô, nếu không sẽ chạy tại chỗ mãi.
     this.dest = canStand(d, at.x, at.z, this.r) ? at : { x: toWorld(toCell(at.x)), z: toWorld(toCell(at.z)) };
@@ -178,6 +210,7 @@ export class Player extends Actor {
   update(dt) {
     const g = this.game;
     this.dash.cd = Math.max(0, this.dash.cd - dt);
+    this.potion.cd = Math.max(0, this.potion.cd - dt);
     for (const s of this.skills) s.cd = Math.max(0, s.cd - dt);
     if (this.alive) {
       this.energy = Math.min(this.maxEnergy, this.energy + 7 * dt);
@@ -209,6 +242,13 @@ export class Player extends Actor {
       this.step((x / l) * SPEED, (z / l) * SPEED, dt);
       this.footstep();
       return;
+    }
+    if (this.visit && this.dest && g.town.nearest === this.visit) {
+      const { visit } = this;
+      this.visit = this.dest = null;
+      this.yaw = yawTo(this, visit);
+      this.idle();
+      return g.actions.interact(visit);
     }
     if (this.target && !this.target.alive) this.target = null;
     if (this.loot && !this.loot.item) this.loot = null;

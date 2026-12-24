@@ -106,7 +106,12 @@ export class Minimap {
     };
     g.lineWidth = r;
     g.strokeStyle = '#000';
-    if (!d.town) {
+    if (d.town) {
+      const { npcs, portal } = this.game.town;
+      for (const n of npcs) { gem(n, 4.4, '#000'); gem(n, 3.4, '#ffc46a'); }
+      gem(portal, 6.4, '#000');
+      gem(portal, 5, '#4a7dff');
+    } else {
       for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, '#b8923a');
       for (const m of this.game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? gem(m, 3.4, '#e0762c') : dot(m, 2.1, '#b3261a');
       for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }

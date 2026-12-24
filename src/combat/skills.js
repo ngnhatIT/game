@@ -58,7 +58,6 @@ function reap(g, p, radius, mult, opts) {
   g.effects.slash(x, z, yaw + 2.4, { radius: radius * 0.72, arc: 4.6, color: SOUL_DEEP, duration: 0.46 });
   g.effects.shockwave(x, z, { radius: radius * 1.08, color: SOUL_DEEP, duration: 0.42 });
   g.particles.emit({ x, y: 0.8, z, count: 30, color: SOUL, color2: 0x06382c, radius: radius * 0.6, spread: 1, speed: 5, drag: 3, size: 0.15, life: 0.6 });
-  g.audio.play('slash', p);
   g.camera.shake(0.24);
   smiteArea(g, p, x, z, radius, mult, opts);
   later(g, p, 0.1, () => {
@@ -69,10 +68,13 @@ function reap(g, p, radius, mult, opts) {
 }
 
 function cleave(g, p) {
+  g.audio.play('cleave', p);
   const pull = has(p, 'cleave_pull'), windup = pull ? 0.24 : 0.18;
   const winding = windUp(g, p, ['spin', windup, 0.3, 'cleave'], { radius: pull ? 5 : 2.6, color: SOUL, color2: 0x06382c }, () => {
     reap(g, p, 4.2, 1.9, { knock: pull ? 0.2 : 0.7, launch: 5 });
-    if (has(p, 'cleave_double')) later(g, p, 0.25, () => reap(g, p, 6.3, 1.3, { knock: 1.8, launch: 6.5 }));
+    if (!has(p, 'cleave_double')) return;
+    later(g, p, 0.08, () => g.audio.play('cleave', p)); // tiếng gió lên đỉnh đúng lúc vòng hai chém
+    later(g, p, 0.25, () => reap(g, p, 6.3, 1.3, { knock: 1.8, launch: 6.5 }));
   });
   if (!pull) return;
   const caught = g.enemies().filter((m) => m.alive && !m.heavy && !m.invulnerable && dist(m, p) < 8);
@@ -129,6 +131,7 @@ function eruption(g, p, x, z, mult, stand, onHit) {
 }
 
 function nova(g, p) {
+  g.audio.play('novaCharge', p);
   windUp(g, p, ['cast', 0.32, 0.38, 'nova'], { radius: 5.5, color: SOUL, color2: 0x06382c }, () => {
     const { x, z } = p, twice = has(p, 'nova_twice');
     let onHit = null;
@@ -242,10 +245,10 @@ function meteor(g, p, aim) {
   const at = nearestFree(g.dungeon, p.x + (aim.x - p.x) * k, p.z + (aim.z - p.z) * k);
   const fall = (x, z, radius, delay, mult) => {
     g.effects.meteor(x, z, { delay, radius, color: FIRE });
+    if (radius > 3) later(g, p, delay - 0.7, () => g.audio.play('meteorFall', { x, z })); // tiếng rơi dài 0,7 giây
     later(g, p, delay, () => impact(g, p, x, z, radius, mult));
   };
   windUp(g, p, ['cast', 0.5, 0.55, 'meteor'], { radius: 4.2, color: FIRE, color2: 0x3a0a04 }, () => {
-    g.audio.play('meteor', at);
     g.decals?.add(at.x, at.z, { kind: 'rune', radius: 5.4, color: FIRE, life: 1.4, yaw: p.yaw });
     if (has(p, 'meteor_split')) {
       const turn = g.rng.next() * Math.PI * 2;
@@ -260,7 +263,7 @@ function meteor(g, p, aim) {
       fall(at.x + Math.sin(a) * 4, at.z + Math.cos(a) * 4, 2.2, 1.15 + i * 0.16, 2);
     }
   });
-  g.audio.play('cast', p);
+  g.audio.play('charge', p);
 }
 
 // cast trả về chuỗi nghĩa là không tung được chiêu, kèm lý do.

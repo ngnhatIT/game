@@ -8,6 +8,8 @@ import { CameraRig } from './fx/cameraRig.js';
 import { PostFX } from './fx/postfx.js';
 import { Particles } from './fx/particles.js';
 import { Effects } from './fx/effects.js';
+import { Decals } from './fx/decals.js';
+import { Debris } from './fx/debris.js';
 import { Combat } from './combat/combat.js';
 import { Projectiles } from './combat/projectiles.js';
 import { Player } from './entities/player.js';
@@ -17,6 +19,8 @@ import { createBots } from './entities/bots.js';
 import { Drops } from './loot/drops.js';
 import { RARITIES } from './loot/items.js';
 import { loadModels } from './entities/skinnedRig.js';
+import { Shop } from './town/shop.js';
+import { Town } from './town/town.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
 
@@ -59,6 +63,8 @@ game.zones = new Zones(game, seed);
 game.lighting = new Lighting(scene, game.dungeon);
 game.particles = new Particles(scene);
 game.effects = new Effects(scene, game.particles);
+game.decals = new Decals(scene);
+game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
 game.combat = new Combat(game);
 game.projectiles = new Projectiles(game);
@@ -68,6 +74,23 @@ game.monsters = new Monsters(game);
 game.boss = new Boss(game);
 game.bots = createBots(game);
 game.heroes = [game.player, ...game.bots];
+game.town = new Town(game);
+game.shop = new Shop(game.rng);
+game.shop.restock(game.zones.depth);
+
+// Hàng chỉ thay khi sang hầm mới; thay mỗi lần về thành thì bấm T thành cách đổi hàng miễn phí.
+const newDungeon = () => {
+  game.zones.newDungeon();
+  game.shop.restock(game.zones.depth);
+};
+// ShopPanel tự báo lỗi và phát tiếng nên ở đây chỉ trả nguyên kết quả.
+const traded = (result) => {
+  if (result.ok) {
+    game.player.refreshStats();
+    game.ui.inventory.refresh();
+  }
+  return result;
+};
 
 const equipmentChanged = () => {
   game.player.refreshStats();
@@ -95,18 +118,31 @@ game.actions = {
   // Hạ boss xong: về thành, hầm sau là hầm mới; đồ và vàng giữ nguyên.
   restart() {
     game.zones.enter('town');
-    game.zones.newDungeon();
+    newDungeon();
   },
   townPortal() {
     const p = game.player;
     if (game.zones.inTown || !p.alive) return;
     if (game.boss.alive && game.boss.engaged) return p.deny('Không thể mở cổng khi đang đánh boss');
-    if (!p.act) p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
+    if (p.act) return;
+    game.audio.play('portal');
+    p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
   },
   // Bước vào cổng ở thành.
   enterDungeon() {
-    if (!game.boss.alive) game.zones.newDungeon();
+    if (!game.boss.alive) newDungeon();
     game.zones.enter('dungeon', { back: true });
+    game.audio.play('portal');
+  },
+  interact(target) {
+    if (target.kind === 'portal') game.actions.enterDungeon();
+    else game.ui.shop.open(target.id);
+  },
+  shop: {
+    buy: (npc, i) => traded(game.shop.buy(game.player, npc, i)),
+    upgrade: (slot) => traded(game.shop.upgrade(game.player, slot)),
+    gamble: (slot) => traded(game.shop.gamble(game.player, slot, game.zones.depth)),
+    potion: () => traded(game.shop.buyPotion(game.player)),
   },
 };
 game.setDungeonVisible = (on) => {
@@ -115,6 +151,12 @@ game.setDungeonVisible = (on) => {
   for (const d of game.drops.active) d.visual.group.visible = false;
 };
 game.ui = new UI(game);
+game.onZone = () => {
+  game.ui.zoneChanged();
+  if (!game.running) return;
+  if (game.zones.inTown) game.ui.banner('THÀNH VALDRAK', 'Nơi trú ẩn cuối cùng trên miệng hầm mộ');
+  else game.ui.banner('HẦM MỘ MALGRATH', `Tầng ${game.zones.depth}: tìm và hạ Chúa Tể Hài Cốt`);
+};
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
 
 function resize() {
@@ -156,6 +198,10 @@ function update(dt) {
   const inTown = game.zones.inTown;
   if (!inTown) for (const m of game.monsters.active) if (m.alive) game.enemyList.push(m);
   if (!inTown && game.boss.alive && game.boss.engaged) game.enemyList.push(game.boss);
+  let near = 0;
+  for (const m of game.enemyList) if (Math.hypot(m.x - game.player.x, m.z - game.player.z) < 14) near++;
+  const { boss } = game;
+  game.audio.setIntensity(!game.player.alive || inTown ? 0 : boss.alive && boss.engaged ? (boss.phase === 2 ? 1 : 0.4) : near / 8);
   game.input.aim(rig.camera);
   game.hovered = findHovered();
   handleGlobalKeys();
@@ -176,11 +222,14 @@ function frame(now) {
   last = now;
   const dt = game.running ? real * game.combat.timeScale(real) : 0;
   if (game.running) update(dt);
+  if (game.zones.inTown) game.town.update(game.running ? dt : real);
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
   game.effects.update(dt, visualTime);
+  game.decals.update(visualTime);
+  game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
   game.particles.update(visualTime);
   rig.update(real, focus.x, focus.z);
@@ -200,7 +249,6 @@ game.ui.showStart(() => {
   game.audio.setMusic(game.zones.inTown ? 'town' : 'explore');
   game.input.reset();
   game.running = true;
-  if (game.zones.inTown) game.ui.banner('THÀNH VALDRAK', 'Nơi trú ẩn cuối cùng trên miệng hầm mộ');
-  else game.ui.banner('HẦM MỘ MALGRATH', 'Tìm và hạ Chúa Tể Hài Cốt');
+  game.onZone();
 });
 requestAnimationFrame(frame);

@@ -82,7 +82,9 @@ export class Overlay {
     const near = (o, r) => (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < r * r;
 
     g.font = `600 ${14 * k}px ${FONT}`;
-    for (const m of game.monsters?.active ?? []) {
+    const { inTown } = game.zones;
+    if (inTown) this.drawTown();
+    else for (const m of game.monsters?.active ?? []) {
       if (!m.alive) continue;
       const hot = m === game.hovered || game.time - m.lastHit < 3;
       if (!hot && !(m.elite && near(m, NAME_RANGE))) continue;
@@ -91,13 +93,14 @@ export class Overlay {
       this.bar(v.x, v.y, w, (m.elite ? 6 : 4) * k, m.hp / m.maxHp, m.elite ? '#c8641f' : '#a3211a');
       if (m.elite || m === game.hovered) this.text(m.name, v.x, v.y - 6 * k, m.elite ? '#f0a45c' : '#ddd0b4');
     }
-    for (const b of game.bots ?? []) {
+    if (!inTown) for (const b of game.bots ?? []) {
       if (!b.alive || !this.project(b.x, 2.45, b.z)) continue;
       this.bar(v.x, v.y, 44 * k, 3 * k, b.hp / b.maxHp, '#6f9a58');
       this.text(b.name, v.x, v.y - 5 * k, b.color);
     }
 
-    this.drawLabels(near);
+    this.labelCount = 0;
+    if (!inTown) this.drawLabels(near);
 
     for (const n of this.numbers) {
       if (n.life <= 0) continue;
@@ -114,10 +117,23 @@ export class Overlay {
     g.globalAlpha = 1;
   }
 
+  drawTown() {
+    const { town } = this.game, { k } = this, { nearest } = town;
+    for (const n of town.npcs) {
+      if (!this.project(n.x, 0, n.z)) continue;
+      v.y += 30 * k; // dưới chân: trên đầu đã có dấu hiệu nghề
+      this.text(n.name, v.x, v.y, '#f0cf8a');
+      this.text(n === nearest ? 'F: Nói chuyện' : n.title, v.x, v.y + 15 * k, n === nearest ? '#fff2d0' : '#b9ab8c');
+    }
+    const { portal } = town;
+    if (!this.project(portal.x, 0.4, portal.z)) return;
+    this.text(portal.name, v.x, v.y, '#9fbcff');
+    if (portal === nearest) this.text('F: Vào hầm mộ', v.x, v.y + 15 * k, '#fff2d0');
+  }
+
   drawLabels(near) {
     const { g, k, labels } = this, H = 20 * k;
     g.font = `600 ${14.5 * k}px ${FONT}`;
-    this.labelCount = 0;
     if (this.widths.size > 400) this.widths.clear();
     for (const d of this.game.drops?.active ?? []) {
       if (!near(d, LABEL_RANGE) || !this.project(d.x, 0.7, d.z)) continue;

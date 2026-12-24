@@ -3,6 +3,7 @@ import { ICONS } from './icons.js';
 import { Hud } from './hud.js';
 import { Minimap } from './minimap.js';
 import { Inventory } from './inventory.js';
+import { ShopPanel } from './shop.js';
 import { Chat } from './chat.js';
 import { Overlay } from './overlay.js';
 
@@ -17,6 +18,7 @@ export class UI {
     this.minimap = new Minimap(game, root);
     this.chat = new Chat(game, root);
     this.inventory = new Inventory(game, root, this.tip);
+    this.shop = new ShopPanel(game, root);
     this.overlay = new Overlay(game);
     root.append(this.tip.node); // luôn nằm trên các bảng
 
@@ -42,6 +44,14 @@ export class UI {
     this.minimap.update(dt);
     this.chat.update(dt);
     this.overlay.update(dt);
+    this.shop.update();
+  }
+
+  // Vào vùng khác thì hầm đã hạ boss coi như xong, nút qua hầm không còn nghĩa.
+  zoneChanged() {
+    this.shop.close();
+    this.restart?.remove();
+    this.restart = null;
   }
 
   modeChanged(mode) { this.hud.modeChanged(mode); }
@@ -68,6 +78,7 @@ export class UI {
     this.root.querySelector('.modal')?.remove();
     this.bannerNode?.remove();
     this.chat.close();
+    this.shop.close();
     if (this.inventory.isOpen) this.inventory.toggle();
     this.game.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
     const m = el('div', `modal ${cls}`, this.root);
@@ -89,9 +100,9 @@ export class UI {
   }
 
   showStart(onStart) {
-    this.modal('start', 'Hầm Mộ Malgrath', 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.', 'Xuống hầm mộ', onStart, (box) => {
+    this.modal('start', 'Hầm Mộ Malgrath', 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.', 'Bắt đầu', onStart, (box) => {
       const list = el('dl', 'keys', box);
-      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['Tab', 'đổi giữa chuột và WASD']]) {
+      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['Tab', 'đổi giữa chuột và WASD']]) {
         el('dt', '', list, key);
         el('dd', '', list, what);
       }
@@ -104,8 +115,8 @@ export class UI {
 
   showVictory(onRestart) {
     // Nút này ở lại sau khi đóng bảng, nếu không sẽ hết cách sang hầm mới.
-    this.restart ??= el('button', 'iron-button restart', this.root, 'Vào hầm mộ mới');
+    this.restart ??= el('button', 'iron-button restart', this.root, 'Về thành Valdrak');
     this.restart.onclick = onRestart;
-    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Ngọn đuốc cuối cùng vẫn còn cháy.', 'Vào hầm mộ mới', onRestart, null, 'Ở lại nhặt đồ');
+    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Về thành sắm sửa, một hầm mộ sâu hơn đã mở ra.', 'Về thành Valdrak', onRestart, null, 'Ở lại nhặt đồ');
   }
 }

@@ -125,7 +125,10 @@ export class Combat {
     g.particles.emit({ x: h.x, y: 1.1, z: h.z, count: 10, color: 0x9affe0, color2: 0x0a5a48, radius: 0.6, spread: 1, speed: 3, drag: 3, size: 0.13, life: 0.4 });
     if (h === g.player) {
       g.ui.damageNumber(h.x, 2.2, h.z, taken, 'ally');
-      if (h.shield <= 0) g.effects.shockwave(h.x, h.z, { radius: 2.4, color: 0x9affe0, duration: 0.35 });
+      if (h.shield <= 0) {
+        g.effects.shockwave(h.x, h.z, { radius: 2.4, color: 0x9affe0, duration: 0.35 });
+        g.audio.play('shatter', h);
+      }
     }
     return amount - taken;
   }

@@ -3,6 +3,7 @@ import { ICONS } from './icons.js';
 import { Globe } from './globe.js';
 
 const KEYS = { click: ['Q', 'W', 'E', 'R'], wasd: ['1', '2', '3', '4'] };
+const POTION = 5;
 const num = (v) => Math.max(0, Math.round(v)).toLocaleString('vi-VN');
 const seconds = (v) => (v < 1 ? v.toFixed(1).replace('.', ',') : String(Math.ceil(v)));
 
@@ -11,11 +12,12 @@ export class Hud {
     this.game = game;
     this.tip = tip;
     this.hp = new Globe(root, 'hp', { top: '#a5160f', deep: '#2b0403', glow: [255, 70, 38], edge: '#e2664a' });
+    this.shield = el('div', 'globe-shield', this.hp.node);
     this.energy = new Globe(root, 'energy', { top: '#1f5c96', deep: '#050f24', glow: [70, 150, 215], edge: '#8fc3dd' });
 
     const bar = el('div', 'skillbar iron', root);
-    this.slots = [0, 1, 2, 3, 4].map((i) => {
-      const slot = el('div', i === 4 ? 'skill dash' : 'skill', bar);
+    this.slots = [0, 1, 2, 3, 4, POTION].map((i) => {
+      const slot = el('div', i === 4 ? 'skill dash' : i === POTION ? 'skill elixir' : 'skill', bar);
       slot.dataset.tip = 'above';
       const icon = el('div', 'icon', slot);
       el('div', 'sweep', slot);
@@ -28,7 +30,8 @@ export class Hud {
     const hints = el('div', 'hints', root);
     const hint = (key, text) => { const n = el('span', '', hints); el('kbd', '', n, key); return el('span', '', n, text); };
     hint('I', 'túi đồ');
-    hint('F', 'nhặt đồ gần nhất');
+    this.useHint = hint('F', '');
+    this.portalHint = hint('T', 'về thành');
     hint('Enter', 'chat');
     this.modeHint = hint('Tab', '');
     this.muteHint = hint('M', '');
@@ -55,11 +58,18 @@ export class Hud {
 
   modeChanged(mode) {
     const keys = KEYS[mode] ?? KEYS.click;
-    this.slots.forEach((s, i) => put(s.key, keys[i] ?? 'Space'));
+    this.slots.forEach((s, i) => put(s.key, keys[i] ?? (i === POTION ? 'G' : 'Space')));
     put(this.modeHint, mode === 'wasd' ? 'đổi sang chuột' : 'đổi sang WASD');
   }
 
   skillTip(i) {
+    if (i === POTION) {
+      return this.tip.show(this.slots[i].slot, (n) => {
+        el('h3', '', n, 'Bình Máu');
+        el('p', '', n, 'Hồi 45% máu tối đa. Mua thêm ở Thương Nhân trong thành.');
+        el('div', 'meta', n, 'hồi chiêu 6 giây');
+      });
+    }
     const p = this.game.player, s = i === 4 ? p?.dash : p?.skills[i];
     if (!s) return;
     this.tip.show(this.slots[i].slot, (n) => {
@@ -74,14 +84,20 @@ export class Hud {
     if (!p) return;
     this.hp.update(dt, p.hp / p.stats.maxHp);
     this.energy.update(dt, p.energy / p.maxEnergy);
+    const shield = g.time < p.shieldUntil ? p.shield : 0;
     put(this.hp.text, `${num(p.hp)} / ${num(p.stats.maxHp)}`);
+    put(this.shield, shield ? `khiên ${num(shield)}` : '');
+    flag(this.hp.node, 'shielded', shield > 0);
     put(this.energy.text, `${num(p.energy)} / ${num(p.maxEnergy)}`);
     flag(this.hp.node, 'low', p.alive && p.hp / p.stats.maxHp < 0.3);
     put(this.gold, `${num(p.gold)} vàng`);
+    const { inTown } = g.zones;
+    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : 'nhặt đồ gần nhất');
+    flag(this.portalHint.parentNode, 'gone', inTown);
     put(this.muteHint, g.audio?.muted ? 'bật tiếng' : 'tắt tiếng');
 
-    for (let i = 0; i < 5; i++) {
-      const ui = this.slots[i], s = i === 4 ? p.dash : p.skills[i], id = i === 4 ? 'dash' : s.id;
+    for (let i = 0; i <= POTION; i++) {
+      const ui = this.slots[i], s = i === 4 ? p.dash : i === POTION ? p.potion : p.skills[i], id = i === 4 ? 'dash' : i === POTION ? 'potion' : s.id;
       if (ui.id !== id) { ui.id = id; ui.icon.innerHTML = ICONS[id] ?? ''; put(ui.cost, s.cost ? String(s.cost) : ''); }
       const busy = s.cd > 0.01;
       put(ui.cd, busy ? seconds(s.cd) : '');
@@ -89,8 +105,9 @@ export class Hud {
       flag(ui.slot, 'busy', busy);
       flag(ui.slot, 'ready', ui.busy && !busy);
       if (busy) ui.busy = true;
-      flag(ui.slot, 'poor', !!s.cost && p.energy < s.cost);
+      flag(ui.slot, 'poor', i === POTION ? !p.potions : !!s.cost && p.energy < s.cost);
     }
+    put(this.slots[POTION].cost, String(p.potions));
 
     const b = g.boss, show = !!(b?.engaged && b.alive);
     flag(this.boss, 'on', show);
