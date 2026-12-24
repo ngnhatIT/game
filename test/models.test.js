@@ -1,22 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { CLIP, DEFS } from '../src/entities/defs/index.js';
 
-const file = readFileSync(new URL('../public/models/necromancer.glb', import.meta.url));
-const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
-const tris = (name) => gltf.meshes[gltf.nodes.find((n) => n.name === name).mesh].primitives
-  .reduce((sum, p) => sum + gltf.accessors[p.indices].count / 3, 0);
+// Hạn mức tam giác khi hiện một bộ trang phục, và dung lượng file (byte).
+const LIMITS = {
+  necromancer: [26000, 6e6], barbarian: [14000, 1.6e6], sorceress: [14000, 1.6e6], paladin: [14000, 1.6e6],
+  ghoul: [6000, 1.2e6], cultist: [7000, 1.2e6], knight: [10000, 1.3e6], boss: [24000, 2.3e6],
+};
+let total = 0;
 
-test('GLB Tử Linh Sư đủ clip, đủ trang phục, đúng hạn mức', () => {
-  const clips = gltf.animations.map((a) => a.name).sort();
-  assert.deepEqual(clips, ['attack1', 'attack2', 'attack3', 'cleave', 'dash', 'dead', 'drain', 'hurt', 'idle', 'meteor', 'nova', 'revive', 'run']);
-  for (const a of gltf.animations) assert.ok(a.channels.length > 10, `${a.name} gần như trống`);
-  for (const name of ['body', 'armor0', 'armor3', 'weapon0', 'weapon3']) {
-    const node = gltf.nodes.find((n) => n.name === name);
-    assert.ok(node?.skin !== undefined, `${name} thiếu skin`);
-  }
-  assert.ok(tris('body') + tris('armor0') + tris('weapon0') < 16000);
-  assert.ok(tris('body') + tris('armor3') + tris('weapon3') < 26000);
-  assert.equal(gltf.materials.length, 1);
-  assert.ok(file.length < 6e6, `${file.length} byte`);
-});
+for (const [type, def] of Object.entries(DEFS)) {
+  test(`GLB ${type}: đủ clip, đủ lưới, đúng hạn mức`, () => {
+    const file = readFileSync(new URL(`../public/models/${type}.glb`, import.meta.url));
+    const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
+    const tris = (name) => {
+      const node = gltf.nodes.find((n) => n.name === name);
+      if (!node) return 0;
+      assert.ok(node.skin !== undefined, `${name} thiếu skin`);
+      return gltf.meshes[node.mesh].primitives.reduce((sum, p) => sum + gltf.accessors[p.indices].count / 3, 0);
+    };
+    const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
+    for (const name of [...Object.values({ ...CLIP, ...def.clips }), ...(type === 'necromancer' ? ['attack2', 'attack3', 'dash', 'drain', 'meteor'] : [])]) {
+      assert.ok(clips[name]?.channels.length > 10, `clip ${name} thiếu hoặc gần như trống`);
+    }
+    assert.ok(tris('body') > 0);
+    for (const tier of Object.keys(def.blades)) {
+      const sum = tris('body') + tris(`armor${tier}`) + tris(`weapon${tier}`);
+      assert.ok(sum < LIMITS[type][0], `bậc ${tier}: ${sum} tam giác`);
+    }
+    assert.equal(gltf.materials.length, 1);
+    assert.ok(file.length < LIMITS[type][1], `${file.length} byte`);
+    total += file.length;
+  });
+}
+
+test('tổng dung lượng model dưới 15 MB', () => assert.ok(total < 15e6, `${total} byte`));

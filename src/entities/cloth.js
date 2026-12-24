@@ -11,10 +11,12 @@ const M = new THREE.Matrix4(), local = new THREE.Matrix4();
 
 // Áo choàng lò xo: mỗi chuỗi xương là một sợi verlet, neo vào thân, bị chân đẩy ra.
 export class Cloth {
-  constructor(root, k) {
+  constructor(root, k, kinds = ['coat', 'cape']) {
+    this.k = k;
     this.chains = [];
     const bone = (n) => root.getObjectByName(n);
     for (const [name, count, stiff] of [['coat', 6, 0.1], ['cape', 3, 0.045]]) {
+      if (!kinds.includes(name)) continue;
       for (let i = 0; i < count; i++) {
         const bones = [0, 1, 2].map((j) => bone(`${name}${i}_${j}`));
         this.chains.push({
@@ -33,7 +35,7 @@ export class Cloth {
 
   // Gọi sau khi matrixWorld của xương thân đã cập nhật.
   update(dt, group) {
-    if (group.position.distanceToSquared(this.anchor) > 4) this.fresh = true; // vừa dịch chuyển
+    if (group.position.distanceToSquared(this.anchor) > 4 * this.k * this.k) this.fresh = true; // vừa dịch chuyển
     this.anchor.copy(group.position);
     this.acc = Math.min(this.acc + dt, STEP * 2);
     const steps = this.fresh ? 0 : Math.floor(this.acc / STEP + 1e-3);

@@ -145,9 +145,9 @@ CLIPS = {
 }
 
 
-def make_clips(arm):
+def make_clips(arm, clips=None):
     s = Solver(arm)
-    for name, (frames, fn) in CLIPS.items():
+    for name, (frames, fn) in (clips or CLIPS).items():
         s.clip(name, frames, fn)
     arm.animation_data.action = None
     for pb in arm.pose.bones:

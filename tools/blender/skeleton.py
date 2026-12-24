@@ -58,6 +58,13 @@ for i, r in enumerate(CAPE):
 SEGS = {n: (C(h), C(t)) for n, (_, h, t) in JOINTS.items()}
 
 
+def reshape(over):
+    """Đổi tỉ lệ cơ thể: over = {xương: (đầu, cuối)} theo (r, f, u). Phải gọi trước khi import kit."""
+    for n, (h, t) in over.items():
+        JOINTS[n] = (JOINTS[n][0], h, t)
+        SEGS[n] = (C(h), C(t))
+
+
 def build_armature():
     data = bpy.data.armatures.new('Rig')
     arm = bpy.data.objects.new('Rig', data)

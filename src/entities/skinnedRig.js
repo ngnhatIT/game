@@ -2,16 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Cloth } from './cloth.js';
+import { CLIP, DEFS } from './defs/index.js';
 
 const models = {};
-const CLIP = { idle: 'idle', walk: 'run', attack: 'attack1', cast: 'nova', spin: 'cleave', stun: 'hurt', dead: 'dead', spawn: 'revive' };
-const DEFS = {
-  necromancer: {
-    height: 2.15, scale: 1.1, glow: 0x1dffb0,
-    // Chân lưỡi và mũi lưỡi trong hệ của xương vũ khí (Y dọc cán, Z về phía lưỡi).
-    blades: { 0: [[0, 1.02, 0.1], [0, 0.72, 1.12]], 3: [[0, 1.05, 0.12], [0, 0.61, 1.38]] },
-  },
-};
 
 export async function loadModels() {
   const loader = new GLTFLoader();
@@ -71,7 +64,8 @@ export class SkinnedRig {
       a.setEffectiveWeight(0);
       this.actions[clip.name] = a;
     }
-    this.cloth = new Cloth(root, def.scale);
+    this.clips = { ...CLIP, ...def.clips };
+    this.cloth = new Cloth(root, def.scale, def.cloth);
     this.time = Math.random() * 10;
     this.phase = 0;
     this.hurt = 1;
@@ -84,7 +78,7 @@ export class SkinnedRig {
 
   // Bản mẫu có hai bậc: Huyền Thoại (3) và còn lại (0).
   setOutfit({ armor, weapon }) {
-    const tier = (rarity) => (rarity === 3 ? 3 : 0);
+    const tier = (rarity) => (rarity === 3 && this.def.blades[3] ? 3 : 0);
     for (const name in this.parts) {
       const [, slot, n] = name.match(/^(armor|weapon)(\d)$/) ?? [];
       if (slot) this.parts[name].visible = Number(n) === tier(slot === 'armor' ? armor : weapon);
@@ -96,12 +90,12 @@ export class SkinnedRig {
 
   update(dt, anim) {
     this.time += dt;
-    let name = anim.clip ?? CLIP[anim.state];
+    let name = anim.clip ?? this.clips[anim.state];
     if (this.hurt < 1) {
       this.hurt += dt / 0.32;
       if (name === 'idle') name = 'hurt';
     }
-    this.phase = (this.phase + dt * 1.15 * (anim.speed ?? 1)) % 1;
+    this.phase = (this.phase + dt * (this.def.stride ?? 1.15) * (anim.speed ?? 1)) % 1;
     if (name !== this.current) {
       this.fade = name === 'idle' || name === 'run' ? 0.14 : 0.07;
       this.current = name;

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",
-    "models": "blender --background --factory-startup --python-exit-code 1 --python tools/blender/necromancer.py -- public/models/necromancer.glb 2048"
+    "models": "sh tools/blender/build.sh"
   },
   "dependencies": {
     "three": "^0.188.0"
