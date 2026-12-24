@@ -1,0 +1,258 @@
+// Trận mô phỏng cho test cân bằng: người chơi, chiêu, lính, quái và boss đều là code thật; hình, tiếng giả; tay người do `pilot` đóng.
+import { Object3D, Scene } from 'three';
+import { makeRng } from '../src/core/rng.js';
+import { generateDungeon, toWorld } from '../src/world/dungeon.js';
+import { lineClear, nearestFree } from '../src/world/pathfinding.js';
+import { Combat } from '../src/combat/combat.js';
+import { Corpses } from '../src/combat/corpses.js';
+import { Projectiles } from '../src/combat/projectiles.js';
+import { inShape } from '../src/combat/shapes.js';
+import { dist, yawTo } from '../src/entities/actor.js';
+import { createBots } from '../src/entities/bots.js';
+import { Boss } from '../src/entities/boss.js';
+import { DEFS } from '../src/entities/defs/index.js';
+import { Minions } from '../src/entities/minions.js';
+import { createRig } from '../src/entities/models.js';
+import { Monsters, roomLevel } from '../src/entities/monsters.js';
+import { Player } from '../src/entities/player.js';
+import { generateItem, itemPower } from '../src/loot/items.js';
+import { xpOf } from '../src/rpg/level.js';
+import { C, openMap } from './world.js';
+
+// Node không nạp được GLB: Player dùng rig dựng bằng code, rồi bị thay ngay bằng rig giả.
+delete DEFS.necromancer;
+createRig('necromancer', true).constructor.prototype.setOutfit = () => {};
+
+const STEP = 1 / 60;
+const quiet = () => new Proxy({}, { get: () => () => {} });
+const makeRig = () => ({ group: new Object3D(), height: 2, weaponBase: new Object3D(), weaponTip: new Object3D(), update() {}, flash() {}, setGlow() {}, setTint() {}, reset() {}, setOutfit() {} });
+const effects = new Proxy({}, { get: (_, key) => (key === 'telegraph' ? () => ({ cancel() {} }) : key === 'createAura' ? () => new Object3D() : () => {}) });
+
+// `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả ba món, null là tay không.
+export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
+
+function makeGame(seed, map, { level, depth, gear }, { learn = [], ranks, slots }, bots) {
+  const rng = makeRng(seed);
+  const g = {
+    time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
+    camera: { shake() {} }, audio: quiet(), particles: quiet(), lighting: quiet(), postfx: quiet(), debris: quiet(), decals: quiet(), boneFx: quiet(), bloodFx: quiet(),
+    ui: { damageNumber() {}, toast() {}, banner() {}, showDeath() {}, showVictory() {}, levelUp() {}, dropAt: () => null, chat: { event() {} } },
+    drops: { fromMonster() {}, fromBoss() {} }, interactAt: () => null,
+    input: { held: new Set(), pressed: new Set(), mouse: { down: false, clicked: false }, ground: { x: 0, z: 0 } },
+    boss: { alive: false, engaged: false },
+  };
+  g.zones = { name: 'dungeon', depth, dungeon: { map }, rally() { g.heroes = [g.player, ...g.bots, ...(g.minions?.active ?? [])]; } };
+  g.enemies = () => g.enemyList;
+  g.combat = new Combat(g);
+  g.projectiles = new Projectiles(g);
+  // Boss gục vì đạn thì clear() chạy giữa vòng lặp của update() và ném lỗi (xem test todo); ở đây dời sang cuối bước để đo tiếp được.
+  const { clear } = g.projectiles;
+  g.projectiles.clear = () => { g.sweep = () => clear.call(g.projectiles); };
+  g.corpses = new Corpses(g, { update() {} });
+  const p = (g.player = new Player(g));
+  Object.assign(p, { rig: makeRig(), trail: quiet(), level });
+  p.tree.points = level + 1;
+  for (const id of learn) {
+    const r = p.tree.add(id);
+    if (!r.ok) throw new Error(`Lối chơi cấp ${level}, nút ${id}: ${r.reason}`);
+  }
+  if (ranks) p.tree.ranks = { ...ranks }; // đo riêng một nút, không qua luật cộng điểm
+  slots?.forEach((id, i) => p.tree.assign(i, id));
+  if (gear !== null) for (const slot of ['weapon', 'armor', 'ring']) p.inventory.equipment[slot] = generateItem(rng, itemPower(depth), 0, { slot, rarity: gear });
+  p.refreshStats();
+  p.hp = p.maxHp;
+  p.energy = p.maxEnergy;
+  g.minions = new Minions(g, makeRig);
+  g.zones.rally();
+  if (bots) g.bots = createBots(g, makeRig);
+  g.onKill = (m) => { p.slew(m); g.log.kills++; g.onSlain?.(m); };
+  g.log = { damage: 0, by: {}, taken: 0, kills: 0, casts: {}, low: 1, eaten: 0, braced: 0 };
+  spy(g);
+  return g;
+}
+
+// Sát thương tính theo máu mất thật, không tính phần thừa của đòn kết liễu.
+function spy(g) {
+  const { combat, log, player: p } = g, { hitEnemy, hurtHero, strike } = combat;
+  combat.hitEnemy = function spied(m, source, ...rest) {
+    const hp = Math.max(0, m.hp), n = hitEnemy.call(this, m, source, ...rest), real = Math.min(hp, n);
+    if (source === p || source.owner === p) log.damage += real;
+    const by = source === p ? 'player' : source.type;
+    log.by[by] = (log.by[by] ?? 0) + real;
+    return n;
+  };
+  combat.hurtHero = function spied(h, ...rest) {
+    const n = hurtHero.call(this, h, ...rest);
+    if (h === p) log.taken += n / p.maxHp;
+    return n;
+  };
+  const { take } = g.corpses;
+  g.corpses.take = function spied(...args) { const got = take.apply(this, args); log.eaten += got.length; return got; };
+  combat.strike = function spied(shape, delay, ...rest) {
+    strike.call(this, shape, delay, ...rest);
+    Object.assign(this.strikes.at(-1), { born: g.time, due: g.time + delay });
+  };
+}
+
+const around = (list, at, r) => { let n = 0; for (const m of list) if (Math.hypot(m.x - at.x, m.z - at.z) < r + m.r) n++; return n; };
+const densest = (list, from, r) => list.reduce((a, m) => { const n = around(list, m, r) - dist(from, m) * 0.01; return n > a.n ? { m, n } : a; }, { m: null, n: -1 }).m;
+const bigOr = (list, n, min) => n >= min || (n > 0 && list.some((m) => m.heavy));
+
+// Khi nào đáng bấm và ngắm vào đâu; trả về null là chưa bấm.
+const near = (r, min) => ({ p, foes }) => (bigOr(foes, around(foes, p, r), min) ? p : null);
+const crowd = (r, range, min) => ({ p, foes }) => {
+  const list = foes.filter((m) => dist(m, p) < range), m = densest(list, p, r);
+  return m && bigOr(list, around(list, m, r), min) ? m : null;
+};
+const corpse = (r, range, min) => ({ g, p, foes }) => {
+  let best = null, most = min - 1;
+  for (const c of g.corpses.list) if (dist(c, p) < range) { const n = around(foes, c, r); if (n > most) { most = n; best = c; } }
+  return best;
+};
+const unmarked = (test) => (s) => { const at = crowd(5, 13, 2)(s); return at && !test(s.g, at) ? at : null; };
+const raise = (type) => ({ g, p }) => (g.minions.count(type) < g.minions.cap(type) ? g.corpses.list.find((c) => dist(c, p) < 14 && c.until > g.time + 0.5) : null);
+const USE = {
+  cleave: near(4, 2), nova: near(5.5, 3), bonestorm: near(5, 3),
+  spear: crowd(1.5, 12, 1), spirit: crowd(3, 13, 1), prison: crowd(3.2, 11, 2), drain: crowd(6, 11, 2), wave: crowd(4, 11, 3), meteor: crowd(5, 13, 3),
+  burst: corpse(3.4, 13, 1), tendrils: corpse(6.5, 13, 3),
+  mist: ({ p, foes }) => (p.hp < p.maxHp * 0.55 && around(foes, p, 5) ? p : null),
+  warriors: raise('skeleton'), mages: raise('skelmage'),
+  golem: ({ g, p, foes }) => (g.minions.count('golem') < g.minions.cap('golem') && foes.length ? p : null), army: crowd(5, 13, 3),
+  amplify: unmarked((g, m) => g.combat.marked(m, 'amplify')), decrepify: unmarked((g, m) => m.weakUntil > g.time),
+};
+const REACT = 0.3, ALERT = 0.8; // phản xạ, tỉ lệ vòng đỏ được để ý tới
+
+// Một người chơi khá: né vòng đỏ, bấm chiêu theo thứ tự ưu tiên, chờ đủ năng lượng cho chiêu quan trọng hơn, còn lại chém thường.
+function pilot(g, order) {
+  const { player: p, input } = g, { held, pressed, mouse, ground } = input;
+  held.clear();
+  pressed.clear();
+  mouse.down = false;
+  g.hovered = null;
+  const aim = (at) => { ground.x = at.x; ground.z = at.z; };
+  for (const s of g.combat.strikes) {
+    if (g.time < s.born + REACT || !inShape(s.shape, p.x, p.z, p.r + 0.2)) continue;
+    if ((s.seen ??= g.rng.chance(ALERT)) === false) continue;
+    let yaw = yawTo(s.shape, p);
+    if (s.shape.type === 'ring') yaw += Math.PI;
+    if (s.shape.type === 'line') yaw = s.shape.yaw + (Math.sin(yaw - s.shape.yaw) >= 0 ? Math.PI / 2 : -Math.PI / 2);
+    aim({ x: p.x + Math.sin(yaw) * 5, z: p.z + Math.cos(yaw) * 5 });
+    if (p.act || s.due - g.time < 0.35) pressed.add('Space');
+    mouse.down = true;
+    return;
+  }
+  const foes = g.enemyList.filter((m) => m.alive && dist(m, p) < 18 && lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.2));
+  if (!foes.length) return g.wander?.(aim);
+  if (!p.act?.skill) {
+    const view = { g, p, foes };
+    for (const id of order) {
+      const s = p.book[id], i = p.tree.slots.indexOf(id);
+      if (i < 0 || s.cd > 0) continue;
+      const at = USE[id](view);
+      if (!at) continue;
+      if (p.energy < s.cost && !(p.tree.has('blood_key') && p.hp > p.maxHp * 0.6)) break;
+      aim(at);
+      pressed.add(`Digit${i + 1}`);
+      const before = p.act;
+      g.after = () => { if (p.act !== before && p.act?.skill === s) g.log.casts[id] = (g.log.casts[id] ?? 0) + 1; };
+      return;
+    }
+  }
+  const t = foes.reduce((a, b) => (dist(b, p) - b.r < dist(a, p) - a.r ? b : a));
+  aim(t);
+  mouse.down = true;
+  if (dist(t, p) < 2.9 + t.r) { g.hovered = t; held.add('ShiftLeft'); }
+}
+
+function step(g, order) {
+  const { player: p, log } = g;
+  g.time += STEP;
+  g.enemyList.length = 0;
+  for (const m of g.monsters.active) if (m.alive) g.enemyList.push(m);
+  if (g.boss.alive && g.boss.engaged) g.enemyList.push(g.boss);
+  g.after = null;
+  pilot(g, order);
+  p.update(STEP);
+  g.after?.();
+  for (const b of g.bots) b.update(STEP);
+  g.monsters.update(STEP);
+  if (g.boss.update) g.boss.update(STEP);
+  g.minions.update(STEP);
+  g.combat.update();
+  g.corpses.update();
+  g.projectiles.update(STEP);
+  g.sweep?.();
+  g.sweep = null;
+  if (p.frailty < 1) log.braced += STEP;
+  log.low = Math.min(log.low, p.hp / p.maxHp);
+}
+
+// Cùng seed thì cùng trận: vài chỗ trong game dùng thẳng Math.random.
+function seeded(seed, fn) {
+  const { random } = Math;
+  Math.random = makeRng(seed + 77).next;
+  try { return fn(); } finally { Math.random = random; }
+}
+
+const fill = (g) => {
+  for (const type of ['skeleton', 'skelmage', 'golem']) while (g.minions.count(type) < g.minions.cap(type)) g.minions.summon(type, g.player.x, g.player.z);
+};
+const report = (g, extra) => ({ time: g.time, dps: g.log.damage / g.time, alive: g.player.alive, hp: g.player.hp / g.player.maxHp, ...g.log, minions: g.minions.active.length, ...extra });
+
+// Luôn có 8 quái thường quanh người trong `seconds` giây; gục là hết trận.
+export function horde(build, level, seed, { seconds = 40, stage = STAGES[level], size = 8 } = {}) {
+  return seeded(seed, () => {
+    const map = { ...openMap(), rooms: [], start: { cx: 36, cz: 36 } }, g = makeGame(seed, map, { level, ...stage }, build);
+    g.player.place(C, C);
+    g.monsters = new Monsters(g, makeRig, { map, depth: stage.depth });
+    fill(g);
+    const tier = roomLevel(30, stage.depth), queue = [];
+    const enter = (type, far) => {
+      const a = g.rng.range(0, Math.PI * 2);
+      g.monsters.spawn(type, g.player.x + Math.sin(a) * far, g.player.z + Math.cos(a) * far, null, tier).target = g.player;
+    };
+    for (let i = 0; i < size; i++) enter(i % 4 === 3 ? 'cultist' : 'ghoul', 7);
+    g.onSlain = (m) => queue.push({ type: m.type, at: g.time + 0.3 });
+    while (g.time < seconds && g.player.alive) {
+      step(g, build.order);
+      while (queue[0]?.at <= g.time) enter(queue.shift().type, 6);
+    }
+    return report(g);
+  });
+}
+
+// Đánh boss thật tới khi một bên gục hoặc hết giờ.
+export function duel(build, level, seed, { limit = 240, stage = STAGES[level] } = {}) {
+  return seeded(seed, () => {
+    const map = generateDungeon(seed), g = makeGame(seed, map, { level, ...stage }, build), p = g.player;
+    g.monsters = new Monsters(g, makeRig, { map: { ...map, rooms: [] }, depth: stage.depth });
+    g.boss = new Boss(g, makeRig);
+    g.boss.load(map, stage.depth);
+    const at = nearestFree(map, g.boss.x, g.boss.z + 7);
+    p.place(at.x, at.z);
+    fill(g);
+    while (g.time < limit && p.alive && g.boss.alive) step(g, build.order);
+    return report(g, { won: !g.boss.alive, left: g.boss.hp / g.boss.maxHp });
+  });
+}
+
+// Đi từ cửa hầm dọn `rooms` phòng gần nhất, bầy và tinh anh như thật. `spend`: nút học dần khi lên cấp; có nó mới tính kinh nghiệm.
+export function crawl(build, level, seed, { rooms = 3, limit = 240, bots = false, spend = null, stage = STAGES[level] } = {}) {
+  return seeded(seed, () => {
+    const map = generateDungeon(seed), g = makeGame(seed, map, { level, ...stage }, build, bots), p = g.player, todo = [...(spend ?? [])];
+    g.monsters = new Monsters(g, makeRig, { map, depth: stage.depth });
+    g.zones.rally();
+    const goal = g.monsters.rooms.slice(0, rooms), marks = [];
+    if (spend) g.onSlain = (m) => {
+      p.earn(xpOf(m));
+      while (p.tree.points && todo.length) p.tree.add(todo.shift());
+      p.refreshStats();
+    };
+    g.wander = (aim) => { const r = goal[marks.length]; aim({ x: r.px, z: r.pz }); g.input.mouse.down = true; };
+    while (g.time < limit && p.alive && marks.length < goal.length) {
+      step(g, build.order);
+      while (goal[marks.length]?.left <= 0) marks.push(g.time);
+    }
+    return report(g, { won: marks.length === goal.length, marks, level: p.level });
+  });
+}
