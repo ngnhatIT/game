@@ -10,7 +10,9 @@ import { inShape } from '../src/combat/shapes.js';
 import { dist, yawTo } from '../src/entities/actor.js';
 import { createBots } from '../src/entities/bots.js';
 import { Boss } from '../src/entities/boss.js';
+import { Colossus } from '../src/entities/colossus.js';
 import { DEFS } from '../src/entities/defs/index.js';
+import { Matron } from '../src/entities/matron.js';
 import { Minions } from '../src/entities/minions.js';
 import { createRig } from '../src/entities/models.js';
 import { Monsters, roomLevel } from '../src/entities/monsters.js';
@@ -27,6 +29,9 @@ const STEP = 1 / 60;
 const quiet = () => new Proxy({}, { get: () => () => {} });
 const makeRig = () => ({ group: new Object3D(), height: 2, weaponBase: new Object3D(), weaponTip: new Object3D(), update() {}, flash() {}, setGlow() {}, setTint() {}, reset() {}, setOutfit() {} });
 const effects = new Proxy({}, { get: (_, key) => (key === 'telegraph' ? () => ({ cancel() {} }) : key === 'createAura' ? () => new Object3D() : () => {}) });
+
+const bossFx = new Proxy({}, { get: () => () => ({ obj: new Object3D(), ripe: 0 }) });
+const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matron(g, makeRig(), bossFx), colossus: (g) => new Colossus(g, makeRig(), bossFx) };
 
 // `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả tám món, null là tay không.
 export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
@@ -63,7 +68,7 @@ function makeGame(seed, map, { level, depth, gear }, { learn = [], ranks, slots 
   g.zones.rally();
   if (bots) g.bots = createBots(g, makeRig);
   g.onKill = (m) => { p.slew(m); g.log.kills++; g.onSlain?.(m); };
-  g.log = { damage: 0, by: {}, taken: 0, kills: 0, casts: {}, low: 1, eaten: 0, braced: 0 };
+  g.log = { damage: 0, by: {}, taken: 0, kills: 0, casts: {}, low: 1, eaten: 0, braced: 0, worst: 0, hurtBy: {} };
   spy(g);
   return g;
 }
@@ -80,7 +85,12 @@ function spy(g) {
   };
   combat.hurtHero = function spied(h, ...rest) {
     const n = hurtHero.call(this, h, ...rest);
-    if (h === p) log.taken += n / p.maxHp;
+    if (h === p) {
+      const share = n / p.maxHp, by = rest[1]?.type ?? 'khác';
+      log.taken += share;
+      log.worst = Math.max(log.worst, share);
+      log.hurtBy[by] = (log.hurtBy[by] ?? 0) + share;
+    }
     return n;
   };
   const { take } = g.corpses;
@@ -120,6 +130,21 @@ const USE = {
 };
 const REACT = 0.3, ALERT = 0.8; // phản xạ, tỉ lệ vòng đỏ được để ý tới
 
+// Hai bài học của boss vùng: ra khỏi vũng độc và triều độc, núp sau cột than khi nó sắp lao. Trả về chỗ phải tới, null là đứng đâu cũng được.
+function shelter({ boss, player: p, dungeon }) {
+  if (!boss.engaged) return null;
+  if (boss.sight && boss.pillars.length) {
+    const c = boss.pillars.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), l = dist(c, boss) || 1, at = { x: c.x + ((c.x - boss.x) / l) * 2.6, z: c.z + ((c.z - boss.z) / l) * 2.6 };
+    return dist(at, p) > 0.6 ? at : null;
+  }
+  if (!boss.peril?.(p)) return null;
+  for (let r = 1; r < 14; r++) for (let i = 0; i < 12; i++) {
+    const at = { x: p.x + Math.sin(i * 0.5236) * r, z: p.z + Math.cos(i * 0.5236) * r, r: p.r };
+    if (boss.contains(at) && !boss.peril(at) && lineClear(dungeon, p.x, p.z, at.x, at.z, p.r)) return at;
+  }
+  return null;
+}
+
 // Một người chơi khá: né vòng đỏ, bấm chiêu theo thứ tự ưu tiên, chờ đủ năng lượng cho chiêu quan trọng hơn, còn lại chém thường.
 function pilot(g, order) {
   const { player: p, input } = g, { held, pressed, mouse, ground } = input;
@@ -139,7 +164,10 @@ function pilot(g, order) {
     mouse.down = true;
     return;
   }
-  const foes = g.enemyList.filter((m) => m.alive && dist(m, p) < 18 && lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.2));
+  const refuge = shelter(g);
+  if (refuge) { aim(refuge); mouse.down = true; return; }
+  // Oan Hồn đang mờ thì không đánh trúng: người chơi đánh con khác, hết con khác thì đợi nó hiện.
+  const foes = g.enemyList.filter((m) => m.alive && !(m.type === 'wraith' && m.invulnerable) && dist(m, p) < 18 && lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.2));
   if (!foes.length) return g.wander?.(aim);
   if (!p.act?.skill) {
     const view = { g, p, foes };
@@ -165,7 +193,7 @@ function step(g, order) {
   g.time += STEP;
   g.enemyList.length = 0;
   for (const m of g.monsters.active) if (m.alive) g.enemyList.push(m);
-  if (g.boss.alive && g.boss.engaged) g.enemyList.push(g.boss);
+  if (g.boss.alive && g.boss.engaged) g.enemyList.push(g.boss, ...g.boss.brood.filter((e) => e.alive));
   pilot(g, order);
   p.update(STEP);
   // Lướt có thể hủy chiêu trước nhịp tung nên chỉ đếm khi đã tung thật.
@@ -195,8 +223,8 @@ const fill = (g) => {
 const report = (g, extra) => ({ time: g.time, dps: g.log.damage / g.time, alive: g.player.alive, hp: g.player.hp / g.player.maxHp, ...g.log, minions: g.minions.active.length, ...extra });
 
 // Luôn có 8 quái thường quanh người trong `seconds` giây; gục là hết trận.
-// `bulk`: nhân máu quái, vì quái chết một đòn thì chỉ đo được tốc độ bù quái, không đo được sát thương.
-export function horde(build, level, seed, { seconds = 40, stage = STAGES[level], size = 8, bulk = 5 } = {}) {
+// `types`: đội hình, lặp lại cho đủ `size`. `bulk`: nhân máu quái, vì quái chết một đòn thì chỉ đo được tốc độ bù quái, không đo được sát thương.
+export function horde(build, level, seed, { seconds = 40, stage = STAGES[level], size = 8, bulk = 5, types = ['ghoul', 'ghoul', 'ghoul', 'cultist'] } = {}) {
   return seeded(seed, () => {
     const map = { ...openMap(), rooms: [], start: { cx: 36, cz: 36 } }, g = makeGame(seed, map, { level, ...stage }, build);
     g.player.place(C, C);
@@ -209,7 +237,7 @@ export function horde(build, level, seed, { seconds = 40, stage = STAGES[level],
       m.target = g.player;
       m.hp = m.maxHp *= bulk;
     };
-    for (let i = 0; i < size; i++) enter(i % 4 === 3 ? 'cultist' : 'ghoul', 7);
+    for (let i = 0; i < size; i++) enter(types[i % types.length], 7);
     g.onSlain = (m) => queue.push({ type: m.type, at: g.time + 0.3 });
     while (g.time < seconds && g.player.alive) {
       step(g, build.order);
@@ -219,12 +247,12 @@ export function horde(build, level, seed, { seconds = 40, stage = STAGES[level],
   });
 }
 
-// Đánh boss thật tới khi một bên gục hoặc hết giờ.
-export function duel(build, level, seed, { limit = 240, stage = STAGES[level] } = {}) {
+// Đánh boss thật tới khi một bên gục hoặc hết giờ. Boss vùng thả vào phòng boss của hầm, ở bậc gốc của nó.
+export function duel(build, level, seed, { limit = 240, stage = STAGES[level], boss = 'malgrath' } = {}) {
   return seeded(seed, () => {
     const map = generateDungeon(seed), g = makeGame(seed, map, { level, ...stage }, build), p = g.player;
     g.monsters = new Monsters(g, makeRig, { map: { ...map, rooms: [] }, depth: stage.depth });
-    g.boss = new Boss(g, makeRig);
+    g.boss = BOSSES[boss](g);
     g.boss.load(map, stage.depth);
     const at = nearestFree(map, g.boss.x, g.boss.z + 7);
     p.place(at.x, at.z);
@@ -234,10 +262,10 @@ export function duel(build, level, seed, { limit = 240, stage = STAGES[level] } 
   });
 }
 
-// Đi từ cửa hầm dọn `rooms` phòng gần nhất, bầy và tinh anh như thật. `spend`: nút học dần khi lên cấp; có nó mới tính kinh nghiệm.
-export function crawl(build, level, seed, { rooms = 3, limit = 240, bots = false, spend = null, stage = STAGES[level] } = {}) {
+// Đi từ cửa hầm dọn `rooms` phòng gần nhất, bầy và tinh anh như thật, tỉ lệ bầy theo `region`. `spend`: nút học dần khi lên cấp; có nó mới tính kinh nghiệm.
+export function crawl(build, level, seed, { rooms = 3, limit = 240, bots = false, spend = null, region, stage = STAGES[level] } = {}) {
   return seeded(seed, () => {
-    const map = generateDungeon(seed), g = makeGame(seed, map, { level, ...stage }, build, bots), p = g.player, todo = [...(spend ?? [])];
+    const map = Object.assign(generateDungeon(seed), { region }), g = makeGame(seed, map, { level, ...stage }, build, bots), p = g.player, todo = [...(spend ?? [])];
     g.monsters = new Monsters(g, makeRig, { map, depth: stage.depth });
     g.zones.rally();
     const goal = g.monsters.rooms.slice(0, rooms), marks = [];
