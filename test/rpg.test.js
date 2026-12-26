@@ -83,6 +83,19 @@ test('nhiệm vụ diệt: chỉ đếm đúng loại, đếm tới đích thì 
   assert.equal(q.state(quest.npc), 'ready');
 });
 
+test('việc thu thập không bao giờ trùng tên, kể cả khi đang giữ việc và đổi bảng', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const q = new Quests(makeRng(seed), CAMPS);
+    for (let step = 0; step < 12; step++) {
+      const titles = [...q.active, ...Object.values(q.board).flat()].filter((o) => o.kind === 'collect').map((o) => o.title);
+      assert.equal(new Set(titles).size, titles.length, `seed ${seed}: ${titles}`);
+      for (const npc in q.board) assert.equal(q.board[npc].length, 2);
+      if (step % 4 === 3) q.restock(step);
+      else if (!q.accept(['smith', 'merchant', 'seer'][(seed + step) % 3], step % 2).ok) q.abandon(q.active[0].id);
+    }
+  }
+});
+
 test('nhiệm vụ săn: chỉ con mang mã của việc này mới tính, hai việc săn không trùng bãi', () => {
   const q = new Quests(makeRng(7), CAMPS), a = accept(q, 'hunt'), b = accept(q, 'hunt');
   assert.notEqual(a.camp, b.camp);
