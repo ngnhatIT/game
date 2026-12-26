@@ -94,6 +94,8 @@ export class UI {
   dropAt(mx, my) { return this.overlay.dropAt(mx, my); }
 
   toast(text, color) {
+    const last = this.toasts.lastChild;
+    if (last?.textContent === text) last.remove(); // bấm dồn thì làm mới dòng cũ, không xếp bốn dòng giống nhau
     this.pop(this.toasts, 'toast', 4, text, color);
   }
 
