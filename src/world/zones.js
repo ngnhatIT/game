@@ -13,14 +13,15 @@ const ORDER = Object.keys(REGIONS), LANDING = 3.2, SETTLE = 1;
 // Ba ô cảnh `town`, `dungeon`, `wild`; mỗi ô chỉ dựng một vùng một lúc. Dữ liệu map, đồ rơi và `memo` của mọi vùng đã sinh thì giữ lại.
 // Ô đánh nhau có `monsters` dùng chung cho các vùng thay nhau ở đó; `drops` riêng từng vùng.
 export class Zones {
-  constructor(game, seed) {
+  constructor(game, seed, { wildSeed = seed, depth = 1 } = {}) {
     this.game = game;
-    this.seed = this.wildSeed = seed;
+    this.seed = seed;
+    this.wildSeed = wildSeed;
     this.name = null;
     this.packs = {};
     this.records = {};
     this.trash = [];
-    this.depth = 1; // Vòng: số lần đã xuống Hầm Mộ, dùng để tăng độ khó
+    this.depth = depth; // Vòng: số lần đã xuống Hầm Mộ, dùng để tăng độ khó
     for (const id of ['town', 'crypt1', 'wild']) this.#mount(id);
     this.use('dungeon');
   }
