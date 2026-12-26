@@ -31,6 +31,11 @@ export const SKILL_ICONS = {
     <ellipse cx="32" cy="12" rx="25" ry="6" fill="${DARK}" stroke="#7fa3ab" stroke-width="3"/>
     <path d="M11 24C21 33 43 33 52 24M18 35C26 42 38 42 45 35M25 46C30 50 35 50 40 46" fill="none" stroke="#7fa3ab" stroke-width="3" stroke-linecap="round"/>
     ${bone(21, 25, 65, 0.62)}${bone(44, 36, -50, 0.62)}${bone(14, 49, -35, 0.5)}`),
+  dragon: svg(`<path d="M2 22C12 6 26 4 34 10L26 16 31 22 21 22 23 31 13 28 12 38Z" fill="#54707a" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M6 60C18 60 22 50 24 40 27 27 38 20 48 25L62 38 60 45 46 44 38 45C34 50 30 62 14 63Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M36 25C36 14 44 8 56 3 51 13 49 19 48 26ZM30 31C24 24 24 16 30 9 32 17 35 21 39 25Z" fill="#b9a27a" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M43 45 58 53 44 53 36 47Z" fill="#9c9078" stroke="${DARK}" stroke-width="1.5"/><path d="M48 44 49 48 51 44M54 44 55 48 57 45" fill="${BONE}" stroke="${DARK}"/>
+    <path d="M41 33 50 35 44 38Z" fill="#2ff0a4" stroke="${DARK}" stroke-width="1.5"/><path d="M29 38 35 41M25 46 32 49M20 53 26 57" stroke="#6d6350" stroke-width="2.5" stroke-linecap="round"/>`),
 
   // Huyết Thi
   burst: svg(`<path d="M32 2 38 17 53 7 48 22 63 26 50 35 60 50 44 46 41 62 31 50 18 61 18 46 2 46 13 34 2 22 17 21 14 6 27 16Z" fill="#8f1d16" stroke="${DARK}" stroke-width="1.5"/>
@@ -47,6 +52,10 @@ export const SKILL_ICONS = {
   wave: svg(`<path d="M2 60C4 30 16 7 38 5 53 4 62 15 60 27 58 35 48 36 46 29 45 25 48 23 50 24 48 16 38 16 34 24 29 36 40 48 62 50V60Z" fill="#8f1610" stroke="${DARK}" stroke-width="1.5"/>
     <path d="M8 57C10 34 19 14 36 11 25 19 21 40 38 57Z" fill="#d1432f"/><path d="M14 52C15 38 19 26 26 19" fill="none" stroke="#f0b8a0" stroke-width="2.5" stroke-linecap="round"/>
     <path d="M40 57C46 53 52 58 60 55" fill="none" stroke="#d1432f" stroke-width="3" stroke-linecap="round"/><circle cx="53" cy="42" r="2.5" fill="#d1432f"/><circle cx="44" cy="40" r="2" fill="#d1432f"/>`),
+  demon: svg(`<path d="M30 40C22 26 12 20 1 8 0 24 2 36 6 48L11 41 15 52 21 44 26 54ZM34 40C42 26 52 20 63 8 64 24 62 36 58 48L53 41 49 52 43 44 38 54Z" fill="#8f1610" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M22 26C15 20 14 10 19 2 21 11 26 14 30 18ZM42 26C49 20 50 10 45 2 43 11 38 14 34 18Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M19 28C19 17 45 17 45 28L43 43 36 58H28L21 43Z" fill="#c4281c" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M22 29 30 34 23 37ZM42 29 34 34 41 37Z" fill="#ffd27a" stroke="${DARK}"/><path d="M25 45H39L36 53H28Z" fill="${DARK}"/><path d="M26 45 28 50 30 45ZM34 45 36 50 38 45Z" fill="${BONE}"/>`),
 
   // Triệu Hồi
   warriors: svg(`${sword(45)}${sword(-45)}<g transform="translate(5 6) scale(.84)">${skull(32, 33, 1.2)}<path d="M16 30C15 15 23 9 32 9S49 15 48 30L42 25H36L32 31 28 25H22Z" fill="#6b5139" stroke="${DARK}" stroke-width="1.5"/><path d="M32 9V28" stroke="#b9a27a" stroke-width="3"/></g>`),
@@ -64,6 +73,11 @@ export const SKILL_ICONS = {
     <path d="M6 45V39M11 46V39M53 46V39M58 45V39" stroke="${DARK}" stroke-width="2"/>${skull(32, 12, 0.68, BONE, '#d1432f')}`),
   army: svg(`<path d="M8 6V40M56 6V40M32 2V30" stroke="#6b5139" stroke-width="3"/><path d="M8 1 12 11H4ZM56 1 60 11H52Z" fill="#8d8674" stroke="${DARK}"/><path d="M33 3H50L45 9 50 15H33Z" fill="#a32419" stroke="${DARK}" stroke-width="1.5"/>
     ${skull(20, 29, 0.68, '#8d8069')}${skull(44, 29, 0.68, '#8d8069')}${skull(12, 45, 0.82, '#b9a27a')}${skull(52, 45, 0.82, '#b9a27a')}${skull(32, 46, 1.1)}`),
+  gate: svg(`<ellipse cx="32" cy="56" rx="29" ry="7" fill="#12382c" stroke="#2ff0a4" stroke-width="1.5"/><path d="M15 56V30C15 14 49 14 49 30V56Z" fill="#0b1f1a"/>
+    <path d="M32 22C43 24 45 38 36 43 29 46 24 39 29 35 33 33 36 37 33 39" fill="none" stroke="#2ff0a4" stroke-width="3" stroke-linecap="round"/>
+    <path d="M24 56C23 50 25 47 28 47L27 41 30 46 32 40 33 46 37 42 36 48C39 50 38 54 38 56Z" fill="#7fa3ab" stroke="${DARK}"/>
+    <path d="M7 60C1 38 4 14 26 7L28 14C15 20 13 38 17 60ZM57 60C63 38 60 14 38 7L36 14C49 20 51 38 47 60Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M5 32-1 27M7 20 2 13M59 32 65 27M57 20 62 13" stroke="#b9a27a" stroke-width="3.5" stroke-linecap="round"/>${skull(32, 11, 0.72)}`),
 
   // Nội tại: một ký hiệu trần
   bone_edge: svg(`<g transform="rotate(45 32 32)"><path d="M25 42V6L32-7 39 6V42Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/><path d="M32-6 38.5 6V42H32Z" fill="#8d8674"/><path d="M32 46V64" stroke="#6b5139" stroke-width="6" stroke-linecap="round"/><path d="M20 45H44" stroke="#b9a27a" stroke-width="6" stroke-linecap="round"/></g>`),

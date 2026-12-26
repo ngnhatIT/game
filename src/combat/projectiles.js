@@ -55,7 +55,7 @@ export class Projectiles {
       for (const t of targets) {
         if (!t.alive || Math.hypot(t.x - p.x, t.z - p.z) > t.r + p.size * 0.6) continue;
         if (p.source) g.combat.hitEnemy(t, p.source, p.mult, p.hit);
-        else if (t.invulnerable) continue;
+        else if (t.invulnerable) { t.graze?.(); continue; }
         else g.combat.hurtHero(t, p.damage, p.owner);
         this.burst(p);
         break;

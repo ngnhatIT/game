@@ -6,7 +6,7 @@ import { C, DT, mults, near, openMap, sum, world } from './world.js';
 
 const ALL = Object.fromEntries(Object.values(NODES).filter((n) => n.branch === 'bone' && n.kind !== 'key').map((n) => [n.id, 1]));
 assert.ok(ALL.bonestorm_guard && ALL.spear_echo && ALL.prison_crush);
-const NEW = ['spear', 'prison', 'spirit', 'bonestorm'];
+const NEW = ['spear', 'prison', 'spirit', 'bonestorm', 'dragon'];
 const crowd = (n) => Array.from({ length: n }, (_, i) => [Math.sin(i) * 2, Math.cos(i) * 2]);
 const same = (got, want) => {
   assert.equal(got.length, want.length, `${got} khác ${want}`);
@@ -23,7 +23,7 @@ const play = (id, spots, learn = {}, { powers = null, aim, time = 3 } = {}) => {
 };
 
 test('giá, hồi chiêu và mô tả khớp bảng số', () => {
-  const table = { cleave: [18, 0.8, 1.9], spear: [14, 0.6, 2.1], nova: [32, 6, 2.4], prison: [24, 10, 1.2], spirit: [40, 9, 6], bonestorm: [50, 28, 1] };
+  const table = { cleave: [18, 0.8, 1.9], spear: [14, 0.6, 2.1], nova: [32, 6, 2.4], prison: [24, 10, 1.2], spirit: [40, 9, 6], bonestorm: [50, 28, 1], dragon: [60, 45, 9] };
   assert.deepEqual(BONE_SKILLS.map((s) => s.id), Object.keys(table));
   for (const s of BONE_SKILLS) {
     const [cost, cooldown, mult] = table[s.id];

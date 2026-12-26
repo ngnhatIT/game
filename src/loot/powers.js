@@ -8,6 +8,23 @@ export const POWERS = [
   { id: 'drain_burst', skill: 'drain', name: 'Tim Vỡ', desc: 'Khi Hút Máu kết thúc, mỗi mục tiêu nổ máu trong 3 mét, gây 150% sát thương. Mục tiêu chết giữa chừng thì nổ ngay tại chỗ.' },
   { id: 'meteor_split', skill: 'meteor', name: 'Tam Tinh Tận Thế', desc: 'Thiên Thạch tách thành ba khối rơi nối nhau quanh điểm ngắm, mỗi khối gây 380% sát thương trong 3,6 mét, thay cho một khối lớn.' },
   { id: 'meteor_burn', skill: 'meteor', name: 'Đất Cháy Không Tàn', desc: 'Thiên Thạch để lại vùng lửa 5 mét cháy 5 giây, mỗi nửa giây gây 40% sát thương cho kẻ đứng trong. Giữ chân quái trong lửa.' },
+  { id: 'spear_hook', skill: 'spear', name: 'Lao Móc', desc: 'Thương Xương móc mọi quái thường trên đường bay, lôi về cách chỗ bạn ném 2 mét. Ném xa để gom bầy.' },
+  { id: 'prison_tomb', skill: 'prison', name: 'Mộ Nối Mộ', desc: 'Quái chết trong Ngục Xương dựng thêm một ngục ngay chỗ nó ngã, tối đa 2 ngục mỗi lần tung. Nhốt con yếu cạnh con khỏe.' },
+  { id: 'spirit_roam', skill: 'spirit', name: 'Hồn Vất Vưởng', desc: 'Nổ xong, Hồn Xương bay tiếp sang quái khác trong 8 mét, tối đa 3 lần, mỗi lần gây 70% của đòn gốc. Mạnh khi quái đứng rải rác.' },
+  { id: 'bonestorm_eye', skill: 'bonestorm', name: 'Mắt Bão', desc: 'Bão Xương đứng yên ở con trỏ trong 11 mét thay vì đi theo bạn, mỗi nửa giây kéo quái thường vào tâm 1 mét.' },
+  { id: 'dragon_ride', skill: 'dragon', name: 'Kỵ Sĩ Rồng', desc: 'Bạn cưỡi Rồng Xương suốt đường bay và bất khả xâm phạm 1,5 giây. Lướt để nhảy xuống sớm.' },
+  { id: 'burst_self', skill: 'burst', name: 'Thi Bạo Tự Thân', desc: 'Không có xác gần con trỏ thì Nổ Xác lấy 6% máu tối đa của bạn để nặn một xác ở đó rồi cho nổ. Không bao giờ tự giết mình.' },
+  { id: 'tendrils_self', skill: 'tendrils', name: 'Thân Làm Mồi', desc: 'Tua Tử Thi không cần xác nữa: tua mọc từ chính bạn và kéo quái về phía bạn.' },
+  { id: 'mist_burst', skill: 'mist', name: 'Huyết Bạo', desc: 'Mỗi nhịp Sương Máu có trúng quái tích một tầng, tối đa 7. Sương tan thì nổ trong 5 mét, mỗi tầng 60% sát thương, tăng theo bậc chiêu. Hãy tan sương giữa bầy.' },
+  { id: 'wave_ebb', skill: 'wave', name: 'Triều Rút', desc: 'Sóng Máu dâng từ cuối đường rồi ập về phía bạn, lôi quái thường về gần thay vì đẩy đi, xa nhất 7 mét.' },
+  { id: 'demon_dash', skill: 'demon', name: 'Cánh Quỷ Xé Gió', desc: 'Khi là Huyết Quỷ, lướt không tốn lượt mà tốn 3% máu tối đa, xé mọi quái trên đường gây 180% sát thương, tăng theo bậc chiêu.' },
+  { id: 'warriors_bomb', skill: 'warriors', name: 'Lính Cảm Tử', desc: 'Đã đủ Lính Xương mà gọi tiếp thì không cần xác: lính gần con trỏ nhất nổ tung, gây 250% sát thương trong 3 mét, tăng theo bậc chiêu.' },
+  { id: 'mages_volley', skill: 'mages', name: 'Đồng Thanh', desc: 'Đã đủ Pháp Sư Xương mà gọi tiếp thì không cần xác: mọi pháp sư lập tức bắn 3 viên về phía con trỏ.' },
+  { id: 'amplify_spread', skill: 'amplify', name: 'Nguyền Lây', desc: 'Quái chết khi dính Nguyền Khuếch Đại lây nguyền sang mọi quái chưa dính trong 4 mét, kéo dài 6 giây.' },
+  { id: 'decrepify_thorns', skill: 'decrepify', name: 'Nguyền Phản Phệ', desc: 'Quái dính Nguyền Suy Kiệt đánh trúng bạn thì tự chịu 200% sát thương của bạn, kể cả khi khiên đỡ hết. Hãy để chúng đánh.' },
+  { id: 'golem_leap', skill: 'golem', name: 'Thiên Giáng', desc: 'Golem còn sống mà gọi lại thì không thay con mới: nó nhảy tới con trỏ, giáng 300% sát thương của nó trong 4 mét, máu giữ nguyên.' },
+  { id: 'army_crypt', skill: 'army', name: 'Mộ Địa Thức Giấc', desc: 'Đạo Quân trồi lên từ xác trong 10 mét quanh con trỏ, mỗi xác một lính, tối đa 14. Ít xác thì vẫn có 4 lính.' },
+  { id: 'gate_walk', skill: 'gate', name: 'Cổng Dạ Hành', desc: 'Cổng Mộ mở ngay dưới chân bạn và đi theo bạn thay vì đứng yên ở con trỏ.' },
 ];
 
 export const rollPower = (rng) => rng.pick(POWERS).id;
