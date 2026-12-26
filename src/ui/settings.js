@@ -36,7 +36,7 @@ export const labelFloor = (mode, level) => ({ all: 0, magic: 1, rare: 2 }[mode] 
 
 export const KEYS = [
   ['Chuột trái', 'đi, đánh, nhặt đồ'], ['Shift + chuột', 'đứng yên mà đánh'],
-  ['Q W E R', 'tung chiêu (hoặc 1 2 3 4)'], ['Space', 'lướt né đòn'],
+  ['Q W E R', 'tung chiêu (hoặc 1 2 3 4)'], ['Chuột phải, A', 'ô chiêu 5 và 6 (WASD: E thay A)'], ['Space', 'lướt né đòn'],
   ['G', 'uống bình máu'], ['F', 'nói chuyện, vào cổng, nhặt đồ'],
   ['Alt', 'giữ để hiện mọi nhãn đồ'], ['T', 'mở cổng về thành'],
   ['I', 'túi đồ'], ['K', 'cây kỹ năng'],
