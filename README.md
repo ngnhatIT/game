@@ -19,10 +19,12 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc.
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
 5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 21 chiêu, trong đó mỗi nhánh có một tuyệt kỹ (Rồng Xương, Huyết Quỷ, Cổng Mộ); mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
+6. **Khe Nứt Hư Vô** (cổng tím trong thành, mở sau khi hạ Malgrath): chọn bậc và một trong ba lời nguyền, lấp đầy thanh tiến độ rồi hạ boss gác khe trong 8 phút. Kịp giờ thì thưởng đủ và mở bậc sau, càng nhanh càng nhảy nhiều bậc; trễ giờ vẫn có một phần; gục thì mất 30 giây.
+7. **Sau cấp 30**: kinh nghiệm thành điểm **Tinh Hoa** (`P`). **Sổ Thử Thách** (`B`) có 24 mục tiêu với thưởng và danh hiệu.
 
 Hai boss ngoài trời, mỗi vòng hạ được một lần, bãi đấu có vòng đá phát sáng và mũi chỉ trên bản đồ: **Mẹ Đầm Lầy** (`swamp`, tránh vũng độc, phá trứng trước khi nở) và **Khổng Lồ Tro** (`ash`, dụ nó lao vào cột than để vỡ giáp). Thả boss bất kỳ vào một bản đồ: `game.bosses.summon(id, { map, room, depth, tier, onDeath })`.
 
-Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: cấp, đồ, vàng, cây kỹ năng, nhiệm vụ, trụ đã mở, vòng. Mở lại thì bắt đầu ở thành; quái, lính triệu hồi và đồ còn dưới đất không được giữ. Địa chỉ có `?seed` hoặc `?zone` là để thử nên không đọc, không ghi bản lưu.
+Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: cấp, đồ, vàng, cây kỹ năng, nhiệm vụ, trụ đã mở, vòng. Mở lại thì bắt đầu ở thành; quái, lính triệu hồi và đồ còn dưới đất không được giữ (riêng đồ hiếm trong Khe Nứt được gửi lại ở vết nứt). Địa chỉ có `?seed` hoặc `?zone` là để thử nên không đọc, không ghi bản lưu.
 
 | Phím | Tác dụng |
 |---|---|
@@ -39,6 +41,7 @@ Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: 
 | `M` | Bản đồ phủ màn hình |
 | `L` / `X` trên ô túi đồ | Khóa món / phân giải (khi đang ở Thợ Rèn); chuột phải để bán |
 | `I` / `J` / `N` / `Enter` | Túi đồ / sổ nhiệm vụ / tắt tiếng / chat |
+| `P` / `B` | Tinh Hoa / Sổ Thử Thách |
 | `Alt` | Giữ để hiện mọi nhãn đồ dưới đất |
 | `Esc` | Đóng bảng đang mở; không có bảng nào thì tạm dừng, vào cài đặt và bảng phím |
 
@@ -51,6 +54,6 @@ Cài đặt (âm lượng, chất lượng hình, rung, số sát thương, nhã
 - `src/entities` người chơi, quái, boss, bot, lính triệu hồi, model và hoạt ảnh
 - `src/combat` sát thương, kỹ năng, đạn, vùng đòn
 - `src/fx` particle, vệt vũ khí, hiệu ứng, camera, hậu kỳ
-- `src/rpg` cấp độ, cây kỹ năng, trụ dịch chuyển, bàn thờ, nhiệm vụ, nguyên liệu, bộ trang bị, sự kiện
+- `src/rpg` cấp độ, cây kỹ năng, trụ dịch chuyển, bàn thờ, nhiệm vụ, nguyên liệu, bộ trang bị, sự kiện, Khe Nứt, Tinh Hoa, thử thách
 - `src/town` cửa hàng, dân thành, cổng dịch chuyển
 - `src/loot` vật phẩm, túi đồ, đồ rơi · `src/ui` giao diện · `src/audio` âm thanh tổng hợp

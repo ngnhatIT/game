@@ -335,10 +335,10 @@ game.ui = new UI(game);
 game.onZone = () => {
   game.rift.moved();
   game.bosses.settle(game.zones.current);
-  game.weather.set(game.zones.id);
-  game.postfx.setRegion(game.zones.id, !game.running);
+  game.weather.set(game.zones.look);
+  game.postfx.setRegion(game.zones.look, !game.running);
   game.ui.zoneChanged();
-  game.audio.setRegion(game.zones.look);
+  game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
   const { name, sub } = REGIONS[game.zones.id], { run } = game.rift;
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);

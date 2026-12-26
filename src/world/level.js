@@ -383,7 +383,7 @@ export function buildLevel(scene, dungeon, rng) {
       stains.push({ x: toWorld(rng.int(r.x, r.x + r.w - 1)), z: toWorld(rng.int(r.z, r.z + r.h - 1)), r: rng.range(0.8, 1.7) });
     }
   }
-  const { ground } = lookOf(d.region ?? (d.town ? 'town' : d.wild ? 'wild' : 'crypt1'));
+  const { ground } = lookOf(d.look ?? d.region ?? (d.town ? 'town' : d.wild ? 'wild' : 'crypt1'));
   const uniforms = {
     uTime: { value: 0 }, uSpan: { value: d.size * CELL }, uFocus: { value: new THREE.Vector3() },
     uWater: { value: new THREE.Vector3(ground.pool, ground.wet, ground.rain) }, uSky: { value: new THREE.Vector3(...ground.sky) },

@@ -13,6 +13,7 @@ import { noMaterials } from '../src/rpg/materials.js';
 import { craft, RECIPES, SETS } from '../src/rpg/sets.js';
 import { PLUS_MAX, Shop } from '../src/town/shop.js';
 import { SkillTree } from '../src/rpg/tree.js';
+import { Paragon } from '../src/rpg/paragon.js';
 import { Player } from '../src/entities/player.js';
 
 const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
@@ -208,7 +209,7 @@ test('bán món có ngọc: ngọc về túi, vàng đúng giá', () => {
 });
 
 test('sát thương tinh anh chỉ tính lên tinh anh; Tủy Lạnh 4 món làm chậm rồi mới gây thêm', () => {
-  const p = Object.assign(Object.create(Player.prototype), { game: { time: 1 }, tree: new SkillTree(), hp: 9, maxHp: 9, boon: null, stats: { elite: 0.2 }, sets: { marrow: 4 } }), m = { slowUntil: 0 };
+  const p = Object.assign(Object.create(Player.prototype), { game: { time: 1 }, tree: new SkillTree(), paragon: new Paragon(), hp: 9, maxHp: 9, boon: null, stats: { elite: 0.2 }, sets: { marrow: 4 } }), m = { slowUntil: 0 };
   assert.deepEqual([p.might(m), p.might({ elite: true }), p.might({ boss: true })], [1, 1.2, 1]);
   p.struck(m);
   assert.deepEqual([m.slowUntil, p.might(m)], [2.5, 1.15]);

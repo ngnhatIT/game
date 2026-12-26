@@ -311,7 +311,7 @@ export class Rift {
     if (g.zones.id === 'rift') {
       const crowd = g.monsters.active.reduce((n, m) => n + (m.elite ? ELITE : 1), 0);
       run.goal = Math.min(FILL, Math.round(crowd * SHARE));
-      Object.assign(run, { x: g.player.x, z: g.player.z });
+      Object.assign(run, { x: g.player.x, z: g.player.z, wait: -3 }); // thẻ cho vài giây nhìn quanh trước khi ra đòn
       return;
     }
     if (!run.done) g.ui.toast(`Bỏ dở Khe Nứt bậc ${run.tier}`, '#c9a86a');

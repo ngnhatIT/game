@@ -220,7 +220,7 @@ test('từng biến số chạy một phút: làm đúng điều đã hứa, d�
     if (id === 'frenzy') assert.ok(pal.hastedUntil > g.time);
     if (id === 'thirst') assert.equal(p.energy, 59);
     if (id === 'brood') for (const m of foes) g.rift.kill(m);
-    run(g, 1);
+    run(g, 3.5); // thẻ chờ ba giây đầu
     if (id === 'oath' && lord) assert.equal(pal.vulnerable, 0.35);
     if (id === 'brood') { r.points = 0; assert.ok(g.monsters.active.some((m) => !m.room)); }
     p.x = dead.x; // đứng vào chỗ con vừa chết

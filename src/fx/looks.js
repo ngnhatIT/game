@@ -50,7 +50,19 @@ export const LOOKS = {
     weather: ['dust'],
     ground: { pool: 0.3, wet: 0.7, dirt: [[0.075, 0.052, 0.032], 0.95], dust: [[0, 0, 0], 0], sky: [0.05, 0.045, 0.04], rain: 0 },
   },
+  rift: {
+    grade: { shadow: [1.08, 0.74, 1.5], light: [1.04, 0.94, 1.08], exposure: 1.1, contrast: 1.26, sat: 0.86, vig: 0.9, bloom: 0.68 },
+    weather: ['dust', 'motes'],
+    ground: { pool: 0.45, wet: 0.9, dirt: [[0.05, 0.035, 0.065], 0.65], dust: [[0, 0, 0], 0], sky: [0.16, 0.07, 0.26], rain: 0 },
+  },
 };
 
+// Khe Nứt giữ thời tiết và mặt đất của chủ đề lượt đó; màu nghiêng 60% về tím hư không để không lẫn với vùng thật.
+const mix = (a, b) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : a + (b - a) * 0.6);
+const RIFTS = Object.fromEntries(['crypt2', 'wild', 'swamp', 'ash', 'abbey'].map((id) => {
+  const { grade, weather, ground } = LOOKS[id], to = LOOKS.rift.grade;
+  return [`rift:${id}`, { grade: Object.fromEntries(Object.keys(grade).map((k) => [k, mix(grade[k], to[k])])), weather, ground: { ...ground, sky: mix(ground.sky, LOOKS.rift.ground.sky) } }];
+}));
+
 /** Vùng chưa có sắc thái riêng thì mượn của vùng gốc cùng kiểu cảnh. */
-export const lookOf = (id) => LOOKS[id] ?? LOOKS[REGIONS[id]?.gen] ?? LOOKS.crypt1;
+export const lookOf = (id) => LOOKS[id] ?? RIFTS[id] ?? LOOKS[REGIONS[id]?.gen] ?? LOOKS.crypt1;

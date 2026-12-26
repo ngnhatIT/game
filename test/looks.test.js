@@ -23,6 +23,14 @@ test('vùng lạ mượn sắc thái có sẵn, không ném lỗi', () => {
   for (const id of ['khe-nut', undefined, null]) assert.equal(lookOf(id), LOOKS.crypt1);
 });
 
+test('Khe Nứt: mỗi chủ đề một sắc thái, giữ thời tiết và mặt đất của chủ đề đó', () => {
+  for (const id of ['crypt2', 'wild', 'swamp', 'ash', 'abbey']) {
+    const look = lookOf(`rift:${id}`);
+    assert.deepEqual([look.weather, look.ground.dirt], [LOOKS[id].weather, LOOKS[id].ground.dirt], id);
+    assert.ok(look.grade.shadow[2] > LOOKS[id].grade.shadow[2] && look.grade.shadow.every(Number.isFinite) && unit(look.ground.sky), id);
+  }
+});
+
 test('thời tiết không dùng đỏ, màu dành cho vùng cảnh báo', () => {
   for (const [name, { color: [r, g] }] of Object.entries(LAYERS)) assert.ok(g > r * 0.3, name);
 });

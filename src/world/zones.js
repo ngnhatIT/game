@@ -89,7 +89,7 @@ export class Zones {
   get inTown() { return this.name === 'town'; }
   /** Đang ở ngoài trời; Hang Quỷ Đói và Khe Nứt nằm chung ô cảnh nhưng không tính. */
   get inWild() { return Boolean(this.current.map.wild) && this.id !== 'rift'; }
-  /** Vùng cho màu, tiếng, thời tiết: Khe Nứt mượn vẻ của vùng khác. */
+  /** Sắc thái đang dùng; Khe Nứt là `rift:<vùng cho mượn chủ đề>`. */
   get look() { return this.current.map.look ?? this.id; }
   /** Vùng ngoài trời ghé gần nhất, nơi cổng ở thành dẫn ra. */
   get outside() { return REGIONS[this.wild.id].gen === 'wild' ? this.wild.id : 'wild'; }
@@ -215,7 +215,7 @@ export class Zones {
 export function riftMap({ seed, look, tier, depth }) {
   const { rooms, size, links, respawn } = REGIONS.rift, opts = { region: 'rift', tier, links };
   const map = REGIONS[look]?.gen === 'wild' ? generateWild(seed, { ...opts, theme: REGIONS[look].theme }) : generateDungeon(seed, { ...opts, rooms, size });
-  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: look === 'crypt' ? 'crypt2' : look });
+  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: `rift:${look === 'crypt' ? 'crypt2' : look}` });
 }
 
 /** Chỗ đặt chân cách cổng hoặc trụ vài bước, về phía trong vùng. */
