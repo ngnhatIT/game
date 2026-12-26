@@ -7,8 +7,8 @@ const n = (id, times) => Array(times).fill(id);
 const plan = (learn, order) => ({ learn: learn.flat(), order, slots: order });
 const BUILDS = {
   bone: {
-    6: plan([n('cleave', 4), 'cleave_wide', n('bone_edge', 2)], ['cleave']),
-    12: plan([n('cleave', 4), 'cleave_wide', n('bone_edge', 3), 'bone_skin', n('nova', 2), 'nova_brand', 'bone_focus'], ['cleave', 'nova']),
+    6: plan([n('spear', 5), 'spear_echo', 'bone_edge'], ['spear', 'cleave']),
+    12: plan([n('spear', 5), 'spear_echo', 'cleave_wide', n('bone_edge', 3), n('bone_focus', 3)], ['spear', 'cleave']),
     30: plan([n('cleave', 4), 'cleave_wide', n('spear', 5), 'spear_echo', n('bone_edge', 3), n('bone_break', 3), n('bone_focus', 3), n('nova', 2), 'nova_brand', n('bonestorm', 5), 'bonestorm_feed', 'bone_skin', 'bone_key'], ['bonestorm', 'spear', 'nova', 'cleave']),
   },
   blood: {
@@ -97,6 +97,54 @@ test('phòng đầu: 1 chiêu và 2 điểm không chậm quá 1,5 lần bản c
   const base = clear(old);
   for (const name in starts) assert.ok(clear(starts[name]) < base * 1.5, name);
 });
+
+// So hai lối cùng số điểm, trung bình 10 trận ngắn mỗi bên. Biên Hiến Tế rộng hơn đích chỉnh số (0,85-1,15 lần) để đổi thứ tự ngẫu nhiên không làm đỏ.
+const MANY = Array.from({ length: 10 }, (_, i) => i + 1);
+const versus = (a, b, level) => {
+  const [x, y] = [a, b].map((build) => { const list = MANY.map((seed) => skirmish(build, level, seed)); return { dps: mean(list.map((r) => r.dps)), hurt: mean(list.map((r) => r.taken / r.time)) }; });
+  return { dps: x.dps / y.dps, hurt: x.hurt / y.hurt };
+};
+
+test('Hài Cốt cấp 6 và 12: thêm Thương Xương hơn hẳn chỉ dồn điểm và bấm Quét Hái', () => {
+  const reaper = {
+    6: plan([n('cleave', 4), 'cleave_wide', n('bone_edge', 2)], ['cleave']),
+    12: plan([n('cleave', 4), 'cleave_wide', n('bone_edge', 3), n('bone_skin', 2), n('bone_focus', 3)], ['cleave']),
+  };
+  for (const level of [6, 12]) {
+    const k = versus(BUILDS.bone[level], reaper[level], level).dps;
+    assert.ok(k > 1.1, `cấp ${level}: x${k}`);
+  }
+});
+
+// Mỗi cặp nâng cấp trên cùng các điểm còn lại: `own` chuyên Triệu Hồi, `guest` nhánh khác ghé qua.
+const PAIRS = {
+  warriors: ['warriors_fury', 'warriors_sac', {
+    own12: (u) => plan([n('warriors', 5), u, 'minion_might', 'amplify', 'mages', 'golem', 'grave_call', n('cleave', 2)], ['warriors', 'mages', 'cleave', 'amplify']),
+    own30: (u) => plan([n('warriors', 5), u, n('minion_might', 3), n('amplify', 2), 'amplify_wide', n('mages', 4), n('curse_deep', 2), n('grave_call', 3), n('golem', 2), 'golem_quake', n('army', 3), 'army_long', 'summon_key', n('cleave', 2)], ['warriors', 'army', 'mages', 'cleave']),
+    guest12: (u) => plan([n('spear', 5), 'spear_echo', n('bone_edge', 3), 'cleave_wide', 'amplify', 'warriors', u], ['amplify', 'spear', 'warriors', 'cleave']),
+    guest30: (u) => plan([n('drain', 5), 'drain_wide', n('burst', 5), 'burst_rot', n('blood_scent', 3), n('blood_thirst', 3), n('blood_rage', 2), n('wave', 5), 'wave_corpse', 'mist', 'blood_key', 'cleave', 'warriors', u], ['burst', 'drain', 'wave', 'warriors']),
+  }],
+  mages: ['mages_frost', 'mages_sac', {
+    own12: (u) => plan([n('warriors', 5), 'warriors_fury', n('minion_might', 2), 'mages', u, 'amplify', 'grave_call', 'cleave'], ['warriors', 'mages', 'cleave', 'amplify']),
+    own30: (u) => plan([n('warriors', 5), 'warriors_fury', n('minion_might', 3), n('amplify', 2), 'amplify_wide', n('mages', 4), u, 'curse_deep', n('grave_call', 3), n('golem', 2), 'golem_quake', n('army', 3), 'army_long', 'summon_key', n('cleave', 2)], ['warriors', 'army', 'mages', 'cleave']),
+    guest12: (u) => plan([n('burst', 5), 'burst_rot', n('blood_scent', 3), n('amplify', 2), 'mages', u], ['amplify', 'burst', 'mages', 'cleave']),
+    guest30: (u) => plan([n('spear', 5), 'spear_echo', n('bone_edge', 3), n('bone_focus', 3), 'bone_skin', n('bonestorm', 5), 'bonestorm_feed', 'bone_key', n('cleave', 4), 'cleave_wide', n('amplify', 4), 'mages', u], ['bonestorm', 'amplify', 'spear', 'mages']),
+  }],
+  golem: ['golem_quake', 'golem_sac', {
+    own12: (u) => plan([n('warriors', 5), 'warriors_fury', 'minion_might', 'amplify', 'mages', 'golem', u, n('cleave', 2)], ['warriors', 'golem', 'cleave', 'mages']),
+    own30: (u) => plan([n('warriors', 5), 'warriors_fury', n('minion_might', 3), n('amplify', 2), 'amplify_wide', n('mages', 4), n('curse_deep', 2), n('grave_call', 3), n('golem', 2), u, n('army', 3), 'army_long', 'summon_key', n('cleave', 2)], ['warriors', 'golem', 'army', 'cleave']),
+    guest30: (u) => plan([n('drain', 5), 'drain_wide', n('burst', 5), 'burst_rot', n('blood_scent', 3), n('blood_thirst', 3), 'mist', 'mist_long', n('amplify', 5), 'amplify_wide', n('curse_deep', 3), 'golem', u], ['golem', 'burst', 'drain', 'amplify']),
+  }],
+};
+for (const [skill, [rival, sac, builds]] of Object.entries(PAIRS)) {
+  test(`Hiến Tế ${skill} ngang giá với nâng cấp đối thủ khi đánh đàn`, () => {
+    for (const [name, make] of Object.entries(builds)) {
+      const { dps, hurt } = versus(make(sac), make(rival), Number(name.slice(-2)));
+      assert.ok(dps > 0.8 && dps < 1.2, `${name}: sát thương x${dps}`);
+      if (skill === 'golem') assert.ok(hurt > 0.7 && hurt < 1.3, `${name}: mất máu x${hurt}`); // hai nút Golem là nút sống sót
+    }
+  });
+}
 
 // Bảng đầy đủ để chỉnh số: BALANCE=20 node --test test/balance.test.js
 test('bảng cân bằng', { skip: !process.env.BALANCE }, () => {
