@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
+export const RIGHT = 'Mouse2'; // nút phải đi chung đường với phím: giữ, tắt tiếng, nhả đều một luật
 
 export class Input {
   constructor(canvas, isBlocked) {
@@ -25,13 +26,21 @@ export class Input {
       this.muted.delete(e.code);
       if (e.key === 'Meta') this.held.clear(); // macOS nuốt keyup của phím nhả trong lúc giữ Cmd
     });
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+    // Sự kiện mouse chứ không phải pointer: đang giữ một nút thì nút thứ hai không sinh ra pointerdown.
+    canvas.addEventListener('mousedown', (e) => {
       this.moveTo(e);
-      this.mouse.down = this.mouse.clicked = true;
+      if (e.button === 0) this.mouse.down = this.mouse.clicked = true;
+      if (e.button !== 2) return;
+      this.pressed.add(RIGHT);
+      this.held.add(RIGHT);
     });
     addEventListener('pointermove', (e) => this.moveTo(e));
-    addEventListener('pointerup', () => { this.mouse.down = false; });
+    addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouse.down = false;
+      if (e.button !== 2) return;
+      this.held.delete(RIGHT);
+      this.muted.delete(RIGHT);
+    });
     addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
     // Mất focus thì không nhận được keyup/pointerup: phải tự nhả để khỏi kẹt phím.
