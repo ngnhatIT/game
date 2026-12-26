@@ -152,7 +152,8 @@ if (saved) {
     // Bản lưu đọc được nhưng không dùng được: cất đi rồi mở ván mới, không để game kẹt mãi.
     console.error(error);
     slot.setAside();
-    location.reload();
+    history.replaceState('hong', ''); // còn lại sau khi tải lại, để màn mở đầu nói rõ chuyện gì đã xảy ra
+    if (!slot.off) location.reload(); // không cất được thì tải lại chỉ lặp mãi
     throw error;
   }
 }
@@ -449,6 +450,6 @@ game.ui.showStart(() => {
 }, saved && { level: game.player.level, depth: game.zones.depth }, () => {
   slot.clear();
   location.reload();
-});
-if (slot.broken) game.ui.toast('Không đọc được tiến trình cũ nên mở ván mới', '#ff8a6a');
+}, slot.broken || history.state === 'hong');
+history.replaceState(null, '');
 requestAnimationFrame(frame);

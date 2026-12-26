@@ -148,9 +148,9 @@ export class UI {
     return box;
   }
 
-  // `saved`: {level, depth} của tiến trình đang có, null nếu chưa chơi lần nào.
-  showStart(onStart, saved, onNew) {
-    const text = saved ? `Tử linh sư cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
+  // `saved`: {level, depth} của tiến trình đang có, null nếu chưa chơi lần nào. `broken`: có bản lưu mà không đọc được.
+  showStart(onStart, saved, onNew, broken) {
+    const text = saved ? `Tử linh sư cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : broken ? 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.' : 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
     const box = this.modal('start', 'Hầm Mộ Malgrath', text, saved ? 'Chơi tiếp' : 'Bắt đầu', onStart, (box) => {
       const list = el('dl', 'keys', box);
       for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['K', 'cây kỹ năng'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['M', 'mở bản đồ lớn'], ['Tab', 'đổi giữa chuột và WASD']]) {
