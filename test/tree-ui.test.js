@@ -78,6 +78,7 @@ test('phím gán ô: chữ chỉ dùng ở chế độ chuột, số dùng ở c
   assert.deepEqual(['KeyQ', 'KeyW', 'KeyE', 'KeyR'].map((c) => keySlot(c, 'click')), [0, 1, 2, 3]);
   assert.deepEqual(['KeyW', 'Digit1', 'Digit4', 'Digit5'].map((c) => keySlot(c, 'wasd')), [-1, 0, 3, -1]);
   assert.equal(keySlot('Digit2', 'click'), 1);
+  assert.deepEqual([keySlot('KeyA', 'click'), keySlot('KeyA', 'wasd'), keySlot('KeyE', 'wasd')], [5, -1, 5]);
 });
 
 test('tẩy điểm: ngoài thành, chưa cộng gì, thiếu vàng đều có lý do riêng', () => {
