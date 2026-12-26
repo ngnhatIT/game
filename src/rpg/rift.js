@@ -134,6 +134,7 @@ export const MODS = {
 };
 
 const ARENA = 11, HERALD = 2.4, BOSS = { tier: 1.8, hp: 0.8 }; // bán kính bãi đấu; giây báo trước; bậc chung để ba boss ngang sức, phần máu so với bản gốc
+const TRAIL = 0.7; // từ mức này thì chỉ đường tới quái còn lại
 
 /** Chỗ nối boss, nơi duy nhất gọi `game.bosses`. Trả về Promise của boss đã chỉnh theo bậc và thẻ, hoặc null nếu vừa có lệnh khác chen vào. */
 export async function guardian(g, run, room, onDeath) {
@@ -227,6 +228,13 @@ export class Rift {
     run.points = Math.min(run.goal, run.points + (m.elite ? ELITE : 1) * (m.room === run.band ? 2 : 1) * (this.mod.fill ?? 1));
   }
 
+  /** Thanh gần đầy thì quái còn lại thường rải rác: chỉ tới con gần nhất cho khỏi đi mò. */
+  trail() {
+    const { run, game: g } = this;
+    if (!this.inside || run.called || run.points < run.goal * TRAIL) return null;
+    return g.monsters.active.reduce((a, m) => (m.alive && m.room && (!a || dist(m, g.player) < dist(a, g.player)) ? m : a), null);
+  }
+
   /** Gọi mỗi khung khi đứng ngoài thành. */
   update(dt) {
     const { run, game: g } = this;
@@ -293,9 +301,9 @@ export class Rift {
     g.combat.clear(); // lửa, thiên thạch đang hẹn không được giết người vừa thắng
     run.fires.length = 0;
     const s = spoils(tier, this.mod, late);
-    for (let i = 0; i < s.items; i++) drops.spawn(x, z, 0, drops.loot(s.power, 1));
-    for (let i = 0; i < s.rares; i++) drops.spawn(x, z, 0, drops.loot(s.power, 2));
-    if (rng.chance(s.legend)) drops.spawn(x, z, 0, drops.loot(s.power, 3));
+    const haul = [...Array(s.items).fill(1), ...Array(s.rares).fill(2), ...(rng.chance(s.legend) ? [3] : [])].map((min) => drops.loot(s.power, min));
+    for (const item of haul) drops.spawn(x, z, 0, item);
+    run.prize = haul.reduce((a, i) => (!a || i.rarity > a.rarity ? i : a), null);
     for (let i = 0; i < s.gems; i++) drops.spawn(x, z, 0, null, matDrop(rollGem(rng), 1));
     drops.spawn(x, z, 0, null, matDrop('soul', s.soul));
     for (let i = 0; i < 6; i++) drops.spawn(x, z, Math.round(s.gold / 6), null);

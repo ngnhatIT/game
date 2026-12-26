@@ -26,7 +26,7 @@ export function waysOf({ town, zones, gates }) {
 export const treasures = (game) => (game.zones.inTown ? [] : game.drops?.active ?? []).filter((d) => d.item?.rarity >= 3);
 
 /** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
-export function goalsOf({ quests, events, zones, bosses }, ways) {
+export function goalsOf({ quests, events, zones, bosses, rift }, ways) {
   const out = [];
   for (const q of quests?.active ?? []) {
     if (q.done) continue;
@@ -37,6 +37,8 @@ export function goalsOf({ quests, events, zones, bosses }, ways) {
   // Bãi boss vùng chưa hạ: chỉ hướng từ đầu, khỏi phải mò.
   const { arena } = zones.current?.map ?? {};
   if (arena && bosses?.here?.alive) out.push({ at: arena, color: '#ff2a1c', size: 6.5, name: arena.name });
+  const prey = rift?.trail();
+  if (prey) out.push({ at: prey, color: SITES.rift, size: 6 });
   // Bầy Tràn bám theo người chơi nên không cần mốc.
   if (events?.current && events.current.kind !== 'horde') out.push({ at: events.current, color: '#ff5a36', size: 7.5 });
   return out;
@@ -256,8 +258,8 @@ export class Minimap {
       g.stroke();
       g.restore();
     };
-    if (wild) {
-      if (gates[0]) mark(gates[0], '#4a7dff', 6);
+    if (wild && gates[0]) mark(gates[0], '#4a7dff', 6);
+    if (wild || this.game.rift?.inside) { // khe có vẻ hầm mộ cũng phải chỉ được chỗ kẻ gác khe
       for (const { at, color, size } of goalsOf(this.game, gates)) mark(at, color, size);
     }
     for (const d of treasures(this.game)) mark(d, RARITIES[d.item.rarity].color, 8, true);

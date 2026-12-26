@@ -273,3 +273,18 @@ test('Tro Nóng: lướt hay lẫn sương qua vũng lửa không tính là né 
   run(g, 2);
   assert.ok(!g.grazed, 'đứng trong lửa mà được thưởng né');
 });
+
+test('gần đầy thanh thì chỉ tới con quái gần nhất; khép xong giữ lại món tốt nhất để tổng kết', async () => {
+  const g = makeGame(), r = start(g, 1);
+  assert.equal(g.rift.trail(), null);
+  r.points = r.goal - 1;
+  const prey = g.rift.trail(), d = (m) => Math.hypot(m.x - g.player.x, m.z - g.player.z);
+  assert.ok(prey.alive && g.monsters.active.every((m) => !m.alive || !m.room || d(m) >= d(prey)));
+  const foe = await summon(g);
+  assert.equal(g.rift.trail(), null);
+  foe.hp = 0;
+  foe.die();
+  run(g, 1);
+  assert.ok(r.done && r.prize.name);
+  assert.equal(r.prize.rarity, Math.max(...g.drops.active.filter((o) => o.item).map((o) => o.item.rarity)));
+});

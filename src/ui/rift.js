@@ -111,6 +111,12 @@ export class RiftPanel extends Sheet {
   }
 }
 
+/** Lượt vừa khép ra sao, còn đọc được trong lúc nhặt đồ. */
+export const recap = ({ time, falls, up, prize }) => [
+  `${time > 0 ? `Mất ${clock(LIMIT - time)}` : `Quá giờ ${clock(-time)}`}${falls ? `, gục ${falls} lần` : ', không gục lần nào'}`,
+  up ? `Mở thêm ${up} bậc` : '', prize ? `Đồ tốt nhất: ${prize.name}` : '',
+].filter(Boolean).join('. ');
+
 /** Tiến độ và đồng hồ, chỗ khung tổ đội vì trong khe chỉ có một mình. */
 export class RiftHud {
   constructor(game, root) {
@@ -136,7 +142,8 @@ export class RiftHud {
     cssVar(this.fill, '--v', share.toFixed(3));
     cssVar(this.pace, '--at', `${(Math.min(1, 1 - run.time / LIMIT) * 100).toFixed(1)}%`);
     flag(this.box, 'full', run.called);
-    put(this.text, run.done ? 'Đã khép. Bấm T để về thành' : run.called ? 'Hạ kẻ gác khe' : `Tiến độ ${num(Math.floor(share * 100))}%`);
-    put(this.pact, run.done ? '' : `${rift.mod.name}: ${rift.mod.bad}`);
+    put(this.text, run.done ? 'Đã khép. Bấm T để về thành' : run.called ? 'Hạ kẻ gác khe' : rift.trail() ? `Tiến độ ${num(Math.floor(share * 100))}%, theo dấu tím trên bản đồ` : `Tiến độ ${num(Math.floor(share * 100))}%`);
+    flag(this.box, 'won', run.done);
+    put(this.pact, run.done ? recap(run) : `${rift.mod.name}: ${rift.mod.bad}`);
   }
 }

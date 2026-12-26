@@ -48,7 +48,7 @@ export class Player extends Actor {
     this.demon = null; // đang là Huyết Quỷ {until, k}
     this.queued = null; // chiêu bấm sớm {i, until}
     this.gold = 0;
-    this.potions = 0;
+    this.potions = 2; // đủ gỡ một lần sảy tay trước khi có vàng mua
     this.level = 1;
     this.xp = 0;
     this.xpNext = xpNeed(1);
