@@ -8,6 +8,7 @@ const LIMITS = {
   necromancer: [26000, 6e6], barbarian: [14000, 1.6e6], sorceress: [14000, 1.6e6], paladin: [14000, 1.6e6],
   ghoul: [6000, 1.2e6], cultist: [7000, 1.2e6], knight: [10000, 1.3e6], boss: [24000, 2.3e6],
   skeleton: [5000, 5e5], skelmage: [5000, 5e5], golem: [9000, 6e5],
+  archer: [6000, 5.2e5], hound: [7000, 5.2e5], brute: [9000, 6.2e5], wraith: [6000, 5.4e5],
 };
 let total = 0;
 
@@ -36,4 +37,4 @@ for (const [type, def] of Object.entries(DEFS)) {
   });
 }
 
-test('tổng dung lượng model dưới 16,5 MB', () => assert.ok(total < 16.5e6, `${total} byte`));
+test('tổng dung lượng model dưới 18,7 MB', () => assert.ok(total < 18.7e6, `${total} byte`));

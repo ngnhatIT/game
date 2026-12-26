@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Settings, labelFloor } from '../src/ui/settings.js';
 import { HINTS, Hints, deathReport } from '../src/ui/hints.js';
+import { TYPES } from '../src/entities/types.js';
 import { Overlay } from '../src/ui/overlay.js';
 import { bossOf, phasesOf } from '../src/ui/hud.js';
 
@@ -78,6 +79,7 @@ test('màn chết nêu kẻ giết và chọn gợi ý làm được ngay', () =
   assert.match(deathReport({ player: hero({ potions: 2 }) }, foe).tip, /2 bình máu/);
   assert.match(deathReport({ player: p }, { name: 'Lạ', type: 'loai-moi', elite: true }).cause, /tinh anh/);
   assert.match(deathReport({ player: p }, null).tip, /hết bình máu/);
+  for (const type in TYPES) assert.doesNotMatch(deathReport({ player: p }, { name: 'x', type }).tip, /hết bình máu/, `${type} chưa có gợi ý`);
 });
 
 test('số dồn dập gộp theo mục tiêu, chí mạng đứng riêng, tắt được', () => {

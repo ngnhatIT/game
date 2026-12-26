@@ -66,6 +66,10 @@ const BY_TYPE = {
   ghoul: 'Xác Sống yếu nhưng đông. Đừng để bị vây: lướt ra rồi dùng chiêu diện rộng.',
   cultist: 'Tà Giáo Đồ đánh từ xa. Áp sát hạ chúng trước, hoặc nấp sau tường.',
   knight: 'Hiệp Sĩ vung đòn chậm và mạnh. Thấy vùng đỏ thì lướt ra, đòn xong hãy đánh trả.',
+  archer: 'Xạ Thủ Xương bắn theo vạch đỏ. Bước ngang khỏi vạch rồi áp sát, bắt nó phải lùi thay vì bắn.',
+  hound: 'Chó Săn Xương vòng ra sau lưng rồi lao thẳng. Quay lưng vào tường, thấy dải đỏ thì né sang bên.',
+  brute: 'Đồ Tể giơ dao rất lâu. Ra khỏi vòng đỏ cho nó đập trượt, rồi dồn đòn khi vòng xanh hiện dưới chân nó.',
+  wraith: 'Oan Hồn đang mờ thì không trúng đòn. Đợi nó hiện hình rồi giết trước, vì nó hồi máu cho cả bầy.',
 };
 
 /** Gục vì ai, và một điều làm được ngay lần sau; điều cụ thể nhất được chọn trước. */

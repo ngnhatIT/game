@@ -9,8 +9,12 @@ import boss from './boss.js';
 import golem from './golem.js';
 import skeleton from './skeleton.js';
 import skelmage from './skelmage.js';
+import archer from './archer.js';
+import hound from './hound.js';
+import brute from './brute.js';
+import wraith from './wraith.js';
 
-// {height, scale, glow, blades:{0,3?}, clips?:{state: tên clip}, stride?: nhịp chân, cloth?: các chuỗi vải có dùng}
-const ALL = { necromancer, barbarian, sorceress, paladin, ghoul, cultist, knight, boss, skeleton, skelmage, golem };
+// {height, scale, glow, blades:{0,3?}, clips?:{state: tên clip}, stride?: nhịp chân, cloth?: các chuỗi vải có dùng, ghost?: mờ đi được}
+const ALL = { necromancer, barbarian, sorceress, paladin, ghoul, cultist, knight, boss, skeleton, skelmage, golem, archer, hound, brute, wraith };
 export const DEFS = Object.fromEntries(Object.entries(ALL).filter(([, def]) => def));
 export const CLIP = { idle: 'idle', walk: 'run', attack: 'attack1', cast: 'nova', spin: 'cleave', stun: 'hurt', dead: 'dead', spawn: 'revive' };
