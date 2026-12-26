@@ -1,6 +1,10 @@
 import { mitigate, rollDamage } from './stats.js';
 import { inShape } from './shapes.js';
 
+// Trần cho cảm giác va chạm: quỹ dừng hình đầy dần theo thời gian thật, đánh đông mấy cũng không quá 14% thời gian đứng hình.
+const FREEZE_MAX = 0.16, FREEZE_REFILL = 0.14;
+const SLOW_RATE = 0.3, SLOW_OUT = 0.15;
+
 // Luật sát thương, lịch hẹn theo thời gian game và các đòn có vùng cảnh báo.
 export class Combat {
   constructor(game) {
@@ -9,24 +13,65 @@ export class Combat {
     this.strikes = []; // vùng nguy hiểm đang chờ nổ; bot đọc để né
     this.freeze = 0;
     this.freezeLock = 0;
+    this.budget = FREEZE_MAX;
+    this.slow = 0; // giây thật còn lại của cú chậm thời gian
+    this.flows = []; // việc chạy mỗi khung trong một khoảng thời gian
   }
 
   // Trả về hệ số thời gian; đếm bằng thời gian thực để hit-stop không tự kéo dài.
   timeScale(realDt) {
     this.freezeLock -= realDt;
-    if (this.freeze <= 0) return 1;
-    this.freeze -= realDt;
-    return 0.03;
+    this.budget = Math.min(FREEZE_MAX, this.budget + realDt * FREEZE_REFILL);
+    if (this.freeze > 0) {
+      this.freeze -= realDt;
+      return 0.03;
+    }
+    if (this.slow <= 0) return 1;
+    this.slow -= realDt;
+    return SLOW_RATE + (1 - SLOW_RATE) * Math.min(1, Math.max(0, 1 - this.slow / SLOW_OUT)); // trả nhịp dần, không giật
   }
 
+  slowMo(seconds) { this.slow = Math.max(this.slow, seconds); }
+
   hitStop(seconds, force = false) {
-    if (!force && this.freezeLock > 0) return;
+    if (!force) {
+      if (this.freezeLock > 0) return;
+      seconds = Math.min(seconds, this.budget);
+      this.budget -= seconds;
+    }
     this.freeze = Math.max(this.freeze, seconds);
     this.freezeLock = 0.22; // chí mạng dồn dập không được biến thành giật hình
   }
 
   after(delay, fn, owner = null) {
     this.tasks.push({ at: this.game.time + delay, fn, owner });
+  }
+
+  // Gọi `fn(k, dt)` mỗi khung trong `seconds` giây, k chạy 0 tới 1, rồi `done()`. Chết hoặc đổi vùng thì bỏ; `on` cho biết còn chạy không.
+  during(seconds, fn, done = null) {
+    const { time, dungeon } = this.game, flow = { from: time, last: time, seconds, map: dungeon, fn, done, on: true };
+    this.flows.push(flow);
+    return flow;
+  }
+
+  runFlows() {
+    const { game: g, flows } = this, now = g.time;
+    for (let i = flows.length - 1; i >= 0; i--) {
+      const f = flows[i];
+      if (!g.player.alive || g.dungeon !== f.map) f.on = false;
+      if (f.on) {
+        const k = Math.min(1, (now - f.from) / f.seconds), dt = now - f.last;
+        f.last = now;
+        f.fn(k, dt);
+        if (this.flows !== flows) return; // fn vừa làm đổi vùng
+        if (k < 1 && f.on) continue;
+      }
+      const whole = f.on;
+      f.on = false;
+      flows.splice(i, 1);
+      if (whole) f.done?.();
+      if (this.flows !== flows) return;
+    }
   }
 
   cancelOwner(owner) {
@@ -41,6 +86,10 @@ export class Combat {
     for (const s of this.strikes) s.view.cancel();
     this.tasks = [];
     this.strikes = [];
+    for (const f of this.flows) f.on = false;
+    this.flows = [];
+    this.slow = 0;
+    this.game.player?.calm?.(); // lịch hết hạn vừa bị xóa nên trạng thái tạm cũng phải hết theo
   }
 
   update() {
@@ -52,11 +101,12 @@ export class Combat {
       t.fn();
       i = 0; // fn có thể hủy hoặc thêm lịch
     }
+    this.runFlows();
   }
 
   // Đòn của địch có vùng đỏ báo trước `delay` giây.
   strike(shape, delay, damage, owner, onImpact, silent = false) {
-    const s = { shape, owner, view: this.game.effects.telegraph(shape, delay) };
+    const s = { shape, owner, due: this.game.time + delay, view: this.game.effects.telegraph(shape, delay) };
     this.strikes.push(s);
     if (!silent) this.game.audio.play('telegraph', shape);
     this.after(delay, () => {
@@ -66,16 +116,30 @@ export class Combat {
     }, owner);
   }
 
+  // Có đòn nào sẽ trúng `h` trong `within` giây tới nếu cứ đứng yên không: vùng đỏ, đạn đang bay, cú chém sắp chạm.
+  threat(h, within) {
+    const g = this.game;
+    for (const s of this.strikes) if (s.due - g.time <= within && inShape(s.shape, h.x, h.z, h.r * 0.6)) return true;
+    for (const p of g.projectiles?.pool.active ?? []) {
+      if (p.source) continue;
+      const dx = h.x - p.x, dz = h.z - p.z, t = Math.min(within, Math.max(0, (dx * p.vx + dz * p.vz) / (p.vx * p.vx + p.vz * p.vz)));
+      if (Math.hypot(dx - p.vx * t, dz - p.vz * t) < h.r + p.size * 0.6) return true;
+    }
+    for (const { act, target, alive, x, z, r, def } of g.enemies()) {
+      if (alive && target === h && act?.state === 'attack' && !act.fired && act.windup - act.time <= within
+        && Math.hypot(x - h.x, z - h.z) - r - h.r < (def?.range ?? 2) + 0.6) return true;
+    }
+    return false;
+  }
+
   // Người chơi hoặc bot đánh mọi địch trong vùng. Trả về tổng sát thương.
   sweep(source, shape, mult, opts) {
-    let total = 0, count = 0;
+    let total = 0;
     for (const m of this.game.enemies()) {
       if (m.alive && inShape(shape, m.x, m.z, m.r)) {
         total += this.hitEnemy(m, source, mult, opts);
-        count++;
       }
     }
-    if (count && source === this.game.player) this.game.camera.shake(0.12);
     return total;
   }
 
@@ -83,7 +147,7 @@ export class Combat {
     const g = this.game;
     if (!m.alive || m.invulnerable) return 0;
     const isPlayer = source === g.player, credit = isPlayer || source.owner === g.player; // công của lính tính cho chủ
-    const roll = rollDamage(g.rng, source.stats, mult * (source.might?.(m) ?? 1));
+    const roll = rollDamage(g.rng, source.stats, mult * (isPlayer && mult >= 1 ? source.sharpen?.() ?? 1 : 1) * (source.might?.(m) ?? 1));
     const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor) * (m.vulnerable ?? 1) * this.frailty(m)));
     m.hp -= amount;
     m.lastHit = g.time;
@@ -109,9 +173,8 @@ export class Combat {
         source.leechAt = g.time + 0.25;
         this.heal(source, source.maxHp * 0.03);
       }
-      this.hitStop(0.065);
-      g.camera.shake(0.3);
     }
+    if (isPlayer) this.weigh(m, mult, roll.crit);
     if (isPlayer || (m.x - g.player.x) ** 2 + (m.z - g.player.z) ** 2 < 400) {
       g.ui.damageNumber(m.x, m.rig.height, m.z, amount, !isPlayer ? 'ally' : roll.crit ? 'crit' : 'normal');
       g.audio.play(roll.crit && isPlayer ? 'crit' : 'hit', { x: m.x, z: m.z, volume: isPlayer ? 1 : 0.35 });
@@ -122,6 +185,14 @@ export class Combat {
       m.onHit?.(source, roll.crit);
     }
     return amount;
+  }
+
+  // Dừng hình, rung và tiếng nện cùng nặng theo đòn; nhịp nhỏ của chiêu kéo dài thì chỉ rung nhẹ.
+  weigh(m, mult, crit) {
+    const g = this.game, w = Math.min(1, mult / 8);
+    if (crit || mult >= 1.5) this.hitStop(0.02 + 0.05 * w + (crit ? 0.03 : 0));
+    g.camera.shake(0.1 + 0.3 * w + (crit ? 0.12 : 0));
+    if (mult >= 3) g.audio.play('slam', { x: m.x, z: m.z, volume: 0.25 + 0.45 * w });
   }
 
   // Dấu ấn trên quái: cùng `key` thì làm mới, khác `key` thì cộng dồn.
@@ -181,7 +252,9 @@ export class Combat {
   // Trả về lượng máu mất thật để đòn hút máu biết mà hồi.
   hurtHero(h, raw, source = null) {
     const g = this.game;
-    if (!h.alive || h.invulnerable) return 0;
+    if (!h.alive) return 0;
+    if (h.invulnerable) { h.graze?.(); return 0; }
+    if (source) h.wounded?.(source);
     const weak = source?.weakUntil > g.time ? 1 - source.weak : 1;
     const amount = this.absorb(h, Math.round(mitigate(raw * weak * (h.frailty ?? 1) * g.rng.range(0.9, 1.1), h.stats.armor)));
     if (!amount) return 0;
