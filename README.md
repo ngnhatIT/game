@@ -18,15 +18,17 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 2. **Ngoài trời** (cổng xanh lục): Hoang Dã, Đầm Lầy Sương Độc, Cao Nguyên Tro Tàn, Tu Viện Đổ Nát, nối nhau bằng cổng và khó dần; thêm Hang Quỷ Đói. Farm một mình, quái kéo về liên tục, có toán tinh anh đi tuần và ba sự kiện bất ngờ. Quái cho kinh nghiệm, vàng, đồ và nguyên liệu.
 3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc.
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
-5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 18 chiêu; mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
+5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 21 chiêu, trong đó mỗi nhánh có một tuyệt kỹ (Rồng Xương, Huyết Quỷ, Cổng Mộ); mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
 
 Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: cấp, đồ, vàng, cây kỹ năng, nhiệm vụ, trụ đã mở, vòng. Mở lại thì bắt đầu ở thành; quái, lính triệu hồi và đồ còn dưới đất không được giữ. Địa chỉ có `?seed` hoặc `?zone` là để thử nên không đọc, không ghi bản lưu.
 
 | Phím | Tác dụng |
 |---|---|
 | Chuột trái | Di chuyển, tấn công, nhặt đồ (giữ `Shift` để đứng yên đánh) |
-| `Q W E R` hoặc `1 2 3 4` | Kỹ năng |
-| `Space` | Lướt né đòn |
+| `Q W E R` hoặc `1 2 3 4` | Kỹ năng, ô 1 đến 4 |
+| Chuột phải | Kỹ năng, ô 5 |
+| `A` (`E` khi dùng WASD) | Kỹ năng, ô 6 |
+| `Space` | Lướt né đòn, có 2 lượt; lướt đúng lúc đòn sắp trúng thì hồi năng lượng và đòn kế mạnh hơn |
 | `Tab` | Đổi giữa chuột và WASD (khi đó kỹ năng dùng `1 2 3 4`) |
 | `G` hoặc `5` | Uống bình máu |
 | `F` | Nói chuyện, vào cổng, mở rương, cầu nguyện, dùng trụ; không có thì nhặt đồ gần nhất |

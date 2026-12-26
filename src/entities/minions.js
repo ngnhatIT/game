@@ -11,6 +11,8 @@ import { QUAKE } from '../rpg/tree.js';
 const TYPES = {
   skeleton: { name: 'Lính Xương', skill: 'warriors', damage: 0.35, life: 0.45, speed: 6.4, r: 0.42, range: 1.1, windup: 0.35, recover: 0.6 },
   skelmage: { name: 'Pháp Sư Xương', skill: 'mages', damage: 0.45, life: 0.3, speed: 5.8, r: 0.42, range: 10, windup: 0.5, recover: 0.9, ranged: true },
+  // Quái đã chết do Cổng Mộ dựng dậy, luôn có hạn giờ.
+  thrall: { name: 'Quái Đánh Thuê', skill: 'gate', rig: 'ghoul', tint: SOUL, damage: 0.5, life: 0.5, speed: 6.6, r: 0.42, range: 1.2, windup: 0.4, recover: 0.5 },
   golem: { name: 'Golem Xương', skill: 'golem', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
 };
 export const VS_BOSS = 0.35; // cả đội dồn được vào một mục tiêu nên không giảm thì hạ boss nhanh gấp 2,5 lần nhánh khác
@@ -22,7 +24,7 @@ const area = { type: 'circle', x: 0, z: 0, radius: 0 };
 
 class Minion extends Actor {
   constructor(game, type, makeRig) {
-    super(game, makeRig(type), TYPES[type].r);
+    super(game, makeRig(TYPES[type].rig ?? type), TYPES[type].r);
     this.type = type;
     this.def = TYPES[type];
     this.name = this.def.name;
@@ -34,6 +36,10 @@ class Minion extends Actor {
 
   spawn(at, life, blast) {
     this.rig.reset();
+    if (this.def.tint) {
+      this.rig.setTint(this.def.tint);
+      this.rig.dye?.(0x6ad8a4);
+    }
     this.alive = true;
     this.timed = life > 0;
     this.left = life;
@@ -59,7 +65,7 @@ class Minion extends Actor {
   // Chỉ số luôn bám theo người chơi; máu tối đa tăng không kéo máu hiện có lên.
   tune() {
     const { owner: p, def, stats } = this, { tree } = p;
-    const k = growth(Math.max(1, tree.rank(this.timed ? 'army' : def.skill)));
+    const k = growth(Math.max(1, tree.rank(this.timed && this.type === 'skeleton' ? 'army' : def.skill)));
     stats.damage = p.stats.damage * def.damage * k * (1 + 0.12 * tree.rank('minion_might'));
     stats.armor = p.stats.armor;
     stats.crit = p.stats.crit;

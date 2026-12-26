@@ -3,7 +3,9 @@ import { createRig } from './models.js';
 import { WeaponTrail } from '../fx/trail.js';
 import { computeStats, equippedPowers } from '../combat/stats.js';
 import { SKILLS } from '../combat/skills.js';
-import { breakCombo, newCombo, nextCombo } from '../combat/combo.js';
+import { CLAWS, HITS, breakCombo, newCombo, nextCombo } from '../combat/combo.js';
+import { REWARD, chain, fade, newStreak } from '../combat/streak.js';
+import { fiendDash, rend } from '../combat/skills/blood.js';
 import { SkillTree } from '../rpg/tree.js';
 import { BOONS } from '../rpg/shrines.js';
 import { baseAt, gainXp, xpNeed } from '../rpg/level.js';
@@ -12,25 +14,37 @@ import { setCounts } from '../rpg/sets.js';
 import { Inventory } from '../loot/items.js';
 import { canStand, nearestFree, moveCircle } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
+import { RIGHT } from '../core/input.js';
 
 const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
 const VISIT_POINT = { x: 0, z: 0 };
 const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, DASH_SPEED = 26;
-const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR'], wasd: [] };
+const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', RIGHT, 'KeyA'], wasd: [null, null, null, null, RIGHT, 'KeyE'] };
 const POTION_HEAL = 0.45;
+const TRAIL = 0x4dffc0, FIEND = 0xff1408;
+const QUEUE = 0.3; // bấm chiêu sớm chừng này giây vẫn được nhận
+// Né sát nút: lướt khi đòn sẽ trúng trong `window` giây.
+export const GRAZE = { window: 0.3, every: 3, slow: 0.4, energy: 15, edge: 1.5, hold: 3 };
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
 export class Player extends Actor {
   constructor(game) {
     super(game, createRig('necromancer'), 0.5);
     game.scene.add(this.rig.group);
-    this.trail = new WeaponTrail(game.scene, 0x4dffc0);
+    this.trail = new WeaponTrail(game.scene, TRAIL);
     this.inventory = new Inventory();
     this.combo = newCombo();
     this.tree = new SkillTree();
     this.book = Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])); // hồi chiêu gắn với chiêu, đổi ô không xóa được
     this.mistUntil = this.guardUntil = this.sapAt = 0;
-    this.dash = { cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
+    // `cd` là giờ chờ lượt kế tiếp; đủ lượt thì bằng 0.
+    this.dash = { charges: 2, max: 2, cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
+    this.streak = newStreak();
+    this.grazeAt = this.edgeUntil = 0; // lần né sát nút kế tiếp; hạn của đòn mạnh hơn
+    this.red = false;
+    this.girth = 1;
+    this.demon = null; // đang là Huyết Quỷ {until, k}
+    this.queued = null; // chiêu bấm sớm {i, until}
     this.gold = 0;
     this.potions = 0;
     this.level = 1;
@@ -73,7 +87,7 @@ export class Player extends Actor {
     this.refreshStats();
   }
 
-  // Bốn ô Q W E R; ô trống là null.
+  // Sáu ô: Q W E R, chuột phải, A hoặc E; ô trống là null.
   get skills() {
     return this.tree.slots.map((id) => this.book[id] ?? null);
   }
@@ -98,9 +112,53 @@ export class Player extends Actor {
 
   // Mình hoặc lính vừa hạ `m`.
   slew(m) {
-    const { game: g, tree } = this;
+    const { game: g, tree } = this, tier = chain(this.streak, g.time);
+    if (tier) this.rampage(tier);
+    for (const s of SKILLS) s.onSlay?.(g, this, m);
     if (tree.has('blood_thirst')) g.combat.heal(this, this.maxHp * 0.007 * tree.rank('blood_thirst'));
     if (tree.has('amplify_feed') && g.combat.marked(m, 'amplify')) this.energy = Math.min(this.maxEnergy, this.energy + 4);
+  }
+
+  // Đòn của `m` vừa chạm người, tính cả khi khiên đỡ hết.
+  wounded(m) {
+    for (const s of SKILLS) s.onHurt?.(this.game, this, m);
+  }
+
+  // Chạm mốc chuỗi hạ gục.
+  rampage(tier) {
+    const g = this.game;
+    this.energy = Math.min(this.maxEnergy, this.energy + REWARD.energy * tier);
+    g.combat.heal(this, this.maxHp * REWARD.heal * tier);
+    g.effects.shockwave(this.x, this.z, { radius: 2.5 + tier, color: 0xff3a1a, duration: 0.5 });
+    g.audio.play('roar', { x: this.x, z: this.z, volume: 0.25 + 0.1 * tier });
+  }
+
+  // Lướt đúng lúc đòn sắp trúng: thời gian chậm lại một thoáng, hồi năng lượng, đòn kế mạnh hơn.
+  graze() {
+    const g = this.game;
+    if (!(this.dash.time > 0) || g.time < this.grazeAt) return;
+    this.grazeAt = g.time + GRAZE.every;
+    this.edgeUntil = g.time + GRAZE.hold;
+    this.energy = Math.min(this.maxEnergy, this.energy + GRAZE.energy);
+    g.combat.slowMo(GRAZE.slow);
+    g.postfx.pulse(0.35);
+    g.audio.play('shield', this);
+    g.effects.shockwave(this.x, this.z, { radius: 3.4, color: 0xbfe8ff, duration: 0.45 });
+    g.particles.emit({ x: this.x, y: 1, z: this.z, count: 26, color: 0xdff4ff, color2: 0x2a6a8a, radius: 0.5, spread: 1, speed: 7, drag: 4, size: 0.12, life: 0.5 });
+  }
+
+  // Hệ số của đòn kế sau khi né sát nút; mọi quái trúng cùng khung hình đều hưởng.
+  sharpen() {
+    const { time } = this.game;
+    if (!(time <= this.edgeUntil)) return 1;
+    this.edgeUntil = time;
+    return GRAZE.edge;
+  }
+
+  // Dứt mọi trạng thái tạm: đổi vùng, chết, tẩy điểm.
+  calm() {
+    this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
+    this.demon = this.queued = this.act = null;
   }
 
   refreshStats() {
@@ -134,7 +192,7 @@ export class Player extends Actor {
 
   earn(xp) {
     const g = this.game;
-    xp = Math.round(xp * (1 + (this.blessing?.xp ?? 0)));
+    xp = Math.round(xp * (1 + (this.blessing?.xp ?? 0) + REWARD.xp * (this.streak?.tier ?? 0)));
     g.ui.damageNumber(this.x, 2.6, this.z, xp, 'xp');
     const ups = gainXp(this, xp);
     if (!ups) return;
@@ -184,11 +242,14 @@ export class Player extends Actor {
     this.energy -= s.cost - short;
     this.hp -= toll;
     s.cd = s.cooldown;
+    this.queued = null;
     this.dest = this.target = this.loot = null;
   }
 
   tryDash(dx, dz) {
-    if (this.dash.cd > 0) return;
+    const { dash } = this, winged = this.demon && this.powers?.has('demon_dash');
+    if (dash.time > 0 || (!winged && !dash.charges)) return;
+    const close = this.game.combat.threat(this, GRAZE.window);
     // Lướt ngắt chiêu khi chưa kịp tung thì hoàn lại năng lượng và hồi chiêu.
     const { act } = this;
     if (act?.skill && !act.fired) {
@@ -197,19 +258,26 @@ export class Player extends Actor {
       act.skill.cd = 0;
     }
     const l = Math.hypot(dx, dz) || 1;
-    Object.assign(this.dash, { cd: this.dash.cooldown, time: DASH_TIME, x: dx / l, z: dz / l });
+    if (winged) fiendDash(this.game, this, Math.atan2(dx, dz), DASH_SPEED * DASH_TIME);
+    else {
+      dash.charges--;
+      dash.cd ||= dash.cooldown;
+    }
+    Object.assign(dash, { time: DASH_TIME, x: dx / l, z: dz / l });
     this.yaw = Math.atan2(dx, dz);
     this.act = this.dest = this.target = this.loot = null;
     breakCombo(this.combo);
     this.game.audio.play('dash', this);
     this.game.effects.shockwave(this.x, this.z, { radius: 2, color: 0x2a8a78, duration: 0.3 });
+    if (close) this.graze();
   }
 
   attack() {
     const g = this.game;
     if (g.time < this.mistUntil) return this.idle(); // bất tử thì không được chém
-    const { clip, windup, recover, mult, radius, arc, knock, heavy } = nextCombo(this.combo, g.time);
+    const { demon } = this, blow = nextCombo(this.combo, g.time, demon ? CLAWS : HITS), { clip, windup, recover, mult, radius, arc, knock, heavy } = blow;
     this.perform('attack', windup, recover, () => {
+      if (demon) return rend(g, this, blow, demon);
       const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
       if (hit) this.energy = Math.min(this.maxEnergy, this.energy + (heavy ? 11 : 7));
       g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: 0x6affd0, duration: 0.24 });
@@ -239,11 +307,18 @@ export class Player extends Actor {
       if (mx || mz) this.tryDash(mx, mz);
       else this.tryDash(this.aim.x - this.x, this.aim.z - this.z);
     }
-    for (let i = 0; i < 4; i++) {
-      const codes = [DIGITS[i], KEYS[g.controlMode][i]];
-      if (codes.some((c) => input.held.has(c) || input.pressed.has(c)) && !this.act?.skill) {
-        this.tryCast(i, codes.some((c) => input.pressed.has(c)));
-      }
+    for (let i = 0; i < this.tree.slots.length; i++) {
+      const a = DIGITS[i], b = KEYS[g.controlMode][i], tapped = input.pressed.has(a) || input.pressed.has(b);
+      if (!tapped && !input.held.has(a) && !input.held.has(b)) continue;
+      const cd = this.book[this.tree.slots[i]]?.cd ?? 0;
+      if (tapped && (this.act?.skill || (cd > 0 && cd <= QUEUE))) this.queued = { i, until: g.time + QUEUE };
+      else if (!this.act?.skill) this.tryCast(i, tapped);
+    }
+    const q = this.queued;
+    if (q && g.time > q.until) this.queued = null;
+    else if (q && !this.act?.skill && !(this.book[this.tree.slots[q.i]]?.cd > 0)) {
+      this.queued = null;
+      this.tryCast(q.i, true);
     }
     if (input.pressed.has('Digit5') || input.pressed.has('KeyG')) this.drink();
     if (input.pressed.has('KeyF')) {
@@ -308,7 +383,9 @@ export class Player extends Actor {
 
   update(dt) {
     const g = this.game;
-    this.dash.cd = Math.max(0, this.dash.cd - dt);
+    const { dash } = this;
+    if (dash.charges < dash.max && (dash.cd -= dt) <= 0) dash.cd = ++dash.charges < dash.max ? dash.cooldown : 0;
+    fade(this.streak, g.time);
     this.potion.cd = Math.max(0, this.potion.cd - dt);
     for (const id in this.book) this.book[id].cd = Math.max(0, this.book[id].cd - dt);
     if (this.boon && !this.blessing) { this.boon = null; this.refreshStats(); }
@@ -318,11 +395,29 @@ export class Player extends Actor {
       this.readInput();
       this.move(dt);
     } else this.anim.t = Math.min(1, this.anim.t + dt / 1.2);
+    this.syncForm(dt);
     this.syncRig();
     this.rig.update(dt, this.anim);
     const swinging = this.act && (this.act.state === 'attack' || this.act.state === 'spin');
     this.trail.update(dt, this.rig.weaponBase, this.rig.weaponTip, Boolean(swinging));
     g.audio.setListener(this.x, this.z);
+  }
+
+  // Thân lớn dần thành Huyết Quỷ rồi thu lại. Đọc từ `demon` nên dứt kiểu gì cũng về dáng cũ.
+  syncForm(dt) {
+    if (this.demon && this.game.time >= this.demon.until) this.demon = null;
+    const red = Boolean(this.demon), goal = red ? 1.32 : 1;
+    if (red !== this.red) {
+      this.red = red;
+      this.rig.setTint(red ? FIEND : null);
+      this.rig.dye?.(red ? 0xff3a2a : null);
+      this.trail.tint(red ? FIEND : TRAIL);
+      this.rig.setGlow(red ? 2.4 : 1);
+      breakCombo(this.combo);
+    }
+    if (this.girth === goal) return;
+    this.girth = Math.abs(goal - this.girth) < 0.01 ? goal : this.girth + (goal - this.girth) * Math.min(1, dt * 9);
+    this.rig.group.scale.setScalar(this.girth);
   }
 
   move(dt) {
@@ -382,8 +477,9 @@ export class Player extends Actor {
   die() {
     const g = this.game;
     this.alive = false;
-    this.act = this.dest = this.target = this.loot = null;
-    this.dash.time = this.mistUntil = this.guardUntil = 0;
+    this.dest = this.target = this.loot = null;
+    this.calm();
+    Object.assign(this.streak, newStreak());
     this.boon = null;
     this.refreshStats();
     g.minions.clear();

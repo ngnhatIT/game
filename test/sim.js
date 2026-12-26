@@ -116,6 +116,7 @@ const USE = {
   warriors: raise('skeleton'), mages: raise('skelmage'),
   golem: ({ g, p, foes }) => (g.minions.count('golem') < g.minions.cap('golem') && foes.length ? p : null), army: crowd(5, 13, 3),
   amplify: unmarked((g, m) => g.combat.marked(m, 'amplify')), decrepify: unmarked((g, m) => m.weakUntil > g.time),
+  dragon: crowd(4, 14, 3), demon: near(8, 3), gate: crowd(7, 13, 4),
 };
 const REACT = 0.3, ALERT = 0.8; // phản xạ, tỉ lệ vòng đỏ được để ý tới
 
