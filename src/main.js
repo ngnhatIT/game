@@ -26,7 +26,6 @@ import { Monsters } from './entities/monsters.js';
 import { Boss, activeBoss } from './entities/boss.js';
 import { Bosses } from './entities/worldBoss.js';
 import { createBots } from './entities/bots.js';
-import { RARITIES } from './loot/items.js';
 import { loadModels } from './entities/skinnedRig.js';
 import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
@@ -38,10 +37,12 @@ import { Waypoints } from './rpg/waypoints.js';
 import { BRANCHES, NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
+import { gearActions } from './rpg/gearActions.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
+import { Settings, calm } from './ui/settings.js';
 
 const canvas = document.getElementById('game');
 try {
@@ -59,6 +60,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const params = new URLSearchParams(location.search), chance = () => Math.floor(Math.random() * 1e9);
 // Địa chỉ có seed hoặc zone là để thử: không đọc cũng không ghi đè tiến trình thật.
 const storage = () => { try { return params.has('seed') || params.has('zone') ? null : localStorage; } catch { return null; } };
+const browserStore = () => { try { return localStorage; } catch { return null; } };
 const slot = new SaveSlot(storage()), saved = slot.data;
 const seed = saved?.seed ?? (Number(params.get('seed')) || chance());
 const scene = new THREE.Scene();
@@ -70,6 +72,7 @@ const game = {
   scene,
   time: saved?.time ?? 0,
   running: false,
+  paused: false,
   controlMode: 'click',
   hovered: null,
   rng: makeRng(saved ? chance() : seed + 1),
@@ -78,9 +81,10 @@ const game = {
   audio: new AudioEngine(),
   enemies: () => game.enemyList,
   enemyList: [],
+  settings: new Settings(browserStore()),
 };
 // Combat gọi game.camera.shake(); UI cần camera Three.js để chiếu tọa độ.
-game.camera.shake = (amount) => rig.shake(amount);
+game.camera.shake = (amount) => rig.shake(amount * game.settings.shake);
 
 game.zones = new Zones(game, seed, saved ?? {});
 const { depth } = game.zones;
@@ -93,6 +97,11 @@ game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
 game.combat = new Combat(game);
+// Nhớ ai đánh đòn cuối để màn chết nói được; ghi trước vì die() chạy ngay bên trong.
+game.combat.hurtHero = (h, raw, source) => {
+  if (h === game.player) game.lastFoe = source;
+  return Combat.prototype.hurtHero.call(game.combat, h, raw, source);
+};
 game.projectiles = new Projectiles(game);
 game.corpses = new Corpses(game);
 game.player = new Player(game);
@@ -173,6 +182,7 @@ game.onKill = (m) => {
   if (m.room) player.earn(xpOf(m)); // quái boss gọi ra không cho kinh nghiệm
   player.slew(m);
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
+  if (player.sets.legion >= 4) game.minions.conscript(m);
   game.events.kill(m);
   game.den.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
@@ -203,14 +213,7 @@ game.actions = {
     if (inventory.unequip(slot)) equipmentChanged();
     else game.ui.toast('Túi đồ đã đầy', '#ff8a6a');
   },
-  sell(i) {
-    const { inventory } = game.player, item = inventory.bag[i];
-    if (!item) return;
-    game.player.gold += inventory.sell(i);
-    game.audio.play('gold');
-    game.ui.toast(`Đã bán ${item.name}: +${item.value} vàng`, RARITIES[item.rarity].color);
-    game.ui.inventory.refresh();
-  },
+  ...gearActions(game, (result) => traded(result)),
   // Hạ boss xong: về thành, hầm sau là hầm mới; đồ và vàng giữ nguyên.
   restart() {
     if (trip) return;
@@ -309,10 +312,17 @@ game.actions = {
     potion: () => traded(game.shop.buyPotion(game.player)),
   },
 };
+game.applySettings = () => {
+  const { master, music, sfx, quality } = game.settings;
+  game.audio.setVolume({ master, music, sfx });
+  if (game.postfx.quality !== quality) game.postfx.setQuality?.(quality);
+};
+game.applySettings();
 game.ui = new UI(game);
 game.onZone = () => {
   game.bosses.settle(game.zones.current);
   game.ui.zoneChanged();
+  game.audio.setRegion(game.zones.id);
   if (!game.running) return;
   const { name, sub } = REGIONS[game.zones.id];
   game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
@@ -414,17 +424,25 @@ function save() {
 }
 addEventListener('pagehide', save);
 
+// Màn mở đầu: camera trôi chậm quanh nhân vật, lệch để người đứng bên phải hàng nút.
+function drift(t) {
+  const s = calm() ? 0 : 1, right = -3.2 + s * 1.4 * Math.sin(t * 0.11), up = s * 1.1 * Math.sin(t * 0.073);
+  focus.x += right - up;
+  focus.z -= right + up;
+}
+
 let last = performance.now();
 function frame(now) {
-  const real = Math.min(0.05, (now - last) / 1000); // tab ẩn trả về dt khổng lồ
+  const real = Math.max(0, Math.min(0.05, (now - last) / 1000)); // tab ẩn trả về dt khổng lồ; khung đầu có thể mang giờ trước lúc nạp xong, số âm làm camera rung dữ dội
   last = now;
   if (trip) stepTrip(now);
-  const live = game.running && !trip, dt = live ? real * game.combat.timeScale(real) : 0;
+  const live = game.running && !game.paused && !trip, dt = live ? real * game.combat.timeScale(real) : 0;
   if (live) update(dt);
   if (live && now - savedAt > SAVE_EVERY) save();
   (game.zones.inTown ? game.town : game.zones.current.site).update(game.running ? dt : real);
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
+  if (!game.running) drift(now / 1000);
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
   game.effects.update(dt, visualTime);
@@ -439,7 +457,7 @@ function frame(now) {
   if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
   game.postfx.render(real);
   game.zones.flush();
-  game.ui.update(real);
+  game.ui.update(game.paused ? 0 : real);
   if (game.running) game.input.endFrame();
   requestAnimationFrame(frame);
 }

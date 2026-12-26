@@ -11,6 +11,7 @@ const TILE = 20, SPAN = 105, TILT = Math.SQRT1_2;
 const BEAT = 1 / 24; // nhịp vẽ (giây)
 const GLYPHS = {
   way: 'M-6 7V-1A6 6 0 0 1 6 -1V7Z', waypoint: 'M0 -8L3 -3 8 0 3 3 0 8 -3 3 -8 0 -3 -3Z', shrine: 'M-2.2 -8H2.2V-3.6H6.5V0.6H2.2V8H-2.2V0.6H-6.5V-3.6H-2.2Z',
+  star: 'M0 -9L2.3 -3.2 8.6 -2.8 3.8 1.2 5.3 7.3 0 4 -5.3 7.3 -3.8 1.2 -8.6 -2.8 -2.3 -3.2Z',
   coffer: 'M-7 -1.2A5 5 0 0 1 -2 -6H2A5 5 0 0 1 7 -1.2ZM-7 0.4H7V6H-7Z', gem: 'M0 -6L6 0 0 6 -6 0Z', dot: 'M-5 0A5 5 0 0 1 5 0A5 5 0 0 1 -5 0Z', arrow: 'M8 0L-6 7 -2.5 0 -6 -7Z', pin: 'M0 9L-5.4 1A6.4 6.4 0 1 1 5.4 1Z',
 };
 const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a' }, COFFER = '#ffc04a', SPENT = '#5d574c';
@@ -20,6 +21,9 @@ export function waysOf({ town, zones, gates }) {
   if (!zones.inTown) return gates.map((o) => ({ x: o.x, z: o.z, to: o.to, name: REGIONS[o.to].name }));
   return [[town.portal, 'crypt1', zones.dungeon], [town.exit, 'wild', { id: zones.outside }]].map(([o, to, r]) => ({ x: o.x, z: o.z, to, name: REGIONS[r.id].name }));
 }
+
+/** Đồ từ Huyền Thoại còn nằm dưới đất: luôn có dấu, kể cả ngoài khung hay chỗ chưa khám phá. */
+export const treasures = (game) => (game.zones.inTown ? [] : game.drops?.active ?? []).filter((d) => d.item?.rarity >= 3);
 
 /** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
 export function goalsOf({ quests, events, zones, bosses }, ways) {
@@ -48,7 +52,7 @@ export class Minimap {
     const title = el('div', 'automap-title', this.wide);
     this.place = el('b', '', title);
     this.foes = el('span', '', title);
-    for (const [mark, name, color] of [['◆', 'lối đi', '#7fa4ff'], ['✦', 'trụ', SITES.waypoint], ['✝', 'bàn thờ', '#e8dcbe'], ['■', 'rương', COFFER], ['●', 'quái', '#e0402f'], ['◆', 'việc cần làm', '#ffd84a']]) {
+    for (const [mark, name, color] of [['◆', 'lối đi', '#7fa4ff'], ['✦', 'trụ', SITES.waypoint], ['✝', 'bàn thờ', '#e8dcbe'], ['■', 'rương', COFFER], ['●', 'quái', '#e0402f'], ['★', 'đồ Huyền Thoại', '#ff8000'], ['◆', 'việc cần làm', '#ffd84a']]) {
       const row = el('span', 'automap-key', title, `${name} `);
       cssVar(el('i', '', row, mark), 'color', color);
     }
@@ -214,7 +218,7 @@ export class Minimap {
     }
 
     this.drawPlayer(g, r);
-    if (d.wild) this.drawGoals(g, W, k);
+    this.drawGoals(g, W, k, d.wild);
   }
 
   drawPlayer(g, r) {
@@ -232,17 +236,18 @@ export class Minimap {
   }
 
   // Mốc cần tới hiện cả khi chưa khám phá; ngoài khung thì thành mũi chỉ hướng ở rìa.
-  drawGoals(g, W, k) {
+  drawGoals(g, W, k, wild) {
     const { player: p, gates } = this.game, u = W / 200;
     g.setTransform(1, 0, 0, 1, W / 2, W / 2);
     g.lineWidth = 1.4 * u;
-    const mark = (o, color, size) => {
+    const mark = (o, color, size, star) => {
       const dx = o.x - p.x, dz = o.z - p.z, at = rimPoint((dx - dz) * k, (dx + dz) * k, W / 2 - 9 * u);
       g.save();
       g.translate(at.x, at.y);
       g.rotate(at.out ? Math.atan2(at.y, at.x) : 0);
       g.beginPath();
       if (at.out) { g.moveTo(size * u, 0); g.lineTo(-size * u, size * u); g.lineTo(-size * 0.4 * u, 0); g.lineTo(-size * u, -size * u); }
+      else if (star) { for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, l = (i % 2 ? 0.45 : 1) * size * u; g.lineTo(Math.sin(a) * l, -Math.cos(a) * l); } }
       else { g.moveTo(0, -size * u); g.lineTo(size * u, 0); g.lineTo(0, size * u); g.lineTo(-size * u, 0); }
       g.closePath();
       g.fillStyle = color;
@@ -250,8 +255,11 @@ export class Minimap {
       g.stroke();
       g.restore();
     };
-    if (gates[0]) mark(gates[0], '#4a7dff', 6);
-    for (const { at, color, size } of goalsOf(this.game, gates)) mark(at, color, size);
+    if (wild) {
+      if (gates[0]) mark(gates[0], '#4a7dff', 6);
+      for (const { at, color, size } of goalsOf(this.game, gates)) mark(at, color, size);
+    }
+    for (const d of treasures(this.game)) mark(d, RARITIES[d.item.rarity].color, 8, true);
   }
 
   // Mọi ký hiệu của bản phủ, thứ tự vẽ từ dưới lên. Thứ chưa khám phá thì không có mặt.
@@ -260,7 +268,7 @@ export class Minimap {
     const visible = (o) => this.seen[toCell(o.z) * d.size + toCell(o.x)];
     const add = (o, glyph, color, scale = 1, name = '') => out.push({ x: o.x, z: o.z, glyph, color, scale, name });
     if (!zones.inTown) {
-      for (const o of game.drops?.active ?? []) if (o.item && visible(o)) add(o, 'gem', RARITIES[o.item.rarity].color, 0.6);
+      for (const o of game.drops?.active ?? []) if (o.item?.rarity < 3 && visible(o)) add(o, 'gem', RARITIES[o.item.rarity].color, 0.6);
       for (const m of game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? add(m, 'gem', '#ff8a34', 0.9) : add(m, 'dot', '#e0402f', 0.55);
     }
     for (const o of zones.inTown ? town.targets : zones.current.site?.targets ?? []) if (SITES[o.kind] && visible(o)) add(o, o.kind === 'npc' ? 'gem' : o.kind, SITES[o.kind]);
@@ -270,6 +278,7 @@ export class Minimap {
     if (d.chest) relic(d.chest, 'coffer', COFFER, cofferReady(zones.current));
     for (const o of ways) if (visible(o)) add(o, 'way', '#7fa4ff', 1.15, o.name);
     if (zones.name === 'dungeon') for (const b of game.bots ?? []) if (b.alive) add(b, 'dot', b.color);
+    for (const o of treasures(game)) add(o, 'star', RARITIES[o.item.rarity].color, 1.3);
     const boss = game.bosses?.here;
     if (boss?.alive && visible(boss)) add(boss, 'gem', '#ff2a1c', 1.7, boss.name);
     return out;

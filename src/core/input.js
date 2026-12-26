@@ -13,7 +13,7 @@ export class Input {
     this.ground = { x: 0, z: 0 };
 
     addEventListener('keydown', (e) => {
-      if (isBlocked() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isBlocked() || e.ctrlKey || e.metaKey) return;
       if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
       if (this.muted.has(e.code)) return;
       if (e.code === 'Tab' && !e.repeat) this.muteHeld(); // đổi chế độ: W đang giữ để đi không được thành chiêu W

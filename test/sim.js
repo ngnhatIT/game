@@ -15,7 +15,7 @@ import { Minions } from '../src/entities/minions.js';
 import { createRig } from '../src/entities/models.js';
 import { Monsters, roomLevel } from '../src/entities/monsters.js';
 import { Player } from '../src/entities/player.js';
-import { generateItem, itemPower } from '../src/loot/items.js';
+import { generateItem, itemPower, SLOTS } from '../src/loot/items.js';
 import { xpOf } from '../src/rpg/level.js';
 import { C, openMap } from './world.js';
 
@@ -28,7 +28,7 @@ const quiet = () => new Proxy({}, { get: () => () => {} });
 const makeRig = () => ({ group: new Object3D(), height: 2, weaponBase: new Object3D(), weaponTip: new Object3D(), update() {}, flash() {}, setGlow() {}, setTint() {}, reset() {}, setOutfit() {} });
 const effects = new Proxy({}, { get: (_, key) => (key === 'telegraph' ? () => ({ cancel() {} }) : key === 'createAura' ? () => new Object3D() : () => {}) });
 
-// `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả ba món, null là tay không.
+// `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả tám món, null là tay không.
 export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
 
 function makeGame(seed, map, { level, depth, gear }, { learn = [], ranks, slots }, bots) {
@@ -55,7 +55,7 @@ function makeGame(seed, map, { level, depth, gear }, { learn = [], ranks, slots 
   }
   if (ranks) p.tree.ranks = { ...ranks }; // đo riêng một nút, không qua luật cộng điểm
   slots?.forEach((id, i) => p.tree.assign(i, id));
-  if (gear !== null) for (const slot of ['weapon', 'armor', 'ring']) p.inventory.equipment[slot] = generateItem(rng, itemPower(depth), 0, { slot, rarity: gear });
+  if (gear !== null) for (const slot of Object.keys(SLOTS)) p.inventory.equipment[slot] = generateItem(rng, itemPower(depth), 0, { slot, rarity: gear });
   p.refreshStats();
   p.hp = p.maxHp;
   p.energy = p.maxEnergy;

@@ -114,8 +114,16 @@ for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 
         assert.ok(Number.isFinite(b.x + b.z + b.yaw + b.vulnerable));
       });
       assert.ok(rests >= 2, `pha ${phase} chỉ hở ${rests} lần`);
-      if (phase < phases) g.run(40, () => { if (b.phase === phase) g.combat.hitEnemy(b, g.player, 3); });
+      if (phase === phases) break;
+      const at = b.phases[phase - 1] * b.maxHp; // vạch trên thanh máu phải đúng chỗ boss chuyển pha
+      g.run(40, () => {
+        if (b.phase !== phase) return;
+        const { hp } = b;
+        g.combat.hitEnemy(b, g.player, 3);
+        assert.equal(b.phase > phase, b.hp <= at, `pha ${phase}: máu ${hp} còn ${b.hp}, vạch ${at}`);
+      });
     }
+    assert.equal(b.phases.length, phases - 1);
     const all = id === 'matron' ? ['spit', 'lash', 'claw', 'cage', 'lay', 'flood'] : ['toss', 'quake', 'fissure', 'ram'];
     for (const a of all) assert.ok(used.has(a), `chưa thấy đòn ${a}`);
   });

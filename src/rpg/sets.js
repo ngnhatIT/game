@@ -1,7 +1,7 @@
 import { generateItem } from '../loot/items.js';
-import { MATERIALS } from './materials.js';
+import { pay, shortage } from './materials.js';
 
-// `stats` cộng thẳng khi đủ 2 món; hiệu ứng 3 món nằm ở combat.js, con số trong mô tả là hợp đồng.
+// `stats` cộng thẳng khi đủ 2 món; hiệu ứng mốc sau nằm ở combat.js, main.js (legion) và player.js (marrow), con số trong mô tả là hợp đồng.
 export const SETS = {
   grave: {
     name: 'Canh Mộ', color: '#7fd66b', stats: { maxHp: 60, armor: 25 },
@@ -11,18 +11,31 @@ export const SETS = {
     name: 'Huyết Nguyệt', color: '#ff5470', stats: { crit: 0.08, critDamage: 0.25 },
     bonus: { 2: '+8% tỷ lệ chí mạng, +25% sát thương chí mạng', 3: 'Đòn chí mạng hồi 3% máu tối đa, nhiều nhất 4 lần mỗi giây.' },
   },
+  legion: {
+    name: 'Quân Đoàn Câm', color: '#3fd6d0', stats: { minion: 0.2, maxHp: 40 },
+    bonus: { 2: '+20% sát thương lính, +40 máu tối đa', 4: 'Quái bạn hoặc lính hạ gục đứng dậy thành Lính Xương trong 8 giây, nhiều nhất 1,5 giây một con.' },
+  },
+  marrow: {
+    name: 'Tủy Lạnh', color: '#b9d4ff', stats: { critDamage: 0.2, energy: 20 },
+    bonus: { 2: '+20% sát thương chí mạng, +20 năng lượng tối đa', 4: 'Đòn của bạn và lính làm chậm quái 1,5 giây. Bạn gây thêm 15% sát thương lên quái đang chậm hoặc choáng.' },
+  },
 };
 
 const NAMES = {
   grave: { weapon: 'Đại Hái Canh Mộ', armor: 'Áo Choàng Canh Mộ', ring: 'Nhẫn Canh Mộ' },
   blood: { weapon: 'Lưỡi Hái Huyết Nguyệt', armor: 'Huyết Bào', ring: 'Mắt Huyết Nguyệt' },
+  legion: { offhand: 'Tù Và Không Tiếng', helm: 'Mũ Trụ Quân Đoàn', gloves: 'Găng Người Cầm Cờ', boots: 'Ủng Hành Quân Đêm', amulet: 'Thẻ Bài Vô Danh' },
+  marrow: { offhand: 'Ống Tủy Đông', helm: 'Mặt Nạ Sương Cốt', gloves: 'Vuốt Tủy Lạnh', boots: 'Giày Băng Mộ', amulet: 'Đốt Sống Buốt' },
 };
 const COST = {
   grave: { weapon: { bone: 14, steel: 6, soul: 1 }, armor: { bone: 18, cloth: 6, soul: 1 }, ring: { bone: 10, steel: 4, soul: 1 } },
   blood: { weapon: { cloth: 10, steel: 8, soul: 2 }, armor: { cloth: 16, steel: 5, soul: 2 }, ring: { cloth: 8, bone: 10, soul: 2 } },
+  legion: { offhand: { bone: 12, steel: 6, soul: 1 }, helm: { steel: 8, cloth: 6, soul: 1 }, gloves: { cloth: 10, steel: 4, soul: 1 }, boots: { cloth: 10, bone: 6, soul: 1 }, amulet: { bone: 14, soul: 2 } },
+  marrow: { offhand: { bone: 16, soul: 1 }, helm: { bone: 10, steel: 6, soul: 1 }, gloves: { bone: 12, cloth: 4, soul: 1 }, boots: { bone: 10, cloth: 6, soul: 1 }, amulet: { bone: 8, steel: 6, soul: 2 } },
 };
+const GOLD = { grave: 250, blood: 400, legion: 320, marrow: 320 };
 export const RECIPES = Object.keys(SETS).flatMap((set) => Object.keys(NAMES[set]).map((slot) => ({
-  id: `${set}_${slot}`, set, slot, name: NAMES[set][slot], gold: set === 'grave' ? 250 : 400, mats: COST[set][slot],
+  id: `${set}_${slot}`, set, slot, name: NAMES[set][slot], gold: GOLD[set], mats: COST[set][slot],
 })));
 
 export function setCounts(equipment) {
@@ -39,14 +52,10 @@ export function makeSetItem(rng, recipe, power) {
 export function craft(rng, player, id, power) {
   const recipe = RECIPES.find((r) => r.id === id), fail = (reason) => ({ ok: false, reason });
   if (!recipe) return fail('Thợ Rèn không biết công thức này');
-  for (const k in recipe.mats) {
-    const lack = recipe.mats[k] - player.mats[k];
-    if (lack > 0) return fail(`Còn thiếu ${lack} ${MATERIALS[k].name}`);
-  }
-  if (player.gold < recipe.gold) return fail(`Còn thiếu ${recipe.gold - player.gold} vàng`);
+  const why = shortage(player, recipe);
+  if (why) return fail(why);
   if (!player.inventory.bag.includes(null)) return fail('Túi đồ đã đầy, hãy bán bớt');
-  for (const k in recipe.mats) player.mats[k] -= recipe.mats[k];
-  player.gold -= recipe.gold;
+  pay(player, recipe);
   const item = makeSetItem(rng, recipe, power);
   item.value = Math.min(item.value, Math.round(recipe.gold / 2)); // giá chế cố định, không để thành cách kiếm vàng
   player.inventory.add(item);

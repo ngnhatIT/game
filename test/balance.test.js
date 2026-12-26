@@ -85,7 +85,7 @@ test('Lốc Nuốt Xác kéo dài tối đa 5 giây dù xác rơi liên tục', 
   // Thêm Tường Xương chỉ để đọc được lúc nào còn lốc.
   const storm = { ranks: { cleave: 1, bonestorm: 5, bonestorm_feed: 1, bonestorm_guard: 1 }, order: ['bonestorm'], slots: ['bonestorm'] };
   for (const seed of SEEDS) {
-    const r = horde(storm, 30, seed, { seconds: 27 }); // hồi chiêu 28 giây nên chỉ có một cơn lốc
+    const r = horde(storm, 30, seed, { seconds: 16 }); // hồi chiêu 28 giây, giảm tối đa 40% còn 16,8: chỉ có một cơn lốc
     assert.ok(r.eaten === 5 && r.braced > 12.5 && r.braced < 13.5, `${r.eaten} xác, ${r.braced} giây`);
   }
 });

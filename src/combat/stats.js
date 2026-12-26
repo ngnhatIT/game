@@ -1,18 +1,22 @@
+import { itemStats } from '../loot/items.js';
 import { SETS, setCounts } from '../rpg/sets.js';
 
-export const CRIT_CAP = 0.75;
+export const CRIT_CAP = 0.75, CDR_CAP = 0.4, SPEED_CAP = 0.25;
+const ZERO = { cdr: 0, speed: 0, minion: 0, elite: 0, luck: 0, energy: 0, regen: 0 };
 
 // `bonus`: phần cộng từ cây kỹ năng; lifeShare là tỉ lệ máu tối đa, tính sau cùng.
 export function computeStats(base, equipment, { lifeShare = 0, ...bonus } = {}) {
-  const s = { ...base };
+  const s = { ...ZERO, ...base };
   for (const item of Object.values(equipment)) {
-    if (item) for (const [k, v] of Object.entries(item.stats)) s[k] = (s[k] ?? 0) + v;
+    if (item) for (const [k, v] of Object.entries(itemStats(item))) s[k] = (s[k] ?? 0) + v;
   }
   const sets = setCounts(equipment);
   for (const id in sets) if (sets[id] >= 2) for (const [k, v] of Object.entries(SETS[id].stats)) s[k] += v;
   for (const k in bonus) s[k] = (s[k] ?? 0) + bonus[k];
   s.maxHp = Math.round(s.maxHp * (1 + lifeShare));
   s.crit = Math.min(CRIT_CAP, s.crit);
+  s.cdr = Math.min(CDR_CAP, s.cdr);
+  s.speed = Math.min(SPEED_CAP, s.speed);
   return s;
 }
 

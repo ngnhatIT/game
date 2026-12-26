@@ -103,9 +103,9 @@ export class SkinnedRig {
     this.reset();
   }
 
-  // Bản mẫu có hai bậc: Huyền Thoại (3) và còn lại (0).
+  // Bản mẫu có hai bậc: Huyền Thoại trở lên (3) và còn lại (0).
   setOutfit({ armor, weapon, ring }) {
-    const tier = (rarity) => (rarity === 3 && this.def.blades[3] ? 3 : 0);
+    const tier = (rarity) => (rarity >= 3 && this.def.blades[3] ? 3 : 0);
     for (const name in this.parts) {
       const [, slot, n] = name.match(/^(armor|weapon)(\d)$/) ?? [];
       if (slot) this.parts[name].visible = Number(n) === tier(slot === 'armor' ? armor : weapon);
