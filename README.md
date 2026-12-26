@@ -19,7 +19,7 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc. Vòng 1 và 2 để tập chơi; từ vòng 3 quái và boss dữ hẳn lên (`menace` trong `src/entities/monsters.js`), từ vòng 12 lại dữ thêm.
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
 5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 21 chiêu, trong đó mỗi nhánh có một tuyệt kỹ (Rồng Xương, Huyết Quỷ, Cổng Mộ); mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
-6. **Khe Nứt Hư Vô** (cổng tím trong thành, mở sau khi hạ Malgrath): chọn bậc và một trong ba lời nguyền, lấp đầy thanh tiến độ rồi hạ boss gác khe trong 8 phút. Kịp giờ thì thưởng đủ và mở bậc sau, càng nhanh càng nhảy nhiều bậc; trễ giờ vẫn có một phần; gục thì mất 30 giây.
+6. **Khe Nứt Hư Vô** (cổng tím trong thành, mở sau khi hạ Malgrath): chọn bậc và một trong ba lời nguyền, lấp đầy thanh tiến độ rồi hạ boss gác khe trong 8 phút. Kịp giờ thì thưởng đủ và mở bậc sau, càng nhanh càng nhảy nhiều bậc; trễ giờ vẫn có một phần; gục thì mất 30 giây. Từ 70% thanh, dấu tím trên bản đồ chỉ tới quái còn lại gần nhất; khép xong thì khung góc trái tổng kết lượt.
 7. **Sau cấp 30**: kinh nghiệm thành điểm **Tinh Hoa** (`P`). **Sổ Thử Thách** (`B`) có 24 mục tiêu với thưởng và danh hiệu.
 
 Mỗi boss có hai món Huyền Thoại riêng, 35% rơi thay cho món thường (`src/loot/uniques.js`). Hai boss ngoài trời, mỗi vòng hạ được một lần, bãi đấu có vòng đá phát sáng và mũi chỉ trên bản đồ: **Mẹ Đầm Lầy** (`swamp`, tránh vũng độc, phá trứng trước khi nở) và **Khổng Lồ Tro** (`ash`, dụ nó lao vào cột than để vỡ giáp). Thả boss bất kỳ vào một bản đồ: `game.bosses.summon(id, { map, room, depth, tier, onDeath })`.
@@ -34,7 +34,7 @@ Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: 
 | `A` (`E` khi dùng WASD) | Kỹ năng, ô 6 |
 | `Space` | Lướt né đòn, có 2 lượt; lướt đúng lúc đòn sắp trúng thì hồi năng lượng và đòn kế mạnh hơn |
 | `Tab` | Đổi giữa chuột và WASD (khi đó kỹ năng dùng `1 2 3 4`) |
-| `G` hoặc `5` | Uống bình máu |
+| `G` hoặc `5` | Uống bình máu (ván mới có sẵn 2 bình) |
 | `F` | Nói chuyện, vào cổng, mở rương, cầu nguyện, dùng trụ; không có thì nhặt đồ gần nhất |
 | `T` | Mở cổng về thành |
 | `K` | Cây kỹ năng |
