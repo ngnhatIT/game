@@ -17,13 +17,14 @@ export function activeBoss({ boss, bosses }) {
 
 // Phần chung của mọi boss: bãi đấu, vào trận, bỏ trận, khoảng hở, chết. Bãi đấu là phòng chữ nhật (ô) hoặc `{cx, cz, radius}` với bán kính world.
 export class BossCore extends Actor {
-  // def: {type, name, radius, tier: bậc gốc, rank: cấp gốc, hp: máu ở bậc gốc, leash, title, sub, aggro, hint, rage, fall}
+  // def: {type, name, radius, tier: bậc gốc, rank: cấp gốc, hp: máu ở bậc gốc, leash, phases, title, sub, aggro, hint, rage, fall}
   constructor(game, rig, def) {
     super(game, rig, def.radius);
     game.scene.add(rig.group);
     this.def = def;
     this.type = def.type;
     this.name = def.name;
+    this.phases = def.phases; // tỉ lệ máu chuyển pha, giảm dần; thanh máu vẽ vạch theo đây
     this.heavy = true;
     this.boss = true;
     this.armor = 40;
@@ -221,7 +222,7 @@ export class BossCore extends Actor {
 
 const MALGRATH = {
   type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, leash: 32, color: 0xff3a10,
-  stages: ['Giai đoạn I', 'Giai đoạn II: Cuồng nộ'], title: 'MALGRATH', sub: 'Chúa Tể Hài Cốt đã thức giấc', hint: 'Malgrath kiệt sức! Dồn sát thương ngay!',
+  phases: [0.5], title: 'MALGRATH', sub: 'Chúa Tể Hài Cốt đã thức giấc', hint: 'Malgrath kiệt sức! Dồn sát thương ngay!',
 };
 
 export class Boss extends BossCore {
@@ -239,7 +240,7 @@ export class Boss extends BossCore {
 
   onHit() {
     this.bleed();
-    if (this.phase === 1 && this.hp <= this.maxHp / 2) this.enterPhase2();
+    if (this.phase === 1 && this.hp <= this.maxHp * this.phases[0]) this.enterPhase2();
   }
 
   exhaust(seconds) {

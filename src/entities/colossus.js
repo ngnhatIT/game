@@ -8,13 +8,13 @@ const RAM = { track: 1.1, lock: 0.75, speed: 27, width: 3.4, far: 20 };
 const OPEN = { seconds: 6, vulnerable: 1.55 };
 const PHASES = [
   null, null,
-  { at: 0.6, title: 'GIAI ĐOẠN II', sub: 'Mặt đất nứt ra dưới chân nó', text: 'Khổng Lồ Tro: ĐẤT... LÀ XƯƠNG CỦA TA.', tint: null },
-  { at: 0.25, title: 'GIAI ĐOẠN III', sub: 'Giáp tan chảy. Không còn gì che lõi nữa!', text: 'Khổng Lồ Tro: CHÁY... CÙNG... TA!', tint: 0xff3a10 },
+  { title: 'GIAI ĐOẠN II', sub: 'Mặt đất nứt ra dưới chân nó', text: 'Khổng Lồ Tro: ĐẤT... LÀ XƯƠNG CỦA TA.', tint: null },
+  { title: 'GIAI ĐOẠN III', sub: 'Giáp tan chảy. Không còn gì che lõi nữa!', text: 'Khổng Lồ Tro: CHÁY... CÙNG... TA!', tint: 0xff3a10 },
 ];
 
 export const COLOSSUS = {
   type: 'colossus', name: 'Khổng Lồ Tro', radius: 1.3, tier: 2.2, rank: 2.2, hp: 6400, leash: 26, color: 0xff6a1a, dying: 4.6,
-  stages: ['Giai đoạn I', 'Giai đoạn II: Đất nứt', 'Giai đoạn III: Lõi cháy'], title: 'KHỔNG LỒ TRO', sub: 'Đứng sau cột than, dụ nó tự lao vỡ giáp', hint: 'Giáp đã vỡ, lõi hở! Dồn sát thương ngay!',
+  phases: [0.6, 0.25], title: 'KHỔNG LỒ TRO', sub: 'Đứng sau cột than, dụ nó tự lao vỡ giáp', hint: 'Giáp đã vỡ, lõi hở! Dồn sát thương ngay!',
   aggro: 'Khổng Lồ Tro: AI... ĐÁNH THỨC... LÒ NUNG?', fall: 'Khổng Lồ Tro nguội hẳn. Gió cuốn phần còn lại đi.',
 };
 
@@ -77,8 +77,7 @@ export class Colossus extends BossCore {
 
   onHit() {
     this.bleed();
-    const next = PHASES[this.phase + 1];
-    if (next && this.hp <= this.maxHp * next.at) return this.enter(this.phase + 1);
+    if (this.hp <= this.maxHp * this.phases[this.phase - 1]) return this.enter(this.phase + 1);
     if (this.shell && !this.told && this.game.time - this.next > -99) {
       this.told = true;
       this.game.ui.toast('Giáp than quá cứng. Dụ nó lao vào cột than!', '#ffb060');

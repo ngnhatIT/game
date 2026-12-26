@@ -9,13 +9,13 @@ const LIMB = { radius: 1.5, touch: 1.05, hold: 1.5, warn: 0.95 };
 const TIDE = { warn: 2.1, life: 7.4, isle: 2.7, damage: 11 };
 const PHASES = [
   null, null,
-  { at: 0.66, title: 'GIAI ĐOẠN II', sub: 'Mẹ bắt đầu đẻ. Phá trứng trước khi chúng nở!', text: 'Mẹ Đầm Lầy: Con ta... sẽ ăn ngươi trước.', tint: null },
-  { at: 0.33, title: 'GIAI ĐOẠN III', sub: 'Triều độc dâng. Chạy lên mô đất khô!', text: 'Mẹ Đầm Lầy: Cả đầm này là dạ dày của ta!', tint: 0xff9a2a },
+  { title: 'GIAI ĐOẠN II', sub: 'Mẹ bắt đầu đẻ. Phá trứng trước khi chúng nở!', text: 'Mẹ Đầm Lầy: Con ta... sẽ ăn ngươi trước.', tint: null },
+  { title: 'GIAI ĐOẠN III', sub: 'Triều độc dâng. Chạy lên mô đất khô!', text: 'Mẹ Đầm Lầy: Cả đầm này là dạ dày của ta!', tint: 0xff9a2a },
 ];
 
 export const MATRON = {
   type: 'matron', name: 'Mẹ Đầm Lầy', radius: 1.25, tier: 1.6, rank: 1.6, hp: 7000, leash: 24, color: 0xd2c81e, dying: 4.2,
-  stages: ['Giai đoạn I', 'Giai đoạn II: Ổ trứng', 'Giai đoạn III: Triều độc'], title: 'MẸ ĐẦM LẦY', sub: 'Đừng đứng yên một chỗ', hint: 'Mẹ Đầm Lầy kiệt sức! Dồn sát thương ngay!',
+  phases: [0.66, 0.33], title: 'MẸ ĐẦM LẦY', sub: 'Đừng đứng yên một chỗ', hint: 'Mẹ Đầm Lầy kiệt sức! Dồn sát thương ngay!',
   aggro: 'Mẹ Đầm Lầy: Lại gần đây... bùn còn ấm lắm.', fall: 'Mẹ Đầm Lầy chìm xuống bùn. Mặt nước lặng trở lại.',
 };
 
@@ -91,8 +91,7 @@ export class Matron extends BossCore {
 
   onHit() {
     this.bleed();
-    const next = PHASES[this.phase + 1];
-    if (next && this.hp <= this.maxHp * next.at) this.enter(this.phase + 1);
+    if (this.hp <= this.maxHp * this.phases[this.phase - 1]) this.enter(this.phase + 1);
   }
 
   enter(phase) {
