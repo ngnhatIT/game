@@ -88,7 +88,9 @@ export class ShopPanel {
     put(this.line, KEEPERS[id].line);
     for (const { key, b } of this.tabs) b.hidden = SMITH_ONLY.includes(key) && id !== 'smith';
     if (!this.worn[this.slot]) this.slot = Object.keys(SLOTS).find((s) => this.worn[s]) ?? 'weapon';
-    this.choose(this.game.quests?.state?.(id) === 'ready' ? 'errands' : 'goods');
+    // Chưa giữ việc nào mà người này đang có dấu ! thì mở thẳng chỗ nhận việc: người mới chưa có vàng để mua gì.
+    const { quests } = this.game, state = quests?.state?.(id);
+    this.choose(state === 'ready' || (state === 'offer' && !quests.active.length) ? 'errands' : 'goods');
     if (!this.isOpen) {
       this.isOpen = true;
       this.panel.classList.add('on');
