@@ -125,5 +125,5 @@ test('bản lưu thiếu ô đồ, nguyên liệu, ô túi, ô chiêu thì phầ
   assert.equal(g.player.inventory.equipment.ring, null);
   assert.equal(g.player.mats.bone, 7);
   assert.equal(g.player.inventory.bag.length, full);
-  assert.equal(g.player.tree.slots.length, 4);
+  assert.equal(g.player.tree.slots.length, 6);
 });

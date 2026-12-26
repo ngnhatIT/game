@@ -14,7 +14,7 @@ function graves(learn, spots, bodies) {
 }
 
 test('giá và hồi chiêu theo spec; mô tả nêu số, đổi theo bậc', () => {
-  const SPEC = { drain: [26, 8, 2.75], burst: [14, 0.4, 2], tendrils: [18, 9, 0.8], mist: [0, 16, 0.4], wave: [50, 24, 6.5], meteor: [55, 24, 8] };
+  const SPEC = { drain: [26, 8, 2.75], burst: [14, 0.4, 2], tendrils: [18, 9, 0.8], mist: [0, 16, 0.4], wave: [50, 24, 6.5], meteor: [55, 24, 8], demon: [50, 60, 3] };
   assert.deepEqual(BLOOD_SKILLS.map((s) => s.id), Object.keys(SPEC));
   for (const [id, [cost, cooldown, hit]] of Object.entries(SPEC)) {
     const s = skill(id);

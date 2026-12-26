@@ -21,7 +21,7 @@ export const hasModel = (type) => type in DEFS;
 function makeMaterial(source, uFlash) {
   const m = source.clone();
   m.side = THREE.DoubleSide;
-  m.color.setScalar(1.7);
+  m.color.setScalar(SKIN);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uFlash = uFlash;
     shader.fragmentShader = shader.fragmentShader
@@ -50,6 +50,7 @@ function haloTexture() {
   return halo;
 }
 
+const SKIN = 1.7; // nâng sáng vân bề mặt cho hợp ánh đèn hầm
 export class SkinnedRig {
   constructor(type) {
     const def = (this.def = DEFS[type]), { scene, animations } = models[type];
@@ -163,6 +164,9 @@ export class SkinnedRig {
 
   setTint(hex) { this.material.emissive.copy(this.glowColor); if (hex != null) this.material.emissive.set(hex); }
 
+  // Nhuộm cả da lẫn áo; null là trả màu gốc.
+  dye(hex) { this.material.color.set(hex ?? 0xffffff).multiplyScalar(hex == null ? SKIN : SKIN * 1.6); }
+
   reset() {
     for (const k in this.actions) this.actions[k].weight = k === 'idle' ? 1 : 0;
     this.current = 'idle';
@@ -172,5 +176,6 @@ export class SkinnedRig {
     this.cloth.fresh = true;
     this.setGlow();
     this.setTint(null);
+    this.dye(null);
   }
 }

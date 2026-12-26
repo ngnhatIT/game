@@ -278,6 +278,7 @@ game.actions = {
       if (!Object.keys(BRANCHES).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
       p.gold -= cost;
       p.tree.respec();
+      game.combat.clear(); // tuyệt kỹ đang dở không được sống lâu hơn điểm đã học
       p.refreshStats();
       p.energy = Math.min(p.energy, p.maxEnergy);
       game.minions.clear();

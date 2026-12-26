@@ -1,5 +1,5 @@
 import { inShape } from '../shapes.js';
-import { nearestFree } from '../../world/pathfinding.js';
+import { lineClear, nearestFree } from '../../world/pathfinding.js';
 import { NODES } from '../../rpg/tree.js';
 
 // Màu năng lượng để tối và đậm: nhiều lớp cộng sáng chồng nhau vẫn còn sắc, không cháy trắng.
@@ -66,6 +66,19 @@ export function numsOf(p, skill) {
 export function clampAim(g, p, aim, range) {
   const d = Math.hypot(aim.x - p.x, aim.z - p.z), k = Math.min(1, range / (d || 1));
   return nearestFree(g.dungeon, p.x + (aim.x - p.x) * k, p.z + (aim.z - p.z) * k);
+}
+
+// Chiều dài thông thoáng từ (x, z) theo hướng yaw: chiêu bay gãy ở tường, không xuyên sang phòng bên.
+export function reach(g, x, z, yaw, length) {
+  while (length > 0.5 && !lineClear(g.dungeon, x, z, x + Math.sin(yaw) * length, z + Math.cos(yaw) * length, 0.1)) length -= 0.5;
+  return length;
+}
+
+// Lôi quái thường về phía (x, z), dừng khi còn cách `gap` mét.
+export function tug(m, x, z, limit, gap) {
+  if (m.heavy || !m.alive) return;
+  const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz), step = Math.min(limit, d - gap);
+  if (step > 0) m.shove?.((dx / d) * step, (dz / d) * step);
 }
 
 // Cộng khiên, không vượt `cap`. Khiên cũ hết hạn thì tính lại từ đầu.

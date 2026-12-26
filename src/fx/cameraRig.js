@@ -9,7 +9,7 @@ export class CameraRig {
     this.camera.lookAt(0, 0, 0);
     this.base = this.camera.quaternion.clone();
     this.x = this.z = NaN;
-    this.time = this.trauma = 0;
+    this.time = this.trauma = this.tired = 0;
     this.scale = this.goalScale = 0.72; // gần hơn bản đầu để thấy rõ trang phục và động tác
   }
 
@@ -22,7 +22,8 @@ export class CameraRig {
     this.scale += (this.goalScale - this.scale) * k;
     this.time += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
-    const s = this.trauma * this.trauma, t = this.time;
+    this.tired += (this.trauma - this.tired) * Math.min(1, dt * 0.7); // rung liên miên thì mắt quen dần, đánh đông không chóng mặt
+    const s = this.trauma * this.trauma * (1 - 0.7 * this.tired), t = this.time;
     const c = this.camera;
     c.position.set(
       this.x + OFFSET.x * this.scale + s * 0.55 * (Math.sin(t * 47) + Math.sin(t * 71.3 + 1)),
