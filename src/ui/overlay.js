@@ -131,7 +131,9 @@ export class Overlay {
       if (m.elite) this.plate(m.name, v.x, v.y - 6 * k);
       else if (m === game.hovered) this.text(m.name, v.x, v.y - 6 * k, '#ddd0b4');
     }
+    const { nearest } = this;
     if (game.zones.name === 'dungeon') for (const b of game.bots ?? []) {
+      if (nearest && Math.hypot(b.x - nearest.x, b.z - nearest.z) < 4) continue; // đứng ngay cổng thì nhường chỗ cho tên cổng và lời nhắc phím
       if (!b.alive || !this.project(b.x, 2.45, b.z)) continue;
       this.bar(v.x, v.y, 44 * k, 3 * k, b.hp / b.maxHp, '#6f9a58');
       this.text(b.name, v.x, v.y - 5 * k, b.color);
