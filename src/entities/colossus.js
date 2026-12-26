@@ -59,7 +59,7 @@ export class Colossus extends BossCore {
   recover() {
     const open = this.tiredUntil > 0;
     super.recover();
-    if (open && !this.shell && this.phase < 3) {
+    if (open && this.alive && !this.shell && this.phase < 3) {
       this.reforge();
       const g = this.game;
       g.audio.play('golem', this);

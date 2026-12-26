@@ -268,3 +268,14 @@ test('tải model hỏng thì game chạy tiếp, lần sau vào vùng thử l�
   await g.go('town');
   assert.equal((await g.go('ash')).type, 'colossus');
 });
+
+test('Khổng Lồ Tro chết lúc đang vỡ giáp: xác không tự đúc lại giáp', async () => {
+  const g = makeGame();
+  await g.go('ash');
+  const b = stepIn(g);
+  b.crackShell();
+  b.exhaust(5);
+  b.hp = 0;
+  b.die();
+  assert.equal(b.shell, false);
+});
