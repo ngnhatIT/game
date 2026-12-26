@@ -70,8 +70,11 @@ export class Town {
     this.portal = new Portal(game, group, gate(map.portal, { kind: 'portal', name: 'Cổng Hầm Mộ' }));
     this.exit = new Portal(game, group, gate(map.exit, { kind: 'exit', name: 'Ra Hoang Dã', color: 0x59c26a, deep: 0x0f5a3a }));
     Object.defineProperty(this.exit, 'name', { get: () => `Ra ${REGIONS[game.zones.outside].name}` }); // cổng dẫn về vùng ghé gần nhất
+    // Quay mặt về camera, không theo hướng quảng trường, để xoáy hư không luôn thấy chính diện.
+    this.tear = Object.assign(new Portal(game, group, { ...gate(map.rift), yaw: 0, kind: 'rift', color: 0xb060ff, deep: 0x3a0a6a }), { use: () => game.ui.rift.open() });
+    Object.defineProperty(this.tear, 'name', { get: () => (game.rift?.open ? 'Vết Nứt Hư Vô' : 'Vết Nứt đang ngủ') });
     this.stone = new WaypointStone(game, game.zones.town);
-    this.targets = [...this.npcs, this.portal, this.exit, ...this.stone.targets];
+    this.targets = [...this.npcs, this.portal, this.exit, this.tear, ...this.stone.targets];
     this.update(0); // đặt mọi thứ vào chỗ trước khi màn hình bắt đầu được vẽ
   }
 
@@ -161,6 +164,8 @@ export class Town {
     }
     this.portal.update(dt, nearest);
     this.exit.update(dt, nearest);
+    this.tear.update(dt, nearest);
+    if (!this.game.rift?.open) this.tear.uGate.uPower.value = 0.18;
     this.stone.update(dt, nearest);
   }
 }

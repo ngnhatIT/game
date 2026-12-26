@@ -14,7 +14,7 @@ const GLYPHS = {
   star: 'M0 -9L2.3 -3.2 8.6 -2.8 3.8 1.2 5.3 7.3 0 4 -5.3 7.3 -3.8 1.2 -8.6 -2.8 -2.3 -3.2Z',
   coffer: 'M-7 -1.2A5 5 0 0 1 -2 -6H2A5 5 0 0 1 7 -1.2ZM-7 0.4H7V6H-7Z', gem: 'M0 -6L6 0 0 6 -6 0Z', dot: 'M-5 0A5 5 0 0 1 5 0A5 5 0 0 1 -5 0Z', arrow: 'M8 0L-6 7 -2.5 0 -6 -7Z', pin: 'M0 9L-5.4 1A6.4 6.4 0 1 1 5.4 1Z',
 };
-const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a' }, COFFER = '#ffc04a', SPENT = '#5d574c';
+const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a', rift: '#c07aff' }, COFFER = '#ffc04a', SPENT = '#5d574c';
 
 /** Lối đi của vùng đang đứng. Trong thành `game.gates` rỗng, hai cổng nằm ở `game.town` và dẫn tới vùng đang có sẵn cảnh. */
 export function waysOf({ town, zones, gates }) {
@@ -202,11 +202,12 @@ export class Minimap {
     g.lineWidth = r;
     g.strokeStyle = '#000';
     if (d.town) {
-      const { npcs, portal, exit } = this.game.town;
+      const { npcs, portal, exit, tear } = this.game.town;
       for (const n of npcs) { gem(n, 4.4, '#000'); gem(n, 3.4, '#ffc46a'); }
       gem(portal, 6.4, '#000');
       gem(portal, 5, '#4a7dff');
       if (exit) { gem(exit, 6.4, '#000'); gem(exit, 5, '#8fbf5a'); }
+      if (tear) { gem(tear, 6.4, '#000'); gem(tear, 5, SITES.rift); }
     } else {
       for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, o.mat ? o.mat.color : '#b8923a');
       for (const m of this.game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? gem(m, 3.4, '#e0762c') : dot(m, 2.1, '#b3261a');
@@ -271,7 +272,7 @@ export class Minimap {
       for (const o of game.drops?.active ?? []) if (o.item?.rarity < 3 && visible(o)) add(o, 'gem', RARITIES[o.item.rarity].color, 0.6);
       for (const m of game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? add(m, 'gem', '#ff8a34', 0.9) : add(m, 'dot', '#e0402f', 0.55);
     }
-    for (const o of zones.inTown ? town.targets : zones.current.site?.targets ?? []) if (SITES[o.kind] && visible(o)) add(o, o.kind === 'npc' ? 'gem' : o.kind, SITES[o.kind]);
+    for (const o of zones.inTown ? town.targets : zones.current.site?.targets ?? []) if (SITES[o.kind] && visible(o)) add(o, o.kind === 'npc' ? 'gem' : o.kind === 'rift' ? 'way' : o.kind, SITES[o.kind]);
     // Bàn thờ và rương đã dùng rời khỏi `targets`, nên đọc từ map để còn vẽ mờ.
     const relic = (c, glyph, color, ready) => { const o = { x: toWorld(c.x), z: toWorld(c.z) }; if (visible(o)) add(o, glyph, ready ? color : SPENT, ready ? 1 : 0.8); };
     shrineKinds(d).forEach((id, i) => relic(d.shrines[i], 'shrine', SHRINES[id].color, shrineReady(game, zones.current, i)));

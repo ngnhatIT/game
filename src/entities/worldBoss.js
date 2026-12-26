@@ -50,12 +50,18 @@ export class Bosses {
   async summon(id, { map = this.game.dungeon, room = map.boss, depth = this.game.zones.depth, tier = map.tier ?? 1, onDeath = () => {} } = {}) {
     this.dismiss();
     const { turn } = this;
-    if (id !== 'malgrath') await this.load(id);
+    const boss = await this.ready(id);
     if (turn !== this.turn) return null;
-    this.fx ??= this.makeFx();
-    const boss = (this.made[id] ??= KINDS[id](this.game, this.makeRig, this.fx));
     boss.load(map, depth, { room, tier, onDeath: (b) => { this.game.onKill?.(b); onDeath(b); } });
     return (this.guest = boss);
+  }
+
+  /** Nạp model và dựng sẵn boss `id` mà chưa thả. */
+  async ready(id) {
+    if (id !== 'malgrath') await this.load(id);
+    this.fx ??= this.makeFx();
+    if (!this.made[id]) (this.made[id] = KINDS[id](this.game, this.makeRig, this.fx)).rig.group.visible = false;
+    return this.made[id];
   }
 
   /** Cất boss đang thả: hủy mọi đòn, trứng, vũng, cột còn treo. */

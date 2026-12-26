@@ -69,7 +69,8 @@ export class Chat {
     const text = this.input.value.trim();
     this.close();
     if (!text) return;
-    this.say('Bạn', text, '#e6d7b0');
+    const title = this.game.feats?.title;
+    this.say(title ? `Bạn, ${title}` : 'Bạn', text, '#e6d7b0');
     const bots = (this.game.bots ?? []).filter((b) => b.alive);
     const lines = REPLIES.find(([re]) => re.test(text))?.[1] ?? DEFAULT;
     const bot = bots.length ? pick(bots) : null;

@@ -8,7 +8,8 @@ import { REWARD, chain, fade, newStreak } from '../combat/streak.js';
 import { fiendDash, rend } from '../combat/skills/blood.js';
 import { SkillTree } from '../rpg/tree.js';
 import { BOONS } from '../rpg/shrines.js';
-import { baseAt, gainXp, xpNeed } from '../rpg/level.js';
+import { baseAt, gainXp, MAX_LEVEL, xpNeed } from '../rpg/level.js';
+import { Paragon } from '../rpg/paragon.js';
 import { noMaterials } from '../rpg/materials.js';
 import { setCounts } from '../rpg/sets.js';
 import { Inventory } from '../loot/items.js';
@@ -35,6 +36,7 @@ export class Player extends Actor {
     this.inventory = new Inventory();
     this.combo = newCombo();
     this.tree = new SkillTree();
+    this.paragon = new Paragon();
     this.book = Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])); // hồi chiêu gắn với chiêu, đổi ô không xóa được
     this.mistUntil = this.guardUntil = this.sapAt = 0;
     // `cd` là giờ chờ lượt kế tiếp; đủ lượt thì bằng 0.
@@ -108,6 +110,7 @@ export class Player extends Actor {
   // Mình hoặc lính vừa đánh trúng `m`.
   struck(m) {
     const { game: g } = this;
+    this.paragon.struck(m);
     if (this.sets?.marrow >= 4) m.slowUntil = Math.max(m.slowUntil ?? 0, g.time + 1.5);
     if (!this.tree.has('decrepify_leech') || !(m.weakUntil > g.time) || g.time < this.sapAt) return;
     this.sapAt = g.time + 0.25;
@@ -119,6 +122,7 @@ export class Player extends Actor {
     const { game: g, tree } = this, tier = chain(this.streak, g.time);
     if (tier) this.rampage(tier);
     for (const s of SKILLS) s.onSlay?.(g, this, m);
+    this.paragon.slew(this);
     if (tree.has('blood_thirst')) g.combat.heal(this, this.maxHp * 0.007 * tree.rank('blood_thirst'));
     if (tree.has('amplify_feed') && g.combat.marked(m, 'amplify')) this.energy = Math.min(this.maxEnergy, this.energy + 4);
   }
@@ -166,8 +170,9 @@ export class Player extends Actor {
   }
 
   refreshStats() {
-    this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment, this.tree.bonus());
+    this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment, this.paragon.extend(this.tree.bonus()));
     this.stats.armor += this.blessing?.armor ?? 0;
+    this.stats.luck += this.game.rift?.luck ?? 0;
     this.sets = setCounts(this.inventory.equipment);
     this.powers = equippedPowers(this.inventory.equipment);
     this.maxHp = this.stats.maxHp;
@@ -200,6 +205,7 @@ export class Player extends Actor {
     const g = this.game;
     xp = Math.round(xp * (1 + (this.blessing?.xp ?? 0) + REWARD.xp * (this.streak?.tier ?? 0)));
     g.ui.damageNumber(this.x, 2.6, this.z, xp, 'xp');
+    if (this.level >= MAX_LEVEL) return this.refine(xp);
     const ups = gainXp(this, xp);
     if (!ups) return;
     this.tree.points += ups;
@@ -211,6 +217,15 @@ export class Player extends Actor {
     g.effects.shockwave(this.x, this.z, { radius: 5, color: 0xffd27a, duration: 0.8 });
     g.particles.emit({ x: this.x, y: 0.2, z: this.z, count: 60, color: 0xffd98a, color2: 0x6a3200, radius: 1.2, spread: 0.25, dir: [0, 1, 0], speed: 5, drag: 1.2, size: 0.13, life: 1.3 });
     g.ui.levelUp(this.level, ups);
+  }
+
+  // Cấp tối đa: kinh nghiệm thành điểm Tinh Hoa.
+  refine(xp) {
+    const g = this.game, ups = this.paragon.gain(xp);
+    if (!ups) return;
+    g.audio.play('upgrade', this);
+    g.particles.emit({ x: this.x, y: 0.2, z: this.z, count: 40, color: 0xc78bff, color2: 0x1c0638, radius: 0.9, spread: 0.25, dir: [0, 1, 0], speed: 4, drag: 1.2, size: 0.12, life: 1.1 });
+    g.ui.feat('level', `Tinh Hoa ${this.paragon.level}`, `+${ups} điểm Tinh Hoa (P)`);
   }
 
   drink() {
@@ -482,6 +497,7 @@ export class Player extends Actor {
 
   die() {
     const g = this.game;
+    if (this.paragon.refuse(this)) return;
     this.alive = false;
     this.dest = this.target = this.loot = null;
     this.calm();
@@ -496,9 +512,12 @@ export class Player extends Actor {
   }
 
   revive() {
-    const { zones } = this.game;
-    zones.enter('town');
-    zones.dungeon.back = zones.wild.back = null; // vào lại từ đầu vùng, không rơi đúng chỗ vừa chết
+    const { zones, rift } = this.game;
+    if (rift?.inside) rift.revive();
+    else {
+      zones.enter('town');
+      zones.dungeon.back = zones.wild.back = null; // vào lại từ đầu vùng, không rơi đúng chỗ vừa chết
+    }
     this.rig.reset();
     this.alive = true;
     this.hp = this.maxHp;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SkillTree } from '../src/rpg/tree.js';
+import { Paragon } from '../src/rpg/paragon.js';
 import { SKILLS } from '../src/combat/skills.js';
 import { Color, Object3D } from 'three';
 import { Player } from '../src/entities/player.js';
@@ -29,7 +30,7 @@ test('uống bình: không mất bình khi đang hồi, hết bình hoặc đầ
 });
 
 test('lên cấp khi đã gục: giữ máu bằng 0, chờ hồi sinh', () => {
-  const p = thirsty({ alive: false, hp: 0, level: 1, xp: 0, xpNext: 10, x: 0, z: 0, rig: { setOutfit() {} }, inventory: { equipment: {} }, tree: new SkillTree(), book: Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])) });
+  const p = thirsty({ alive: false, hp: 0, level: 1, xp: 0, xpNext: 10, x: 0, z: 0, rig: { setOutfit() {} }, inventory: { equipment: {} }, tree: new SkillTree(), paragon: new Paragon(), book: Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])) });
   const quiet = new Proxy({}, { get: () => () => {} });
   Object.assign(p.game, { ui: quiet, effects: quiet, particles: quiet });
   p.earn(20);
@@ -40,7 +41,7 @@ test('lên cấp khi đã gục: giữ máu bằng 0, chờ hồi sinh', () => {
 
 // Người chơi tối thiểu để thử luật bấm chiêu.
 function caster(slots, fields) {
-  const p = thirsty({ tree: new SkillTree(), alive: true, energy: 100, maxEnergy: 100, mistUntil: 0, x: 0, z: 0, aim: { x: 0, z: 1 }, combo: {}, ...fields });
+  const p = thirsty({ tree: new SkillTree(), paragon: new Paragon(), alive: true, energy: 100, maxEnergy: 100, mistUntil: 0, x: 0, z: 0, aim: { x: 0, z: 1 }, combo: {}, ...fields });
   p.tree.slots = slots;
   p.book = Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0, cast: () => { p.act = {}; } }]));
   p.stats = { regen: 0 };
@@ -88,7 +89,7 @@ test('đổi ô không xóa hồi chiêu; đang trong Sương Máu thì không b
 test('đổi đồ: rig nhận đúng độ hiếm, quầng nhẫn bật theo màu và tắt khi tháo', () => {
   const worn = [], ring = { visible: false, material: { color: new Color() } };
   const rig = Object.assign(Object.create(SkinnedRig.prototype), { def: { blades: { 0: [[0, 0, 0], [0, 0, 0]] } }, parts: {}, weaponBase: new Object3D(), weaponTip: new Object3D(), ring });
-  const p = thirsty({ level: 1, inventory: new Inventory(), tree: new SkillTree(), book: Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])) });
+  const p = thirsty({ level: 1, inventory: new Inventory(), tree: new SkillTree(), paragon: new Paragon(), book: Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])) });
   p.rig = { setOutfit(o) { worn.push(o); rig.setOutfit(o); } };
   for (const rarity of [0, 3]) {
     p.inventory.bag[0] = { slot: 'ring', rarity, stats: {} };

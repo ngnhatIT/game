@@ -128,11 +128,12 @@ class Monster extends Actor {
     this.dress();
     this.place(x, z);
     Object.assign(this.anim, { state: 'idle', clip: null, t: 0, speed: 1 });
+    this.game.rift?.temper(this);
   }
 
   /** Hệ số sát thương phải chịu, Combat đọc. */
   get vulnerable() {
-    return (this.game.time < this.openUntil ? SMASH.open : 1) * (this.bonded ? BOND.keep : 1);
+    return (this.game.time < this.openUntil ? SMASH.open : 1) * (this.bonded ? BOND.keep : 1) * (this.pact ?? 1);
   }
 
   has(id) {

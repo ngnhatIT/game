@@ -23,7 +23,7 @@ const SPOT_GAP = 5, KEEP_CLEAR = 4.5;
 // Loang từ chỗ xuất phát nên hốc kín tự bị loại; cả 8 ô quanh phải trống để không đứng sát tường.
 export function walkSpots(map, rng, max = 14) {
   const S = map.size, first = map.start.cz * S + map.start.cx, seen = new Uint8Array(S * S), queue = [first], open = [];
-  const keep = [map.portal, ...(map.waypoint ? [map.waypoint] : []), ...map.npcs];
+  const keep = [map.portal, ...[map.waypoint, map.rift].filter(Boolean), ...map.npcs];
   seen[first] = 1;
   for (let i = 0; i < queue.length; i++) {
     const c = queue[i], x = c % S, z = (c - x) / S;

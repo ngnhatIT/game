@@ -74,6 +74,7 @@ export const MIX = {
   crypt2: ['haunt', 'hunt', 'volley', 'warband'],
   crypt3: ['butchery', 'haunt', 'warband', 'volley', 'ritual'],
   den: ['swarm', 'hunt', 'butchery'],
+  rift: ['swarm', 'volley', 'butchery', 'haunt', 'hunt', 'ritual', 'warband'], // khe trộn đủ mọi kiểu
 };
 const BASE = ['swarm', 'ritual', 'warband']; // bản đồ không thuộc vùng nào
 export const mixOf = (region) => MIX[region] ?? BASE;

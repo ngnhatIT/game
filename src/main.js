@@ -3,6 +3,7 @@ import './ui/style.css';
 import './ui/tree.css';
 import './ui/map.css';
 import './ui/waypoints.css';
+import './ui/endgame.css';
 import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
 import { restore, SaveSlot } from './core/save.js';
@@ -39,6 +40,8 @@ import { Waypoints } from './rpg/waypoints.js';
 import { BRANCHES, NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
+import { LOOK_NAMES, Rift } from './rpg/rift.js';
+import { Feats } from './rpg/feats.js';
 import { gearActions } from './rpg/gearActions.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
@@ -121,6 +124,8 @@ game.heroes = [game.player, ...game.bots];
 game.town = new Town(game);
 game.shop = new Shop(game.rng);
 game.shop.restock(depth);
+game.rift = new Rift(game);
+game.feats = new Feats(game);
 game.waypoints = new Waypoints(game);
 game.den = new Den(game);
 for (const r of [dungeon, wild]) r.site = new Wild(game, r);
@@ -137,7 +142,7 @@ const placePrey = () => {
 // Một vùng khác vừa thế chỗ trong ô cảnh.
 game.onMount = (r) => {
   r.site = new Wild(game, r);
-  if (!r.map.wild) return;
+  if (!r.map.wild || r.id === 'rift') return;
   game.patrol.reset(r.map);
   game.quests.chart(r.monsters.rooms);
   placePrey();
@@ -183,12 +188,14 @@ const advanced = (q) => {
 };
 game.onKill = (m) => {
   const { player, quests } = game;
-  if (m.room) player.earn(xpOf(m)); // quái boss gọi ra không cho kinh nghiệm
+  if (m.room) player.earn(xpOf(m) * game.rift.xp); // quái boss gọi ra không cho kinh nghiệm
   player.slew(m);
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
   if (player.sets.legion >= 4) game.minions.conscript(m);
   game.events.kill(m);
   game.den.kill(m);
+  game.rift.kill(m);
+  game.feats.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
   quests.kill(m).forEach(advanced);
 };
@@ -227,8 +234,8 @@ game.actions = {
   townPortal() {
     const p = game.player;
     if (game.zones.inTown || !p.alive) return;
-    if (game.activeBoss) return p.deny('Không thể mở cổng khi đang đánh boss');
-    if (p.act) return;
+    if (game.activeBoss && !game.rift.inside) return p.deny('Không thể mở cổng khi đang đánh boss');
+    if (p.act || game.rift.holds()) return;
     game.audio.play('portal');
     p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
   },
@@ -249,7 +256,7 @@ game.actions = {
   },
   // Vùng chưa có cảnh thì phải dựng, mất vài trăm mili giây: tắt màn hình trước rồi mới dựng.
   travel(id, arrive) {
-    if (trip) return;
+    if (trip || game.rift.holds()) return;
     game.audio.play('portal');
     if (game.zones.mounted(id)) return game.zones.enter(id, arrive);
     trip = { id, arrive, at: performance.now() + FADE, done: false };
@@ -306,6 +313,7 @@ game.actions = {
       if (!r.ok) return r;
       gainMats(r.quest.reward.mats);
       game.player.earn(r.xp);
+      game.feats.bump('deeds');
       game.ui.questDone(r.quest);
       return r;
     },
@@ -325,14 +333,16 @@ game.applySettings = () => {
 game.applySettings();
 game.ui = new UI(game);
 game.onZone = () => {
+  game.rift.moved();
   game.bosses.settle(game.zones.current);
-  game.weather.set(game.zones.id);
-  game.postfx.setRegion(game.zones.id, !game.running);
+  game.weather.set(game.zones.look);
+  game.postfx.setRegion(game.zones.look, !game.running);
   game.ui.zoneChanged();
-  game.audio.setRegion(game.zones.id);
+  game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
-  const { name, sub } = REGIONS[game.zones.id];
-  game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
+  const { name, sub } = REGIONS[game.zones.id], { run } = game.rift;
+  if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
+  else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
 };
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
 
@@ -361,6 +371,8 @@ function handleGlobalKeys() {
   if (pressed.has('KeyI')) game.ui.inventory.toggle();
   if (pressed.has('KeyK')) game.ui.tree.toggle();
   if (pressed.has('KeyJ')) game.ui.quests.toggle();
+  if (pressed.has('KeyP')) game.ui.paragon.toggle();
+  if (pressed.has('KeyB')) game.ui.featBook.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyM')) game.ui.minimap.toggle();
   if (pressed.has('KeyN')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
@@ -400,7 +412,11 @@ function update(dt) {
     game.monsters.update(dt);
   }
   game.bosses.update(dt);
-  if (!inTown) game.minions.update(dt);
+  if (!inTown) {
+    game.rift.update(dt);
+    game.minions.update(dt);
+  }
+  game.feats.update(dt);
   game.combat.update();
   game.corpses.update();
   game.projectiles.update(dt);
