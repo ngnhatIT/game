@@ -52,7 +52,7 @@ export function tipOf(tree, id, book = SKILL) {
   if (n.max > 1) tip.sub += `, bậc ${rank}/${n.max}`;
   if (!s) return tip;
   const at = (r) => s.desc(s.nums(r)) + (r === rank ? tree.extras(id) : '');
-  tip.meta = `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String((book[id] ?? s).cooldown).replace('.', ',')} giây`;
+  tip.meta = `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String(+(book[id] ?? s).cooldown.toFixed(1)).replace('.', ',')} giây`;
   tip.now = rank ? at(rank) : '';
   tip.next = max ? '' : at(rank + 1);
   return tip;
