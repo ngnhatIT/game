@@ -583,7 +583,7 @@ export const MOODS = {
   wild: { bed: 0.3, shift: 3, tone: 720, spread: 6, lead: 'flute', gap: [9, 17], air: [0.6, 0, 0], spot: 'owl' },
   swamp: { bed: 0.45, shift: -2, tone: 400, spread: 17, lead: 'moan', gap: [8, 16], air: [0.2, 0.55, 0], spot: 'frog' },
   ash: { bed: 0.45, shift: -4, tone: 460, spread: 11, lead: 'horn', gap: [10, 18], air: [0.5, 0, 0.7], spot: 'ember' },
-  abbey: { bed: 0.3, shift: 1, tone: 600, spread: 7, lead: 'choir', gap: [9, 16], air: [0.7, 0.22, 0], spot: 'toll' },
+  abbey: { bed: 0.3, shift: 1, tone: 600, spread: 7, lead: 'choir', gap: [9, 16], air: [0.8, 0, 0], spot: 'toll' },
   den: { ...CRYPT, shift: -5, tone: 380, air: [0.35, 0, 0] },
 };
 const LEADS = {

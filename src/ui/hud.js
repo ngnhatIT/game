@@ -6,7 +6,7 @@ const MOUSE = 'chuột phải', KEYS = { click: ['Q', 'W', 'E', 'R', MOUSE, 'A']
 const MOUSE_ICON = '<svg viewBox="0 0 16 20" role="img" aria-label="Chuột phải"><rect x="1.5" y="1.5" width="13" height="17" rx="6.5" fill="#0b0908" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5A6.5 6.5 0 0 1 14.5 8V9H8Z" fill="currentColor"/></svg>';
 const HALF = [0.5], NONE = [];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
-const STREAK_TIERS = ['#e6d7b0', '#ffd84a', '#ff9a3a', '#ff5a36'];
+const STREAK_TIERS = ['#e6d7b0', '#ffd84a', '#ffab3d', '#ff7a36', '#ff4a3a']; // bậc 0 là chưa chạm mốc nào
 
 // Boss đang giao chiến. Vạch pha là các tỉ lệ máu ở `boss.phases`; Malgrath đổi pha ở nửa máu.
 export const bossOf = (g) => {
@@ -227,7 +227,7 @@ export class Hud {
       this.marks = phases.map((at) => { const n = el('div', 'phase-mark', this.track); n.style.left = `${at * 100}%`; return n; });
     }
     this.marks.forEach((n, i) => flag(n, 'past', b.hp / b.maxHp <= phases[i]));
-    put(this.bossPhase, phases.length ? `Giai đoạn ${ROMAN[b.phase] ?? b.phase} / ${ROMAN[phases.length + 1]}` : '');
+    put(this.bossPhase, b.phase ? `Giai đoạn ${ROMAN[b.phase] ?? b.phase}${phases.length ? ` / ${ROMAN[phases.length + 1]}` : ''}` : '');
     flag(this.boss, 'rage', phases.length > 0 && b.phase > phases.length);
   }
 }
