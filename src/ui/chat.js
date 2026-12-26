@@ -1,3 +1,4 @@
+import { RARITIES } from '../loot/items.js';
 import { el } from './dom.js';
 
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -94,7 +95,7 @@ export class Chat {
 
   event(type, data = {}) {
     const who = nameOf(data.who);
-    if (type === 'legendary') this.system(`${who} nhặt được ${nameOf(data.item)}`, '#ff8000');
+    if (type === 'legendary') this.system(`${who} nhặt được ${nameOf(data.item)}`, RARITIES[data.item?.rarity ?? 3].color);
     if (type === 'bossAggro') this.system('Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#c65343');
     if (type === 'bossPhase') this.system('Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#c65343');
     if (type === 'bossDead') this.system('Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');

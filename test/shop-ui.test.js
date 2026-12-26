@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/core/rng.js';
-import { generateItem } from '../src/loot/items.js';
+import { generateItem, SLOTS } from '../src/loot/items.js';
 import { Shop } from '../src/town/shop.js';
 import { compareStats, fullName, previewUpgrade, shortBy } from '../src/ui/dom.js';
 
@@ -38,7 +38,7 @@ test('tên món kèm cấp rèn', () => {
 
 test('xem trước nâng cấp khớp kết quả rèn thật và không động vào món gốc', () => {
   const shop = new Shop(makeRng(7));
-  for (const slot of ['weapon', 'armor', 'ring']) {
+  for (const slot of Object.keys(SLOTS)) {
     const item = generateItem(makeRng(3), 1.5, 0, { slot, rarity: 2 });
     const player = { gold: 1e9, inventory: { equipment: { [slot]: item } } };
     for (let i = 0; i < 10; i++) {

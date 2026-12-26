@@ -1,10 +1,9 @@
-import { generateItem, itemPower, SLOTS } from '../loot/items.js';
+import { fromSteps, generateItem, itemPower, mainStat, SLOTS, toSteps } from '../loot/items.js';
 
 export const POTION_MAX = 5, PLUS_MAX = 10, PITY_MAX = 15;
 const LEGEND_CHANCE = 0.05, PLUS_GAIN = 0.08;
-const MAIN_STAT = { weapon: 'damage', armor: 'armor', ring: 'crit' };
-const GAMBLE_COST = { weapon: 260, armor: 240, ring: 220 };
-const SHELF = { smith: ['weapon', 'armor'], merchant: ['ring'] };
+const GAMBLE_COST = { weapon: 260, offhand: 240, helm: 230, armor: 240, gloves: 220, boots: 220, amulet: 240, ring: 220 };
+const SHELF = { smith: ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'boots'], merchant: ['amulet', 'ring'] };
 const fail = (reason) => ({ ok: false, reason });
 
 // Giá canh theo thu nhập đo được ở drops.js: khoảng 3.300 vàng một lượt hầm 1, tính cả bán đồ.
@@ -22,7 +21,7 @@ export class Shop {
     const { rng } = this;
     this.depth = depth;
     for (const npc in SHELF) {
-      const rarities = npc === 'smith' ? [0, 1, 2] : [0, 1, 1, 2];
+      const rarities = npc === 'smith' ? [rng.int(0, 1), 2] : [0, 1, 2];
       this.stock[npc] = SHELF[npc].flatMap((slot) => rarities.map((r) =>
         generateItem(rng, itemPower(depth), 0, { slot, rarity: Math.min(2, r + rng.chance(0.2)) })));
     }
@@ -55,13 +54,13 @@ export class Shop {
     const cost = this.upgradeCost(item);
     if (player.gold < cost) return fail(`Còn thiếu ${cost - player.gold} vàng`);
 
-    const key = MAIN_STAT[slot], unit = key === 'crit' ? 0.001 : 1, { stats } = item;
+    const key = mainStat(slot), { stats } = item;
     item.base ??= { main: stats[key], value: item.value };
     player.gold -= cost;
     item.plus++;
     // Món yếu bị làm tròn mất phần tăng, nên mỗi cấp cộng ít nhất một đơn vị hiển thị.
-    const steps = Math.max(Math.round(stats[key] / unit) + 1, Math.round((item.base.main * (1 + PLUS_GAIN * item.plus)) / unit));
-    stats[key] = key === 'crit' ? steps / 1000 : steps;
+    const steps = Math.max(toSteps(key, stats[key]) + 1, toSteps(key, item.base.main * (1 + PLUS_GAIN * item.plus)));
+    stats[key] = fromSteps(key, steps);
     item.value += Math.floor(cost * 0.3); // thay món đã nâng thì gỡ lại được một phần, không bao giờ lãi
     return { ok: true, item };
   }
