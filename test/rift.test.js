@@ -253,3 +253,13 @@ test('bản lưu: giữ tiến trình và đồ hiếm dưới đất, bỏ lư�
   b.load(undefined);
   assert.deepEqual([b.top, b.best, b.left.length], [1, 0, 0]);
 });
+
+test('Tro Nóng: lướt hay lẫn sương qua vũng lửa không tính là né sát nút', () => {
+  const g = makeGame(), r = start(g, 1, 'embers'), p = g.player;
+  g.combat.hurtHero = Combat.prototype.hurtHero;
+  p.graze = () => { g.grazed = true; };
+  p.invulnerable = true;
+  r.fires.push({ type: 'circle', x: p.x, z: p.z, radius: 2, until: g.time + 9 });
+  run(g, 2);
+  assert.ok(!g.grazed, 'đứng trong lửa mà được thưởng né');
+});
