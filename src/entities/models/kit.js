@@ -235,6 +235,7 @@ function patch(shader) {
       float sky = smoothstep(-.2, .95, dot(reflect(-kV, normal), kUp));
       totalEmissiveRadiance += diffuseColor.rgb * vPbr.x * sky * (1.1-roughnessFactor) * vec3(.62,.72,.95);
       float nv = saturate(dot(normal,kV)), rim = pow(1.-nv, 3.);
+      rim *= .6 + 2.4*max(dot(normal, (viewMatrix*vec4(.35,.83,-.43,0.)).xyz), 0.); // sáng hơn ở phía có trăng
       totalEmissiveRadiance += rim * mix(vec3(.1,.13,.19), uGlowColor*.7, uTint);
       float gl = vPbr.z*vPbr.z*vPbr.z * uGlow * (.4+.8*nv*nv) * (.55 + .9*kn(vObj*11.-vec3(0.,uTime*1.4,0.)));
       float beat = .85+.15*sin(uTime*3.+vObj.y*5.);

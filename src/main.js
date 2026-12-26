@@ -15,6 +15,8 @@ import { Particles } from './fx/particles.js';
 import { Effects } from './fx/effects.js';
 import { Decals } from './fx/decals.js';
 import { Debris } from './fx/debris.js';
+import { Weather } from './fx/weather.js';
+import { FootShadows } from './fx/footShadows.js';
 import { Combat } from './combat/combat.js';
 import { Projectiles } from './combat/projectiles.js';
 import { Corpses } from './combat/corpses.js';
@@ -91,6 +93,8 @@ game.bloodFx = new BloodFx(scene, game.particles);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
+game.weather = new Weather(scene, game.postfx);
+game.footShadows = new FootShadows(scene);
 game.combat = new Combat(game);
 game.projectiles = new Projectiles(game);
 game.corpses = new Corpses(game);
@@ -308,6 +312,8 @@ game.actions = {
 };
 game.ui = new UI(game);
 game.onZone = () => {
+  game.weather.set(game.zones.id);
+  game.postfx.setRegion(game.zones.id, !game.running);
   game.ui.zoneChanged();
   if (!game.running) return;
   const { name, sub } = REGIONS[game.zones.id];
@@ -420,6 +426,8 @@ function frame(now) {
   focus.set(game.player.x, 0, game.player.z);
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
+  game.weather.update(real, focus);
+  game.footShadows.update(game);
   game.effects.update(dt, visualTime);
   game.boneFx.update(dt, visualTime);
   game.bloodFx.update(dt, visualTime);

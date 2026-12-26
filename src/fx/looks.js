@@ -1,0 +1,56 @@
+import { REGIONS } from '../world/regions.js';
+
+// Sắc thái từng vùng: chỉnh màu (PostFX), thời tiết (Weather) và lớp phủ mặt đất (Level). Đỏ để dành cho vùng cảnh báo.
+// grade: nhân vào bóng và vào chỗ sáng; exposure, contrast (quanh xám giữa), sat, vig, bloom.
+// ground: pool là phần đất ngập nước, wet độ ẩm, dirt và dust là [màu, độ phủ], sky là màu trời soi trong vũng, rain có gợn mưa.
+const DIRT = [0.09, 0.07, 0.05];
+export const LOOKS = {
+  town: {
+    grade: { shadow: [0.82, 0.92, 1.24], light: [1.01, 1, 0.97], exposure: 1.08, contrast: 1.18, sat: 0.88, vig: 0.72, bloom: 0.5 },
+    weather: ['motes'],
+    ground: { pool: 0.3, wet: 0.5, dirt: [DIRT, 0.55], dust: [[0, 0, 0], 0], sky: [0.2, 0.15, 0.2], rain: 0 },
+  },
+  wild: {
+    grade: { shadow: [0.8, 0.97, 1.24], light: [1.02, 1.01, 0.96], exposure: 1.1, contrast: 1.2, sat: 1.04, vig: 0.78, bloom: 0.55 },
+    weather: ['firefly'],
+    ground: { pool: 0.28, wet: 0.5, dirt: [[0.05, 0.05, 0.035], 0.5], dust: [[0, 0, 0], 0], sky: [0.16, 0.24, 0.36], rain: 0 },
+  },
+  swamp: {
+    grade: { shadow: [0.78, 1.06, 0.98], light: [1, 1.03, 0.88], exposure: 1.08, contrast: 1.2, sat: 0.9, vig: 0.8, bloom: 0.55 },
+    weather: ['rain', 'splash'],
+    ground: { pool: 0.8, wet: 1, dirt: [[0.045, 0.05, 0.028], 0.65], dust: [[0, 0, 0], 0], sky: [0.17, 0.25, 0.2], rain: 1 },
+  },
+  ash: {
+    grade: { shadow: [0.98, 0.94, 0.98], light: [1.08, 0.99, 0.88], exposure: 1.1, contrast: 1.24, sat: 0.92, vig: 0.8, bloom: 0.6 },
+    weather: ['ash', 'ember'],
+    ground: { pool: 0, wet: 0, dirt: [[0.03, 0.028, 0.028], 0.7], dust: [[0.3, 0.29, 0.29], 0.5], sky: [0, 0, 0], rain: 0 },
+  },
+  abbey: {
+    grade: { shadow: [0.8, 0.95, 1.26], light: [0.97, 1.01, 1.06], exposure: 1.06, contrast: 1.18, sat: 0.94, vig: 0.74, bloom: 0.55 },
+    weather: ['snow'],
+    ground: { pool: 0.22, wet: 0.5, dirt: [[0.05, 0.06, 0.045], 0.5], dust: [[0.26, 0.32, 0.43], 0.5], sky: [0.2, 0.28, 0.42], rain: 0 },
+  },
+  crypt1: {
+    grade: { shadow: [0.84, 0.96, 1.2], light: [1.06, 1, 0.92], exposure: 1.12, contrast: 1.2, sat: 1, vig: 0.8, bloom: 0.5 },
+    weather: ['dust'],
+    ground: { pool: 0.42, wet: 0.8, dirt: [DIRT, 0.6], dust: [[0, 0, 0], 0], sky: [0.08, 0.1, 0.14], rain: 0 },
+  },
+  crypt2: {
+    grade: { shadow: [0.8, 1.02, 1.12], light: [1.06, 1.01, 0.88], exposure: 1.1, contrast: 1.22, sat: 0.94, vig: 0.84, bloom: 0.5 },
+    weather: ['dust'],
+    ground: { pool: 0.6, wet: 1, dirt: [[0.055, 0.065, 0.04], 0.7], dust: [[0, 0, 0], 0], sky: [0.04, 0.075, 0.075], rain: 0 },
+  },
+  crypt3: {
+    grade: { shadow: [0.92, 0.88, 1.26], light: [1.07, 0.99, 0.94], exposure: 1.1, contrast: 1.24, sat: 1, vig: 0.86, bloom: 0.55 },
+    weather: ['dust', 'ember'],
+    ground: { pool: 0.35, wet: 0.7, dirt: [[0.06, 0.05, 0.055], 0.7], dust: [[0, 0, 0], 0], sky: [0.06, 0.05, 0.11], rain: 0 },
+  },
+  den: {
+    grade: { shadow: [0.94, 0.96, 1.04], light: [1.08, 0.99, 0.86], exposure: 1.1, contrast: 1.24, sat: 0.96, vig: 0.88, bloom: 0.5 },
+    weather: ['dust'],
+    ground: { pool: 0.3, wet: 0.7, dirt: [[0.075, 0.052, 0.032], 0.95], dust: [[0, 0, 0], 0], sky: [0.05, 0.045, 0.04], rain: 0 },
+  },
+};
+
+/** Vùng chưa có sắc thái riêng thì mượn của vùng gốc cùng kiểu cảnh. */
+export const lookOf = (id) => LOOKS[id] ?? LOOKS[REGIONS[id]?.gen] ?? LOOKS.crypt1;
