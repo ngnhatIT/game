@@ -326,7 +326,7 @@ const CLEAVE = { id: 'cleave', name: 'Quét Hái', cost: 18, cooldown: 0.8, nums
   desc: ({ k }) => `Xoay lưỡi hái một vòng, gây ${pct(1.9 * k)} sát thương và hất tung kẻ địch xung quanh.` };
 const NOVA = { id: 'nova', name: 'Tân Tinh Xương', cost: 32, cooldown: 6, nums: (r) => ({ k: growth(r) }), cast: nova,
   desc: ({ k }) => `Ba vành gai xương trồi lên lan ra, gây ${pct(2.4 * k)} sát thương, hất tung và làm chậm 2,5 giây.` };
-const SPEAR = { id: 'spear', name: 'Thương Xương', cost: 12, cooldown: 0.6, nums: (r) => ({ k: growth(r) }), cast: spear,
+const SPEAR = { id: 'spear', name: 'Thương Xương', cost: 14, cooldown: 0.6, nums: (r) => ({ k: growth(r) }), cast: spear,
   desc: ({ k }) => `Phóng ngọn thương xuyên mọi kẻ địch trên đường dài ${SPEAR_LENGTH} mét, gây ${pct(SPEAR_MULT * k)} sát thương. Tường chặn được thương.` };
 const PRISON = { id: 'prison', name: 'Ngục Xương', cost: 24, cooldown: 10, nums: (r) => ({ k: growth(r) }), cast: prison,
   desc: ({ k }) => `Dựng ngục xương tại con trỏ, gây ${pct(PRISON_MULT * k)} sát thương và giữ chân 2,5 giây. Tinh anh và boss chỉ bị chậm.` };

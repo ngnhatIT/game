@@ -23,7 +23,7 @@ Mọi quái chết để lại xác 12 giây, tối đa 40, trừ quái tự tan
 | id | Tên | Nhánh/tầng | Giá | Hồi | Hiệu quả |
 |---|---|---|---|---|---|
 | cleave | Quét Hái | bone 0 | 18 | 0,8 | như cũ, 190% |
-| spear | Thương Xương | bone 0 | 12 | 0,6 | xuyên mọi quái trên đường 13 m rộng 3,2 m, 210% |
+| spear | Thương Xương | bone 0 | 14 | 0,6 | xuyên mọi quái trên đường 13 m rộng 3,2 m, 210% |
 | nova | Tân Tinh Xương | bone 1 | 32 | 6 | như cũ, 240% |
 | prison | Ngục Xương | bone 2 | 24 | 10 | vòng 3,2 m tại con trỏ (tầm 11), 120%, giữ chân 2,5 giây; tinh anh và boss chỉ bị chậm |
 | spirit | Hồn Xương | bone 3 | 40 | 9 | hồn đuổi mục tiêu gần con trỏ nhất, nổ 600% trong 3 m |
