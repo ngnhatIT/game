@@ -45,7 +45,7 @@ function reap(g, p, radius, mult, opts, onHit) {
 function cleave(g, p) {
   const { k } = numsOf(p, CLEAVE);
   g.audio.play('cleave', p);
-  const pull = has(p, 'cleave_pull'), windup = pull ? 0.24 : 0.18, wide = up(p, 'cleave_wide') ? 1.25 : 1;
+  const pull = has(p, 'cleave_pull'), windup = pull ? 0.24 : 0.18, wide = up(p, 'cleave_wide') ? 1.2 : 1;
   const onHit = up(p, 'cleave_reap') ? perFoe(6, () => refund(p, 2)) : null;
   const winding = windUp(g, p, ['spin', windup, 0.3, 'cleave'], { radius: pull ? 5 : 2.6, color: SOUL, color2: 0x06382c }, () => {
     reap(g, p, 4.2 * wide, 1.9 * k, { knock: pull ? 0.2 : 0.7, launch: 5 }, onHit);
@@ -131,7 +131,7 @@ function nova(g, p) {
 }
 
 // ---- Thương Xương
-const SPEAR_LENGTH = 13, SPEAR_WIDTH = 3.2, SPEAR_MULT = 2.1, SHARDS = [-0.55, 0, 0.55], PIN = 0.6;
+const SPEAR_LENGTH = 13, SPEAR_WIDTH = 3.8, SPEAR_MULT = 2, SHARDS = [-0.55, 0, 0.55], PIN = 0.6;
 
 function lance(g, p, line, mult, onHit, spared) {
   const { x, z, yaw, length, width } = line, dx = Math.sin(yaw), dz = Math.cos(yaw), full = width === SPEAR_WIDTH;

@@ -15,7 +15,7 @@ const TYPES = {
   thrall: { name: 'Quái Đánh Thuê', skill: 'gate', rig: 'ghoul', tint: SOUL, damage: 0.5, life: 0.5, speed: 6.6, r: 0.42, range: 1.2, windup: 0.4, recover: 0.5 },
   golem: { name: 'Golem Xương', skill: 'golem', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
 };
-export const VS_BOSS = 0.35; // cả đội dồn được vào một mục tiêu nên không giảm thì hạ boss nhanh gấp 2,5 lần nhánh khác
+export const VS_BOSS = 0.38; // cả đội dồn được vào một mục tiêu nên không giảm thì hạ boss nhanh gấp 2,5 lần nhánh khác
 const CATCH_UP = 10; // nhanh hơn người chơi để không bị bỏ lại
 const HUNT = 17, NEAR = 7, AIMED = 11, LOST = 26; // đo từ người chơi: quái đã tỉnh, quái còn ngủ, quái được chỉ mặt, lạc
 const SLAM_EVERY = 5, SLAM_RADIUS = 3, BLAST_RADIUS = 3;
