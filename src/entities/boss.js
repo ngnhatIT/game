@@ -10,7 +10,7 @@ const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
 const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
 
 export class Boss extends Actor {
-  constructor(game, makeRig = createRig, map = game.zones.dungeon.map) {
+  constructor(game, makeRig = createRig, map = game.zones.dungeon.map, depth = 1) {
     super(game, makeRig('boss'), 0.95);
     game.scene.add(this.rig.group);
     this.name = 'Malgrath, Chúa Tể Hài Cốt';
@@ -20,7 +20,7 @@ export class Boss extends Actor {
     // Vòng xanh dưới chân: lúc này đánh thoải mái. Đỏ là né, xanh là vào.
     this.opening = game.effects.createAura(0x3dffb0, 3.4);
     this.rig.group.add(this.opening);
-    this.load(map, 1);
+    this.load(map, depth);
   }
 
   load(map, depth) {

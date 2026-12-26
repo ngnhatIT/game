@@ -1,0 +1,100 @@
+import { xpNeed } from '../rpg/level.js';
+
+const KEY = 'ham-mo-malgrath', VERSION = 1; // đổi hình dạng bản lưu thì tăng VERSION
+
+const thinCamp = (q) => (q.camp ? { ...q, camp: { region: q.camp.region, name: q.camp.name } } : q);
+const filled = (o) => Object.keys(o).length > 0;
+
+/** Tiến trình cần giữ. Địa hình sinh lại từ seed; quái, lính và đồ dưới đất thì không lưu. */
+export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop }) {
+  const { level, xp, gold, potions, mats, boon, inventory, tree } = p, { records } = zones;
+  return {
+    v: VERSION, time, seed: zones.seed, wildSeed: zones.wildSeed, depth: zones.depth, won: !boss.alive,
+    player: { level, xp, gold, potions, mats, boon, bag: inventory.bag, equipment: inventory.equipment },
+    tree: { points: tree.points, ranks: tree.ranks, slots: tree.slots },
+    waypoints: [...waypoints.open],
+    memos: Object.fromEntries(Object.values(records).filter((r) => filled(r.memo)).map((r) => [r.id, r.memo])),
+    den: { cleared: Boolean(records.den?.map.cleared), rewarded: den.rewarded },
+    quests: {
+      nextId: quests.nextId, active: quests.active.map(thinCamp),
+      board: Object.fromEntries(Object.entries(quests.board).map(([npc, list]) => [npc, list.map(thinCamp)])),
+      regions: [...new Set(quests.camps.map((c) => c.region))],
+    },
+    shop: { stock: shop.stock, pity: shop.pity },
+  };
+}
+
+/** Đặt tiến trình vào game vừa dựng; `time`, `seed`, `wildSeed`, `depth` đã dùng lúc dựng, `won` do main.js lo. */
+export function restore({ player: p, zones, den, waypoints, quests, shop }, s) {
+  const { bag, equipment, ...rest } = s.player;
+  Object.assign(p, rest);
+  Object.assign(p.inventory, { bag, equipment });
+  Object.assign(p.tree, s.tree);
+  p.xpNext = xpNeed(p.level);
+  p.refreshStats();
+  p.hp = p.maxHp;
+  p.energy = p.maxEnergy;
+  for (const id of s.waypoints) waypoints.unlock(id);
+  for (const id in s.memos) zones.record(id).memo = s.memos[id];
+  if (s.den.cleared) zones.record('den').map.cleared = true;
+  den.rewarded = s.den.rewarded;
+  // Bãi săn phải là đúng object trong bản đồ, vì quái và mốc đường đọc thẳng từ đó.
+  const camps = s.quests.regions.flatMap((id) => zones.record(id).map.rooms.filter((r) => r.kind === 'normal'));
+  const real = (list) => list.map((q) => (q.camp ? { ...q, camp: camps.find((c) => c.region === q.camp.region && c.name === q.camp.name) } : q))
+    .filter((q) => q.kind !== 'hunt' || q.camp); // bản mới bỏ bãi này thì chỉ mất một việc săn
+  quests.nextId = s.quests.nextId;
+  quests.chart(camps);
+  quests.active = real(s.quests.active);
+  for (const npc in quests.board) quests.board[npc] = real(s.quests.board[npc]);
+  Object.assign(shop, s.shop);
+}
+
+/** Một ô lưu trong trình duyệt. `data` là null khi chưa có gì để chơi tiếp. */
+export class SaveSlot {
+  constructor(storage) {
+    this.storage = storage;
+    this.data = this.raw = null;
+    this.off = !storage;
+    if (this.off) return;
+    try {
+      this.raw = storage.getItem(KEY);
+      this.data = JSON.parse(this.raw);
+    } catch { /* bản lưu hỏng: xử lý như sai phiên bản ở dưới */ }
+    if (this.raw !== null && this.data?.v !== VERSION) this.setAside();
+  }
+
+  /** Bản lưu không dùng được: cất sang khóa khác chứ không xóa. */
+  setAside() {
+    try {
+      this.storage.setItem(`${KEY}-hong`, this.raw);
+      this.storage.removeItem(KEY);
+    } catch { this.off = true; }
+    this.data = this.raw = null;
+    this.broken = true;
+  }
+
+  /** Trả về lời báo nếu từ giờ không lưu được nữa. */
+  write(game) {
+    if (this.off) return null;
+    try {
+      // Thẻ khác vừa ghi: ghi đè sẽ xóa mất tiến trình bên đó.
+      if (this.storage.getItem(KEY) !== this.raw) {
+        this.off = true;
+        return 'Game đang mở ở thẻ khác, thẻ này ngừng lưu. Tải lại trang để chơi tiếp ở đây.';
+      }
+      // JSON biến Infinity thành null, bàn thờ đã dùng sẽ dùng lại được.
+      const raw = JSON.stringify(snapshot(game), (_, v) => (v === Infinity ? 1e300 : v));
+      this.storage.setItem(KEY, raw);
+      this.raw = raw;
+      return null;
+    } catch {
+      this.off = true;
+      return 'Trình duyệt không cho lưu, tải lại trang sẽ mất tiến trình';
+    }
+  }
+
+  clear() {
+    this.off = true;
+    this.storage.removeItem(KEY);
+  }
+}

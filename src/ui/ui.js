@@ -116,7 +116,7 @@ export class UI {
     n.addEventListener('animationend', (e) => e.target === n && n.remove());
   }
 
-  modal(cls, title, text, label, onDone, body, dismissLabel) {
+  modal(cls, title, text, label, onDone, body, dismissLabel, onStay) {
     this.root.querySelector('.modal')?.remove();
     this.bannerNode?.remove();
     this.chat.close();
@@ -135,22 +135,32 @@ export class UI {
     el('p', '', box, text);
     body?.(box);
     const b = el('button', 'iron-button', box, label);
-    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Tab' && !dismissLabel) e.preventDefault(); });
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Tab' && m.querySelectorAll('button').length < 2) e.preventDefault(); });
     b.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); onDone?.(); });
-    if (!dismissLabel) return b.focus();
+    if (!dismissLabel) {
+      b.focus();
+      return box;
+    }
     // Nút an toàn nhận focus: người chơi đang bấm Space liên tục không được lỡ tay bỏ ván.
     const stay = el('button', 'iron-button', box, dismissLabel);
-    stay.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); });
+    stay.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); onStay?.(); });
     stay.focus();
+    return box;
   }
 
-  showStart(onStart) {
-    this.modal('start', 'Hầm Mộ Malgrath', 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.', 'Bắt đầu', onStart, (box) => {
+  // `saved`: {level, depth} của tiến trình đang có, null nếu chưa chơi lần nào. `broken`: có bản lưu mà không đọc được.
+  showStart(onStart, saved, onNew, broken) {
+    const text = saved ? `Tử linh sư cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : broken ? 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.' : 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
+    const box = this.modal('start', 'Hầm Mộ Malgrath', text, saved ? 'Chơi tiếp' : 'Bắt đầu', onStart, (box) => {
       const list = el('dl', 'keys', box);
       for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['K', 'cây kỹ năng'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['M', 'mở bản đồ lớn'], ['Tab', 'đổi giữa chuột và WASD']]) {
         el('dt', '', list, key);
         el('dd', '', list, what);
       }
+    });
+    if (!saved) return;
+    el('button', 'start-over', box, 'Chơi mới từ đầu').addEventListener('click', () => {
+      this.modal('start', 'Bỏ Tiến Trình?', `Nhân vật cấp ${saved.level} cùng toàn bộ đồ, vàng và nhiệm vụ sẽ mất hẳn.`, 'Xóa và chơi mới', onNew, null, 'Giữ lại', () => this.showStart(onStart, saved, onNew));
     });
   }
 

@@ -20,7 +20,7 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
 5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 18 chiêu; mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
 
-Trò chơi chưa có lưu: tải lại trang là chơi lại từ đầu.
+Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: cấp, đồ, vàng, cây kỹ năng, nhiệm vụ, trụ đã mở, vòng. Mở lại thì bắt đầu ở thành; quái, lính triệu hồi và đồ còn dưới đất không được giữ. Địa chỉ có `?seed` hoặc `?zone` là để thử nên không đọc, không ghi bản lưu.
 
 | Phím | Tác dụng |
 |---|---|
@@ -37,7 +37,7 @@ Trò chơi chưa có lưu: tải lại trang là chơi lại từ đầu.
 
 ## Cấu trúc
 
-- `src/core` cấu hình, RNG theo seed, object pool, input
+- `src/core` cấu hình, lưu game, RNG theo seed, object pool, input
 - `src/world` bảng vùng (`regions.js`), chủ đề từng vùng (`themes/`), cách chuyển vùng, sinh hầm ngục, thành, hoang dã, A*, mesh theo chunk, texture, ánh sáng, đuốc
 - `src/entities` người chơi, quái, boss, bot, lính triệu hồi, model và hoạt ảnh
 - `src/combat` sát thương, kỹ năng, đạn, vùng đòn
