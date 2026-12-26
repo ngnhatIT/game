@@ -5,6 +5,7 @@ import { inShape } from '../combat/shapes.js';
 import { BONE, SOUL, SOUL_DEEP, growth } from '../combat/skills/shared.js';
 import { canStand, lineClear, moveCircle, nearestFree } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
+import { QUAKE } from '../rpg/tree.js';
 
 // `damage`, `life`: phần sát thương và máu tối đa của người chơi. `r` dưới 1 để lọt cửa rộng một ô.
 const TYPES = {
@@ -49,7 +50,7 @@ class Minion extends Actor {
     this.perform('spawn', 0.3, 0.35, null);
   }
 
-  might(m) { return (m.boss ? VS_BOSS : 1) * (1 + (this.owner.blessing?.might ?? 0)); }
+  might(m) { return (m.boss ? VS_BOSS : 1) * (1 + (this.owner.blessing?.might ?? 0) + this.owner.tree.sacrifice); }
 
   get frailty() {
     return this.owner.tree.has('summon_key') ? 0.7 : 1;
@@ -78,13 +79,16 @@ class Minion extends Actor {
     this.smash(x, z, BLAST_RADIUS, blast * share); // nguồn là lính nên không rung camera, công vẫn về chủ
   }
 
+  // `stun`: Địa Chấn, giữ chân rồi kéo quái trúng đòn sang đánh mình tới khi một bên gục; tinh anh và boss chỉ bị chậm.
   smash(x, z, radius, mult, stun = 0) {
     const g = this.game;
     Object.assign(area, { x, z, radius });
     for (const m of g.enemies()) {
       if (!m.alive || !inShape(area, m.x, m.z, m.r)) continue;
       g.combat.hitEnemy(m, this, mult);
-      if (stun && m.alive) g.combat.hold(m, stun);
+      if (!stun || !m.alive) continue;
+      g.combat.hold(m, stun);
+      if (!m.heavy) m.target = this;
     }
   }
 
@@ -156,12 +160,13 @@ class Minion extends Actor {
     }
     if (this.type === 'golem' && g.time >= this.slamAt) {
       this.slamAt = g.time + SLAM_EVERY;
+      const quake = tree.has('golem_quake'), radius = quake ? QUAKE.radius : SLAM_RADIUS;
       return this.perform('cast', 0.7, 0.7, () => {
         const { x, z } = this;
-        g.effects.shockwave(x, z, { radius: SLAM_RADIUS * 1.15, color: SOUL_DEEP, duration: 0.45 });
+        g.effects.shockwave(x, z, { radius: radius * 1.15, color: SOUL_DEEP, duration: 0.45 });
         g.particles.emit({ x, y: 0.2, z, count: 30, color: 0x9a8f80, color2: 0x201c18, blend: 'normal', radius: 1.6, spread: 0.6, dir: [0, 1, 0], speed: 5, gravity: 13, size: 0.24, life: 0.8 });
         g.audio.play('slam', { x, z, volume: 0.5 });
-        this.smash(x, z, SLAM_RADIUS, 1, tree.has('golem_quake') ? 1 : 0);
+        this.smash(x, z, radius, 1, quake ? QUAKE.stun : 0);
       }, 'slam');
     }
     const k = this.type === 'skeleton' && tree.has('warriors_fury') ? 1.3 : 1;

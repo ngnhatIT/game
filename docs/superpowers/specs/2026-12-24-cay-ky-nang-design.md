@@ -23,7 +23,7 @@ Mọi quái chết để lại xác 12 giây, tối đa 40, trừ quái tự tan
 | id | Tên | Nhánh/tầng | Giá | Hồi | Hiệu quả |
 |---|---|---|---|---|---|
 | cleave | Quét Hái | bone 0 | 18 | 0,8 | như cũ, 190% |
-| spear | Thương Xương | bone 0 | 20 | 0,6 | xuyên mọi quái trên đường 13 m rộng 1,4 m, 200% |
+| spear | Thương Xương | bone 0 | 12 | 0,6 | xuyên mọi quái trên đường 13 m rộng 3,2 m, 210% |
 | nova | Tân Tinh Xương | bone 1 | 32 | 6 | như cũ, 240% |
 | prison | Ngục Xương | bone 2 | 24 | 10 | vòng 3,2 m tại con trỏ (tầm 11), 120%, giữ chân 2,5 giây; tinh anh và boss chỉ bị chậm |
 | spirit | Hồn Xương | bone 3 | 40 | 9 | hồn đuổi mục tiêu gần con trỏ nhất, nổ 600% trong 3 m |
@@ -56,9 +56,9 @@ Lính lấy chỉ số từ người chơi lúc đánh: lính 35% sát thương,
 - mist: `mist_long` thêm 1 giây; `mist_corpse` mỗi nhịp nổ 1 xác trong lốc sương, 150% trong 3 m.
 - wave: `wave_twice` sóng thứ hai sau 0,5 giây, 50%; `wave_corpse` để lại 5 xác trên đường sóng.
 - meteor: `meteor_corpse` nuốt tối đa 5 xác ở chỗ rơi, mỗi xác thêm 60%; `meteor_quick` hồi chiêu ngắn hơn 25%.
-- warriors: `warriors_fury` đánh nhanh hơn 30%; `warriors_sac` Hiến Tế: không gọi lính nữa, +15% sát thương vĩnh viễn.
+- warriors: `warriors_fury` đánh nhanh hơn 30%; `warriors_sac` Hiến Tế: không gọi lính nữa, +12% sát thương vĩnh viễn cho người chơi và mọi lính khác, mỗi bậc Lính Xương sau bậc 1 thêm 4%.
 - mages: `mages_frost` đạn làm chậm 1,5 giây; `mages_sac` Hiến Tế: +8% chí mạng.
-- golem: `golem_quake` đập đất làm choáng 1 giây; `golem_sac` Hiến Tế: +20% máu tối đa.
+- golem: `golem_quake` đập đất rộng 5 m, choáng 1 giây và kéo quái trúng đòn sang đánh golem tới khi một bên gục (tinh anh và boss chỉ bị chậm); `golem_sac` Hiến Tế: +20% máu tối đa.
 - amplify: `amplify_feed` quái chết khi dính nguyền hồi 4 năng lượng; `amplify_wide` rộng 7 m.
 - decrepify: `decrepify_leech` đánh quái dính nguyền hồi 0,5% máu, tối đa 4 lần mỗi giây; `decrepify_stop` choáng 0,8 giây khi yểm.
 - army: `army_blast` hết giờ lính nổ 150% trong 3 m; `army_long` thêm 6 giây.
