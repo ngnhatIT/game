@@ -41,7 +41,8 @@ export class ArenaRing {
       const put = { add: (geo, m, p = [0, 0, 0], r = [0, 0, 0], s = 1, flat) => { k.add(place(geo, p, r, s, this.at), m, [0, 0, 0], [0, 0, 0], 1, flat); return put; } };
       for (let i = 0; i < look.stones; i++) {
         const a = ((i + 0.5) / look.stones) * Math.PI * 2;
-        this.at = new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * (R + 0.6), 0, Math.cos(a) * (R + 0.6));
+        const near = Math.sin(a) + Math.cos(a) > 0.3; // phía camera thì thấp, khỏi che người chơi
+        this.at = new THREE.Matrix4().makeRotationY(a).scale(P.set(1, near ? 0.45 : 1, 1)).setPosition(Math.sin(a) * (R + 0.6), 0, Math.cos(a) * (R + 0.6));
         look.stone(put, lit, i);
       }
     }), this.mat, this.root);
