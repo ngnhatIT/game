@@ -86,13 +86,14 @@ function pounce(g, p, m, at) {
   m.perform('cast', LEAP.time, 0.4, null, 'slam');
   m.yaw = yawTo(m, at);
   g.audio.play('launch', m);
-  g.combat.during(LEAP.time, (k) => {
+  m.leap = g.combat.during(LEAP.time, (k) => {
     if (!m.alive) return;
     m.x = x + (at.x - x) * k;
     m.z = z + (at.z - z) * k;
     m.y = Math.sin(k * Math.PI) * 4;
   }, () => {
     if (!m.alive) return;
+    m.leap = null;
     m.place(at.x, at.z);
     m.smash(at.x, at.z, LEAP.radius, LEAP.mult);
     g.effects.shockwave(at.x, at.z, { radius: LEAP.radius * 1.3, color: SOUL, duration: 0.6 });

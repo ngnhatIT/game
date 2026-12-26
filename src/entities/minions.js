@@ -44,7 +44,7 @@ class Minion extends Actor {
     this.timed = life > 0;
     this.left = life;
     this.blast = blast;
-    this.target = null;
+    this.target = this.leap = null;
     this.moving = false;
     this.think = Math.random() * 0.3;
     this.slamAt = this.lag = 0;
@@ -142,6 +142,12 @@ class Minion extends Actor {
   update(i, dt) {
     const g = this.game, { def } = this;
     this.tune();
+    // Lịch chiêu bị dọn giữa cú nhảy (khép khe, đứng dậy trong khe): đáp xuống chỗ trống gần nhất, không treo lơ lửng.
+    if (this.leap && !this.leap.on) {
+      this.leap = null;
+      const at = g.minions.seat(this.x, this.z, this);
+      this.place(at.x, at.z);
+    }
     if (dist(this, this.owner) > LOST) g.minions.warp(this);
     this.think -= dt;
     if (this.stepAct(dt)) return;
