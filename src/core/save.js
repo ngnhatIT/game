@@ -3,6 +3,7 @@ import { xpNeed } from '../rpg/level.js';
 const KEY = 'ham-mo-malgrath', VERSION = 1; // đổi hình dạng bản lưu thì tăng VERSION
 
 const thinCamp = (q) => (q.camp ? { ...q, camp: { region: q.camp.region, name: q.camp.name } } : q);
+const padded = (list, n) => [...list, ...Array(Math.max(0, n - list.length)).fill(null)];
 const filled = (o) => Object.keys(o).length > 0;
 
 /** Tiến trình cần giữ. Địa hình sinh lại từ seed; quái, lính và đồ dưới đất thì không lưu. */
@@ -26,10 +27,13 @@ export function snapshot({ time, player: p, zones, boss, den, waypoints, quests,
 
 /** Đặt tiến trình vào game vừa dựng; `time`, `seed`, `wildSeed`, `depth` đã dùng lúc dựng, `won` do main.js lo. */
 export function restore({ player: p, zones, den, waypoints, quests, shop }, s) {
-  const { bag, equipment, ...rest } = s.player;
+  // Bản lưu cũ thiếu ô đồ, nguyên liệu, ô túi, ô chiêu mới: phần thiếu giữ giá trị của ván mới.
+  const { bag, equipment, mats, ...rest } = s.player, { slots, ...tree } = s.tree;
   Object.assign(p, rest);
-  Object.assign(p.inventory, { bag, equipment });
-  Object.assign(p.tree, s.tree);
+  Object.assign(p.mats, mats);
+  Object.assign(p.inventory.equipment, equipment);
+  p.inventory.bag = padded(bag, p.inventory.bag.length);
+  Object.assign(p.tree, tree, { slots: padded(slots, p.tree.slots.length) });
   p.xpNext = xpNeed(p.level);
   p.refreshStats();
   p.hp = p.maxHp;
