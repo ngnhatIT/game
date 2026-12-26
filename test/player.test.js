@@ -81,3 +81,20 @@ test('đổi ô không xóa hồi chiêu; đang trong Sương Máu thì không b
   p.mistUntil = 11;
   assert.equal(p.invulnerable, true);
 });
+
+test('nhấp nhãn đồ nằm đè cầu thang: đi nhặt đồ, không đi cầu thang', () => {
+  const stairs = { to: 'crypt1', kind: 'stairs', x: 1, z: 1 }, drop = { item: {}, x: 1.5, z: 1.5 };
+  const p = caster([null, null, null, null], { inventory: { bag: [null] } });
+  Object.assign(p.game, {
+    controlMode: 'click', hovered: null, interactAt: () => stairs,
+    input: { held: new Set(), pressed: new Set(), mouse: { x: 0, y: 0, down: true, clicked: true }, ground: { x: 1, z: 1 }, pointAt: (_, out) => Object.assign(out, { x: 1, z: 1 }) },
+  });
+  p.game.ui.dropAt = () => drop;
+  p.setDest = (at) => { p.dest = at; };
+  p.readInput();
+  assert.ok(p.loot === drop && !p.visit);
+  Object.assign(p.game.input.mouse, { down: true, clicked: true });
+  p.game.ui.dropAt = () => null;
+  p.readInput();
+  assert.equal(p.visit, stairs);
+});

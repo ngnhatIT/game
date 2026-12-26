@@ -252,15 +252,16 @@ export class Player extends Actor {
 
     const standing = wasd || input.held.has('ShiftLeft') || input.held.has('ShiftRight');
     if (input.mouse.clicked) {
+      // Nhãn đồ vẽ đè lên cảnh nên được chọn trước: bấm nhặt đồ cạnh cầu thang không được thành đi cầu thang.
+      const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       // Cắt tia ở ngang ngực để bấm vào người chứ không phải nền sau lưng họ.
-      const seen = !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      const seen = !drop && !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
       if (seen) {
         this.setDest(seen);
         this.visit = seen;
         input.mouse.down = false;
         return;
       }
-      const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       if (drop) {
         if (drop.item) this.goLoot(drop);
         else this.setDest(drop); // vàng tự hút khi tới gần

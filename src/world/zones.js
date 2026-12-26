@@ -8,7 +8,7 @@ import { CRYPTS, REGIONS } from './regions.js';
 import { generateTown } from './town.js';
 import { generateWild } from './wild.js';
 
-const ORDER = Object.keys(REGIONS), LANDING = 3.2;
+const ORDER = Object.keys(REGIONS), LANDING = 3.2, SETTLE = 1;
 
 // Ba ô cảnh `town`, `dungeon`, `wild`; mỗi ô chỉ dựng một vùng một lúc. Dữ liệu map, đồ rơi và `memo` của mọi vùng đã sinh thì giữ lại.
 // Ô đánh nhau có `monsters` dùng chung cho các vùng thay nhau ở đó; `drops` riêng từng vùng.
@@ -97,6 +97,9 @@ export class Zones {
     if (g.bots) g.heroes = [g.player, ...(this.name === 'wild' ? [] : g.bots), ...(g.minions?.active ?? [])];
   }
 
+  /** Vừa đặt chân tới: cú bấm dồn từ vùng trước không được đưa người chơi quay ngược lại. */
+  get settling() { return this.game.time - this.arrivedAt < SETTLE; }
+
   /** Vùng này đã có cảnh sẵn, vào là tới ngay. */
   mounted(id) { return this[REGIONS[id].slot].id === id; }
 
@@ -114,6 +117,7 @@ export class Zones {
     p.shield = 0; // combat.clear() vừa xóa lịch hết hạn của lá chắn
     if (fresh) this.#mount(id);
     this.use(REGIONS[id].slot);
+    this.arrivedAt = g.time;
     const at = this.#arrival(arrive, from);
     p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
