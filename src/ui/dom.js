@@ -1,4 +1,4 @@
-import { RARITIES, STAT_LABELS, formatStat } from '../loot/items.js';
+import { RARITIES, STAT_LABELS, formatStat, itemStats } from '../loot/items.js';
 import { MATERIALS } from '../rpg/materials.js';
 import { SETS } from '../rpg/sets.js';
 import { REGIONS } from '../world/regions.js';
@@ -95,9 +95,9 @@ export function panelKey(e, panel, body) {
 
 // Một dòng cho mỗi chỉ số có ở món này hoặc ở món đang mặc.
 export function compareStats(item, worn) {
-  const rows = [];
+  const rows = [], my = itemStats(item), their = worn ? itemStats(worn) : {};
   for (const key in STAT_LABELS) {
-    const mine = item.stats[key] ?? 0, theirs = worn?.stats[key] ?? 0;
+    const mine = my[key] ?? 0, theirs = their[key] ?? 0;
     if (!mine && !theirs) continue;
     const diff = mine - theirs, size = formatStat(key, Math.abs(diff));
     // So theo số đã làm tròn, để không hiện mũi tên kèm số 0.

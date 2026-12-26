@@ -1,13 +1,14 @@
 import { Pool } from '../core/pool.js';
 import { createDropVisual } from '../fx/visuals.js';
-import { generateItem, RARITIES } from './items.js';
+import { GEMS, rollGem } from './gems.js';
+import { generateItem, itemPower, MYTHIC, MYTHIC_CHANCE, MYTHIC_DEPTH, RARITIES, rollRarity } from './items.js';
 import { MATERIALS, rollMaterials } from '../rpg/materials.js';
 import { TYPES } from '../entities/types.js';
 import { canStand } from '../world/pathfinding.js';
 
 // Đồ Hiếm trở lên không tự biến mất và giữ hầm cũ mở cho tới khi được nhặt.
 export const isPrecious = (d) => d.item?.rarity >= 2;
-export const matDrop = (id, n) => ({ id, n, ...MATERIALS[id] });
+export const matDrop = (id, n) => ({ id, n, ...(MATERIALS[id] ?? GEMS[id]) });
 
 const LAND = 0.45; // thời gian bay, bằng LAND trong fx/visuals.js
 const MAX = 70, LIFETIME = 240;
@@ -43,8 +44,8 @@ export class Drops {
     d.visual.set(item ? item.slot : mat ? 'mat' : 'gold', item ? RARITIES[item.rarity].color : mat ? mat.color : '#ffcf4a', item ? item.rarity : 0);
     d.visual.group.visible = true;
     d.visual.group.position.set(x, 0, z);
-    if (item) g.audio.play(item.rarity === 3 ? 'legendary' : 'drop', d);
-    if (item?.rarity === 3) g.combat.after(LAND, () => { g.lighting.flash(tx, 2, tz, 0xff8000, 70, 0.8); g.camera.shake(0.25); });
+    if (item) g.audio.play(item.rarity >= 3 ? 'legendary' : 'drop', d);
+    if (item?.rarity >= 3) g.combat.after(LAND, () => { g.lighting.flash(tx, 2, tz, RARITIES[item.rarity].color, item.rarity === MYTHIC ? 110 : 70, 0.8); g.camera.shake(item.rarity === MYTHIC ? 0.5 : 0.25); });
     return d;
   }
 
@@ -68,17 +69,28 @@ export class Drops {
     this.pool.release(d);
   }
 
+  // Đồ quái và boss rơi: tính may mắn của người chơi, và chỉ ở đây mới có thể ra Thần Thoại.
+  loot(power, min) {
+    const { rng, player, zones } = this.game;
+    let rarity = rollRarity(rng, min, player.stats.luck);
+    if (rarity === 3 && zones.depth >= MYTHIC_DEPTH && rng.chance(MYTHIC_CHANCE)) rarity = MYTHIC;
+    return generateItem(rng, power, 0, { rarity });
+  }
+
   fromMonster(m) {
     const { rng } = this.game, mats = m.room ? rollMaterials(rng, m) : {};
     for (const id in mats) this.spawn(m.x, m.z, 0, null, matDrop(id, mats[id]));
     if (m.elite || rng.chance(0.65)) this.spawn(m.x, m.z, Math.round(rng.range(4, 14) * m.level * (m.elite ? 5 : 1)), null);
-    if (m.room && rng.chance(TYPES[m.type].drop)) this.spawn(m.x, m.z, 0, generateItem(rng, m.level, m.elite ? 1 : 0));
+    if (m.room && rng.chance(TYPES[m.type].drop)) this.spawn(m.x, m.z, 0, this.loot(m.level, m.elite ? 1 : 0));
+    if (m.room && rng.chance(m.elite ? 0.14 : 0.012)) this.spawn(m.x, m.z, 0, null, matDrop(rollGem(rng), 1));
   }
 
   fromBoss(b) {
     const { rng } = this.game;
-    this.spawn(b.x, b.z, 0, generateItem(rng, 2.6, 3));
-    for (let i = 0; i < 4; i++) this.spawn(b.x, b.z, 0, generateItem(rng, 2.6, 1));
+    const power = itemPower(this.game.zones.depth) + 1.1;
+    this.spawn(b.x, b.z, 0, this.loot(power, 3));
+    for (let i = 0; i < 4; i++) this.spawn(b.x, b.z, 0, this.loot(power, 1));
+    for (let i = 0; i < 2; i++) this.spawn(b.x, b.z, 0, null, matDrop(rollGem(rng), 1));
     for (let i = 0; i < 6; i++) this.spawn(b.x, b.z, rng.int(40, 90), null);
   }
 
@@ -94,13 +106,13 @@ export class Drops {
   pickUp(d) {
     const g = this.game, { item } = d;
     if (!g.player.inventory.add(item)) {
-      g.ui.toast('Túi đồ đã đầy. Chuột phải vào món đồ để bán.', '#ff8a6a');
+      g.ui.toast('Túi đồ đã đầy. Mở túi bán bớt đồ rác.', '#ff8a6a');
       return false;
     }
     this.remove(d);
     g.audio.play('equip', g.player);
     g.ui.toast(`Nhặt được: ${item.name}`, RARITIES[item.rarity].color);
-    if (item.rarity === 3) g.ui.chat.event('legendary', { who: 'Bạn', item });
+    if (item.rarity >= 3) g.ui.chat.event('legendary', { who: 'Bạn', item });
     g.ui.inventory.refresh();
     return true;
   }

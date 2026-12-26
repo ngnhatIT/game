@@ -111,6 +111,53 @@ const BUILD = {
     for (const s of [-1, 1]) k.add(tube([[s * 0.17, 0.12, 0], [s * 0.25, 0.26, 0], [s * 0.2, 0.4, 0]], [0.004, 0.024, 0.002], 5), GOLD);
   },
 };
+Object.assign(BUILD, {
+  offhand(k, legend) {
+    k.add(ball(0.17, 14, 10), BONE, [0, 0.34, 0], [0, 0, 0], [0.88, 1, 1.05]);
+    k.add(cyl(0.09, 0.075, 0.12, 8), BONE, [0, 0.17, 0.06]);
+    for (const s of [-1, 1]) k.add(ball(0.045, 8, 6), GEM, [s * 0.065, 0.35, 0.15]);
+    k.add(ring(0.16, 0.022, 20), GOLD, [0, 0.42, 0], [Math.PI / 2, 0, 0]);
+    k.add(cyl(0.13, 0.17, 0.05, 10), GOLD, [0, 0.06, 0]);
+    if (!legend) return;
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; k.add(tube([[Math.cos(a) * 0.13, 0.44, Math.sin(a) * 0.13], [Math.cos(a) * 0.2, 0.56, Math.sin(a) * 0.2], [Math.cos(a) * 0.13, 0.7, Math.sin(a) * 0.13]], [0.026, 0.018, 0.002], 5), DARKSTEEL); }
+  },
+  helm(k, legend) {
+    k.add(robe([[0.52, 0.03, 0.03], [0.47, 0.15, 0.16], [0.32, 0.2, 0.21], [0.12, 0.19, 0.2]], { depth: 0, tatter: 0, seg: 16, sway: 0 }), legend ? DARKSTEEL : STEEL, [0, 0, 0], [0, 0, 0], 1, true);
+    k.add(ring(0.2, 0.024, 22), GOLD, [0, 0.31, 0], [Math.PI / 2, 0, 0]);
+    k.add(cyl(0.022, 0.03, 0.24, 6), GOLD, [0, 0.24, 0.205]);
+    for (const s of [-1, 1]) k.add(ball(0.035, 8, 6), GEM, [s * 0.085, 0.26, 0.185]);
+    for (const s of [-1, 1]) k.add(tube([[s * 0.18, 0.38, 0], [s * (legend ? 0.36 : 0.27), 0.48, 0], [s * (legend ? 0.34 : 0.27), legend ? 0.82 : 0.6, 0.02]], [0.045, 0.034, 0.002], 6), BONE);
+    if (legend) for (let i = -1; i < 2; i++) k.add(tube([[i * 0.08, 0.46, 0.08], [i * 0.1, 0.6, 0.06], [i * 0.11, 0.76 - Math.abs(i) * 0.08, 0.02]], [0.024, 0.016, 0.002], 5), GOLD);
+  },
+  gloves(k, legend) {
+    for (const s of [-1, 1]) {
+      const x = s * 0.17;
+      k.add(cyl(0.11, 0.075, 0.2, 10), legend ? DARKSTEEL : STEEL, [x, 0.12, 0]);
+      k.add(ring(0.1, 0.018, 16), GOLD, [x, 0.21, 0], [Math.PI / 2, 0, 0]);
+      k.add(ball(0.09, 10, 8), LEATHER, [x, 0.32, 0], [0, 0, 0], [0.9, 1, 0.55]);
+      for (let i = -1; i < 3; i++) k.add(tube([[x + i * 0.04 - 0.02, 0.37, 0], [x + i * 0.05 - 0.02, 0.47, 0.02], [x + i * 0.05 - 0.02, legend ? 0.62 : 0.54, 0.08]], [0.022, 0.018, legend ? 0.002 : 0.012], 5), legend ? BONE : LEATHER);
+      k.add(rock(0.04), GEM, [x, 0.32, 0.055], [0, 0, 0], 1, true);
+    }
+  },
+  boots(k, legend) {
+    for (const s of [-1, 1]) {
+      const x = s * 0.13;
+      k.add(cyl(0.1, 0.075, 0.34, 10), LEATHER, [x, 0.27, -0.05]);
+      k.add(ball(0.09, 10, 8), legend ? DARKSTEEL : STEEL, [x, 0.07, 0.05], [0, 0, 0], [0.85, 0.75, 1.9]);
+      k.add(ring(0.1, 0.02, 16), GOLD, [x, 0.43, -0.05], [Math.PI / 2, 0, 0]);
+      k.add(cyl(0.04, 0.055, 0.2, 6), legend ? DARKSTEEL : STEEL, [x, 0.27, 0.035]);
+      k.add(rock(0.035), GEM, [x, 0.36, 0.055], [0, 0, 0], 1, true);
+      if (legend) k.add(tube([[x + s * 0.08, 0.36, -0.08], [x + s * 0.19, 0.44, -0.14], [x + s * 0.21, 0.6, -0.2]], [0.03, 0.02, 0.002], 5), BONE);
+    }
+  },
+  amulet(k, legend) {
+    k.add(ring(0.2, 0.014, 28), GOLD, [0, 0.44, 0], [0, 0, 0], [0.85, 1.1, 1]);
+    k.add(ring(0.085, 0.024, 18), GOLD, [0, 0.15, 0.01]);
+    k.add(rock(legend ? 0.1 : 0.07, 0), GEM, [0, 0.15, 0.01], [0.5, 0.3, 0], 1, true);
+    for (const s of [-1, 1]) k.add(tube([[s * 0.07, 0.1, 0], [s * 0.12, 0.03, 0.01], [s * 0.1, legend ? -0.14 : -0.06, 0.02]], [0.02, 0.014, 0.002], 5), BONE);
+    if (legend) for (const s of [-1, 1]) k.add(tube([[s * 0.09, 0.18, 0], [s * 0.22, 0.24, 0], [s * 0.3, 0.38, -0.02]], [0.024, 0.016, 0.002], 5), DARKSTEEL);
+  },
+});
 const dropGeo = {};
 const geoFor = (kind, legend) => {
   const key = kind + (legend ? '+' : '');
@@ -119,8 +166,8 @@ const geoFor = (kind, legend) => {
 };
 
 const LAND = 0.45; // khớp thời gian món đồ bay vòng cung trong drops.js
-const FACE = { weapon: -Math.PI / 4, armor: Math.PI / 4, ring: Math.PI / 4, mat: 0 };
-const HOVER = { weapon: 0.55, armor: 0.42, ring: 0.42, mat: 0.2 };
+const FACE = { weapon: -Math.PI / 4, offhand: Math.PI / 4, helm: Math.PI / 4, armor: Math.PI / 4, gloves: Math.PI / 4, boots: Math.PI / 4, amulet: Math.PI / 4, ring: Math.PI / 4, mat: 0 };
+const HOVER = { weapon: 0.55, offhand: 0.42, helm: 0.42, armor: 0.42, gloves: 0.42, boots: 0.42, amulet: 0.5, ring: 0.42, mat: 0.2 };
 
 const VS_BEAM = /* glsl */`
   uniform float uH, uW, uAge; varying vec2 vP;
@@ -172,7 +219,7 @@ const FS_GLOW = /* glsl */`
     float I = exp(-r*4.5)*.9 + rays*smoothstep(1.,.15,r)*.45*uPow + smoothstep(.05,0.,abs(r-.52-.03*sin(uTime*2.5)))*.55*uPow;
     gl_FragColor = vec4(uColor*I*smoothstep(1.,.8,r), 0.);
   }`;
-// Ấn mặt trời đen: chỉ Huyền Thoại, tự khắc ra khi món đồ chạm đất.
+// Ấn mặt trời đen: chỉ Huyền Thoại trở lên, tự khắc ra khi món đồ chạm đất.
 const FS_SEAL = /* glsl */`
   uniform vec3 uColor; uniform float uTime, uAge; varying vec2 vP;
   float line(float x, float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e, w-e*.2, abs(x)); }
@@ -219,23 +266,24 @@ export function createDropVisual() {
   return {
     group,
     set(kind, color, rarity = 0) {
-      const gold = kind === 'gold', legend = !gold && rarity === 3;
+      const gold = kind === 'gold', legend = !gold && rarity >= 3;
       kindNow = kind;
       born = NaN; // lấy lại từ pool: diễn lại màn chạm đất ở lần cập nhật đầu
       u.uAge.value = 0;
       item.geometry = geoFor(kind, legend);
       u.uColor.value.set(gold ? 0xffb52e : color);
       iu.uGlowColor.value.copy(u.uColor.value);
-      iu.uGlow.value = gold ? 0 : [0.4, 0.6, 0.8, 1.15][rarity];
+      iu.uGlow.value = gold ? 0 : [0.4, 0.6, 0.8, 1.15, 1.35][rarity];
       beam.visible = !gold;
       seal.visible = legend;
+      seal.scale.setScalar(rarity > 3 ? 3.4 : 2.4);
       u.uLegend.value = legend ? 1 : 0;
-      u.uH.value = [1.6, 3, 5, 9.5][rarity];
-      u.uShaft.value = [0.22, 0.34, 0.48, 0.75][rarity];
-      u.uW.value = legend ? 1.5 : u.uShaft.value;
-      u.uPow.value = gold ? 0.25 : [0.35, 0.7, 1, 1.05][rarity];
-      glow.scale.setScalar(gold ? 0.55 : [0.6, 0.85, 1.1, 1.7][rarity]);
-      size = gold ? 1.2 : [1.15, 1.15, 1.2, 1.5][rarity];
+      u.uH.value = [1.6, 3, 5, 9.5, 15][rarity];
+      u.uShaft.value = [0.22, 0.34, 0.48, 0.75, 1][rarity];
+      u.uW.value = legend ? 2 * u.uShaft.value : u.uShaft.value;
+      u.uPow.value = gold ? 0.25 : [0.35, 0.7, 1, 1.05, 1.2][rarity];
+      glow.scale.setScalar(gold ? 0.55 : [0.6, 0.85, 1.1, 1.7, 2.3][rarity]);
+      size = gold ? 1.2 : [1.15, 1.15, 1.2, 1.5, 1.7][rarity];
       lift = gold ? 0 : HOVER[kind] + (legend ? 0.25 : 0);
       item.scale.setScalar(size);
       item.rotation.set(0, seed, 0);

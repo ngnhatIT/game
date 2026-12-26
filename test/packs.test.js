@@ -459,7 +459,7 @@ test('quái đáp gần trùng tâm anh hùng: bị đẩy nhẹ ra, không thà
 // ---- Loại quái và bầy theo vùng
 
 test('mọi loại quái: kinh nghiệm, đồ rơi, nguyên liệu, việc diệt đều hữu hạn và có thật', () => {
-  const rng = makeRng(4), spoils = [], fake = { game: { rng }, spawn: (...a) => spoils.push(a) };
+  const rng = makeRng(4), spoils = [], fake = Object.assign(Object.create(Drops.prototype), { game: { rng, player: { stats: { luck: 0 } }, zones: { depth: 1 } }, spawn: (...a) => spoils.push(a) });
   for (const [type, def] of Object.entries(TYPES)) {
     for (const elite of [false, true]) {
       const xp = xpOf({ type, elite, level: 1.7 });
@@ -468,13 +468,13 @@ test('mọi loại quái: kinh nghiệm, đồ rơi, nguyên liệu, việc di�
         const mats = rollMaterials(rng, { type, elite });
         for (const id in mats) assert.ok(MATERIALS[id] && Number.isInteger(mats[id]) && mats[id] > 0, `${type}: ${id} x${mats[id]}`);
         if (elite) assert.ok(Object.keys(mats).length, `${type} tinh anh không rơi nguyên liệu`);
-        Drops.prototype.fromMonster.call(fake, { type, elite, level: 1.7, room: {}, x: 0, z: 0 });
+        fake.fromMonster({ type, elite, level: 1.7, room: {}, x: 0, z: 0 });
       }
     }
     assert.ok(def.drop > 0 && def.drop <= 1 && def.mat[1] > 0, type);
     assert.ok(def.elite || (def.quota[0] <= def.quota[1] && def.relic.id && def.relic.name), `${type} thiếu nhiệm vụ`);
   }
-  assert.ok(spoils.every(([, , gold]) => Number.isFinite(gold)));
+  assert.ok(spoils.every(([, , gold, item, mat]) => Number.isFinite(gold) && (!item || Number.isFinite(item.value)) && (!mat || (mat.name && mat.n > 0))));
   const p = { level: 1, xp: 3, xpNext: xpNeed(1) };
   assert.equal(gainXp(p, NaN), 0);
   assert.equal(p.xp, 3);

@@ -164,3 +164,53 @@ test('dây gảy đúng cao độ và tắt dần', () => {
     assert.ok(rms(sr * 1.5, sr * 1.9) < rms(0, sr * 0.2) * 0.7);
   }
 });
+
+test('kéo thanh nào về 0 thì phần đó tắt hẳn, kể cả đuôi vang; đặt trước unlock cũng giữ', () => {
+  const live = (n, dead, seen = new Set()) => n === dead.destination || (!dead.has(n) && !seen.has(n) && Boolean(seen.add(n)) && (n.outs ?? []).some((o) => live(o, dead, seen)));
+  for (const [key, mode] of [['sfx', 'explore'], ['music', 'boss'], ['master', 'explore']]) {
+    const e = engine();
+    e.a.setMusic(mode);
+    e.a.setVolume({ [key]: 0 });
+    const silent = Object.assign(new Set([e.a.master, e.a.music, e.a.musicSend, e.a.sfx, e.a.sfxSend].filter((n) => n.gain.value === 0)), { destination: e.ctx.destination });
+    const from = e.started.length;
+    if (key !== 'music') e.a.play('explosion');
+    else { e.a.setIntensity(1); e.a.nextSpot = 99; e.a.tick(); }
+    const made = e.started.slice(from);
+    assert.ok(made.length && made.every((n) => !live(n, silent)), key);
+  }
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['setInterval'] });
+  globalThis.AudioContext = function () { return fakeAudio().ctx; };
+  const early = new AudioEngine();
+  early.setVolume({ music: 0.5 });
+  early.unlock();
+  assert.equal(early.music.gain.value, 0.13);
+});
+
+test('đồ rơi phát tiếng theo bậc; Huyền Thoại vẫn vang khi đã hết chỗ', () => {
+  const { a } = engine(), heard = [];
+  for (const [rarity, name] of ['drop', 'dropMagic', 'dropRare', 'dropLegendary', 'dropMythic'].entries()) {
+    a.play(rarity >= 3 ? 'legendary' : 'drop', { x: 0, z: 0, item: { rarity } });
+    heard.push(a.count[name]);
+  }
+  assert.deepEqual(heard, [1, 1, 1, 1, 1]);
+  a.voices = 99;
+  a.play('drop', { item: { rarity: 1 } });
+  assert.equal(a.voices, 99);
+  a.lastAt = {};
+  a.play('legendary', { item: { rarity: 3 } });
+  assert.equal(a.voices, 100);
+});
+
+test('mọi vùng có nhạc và nền chạy được; đổi vùng làm lặng hợp âm cũ, vùng lạ không hỏng', async () => {
+  const { REGIONS } = await import('../src/world/regions.js');
+  for (const id of [...Object.keys(REGIONS), 'vung-la']) {
+    const e = engine();
+    playFor(e, 2);
+    const old = [...e.a.tunes];
+    e.a.setRegion(id);
+    if (id !== 'crypt1') assert.ok(old.length && old.every((v) => v.out.gain.value === 0), id);
+    playFor(e, 45);
+    assert.ok(e.a.tunes.size < 12, `${id}: tiếng nhạc dồn lại ${e.a.tunes.size}`);
+  }
+});

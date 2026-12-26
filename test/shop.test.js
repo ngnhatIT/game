@@ -6,7 +6,7 @@ import { POWERS, rollPower } from '../src/loot/powers.js';
 import { equippedPowers } from '../src/combat/stats.js';
 import { Shop, PLUS_MAX, POTION_MAX } from '../src/town/shop.js';
 
-const MAIN = { weapon: 'damage', armor: 'armor', ring: 'crit' };
+const MAIN = { weapon: 'damage', offhand: 'damage', helm: 'maxHp', armor: 'armor', gloves: 'critDamage', boots: 'speed', amulet: 'cdr', ring: 'crit' };
 const makePlayer = (gold = 1e9) => ({ gold, potions: 0, inventory: new Inventory() });
 const open = (seed = 1, depth = 1) => {
   const shop = new Shop(makeRng(seed));
@@ -57,11 +57,11 @@ test('equippedPowers gom biến thể từ đồ đang mặc', () => {
   assert.deepEqual([...equippedPowers(eq)], ['nova_twice']);
 });
 
-test('quầy hàng: đúng loại, đủ ba ô, không bán Huyền Thoại', () => {
+test('quầy hàng: đúng loại, đủ tám ô, không bán Huyền Thoại', () => {
   for (let s = 0; s < 50; s++) {
     const { stock } = open(s);
-    assert.deepEqual([...new Set(stock.smith.map((i) => i.slot))].sort(), ['armor', 'weapon']);
-    assert.deepEqual([...new Set(stock.merchant.map((i) => i.slot))], ['ring']);
+    assert.deepEqual([...new Set(stock.smith.map((i) => i.slot))].sort(), ['armor', 'boots', 'gloves', 'helm', 'offhand', 'weapon']);
+    assert.deepEqual([...new Set(stock.merchant.map((i) => i.slot))], ['amulet', 'ring']);
     assert.ok([...stock.smith, ...stock.merchant].every((i) => i.rarity < 3));
     for (const list of Object.values(stock)) assert.ok(list.some((i) => i.rarity === 2));
   }
@@ -116,7 +116,7 @@ test('Bà Đồng: đúng ô, Huyền Thoại khoảng 5%, không có đồ Thư
   const shop = open(5);
   let legends = 0;
   for (let i = 0; i < 20000; i++) {
-    const p = makePlayer(), slot = Object.keys(SLOTS)[i % 3];
+    const p = makePlayer(), slot = Object.keys(SLOTS)[i % 8];
     shop.pity = 0;
     const { ok, item } = shop.gamble(p, slot, 1);
     assert.ok(ok && item.slot === slot && item.rarity > 0 && p.inventory.bag[0] === item);
