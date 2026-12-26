@@ -16,11 +16,11 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 
 1. **Thành Valdrak**: mua đồ, rèn, lật bài, nhận tối đa 3 nhiệm vụ từ ba NPC, chế bốn bộ trang bị ở Thợ Rèn. Cũng ở Thợ Rèn: phân giải đồ lấy nguyên liệu và cất quyền năng vào Kho, khắc quyền năng sang món khác, tôi lại một dòng chỉ số (tốn Tiềm Lực của món), khảm và ghép ngọc.
 2. **Ngoài trời** (cổng xanh lục): Hoang Dã, Đầm Lầy Sương Độc, Cao Nguyên Tro Tàn, Tu Viện Đổ Nát, nối nhau bằng cổng và khó dần; thêm Hang Quỷ Đói. Farm một mình, quái kéo về liên tục, có toán tinh anh đi tuần và ba sự kiện bất ngờ. Quái cho kinh nghiệm, vàng, đồ và nguyên liệu. Bảy loại quái, mỗi vùng một tỉ lệ bầy riêng: Xạ Thủ Xương giữ khoảng cách, Chó Săn vòng sau lưng, Đồ Tể đập trượt thì hở sườn, Oan Hồn hồi máu cho bầy nên giết trước.
-3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc.
+3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc. Vòng 1 và 2 để tập chơi; từ vòng 3 quái và boss dữ hẳn lên (`menace` trong `src/entities/monsters.js`), từ vòng 12 lại dữ thêm.
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
 5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 21 chiêu, trong đó mỗi nhánh có một tuyệt kỹ (Rồng Xương, Huyết Quỷ, Cổng Mộ); mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
 
-Hai boss ngoài trời, mỗi vòng hạ được một lần, bãi đấu có vòng đá phát sáng và mũi chỉ trên bản đồ: **Mẹ Đầm Lầy** (`swamp`, tránh vũng độc, phá trứng trước khi nở) và **Khổng Lồ Tro** (`ash`, dụ nó lao vào cột than để vỡ giáp). Thả boss bất kỳ vào một bản đồ: `game.bosses.summon(id, { map, room, depth, tier, onDeath })`.
+Mỗi boss có hai món Huyền Thoại riêng, 35% rơi thay cho món thường (`src/loot/uniques.js`). Hai boss ngoài trời, mỗi vòng hạ được một lần, bãi đấu có vòng đá phát sáng và mũi chỉ trên bản đồ: **Mẹ Đầm Lầy** (`swamp`, tránh vũng độc, phá trứng trước khi nở) và **Khổng Lồ Tro** (`ash`, dụ nó lao vào cột than để vỡ giáp). Thả boss bất kỳ vào một bản đồ: `game.bosses.summon(id, { map, room, depth, tier, onDeath })`.
 
 Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: cấp, đồ, vàng, cây kỹ năng, nhiệm vụ, trụ đã mở, vòng. Mở lại thì bắt đầu ở thành; quái, lính triệu hồi và đồ còn dưới đất không được giữ. Địa chỉ có `?seed` hoặc `?zone` là để thử nên không đọc, không ghi bản lưu.
 
