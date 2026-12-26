@@ -4,7 +4,7 @@ import { rune } from '../entities/models/parts.js';
 import { fxMaterial } from '../fx/particles.js';
 import { build, solid } from './portal.js';
 
-const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), TALL = 22, SEEN = 46;
+const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), SEEN = 46;
 const LOOK = {
   matron: { color: 0xd2c81e, stones: 9, stone(k, lit, i) { // chông gỗ mục cong vào trong, treo trứng khô
     const WOOD = mat(0x2e2418, 0, 0.95), PALE = mat(0x9a8b66, 0, 0.6), h = 2.6 + (i % 3) * 0.7;
@@ -26,7 +26,7 @@ const LOOK = {
   } },
 };
 
-// Vòng đá quanh bãi boss, vạch ranh giới trên đất và cột sáng thấy từ xa. Boss đã hạ thì tắt hết, chỉ còn đá.
+// Vòng đá quanh bãi boss, và vạch ranh giới trên đất. Boss đã hạ thì tắt hết, chỉ còn đá.
 export class ArenaRing {
   constructor(game, { group, map: { arena } }) {
     Object.assign(this, { game, arena, targets: [], time: 0, power: 0 });
@@ -58,30 +58,17 @@ export class ArenaRing {
     mark.scale.set(R + 1.5, 1, R + 1.5);
     mark.position.y = 0.035;
     mark.renderOrder = 1;
-    // Cột sáng luôn đứng thẳng, chỉ xoay quanh trục đứng về phía camera.
-    const beam = (this.beam = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0), fxMaterial(this.u, /* glsl */`varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, /* glsl */`
-      uniform vec3 uColor; uniform float uTime, uPower; varying vec2 vP;
-      void main(){
-        float x=abs(vP.x), n=fbm(vec2(vP.x*2.5,vP.y*5.-uTime*.35));
-        float g=(exp(-x*x*9.)*.35+exp(-x*x*90.)*.5)*(.5+n)*pow(1.-vP.y,1.3)*smoothstep(0.,.04,vP.y);
-        gl_FragColor=vec4(uColor*g*uPower, 0.);
-      }`)));
-    beam.scale.set(2.4, TALL, 1);
-    beam.rotation.y = Math.PI / 4;
-    beam.renderOrder = 2;
-    this.root.add(mark, beam);
+    this.root.add(mark);
   }
 
   update(dt) {
     const { game, arena } = this, boss = game.bosses?.here, p = game.player;
     this.time += dt;
-    // Vào trận thì cột sáng tắt cho đỡ che mắt, vạch ranh giới vẫn sáng.
     const goal = boss?.alive ? 1 : 0;
     this.power += (goal - this.power) * (1 - Math.exp(-dt * 3));
     this.u.uTime.value = this.mat.userData.u.uTime.value = this.time;
     this.u.uPower.value = this.power;
     this.mat.userData.u.uGlow.value = 0.15 + 0.7 * this.power;
-    this.beam.visible = goal === 1 && !boss.engaged;
     if (!goal || !game.running || Math.hypot(arena.x - p.x, arena.z - p.z) > SEEN) return;
     if (Math.random() < dt * 12) {
       const a = Math.random() * 6.2832;
