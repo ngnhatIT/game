@@ -98,7 +98,7 @@ export class WildEvents {
     if (e.kind === 'chest') { loot(2); loot(1); drops.spawn(e.x, e.z, 0, null, matDrop('soul', 1)); }
     if (e.kind === 'boss') {
       loot(2);
-      if (rng.chance(0.3)) loot(3, 3);
+      if (rng.chance(0.15)) loot(3, 3);
       drops.spawn(e.x, e.z, 0, makeSetItem(rng, rng.pick(RECIPES), power));
       drops.spawn(e.x, e.z, 0, null, matDrop('soul', 3));
     }
