@@ -20,6 +20,8 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
 5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 21 chiêu, trong đó mỗi nhánh có một tuyệt kỹ (Rồng Xương, Huyết Quỷ, Cổng Mộ); mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
 
+Hai boss ngoài trời, mỗi vòng hạ được một lần, bãi đấu có vòng đá phát sáng và mũi chỉ trên bản đồ: **Mẹ Đầm Lầy** (`swamp`, tránh vũng độc, phá trứng trước khi nở) và **Khổng Lồ Tro** (`ash`, dụ nó lao vào cột than để vỡ giáp). Thả boss bất kỳ vào một bản đồ: `game.bosses.summon(id, { map, room, depth, tier, onDeath })`.
+
 Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: cấp, đồ, vàng, cây kỹ năng, nhiệm vụ, trụ đã mở, vòng. Mở lại thì bắt đầu ở thành; quái, lính triệu hồi và đồ còn dưới đất không được giữ. Địa chỉ có `?seed` hoặc `?zone` là để thử nên không đọc, không ghi bản lưu.
 
 | Phím | Tác dụng |

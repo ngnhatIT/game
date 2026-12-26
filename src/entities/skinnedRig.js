@@ -5,13 +5,15 @@ import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
 
-const models = {};
+const models = {}, loader = new GLTFLoader();
 
 export async function loadModels() {
-  const loader = new GLTFLoader();
-  await Promise.all(Object.keys(DEFS).map(async (type) => {
-    models[type] = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
-  }));
+  await Promise.all(Object.keys(DEFS).filter((type) => !DEFS[type].lazy).map(loadModel));
+}
+
+// Boss vùng chỉ nạp khi tới vùng của nó, để màn mở đầu không phải chờ thêm.
+export async function loadModel(type) {
+  models[type] ??= await loader.loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
 }
 
 export const hasModel = (type) => type in DEFS;
@@ -63,6 +65,7 @@ export class SkinnedRig {
       if (!o.isSkinnedMesh) return;
       this.material ??= makeMaterial(o.material, this.uFlash);
       if (def.ghost) this.material.transparent = true; // bật một lần: đổi lúc chạy là biên dịch lại shader
+      if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
       o.material = this.material;
       o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
@@ -160,6 +163,9 @@ export class SkinnedRig {
 
   /** Độ đục muốn tới; chỉ loại có `ghost` mới mờ được. */
   setFade(k = 1) { if (this.def.ghost) this.fadeTo = k; }
+
+  // Lớp giáp rời của Khổng Lồ Tro: vỡ ra rồi đúc lại.
+  setShell(on) { this.parts.armor0.visible = on; }
 
   setTint(hex) { this.material.emissive.copy(this.glowColor); if (hex != null) this.material.emissive.set(hex); }
 
