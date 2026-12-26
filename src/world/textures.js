@@ -140,7 +140,8 @@ export function makeStoneTextures({ size, pattern, seed }) {
     map[k * 4] = Math.min(1, Math.max(0, lum * (1.0 + hue))) * 255;
     map[k * 4 + 1] = Math.min(1, Math.max(0, lum * 0.975)) * 255;
     map[k * 4 + 2] = Math.min(1, Math.max(0, lum * (0.955 - hue))) * 255;
-    map[k * 4 + 3] = rough[k * 4 + 3] = 255;
+    map[k * 4 + 3] = Math.min(1, Math.max(0, layout ? h * 5 + 0.3 : h * 9 + 0.5)) * 255; // độ cao: nước và bụi đọng ở chỗ trũng
+    rough[k * 4 + 3] = 255;
     rough[k * 4 + 1] = Math.min(1, Math.max(0.3, 0.95 - solid * 0.2 - edge * 0.12 + f * 0.3 + n * 0.25)) * 255;
   }
 
