@@ -58,7 +58,7 @@ Lính lấy chỉ số từ người chơi lúc đánh: lính 35% sát thương,
 - meteor: `meteor_corpse` nuốt tối đa 5 xác ở chỗ rơi, mỗi xác thêm 60%; `meteor_quick` hồi chiêu ngắn hơn 25%.
 - warriors: `warriors_fury` đánh nhanh hơn 30%; `warriors_sac` Hiến Tế: không gọi lính nữa, +12% sát thương vĩnh viễn cho người chơi và mọi lính khác, mỗi bậc Lính Xương sau bậc 1 thêm 4%.
 - mages: `mages_frost` đạn làm chậm 1,5 giây; `mages_sac` Hiến Tế: +8% chí mạng.
-- golem: `golem_quake` đập đất rộng 5 m, choáng 1 giây và kéo quái trúng đòn (trừ boss) sang đánh golem; `golem_sac` Hiến Tế: +20% máu tối đa.
+- golem: `golem_quake` đập đất rộng 5 m, choáng 1 giây và kéo quái trúng đòn sang đánh golem tới khi một bên gục (tinh anh và boss chỉ bị chậm); `golem_sac` Hiến Tế: +20% máu tối đa.
 - amplify: `amplify_feed` quái chết khi dính nguyền hồi 4 năng lượng; `amplify_wide` rộng 7 m.
 - decrepify: `decrepify_leech` đánh quái dính nguyền hồi 0,5% máu, tối đa 4 lần mỗi giây; `decrepify_stop` choáng 0,8 giây khi yểm.
 - army: `army_blast` hết giờ lính nổ 150% trong 3 m; `army_long` thêm 6 giây.

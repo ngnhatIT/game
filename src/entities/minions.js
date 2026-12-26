@@ -79,7 +79,7 @@ class Minion extends Actor {
     this.smash(x, z, BLAST_RADIUS, blast * share); // nguồn là lính nên không rung camera, công vẫn về chủ
   }
 
-  // `stun`: Địa Chấn, giữ chân rồi kéo quái trúng đòn sang đánh mình; boss tự chọn mục tiêu.
+  // `stun`: Địa Chấn, giữ chân rồi kéo quái trúng đòn sang đánh mình tới khi một bên gục; tinh anh và boss chỉ bị chậm.
   smash(x, z, radius, mult, stun = 0) {
     const g = this.game;
     Object.assign(area, { x, z, radius });
@@ -88,7 +88,7 @@ class Minion extends Actor {
       g.combat.hitEnemy(m, this, mult);
       if (!stun || !m.alive) continue;
       g.combat.hold(m, stun);
-      if (!m.boss) m.target = this;
+      if (!m.heavy) m.target = this;
     }
   }
 

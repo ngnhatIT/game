@@ -179,11 +179,12 @@ test('golem đập đất mỗi 5 giây; Địa Chấn rộng 5 m, choáng 1 gi�
   assert.ok(side.hp < side.maxHp);
   // Quái ở rìa: ngoài vòng 3 mét thường, trong vòng Địa Chấn.
   for (const quake of [0, 1]) {
-    const w = arena({ ...ALL, ...(quake && { golem_quake: 1 }) }), near3 = dummy(w, 3, 0), rim = dummy(w, 3, -2.5);
+    const w = arena({ ...ALL, ...(quake && { golem_quake: 1 }) }), near3 = dummy(w, 3, 0), rim = dummy(w, 3, -2.5), elite = Object.assign(dummy(w, 3, 2), { heavy: true });
     w.minions.summon('golem', C, C);
     w.player.target = near3;
     run(w, 8);
     assert.equal(rim.hp < rim.maxHp, Boolean(quake));
+    assert.equal(elite.target, w.player, 'tinh anh không bị kéo');
   }
 });
 

@@ -56,7 +56,7 @@ const UPGRADES = {
   meteor: [['meteor_corpse', 'Thiên Thạch Đói', 'Nuốt tối đa 5 xác ở chỗ rơi, mỗi xác cộng thêm 60% vào sức nổ, tăng theo bậc chiêu.'], ['meteor_quick', 'Sao Dồn', 'Hồi chiêu ngắn hơn 25%.']],
   warriors: [['warriors_fury', 'Hung Hãn', 'Lính Xương đánh nhanh hơn 30%.'], ['warriors_sac', 'Hiến Tế Lính', `Không gọi Lính Xương nữa, đổi lấy +${pct(SAC.might)} sát thương vĩnh viễn cho bạn và mọi lính khác, mỗi bậc Lính Xương sau bậc 1 thêm ${pct(SAC.rank)}.`]],
   mages: [['mages_frost', 'Băng Cốt', 'Đạn làm chậm 1,5 giây.'], ['mages_sac', 'Hiến Tế Pháp Sư', `Không gọi Pháp Sư nữa, đổi lấy +${pct(SAC.crit)} tỷ lệ chí mạng.`]],
-  golem: [['golem_quake', 'Địa Chấn', `Cú đập đất rộng ${QUAKE.radius} mét, làm choáng ${QUAKE.stun} giây và khiến quái trúng quay sang đánh Golem. Boss không bị kéo.`], ['golem_sac', 'Hiến Tế Golem', `Không gọi Golem nữa, đổi lấy +${pct(SAC.life)} máu tối đa.`]],
+  golem: [['golem_quake', 'Địa Chấn', `Cú đập đất rộng ${QUAKE.radius} mét, làm choáng ${QUAKE.stun} giây và khiến quái trúng quay sang đánh Golem. Tinh anh và boss chỉ bị chậm.`], ['golem_sac', 'Hiến Tế Golem', `Không gọi Golem nữa, đổi lấy +${pct(SAC.life)} máu tối đa.`]],
   amplify: [['amplify_feed', 'Nguyền Nuôi Hồn', 'Quái chết khi dính nguyền hồi 4 năng lượng.'], ['amplify_wide', 'Nguyền Lan', 'Vòng nguyền rộng 7 mét.']],
   decrepify: [['decrepify_leech', 'Hút Sinh Lực', 'Đánh quái dính nguyền hồi 0,5% máu tối đa, nhiều nhất 4 lần mỗi giây.'], ['decrepify_stop', 'Khựng Lại', 'Yểm xong làm choáng 0,8 giây.']],
   army: [['army_blast', 'Đạo Quân Nổ', 'Hết giờ mỗi lính nổ, gây 150% trong 3 mét, tăng theo bậc chiêu.'], ['army_long', 'Trường Chinh', 'Đạo quân ở lại thêm 6 giây.']],

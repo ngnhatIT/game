@@ -122,6 +122,7 @@ const PAIRS = {
     own12: (u) => plan([n('warriors', 5), u, 'minion_might', 'amplify', 'mages', 'golem', 'grave_call', n('cleave', 2)], ['warriors', 'mages', 'cleave', 'amplify']),
     own30: (u) => plan([n('warriors', 5), u, n('minion_might', 3), n('amplify', 2), 'amplify_wide', n('mages', 4), n('curse_deep', 2), n('grave_call', 3), n('golem', 2), 'golem_quake', n('army', 3), 'army_long', 'summon_key', n('cleave', 2)], ['warriors', 'army', 'mages', 'cleave']),
     guest12: (u) => plan([n('spear', 5), 'spear_echo', n('bone_edge', 3), 'cleave_wide', 'amplify', 'warriors', u], ['amplify', 'spear', 'warriors', 'cleave']),
+    'guest bậc 5, 12': (u) => plan([n('burst', 5), 'burst_rot', 'blood_scent', n('warriors', 5), u], ['burst', 'warriors', 'cleave']),
     guest30: (u) => plan([n('drain', 5), 'drain_wide', n('burst', 5), 'burst_rot', n('blood_scent', 3), n('blood_thirst', 3), n('blood_rage', 2), n('wave', 5), 'wave_corpse', 'mist', 'blood_key', 'cleave', 'warriors', u], ['burst', 'drain', 'wave', 'warriors']),
   }],
   mages: ['mages_frost', 'mages_sac', {
