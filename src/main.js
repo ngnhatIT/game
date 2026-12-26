@@ -461,7 +461,7 @@ function frame(now) {
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
   game.particles.update(visualTime);
-  rig.update(real, focus.x, focus.z);
+  rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
   if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
   game.postfx.render(real);
