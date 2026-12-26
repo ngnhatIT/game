@@ -32,7 +32,7 @@ export class Chat {
     this.isTyping = false;
     this.pending = [];
     this.next = 6;
-    const box = el('div', 'chat', root);
+    const box = (this.box = el('div', 'chat', root));
     this.log = el('div', 'chat-log', box);
     this.log.setAttribute('role', 'log');
     this.input = el('input', 'chat-input', box);
