@@ -27,7 +27,7 @@ export class Overlay {
     this.cursor = 0;
     this.labels = [];
     this.labelCount = 0;
-    this.walls = [{}, { aside: true }]; // khung chat, khung tổ đội: nhãn đồ phải tránh
+    this.walls = [{}, { aside: 1 }, { aside: -1 }]; // khung chat, khung tổ đội, cột bản đồ và việc bên phải: nhãn đồ phải tránh
     this.hover = null;
     this.widths = new Map();
     this.plates = []; // tên tinh anh của khung này, để tấm sau né tấm trước
@@ -176,7 +176,8 @@ export class Overlay {
     if (!this.plateCount) return;
     g.font = `600 ${14 * k}px ${FONT}`;
     for (let i = 0; i < this.plateCount; i++) {
-      const r = this.plates[i];
+      const r = this.plates[i], right = this.walls[2];
+      if (r.x + r.w > right.x && r.y < right.h) r.x = right.x - r.w - 3; // chui dưới bảng việc thì mất nửa tên
       // Tên nhường nhãn đồ chứ không ngược lại: quái đi lại, nhãn mà chạy theo thì không bấm trúng được.
       for (let j = 0; j < labelCount + i; j++) {
         const o = j < labelCount ? labels[j] : this.plates[j - labelCount];
@@ -249,9 +250,12 @@ export class Overlay {
   // Trang bị giành chỗ trước và xếp chồng lên nhau; vàng, nguyên liệu nhỏ hơn và chỉ hiện khi còn chỗ trống.
   drawLabels(near) {
     if (this.widths.size > 400) this.widths.clear();
-    const { chat, hud } = this.game.ui;
+    const { chat, hud, quests } = this.game.ui;
     this.wall(0, chat.box, chat.isTyping ? chat.box.offsetHeight : chat.log.offsetHeight); // ô nhập đang ẩn thì không chiếm chỗ
     this.wall(1, hud.party, hud.party.offsetHeight);
+    const right = this.wall(2, quests.box, quests.box.offsetHeight || 1);
+    right.h += right.y; // liền một cột từ mép trên: bản đồ góc, số vàng, bảng việc
+    right.y = 0;
     // Huyền Thoại trở lên giành chỗ đầu tiên và luôn hiện.
     this.labelPass(near, (i) => i?.rarity >= 3, true, 16 * this.k, 24 * this.k);
     const floor = this.showAll ? 0 : labelFloor(this.game.settings?.labels ?? 'all', this.game.player?.level);
@@ -262,6 +266,7 @@ export class Overlay {
   wall(i, n, h) {
     const r = this.walls[i];
     r.x = n.offsetLeft; r.y = n.offsetTop; r.w = h && n.offsetWidth; r.h = h;
+    return r;
   }
 
   labelPass(near, wanted, gear, size, H) {
@@ -276,13 +281,13 @@ export class Overlay {
       const r = (labels[this.labelCount] ??= {});
       r.x = v.x - w / 2; r.y = v.y - H; r.w = w; r.h = H; r.drop = d;
       let clear = true;
-      // Đẩy lên trên thứ bị đè, riêng khung tổ đội thì sang phải, cho tới khi trống; y chỉ giảm, x chỉ tăng nên chắc chắn dừng.
+      // Đẩy lên trên thứ bị đè, riêng hai cột bên thì sang ngang vào giữa, cho tới khi trống; y chỉ giảm, hai cột cách xa nhau nên chắc chắn dừng.
       for (let i = 0; i < walls.length + this.labelCount && clear; i++) {
         const o = walls[i] ?? labels[i - walls.length];
         if (r.x >= o.x + o.w + 3 || o.x >= r.x + r.w + 3 || r.y >= o.y + o.h + 2 || o.y >= r.y + H + 2) continue;
         if (!gear) clear = false;
         else {
-          if (o.aside) r.x = o.x + o.w + 3;
+          if (o.aside) r.x = o.aside > 0 ? o.x + o.w + 3 : o.x - w - 3;
           else r.y = o.y - H - 2.5;
           i = -1;
         }
