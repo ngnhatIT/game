@@ -20,7 +20,7 @@ const PERCENT = new Set(['crit', 'critDamage', 'cdr', 'speed', 'minion', 'elite'
 const STEPS = Object.fromEntries(Object.keys(STAT_LABELS).map((k) => [k, PERCENT.has(k) ? 1000 : k === 'regen' ? 10 : 1]));
 export const toSteps = (key, v) => Math.round(v * STEPS[key]);
 export const fromSteps = (key, n) => n / STEPS[key];
-export const formatStat = (key, v) => (PERCENT.has(key) ? `${Math.round(v * 1000) / 10}%` : `${Math.round(v * STEPS[key]) / STEPS[key]}`);
+export const formatStat = (key, v) => (PERCENT.has(key) ? `${Math.round(v * 1000) / 10}%` : `${Math.round(v * STEPS[key]) / STEPS[key]}`).replace('.', ',');
 
 const WEIGHTS = [0.56, 0.29, 0.12, 0.03];
 const POWER = [1, 1.35, 1.8, 2.5, 3.1];

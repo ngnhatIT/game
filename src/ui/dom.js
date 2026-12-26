@@ -102,7 +102,7 @@ export function compareStats(item, worn) {
     if (!mine && !theirs) continue;
     const diff = mine - theirs, size = formatStat(key, Math.abs(diff));
     // So theo số đã làm tròn, để không hiện mũi tên kèm số 0.
-    const delta = parseFloat(size) ? `${diff > 0 ? '▲ +' : '▼ -'}${size}` : '';
+    const delta = /[1-9]/.test(size) ? `${diff > 0 ? '▲ +' : '▼ -'}${size}` : '';
     rows.push({ key, label: STAT_LABELS[key], value: formatStat(key, mine), delta, up: diff > 0, lost: !mine });
   }
   return rows;

@@ -19,7 +19,7 @@ const RULES = Object.fromEntries(Object.entries(PARAGON).flatMap(([group, g]) =>
 
 /** Kinh nghiệm cho điểm thứ `n + 1`: đắt dần nhưng không bao giờ dựng tường. */
 export const paragonNeed = (n) => Math.round(3000 * (1 + 0.08 * n + 0.002 * n * n));
-export const lineOf = (stat, rank) => ({ label: LABELS[stat], cap: RULES[stat].cap, value: `+${SHARES.has(stat) ? `${Math.round(RULES[stat].step * rank * 1000) / 10}%` : formatStat(stat, RULES[stat].step * rank)}`.replace('.', ',') });
+export const lineOf = (stat, rank) => ({ label: LABELS[stat], cap: RULES[stat].cap, value: `+${SHARES.has(stat) ? `${Math.round(RULES[stat].step * rank * 1000) / 10}%`.replace('.', ',') : formatStat(stat, RULES[stat].step * rank)}` });
 
 export class Paragon {
   constructor() {
