@@ -253,3 +253,13 @@ test('bản lưu: giữ tiến trình và đồ hiếm dưới đất, bỏ lư�
   b.load(undefined);
   assert.deepEqual([b.top, b.best, b.left.length], [1, 0, 0]);
 });
+
+test('quái trong khe không cộng chồng độ khó của vòng, dù được xếp lúc người chơi còn ở thành', () => {
+  const g = makeGame(), pack = (region, depth) => {
+    g.zones.depth = depth;
+    const m = new Monsters(g, makeRig, { map: { ...g.zones.wild.map, region }, depth: region === 'rift' ? 1 : depth });
+    return m.active.filter((x) => !x.elite).reduce((s, x) => s + x.maxHp / x.def.hp / x.level, 0) / m.active.filter((x) => !x.elite).length;
+  };
+  assert.ok(Math.abs(pack('rift', 6) - 1) < 0.05);
+  assert.ok(pack('wild', 6) > 1.7); // vùng thường thì vẫn dữ lên theo vòng
+});

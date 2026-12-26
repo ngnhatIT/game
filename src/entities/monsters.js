@@ -96,7 +96,7 @@ class Monster extends Actor {
   }
 
   spawn(x, z, room, level, { elite = false, yaw = Math.random() * TAU } = {}) {
-    const { rng } = this.game, { def } = this, dire = this.game.zones.id === 'rift' ? 0 : menace(this.game.zones.depth); // Khe Nứt có thang độ khó riêng
+    const { rng } = this.game, { def } = this, { dire } = this;
     this.rig.reset();
     this.room = room;
     this.homeX = x;
@@ -772,6 +772,8 @@ export class Monsters {
     this.fronts.clear();
     this.map = map;
     this.depth = depth;
+    // Khe Nứt có thang độ khó riêng. Hỏi bản đồ chứ không hỏi `zones.id`: lúc xếp quái người chơi còn đứng ở vùng cũ.
+    this.dire = map.region === 'rift' ? 0 : menace(depth);
     const { start } = map, far = (r) => Math.hypot(r.cx - start.cx, r.cz - start.cz);
     this.rooms = map.rooms.filter((r) => r.kind === 'normal').sort((a, b) => far(a) - far(b));
     // Rời vùng rồi quay lại trong cùng vòng: bãi đã dọn mà chưa tới giờ hồi thì vẫn trống.
@@ -789,6 +791,7 @@ export class Monsters {
 
   spawn(type, x, z, room, level, opts) {
     const m = this.pools[type].acquire();
+    m.dire = this.dire;
     m.spawn(x, z, room, level, opts);
     this.active.push(m);
     if (room) {
