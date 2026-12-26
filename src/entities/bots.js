@@ -1,4 +1,6 @@
+import { menace } from './monsters.js';
 import { Actor, dist, turn, yawTo } from './actor.js';
+import { activeBoss } from './boss.js';
 import { createRig } from './models.js';
 import { inShape } from '../combat/shapes.js';
 import { lineClear, nearestFree } from '../world/pathfinding.js';
@@ -32,7 +34,7 @@ export class Bot extends Actor {
   load({ start }) {
     // Bot lớn theo hầm để không tụt lại phía sau người chơi.
     const power = 1 + (this.game.zones.depth - 1) * 0.3;
-    this.maxHp = this.hp = Math.round(this.def.hp * power);
+    this.maxHp = this.hp = Math.round(this.def.hp * power * (1 + menace(this.game.zones.depth))); // quái dữ lên thì đồng đội cũng phải trụ được
     this.stats.damage = 8 * power;
     this.act = this.target = null;
     this.place(toWorld(start.cx + [-2, 2, 0][this.slot]), toWorld(start.cz + [1, 1, -2][this.slot]));
@@ -65,7 +67,8 @@ export class Bot extends Actor {
 
   chooseTarget() {
     const g = this.game;
-    if (g.boss.alive && g.boss.engaged) return g.boss;
+    const boss = activeBoss(g);
+    if (boss) return boss;
     const { anchor } = this, fit = this.hp > this.maxHp * 0.7;
     let best = null, bestD = Infinity;
     for (const m of g.monsters.active) {
@@ -155,7 +158,7 @@ export class Bot extends Actor {
     if (this.think <= 0 || !this.target?.alive) {
       this.think = 0.6;
       // Boss reset vẫn còn sống nhưng không đánh được nữa: phải bỏ mục tiêu, không đứng chém gió.
-      if (!this.target?.alive || (this.target === g.boss) !== g.boss.engaged || dist(this.anchor, this.target) > HUNT + 4) this.target = this.chooseTarget();
+      if (!this.target?.alive || Boolean(this.target.boss) !== Boolean(activeBoss(g)) || dist(this.anchor, this.target) > HUNT + 4) this.target = this.chooseTarget();
     }
     const t = this.target;
     if (!t) return this.follow(dt);

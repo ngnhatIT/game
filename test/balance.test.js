@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { menace } from '../src/entities/monsters.js';
 import { STAGES, crawl, duel, horde } from './sim.js';
 
 // Lối mạnh nhất mỗi nhánh mà máy leo đồi tìm được, dọn lại cho gọn. `order`: thứ tự ưu tiên bấm.
@@ -85,7 +86,7 @@ test('Lốc Nuốt Xác kéo dài tối đa 5 giây dù xác rơi liên tục', 
   // Thêm Tường Xương chỉ để đọc được lúc nào còn lốc.
   const storm = { ranks: { cleave: 1, bonestorm: 5, bonestorm_feed: 1, bonestorm_guard: 1 }, order: ['bonestorm'], slots: ['bonestorm'] };
   for (const seed of SEEDS) {
-    const r = horde(storm, 30, seed, { seconds: 27 }); // hồi chiêu 28 giây nên chỉ có một cơn lốc
+    const r = horde(storm, 30, seed, { seconds: 16 }); // hồi chiêu 28 giây, giảm tối đa 40% còn 16,8: chỉ có một cơn lốc
     assert.ok(r.eaten === 5 && r.braced > 12.5 && r.braced < 13.5, `${r.eaten} xác, ${r.braced} giây`);
   }
 });
@@ -96,6 +97,71 @@ test('phòng đầu: 1 chiêu và 2 điểm không chậm quá 1,5 lần bản c
   const clear = (build) => mean(SEEDS.map((seed) => { const r = crawl(build, 1, seed, { rooms: 1 }); assert.ok(r.won, `seed ${seed}`); return r.time; }));
   const base = clear(old);
   for (const name in starts) assert.ok(clear(starts[name]) < base * 1.5, name);
+});
+
+// Đường cong khó. Vòng 1-2 để tập chơi; từ vòng 4 người mặc đồ Hiếm đi một mình hạ boss trong 45-75 giây.
+const EIGHT = [1, 2, 3, 4, 5, 6, 7, 8], NAMES = Object.keys(BUILDS);
+for (const boss of ['malgrath', 'matron', 'colossus']) {
+  test(`đường cong: ${boss} ở vòng 4 và 12 tốn 45-75 giây, đòn nào cũng còn đường sống, thắng gần hết`, () => {
+    for (const level of [12, 30]) {
+      const fights = NAMES.map((b) => EIGHT.map((seed) => duel(BUILDS[b][level], level, seed, { boss }))), all = fights.flat();
+      const times = fights.map((list) => mean(list.map((r) => r.time)));
+      assert.ok(mean(times) > 45 && mean(times) < 75, `cấp ${level}: trung bình ${mean(times)} giây`);
+      times.forEach((t, i) => assert.ok(t > 38 && t < 90, `cấp ${level} ${NAMES[i]}: ${t} giây`));
+      assert.ok(all.filter((r) => r.won).length >= all.length * 0.8, `cấp ${level}: thắng ${all.filter((r) => r.won).length}/${all.length}`);
+      assert.ok(Math.max(...all.map((r) => r.worst)) < 0.3, `cấp ${level}: một đòn mất ${Math.max(...all.map((r) => r.worst))} máu`);
+      assert.ok(mean(all.map((r) => r.taken / r.time)) > 0.004, `cấp ${level}: boss hiền quá`);
+    }
+  });
+}
+
+test('đường cong: vòng 1 và 2 không dữ thêm, từ đó chỉ tăng chứ không giảm', () => {
+  assert.deepEqual([menace(1), menace(2), menace(4), menace(12), menace(99)], [0, 0, 1, 1, 3]);
+  for (let d = 1; d < 30; d++) assert.ok(menace(d + 1) >= menace(d));
+  for (const branch of NAMES) assert.ok(mean(duels(branch, 6).map((r) => r.time)) < 60, `${branch}: vòng 2 phải còn dễ`);
+});
+
+test('đường cong: từ vòng 4 đứng ì chịu đòn giữa bầy thì đau gấp rưỡi người biết né, mà không đòn nào giết ngay', () => {
+  for (const level of [12, 30]) {
+    const run = (alert) => NAMES.flatMap((b) => ['crypt1', 'crypt3', 'abbey'].flatMap((region) => [1, 2, 3].map((seed) => crawl({ ...BUILDS[b][level], alert }, level, seed, { rooms: 5, region }))));
+    const good = run(0.8), lazy = run(0), hurt = (list) => mean(list.map((r) => r.taken / r.time));
+    assert.ok(good.every((r) => r.won), `cấp ${level}: né tốt mà vẫn gục`);
+    assert.ok(hurt(lazy) > hurt(good) * 1.5, `cấp ${level}: ${hurt(lazy)} so với ${hurt(good)}`);
+    assert.ok(Math.max(...[...good, ...lazy].map((r) => r.worst)) < 0.4, `cấp ${level}: một đòn quá nặng`);
+  }
+});
+
+test('đường cong: vòng 24 dữ hết mức, người kín đồ Huyền Thoại vẫn dọn được và không đòn nào quá một phần ba máu', () => {
+  const stage = { depth: 24, gear: 3 };
+  for (const branch of NAMES) for (const region of ['abbey', 'crypt3']) for (const seed of [1, 2]) {
+    const r = crawl(BUILDS[branch][30], 30, seed, { rooms: 5, region, stage });
+    assert.ok(r.won && r.worst < 0.33, `${branch} ${region}: ${r.won ? 'xong' : 'gục'}, đòn nặng nhất ${r.worst}`);
+    assert.ok(r.time < 150, `${branch} ${region}: ${r.time} giây, quái thành bao cát`);
+  }
+});
+
+test('bầy theo vùng: vùng nào cũng dọn xong đúng hạn, kể cả vùng nhiều Oan Hồn', () => {
+  for (const level of LEVELS) for (const region of ['wild', 'swamp', 'ash', 'abbey', 'crypt1', 'crypt2', 'crypt3', 'den']) for (const branch of NAMES) {
+    const r = crawl(BUILDS[branch][level], level, 1, { rooms: 5, region });
+    assert.ok(r.won, `${region} cấp ${level} ${branch}: ${r.alive ? 'không dứt' : 'gục'}`);
+    const longest = Math.max(...r.marks.map((t, i) => t - (r.marks[i - 1] ?? 0)));
+    assert.ok(longest < 60, `${region} cấp ${level} ${branch}: một phòng ${longest} giây`);
+  }
+});
+
+test('bốn quái mới: trộn vào bầy thì không con nào lấn át hay vô hại', () => {
+  for (const level of LEVELS) {
+    const lost = {}, own = {}, kills = {};
+    for (const type of ['ghoul', 'archer', 'hound', 'brute', 'wraith']) {
+      const list = NAMES.flatMap((b) => [1, 2].map((seed) => horde({ ...BUILDS[b][level], alert: 0 }, level, seed, { seconds: 20, types: ['ghoul', type] })));
+      lost[type] = mean(list.map((r) => r.taken / r.time));
+      own[type] = mean(list.map((r) => (r.hurtBy[type] ?? 0) / r.time));
+      kills[type] = mean(list.map((r) => r.kills));
+      assert.ok(own[type] > 0, `${type} cấp ${level} không gây nổi một vết xước`);
+      assert.ok(lost[type] < lost.ghoul * 3.5, `${type} cấp ${level}: mất máu x${lost[type] / lost.ghoul}`);
+    }
+    assert.ok(kills.wraith > kills.ghoul * 0.5, `cấp ${level}: Oan Hồn kéo trận dài gấp đôi`);
+  }
 });
 
 // So hai lối cùng số điểm, trung bình 10 trận ngắn mỗi bên. Biên Hiến Tế rộng hơn đích chỉnh số (0,85-1,15 lần) để đổi thứ tự ngẫu nhiên không làm đỏ.

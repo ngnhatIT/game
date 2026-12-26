@@ -5,11 +5,11 @@ import { flameSources, flicker } from './torches.js';
 export const MOON_DIR = new THREE.Vector3(0.42, 1, -0.5).normalize();
 /** Sắc độ mỗi vùng; số đèn không đổi nên chuyển vùng không phải biên dịch lại shader. */
 export const MOODS = {
-  dungeon: { fog: 0x070a10, density: 0.0175, sky: 0x93a0bd, ground: 0x4a4038, ambient: 0.75, moon: 0xafc3f5, moonPower: 1.75, lamp: 330 },
+  dungeon: { fog: 0x070a10, density: 0.0175, sky: 0x93a0bd, ground: 0x4a4038, ambient: 0.62, moon: 0xafc3f5, moonPower: 1.8, lamp: 330 },
   // Hoàng hôn trên thành: nắng cuối ngày hổ phách, bóng ngả tím.
   town: { fog: 0x17111a, density: 0.011, sky: 0xa394b8, ground: 0x6b4a34, ambient: 0.95, moon: 0xffc898, moonPower: 1.9, lamp: 220 },
   // Đêm trăng ngoài trời: lạnh nhưng đủ sáng để thấy bầy quái từ xa.
-  wild: { fog: 0x0c1420, density: 0.0085, sky: 0x9db4dc, ground: 0x3c4450, ambient: 1.15, moon: 0xb4ccff, moonPower: 2.5, lamp: 200 },
+  wild: { fog: 0x0c1420, density: 0.0085, sky: 0x9db4dc, ground: 0x3c4450, ambient: 0.92, moon: 0xb4ccff, moonPower: 2.6, lamp: 260 },
 };
 const FIRE = 0xff8a3c;
 const TORCH_SLOTS = 5, SHADOW_HALF = 23, SHADOW_MAP = 2048;
@@ -94,14 +94,15 @@ export class Lighting {
         slot.source = s;
         slot.wanted = true;
         slot.light.color.set(s.color ?? FIRE);
-        slot.light.position.set(s.x + s.nx * 0.45, s.y + (s.nx || s.nz ? 0.55 : 1.3), s.z + s.nz * 0.45);
+        // Đèn đứng cách tường: sát quá thì mảng đá ngay sau ngọn lửa cháy trắng.
+        slot.light.position.set(s.x + s.nx * 1.25, s.y + (s.nx || s.nz ? 0.55 : 1.3), s.z + s.nz * 1.25);
         break;
       }
     }
   }
 
   update(dt, time, focus) {
-    const step = (SHADOW_HALF * 2) / SHADOW_MAP, { right, up, moon, lamp } = this;
+    const { right, up, moon, lamp } = this, step = (SHADOW_HALF * 2) / moon.shadow.mapSize.x; // PostFX đổi cỡ bản đồ bóng theo mức chất lượng
     const r = focus.dot(right), u = focus.dot(up);
     moon.target.position.copy(focus)
       .addScaledVector(right, Math.round(r / step) * step - r)
@@ -113,7 +114,7 @@ export class Lighting {
     this.#assignTorches(focus);
     for (const s of this.slots) {
       s.level = Math.min(1, Math.max(0, s.level + (s.wanted ? dt : -dt) * 2.2));
-      s.light.intensity = s.source ? 40 * Math.sqrt(s.source.scale) * s.level * flicker(time, s.source.phase) : 0;
+      s.light.intensity = s.source ? 34 * Math.sqrt(s.source.scale) * s.level * flicker(time, s.source.phase) : 0;
     }
     for (const f of this.flashes) {
       f.life = Math.max(0, f.life - dt);

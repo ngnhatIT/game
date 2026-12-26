@@ -13,7 +13,7 @@ import { SKILLS } from '../src/combat/skills.js';
 import { Effects } from '../src/fx/effects.js';
 import { Actor, dist } from '../src/entities/actor.js';
 import { Monsters } from '../src/entities/monsters.js';
-import { Minions } from '../src/entities/minions.js';
+import { Minions, VS_BOSS } from '../src/entities/minions.js';
 import { NODES, QUAKE, SkillTree } from '../src/rpg/tree.js';
 import { C, near, openMap } from './world.js';
 
@@ -165,7 +165,7 @@ test('Hung Hãn đánh nhanh hơn khoảng 30%, Băng Cốt làm chậm 1,5 giâ
   near(dealt('skelmage', { mages_frost: 1 }).slowed, 1.5);
 });
 
-test('golem đập đất mỗi 5 giây; Địa Chấn rộng 5 m, choáng 1 giây và kéo quái sang đánh golem', () => {
+test('golem đập đất mỗi 5 giây; Địa Chấn rộng 5 m, choáng 2 giây và kéo quái sang đánh golem', () => {
   const g = arena({ ...ALL, golem_quake: 1 }), main = dummy(g, 3, 0), side = dummy(g, 3, 2), slams = [], held = [];
   g.combat.hold = (m, s) => { held.push([m, s]); if (m === side) slams.push(g.time); };
   const golem = g.minions.summon('golem', C, C);
@@ -175,7 +175,7 @@ test('golem đập đất mỗi 5 giây; Địa Chấn rộng 5 m, choáng 1 gi�
   assert.ok(slams.length >= 4 && slams.length <= 5, `${slams.length} cú`);
   for (let i = 1; i < slams.length; i++) near(slams[i] - slams[i - 1], 5, 1.5);
   assert.equal(held.length, slams.length * 2);
-  assert.ok(held.every(([, s]) => s === 1));
+  assert.ok(held.every(([, s]) => s === 2));
   assert.ok(side.hp < side.maxHp);
   // Quái ở rìa: ngoài vòng 3 mét thường, trong vòng Địa Chấn.
   for (const quake of [0, 1]) {
@@ -193,7 +193,7 @@ test('Hiến Tế Lính: +12% và 4% mỗi bậc sau bậc 1, cho người chơi
     const g = arena({ ...ALL, warriors: rank, warriors_sac: 1 }), golem = g.minions.summon('golem', C, C);
     near(g.player.tree.sacrifice, k - 1);
     near(golem.might({}), k);
-    near(golem.might({ boss: true }), k * 0.35);
+    near(golem.might({ boss: true }), k * VS_BOSS);
   }
   for (const s of ['+12%', '4%']) assert.ok(NODES.warriors_sac.desc.includes(s));
   for (const s of [`${QUAKE.radius} mét`, `${QUAKE.stun} giây`]) assert.ok(NODES.golem_quake.desc.includes(s));
@@ -392,4 +392,21 @@ test('làm chậm ngắn không cắt ngắn làm chậm dài', () => {
   foe.slowUntil = g.time + 8;
   g.combat.hitEnemy(foe, g.player, 0.1, { slow: 1.5 });
   assert.equal(foe.slowUntil, g.time + 8);
+});
+
+test('Golem đang nhảy mà lịch bị dọn (khép khe, đứng dậy trong khe): rơi xuống đất, không treo lơ lửng', () => {
+  const g = makeGame({ map: openMap(), ranks: { golem: 1 } }), p = g.player;
+  p.powers = new Set(['golem_leap']);
+  Object.assign(g, { decals: quiet() });
+  const m = g.minions.summon('golem', C + 2, C), step = (s) => {
+    for (const end = g.time + s; g.time < end;) { g.time += STEP; p.stepAct(STEP); g.combat.update(); g.minions.update(STEP); }
+  };
+  step(1);
+  assert.ok(!SKILLS.find((s) => s.id === 'golem').cast(g, p, { x: C + 8, z: C }));
+  while (!(m.y > 2) && g.time < 5) step(STEP);
+  assert.ok(m.y > 2, 'chưa nhảy');
+  g.combat.clear();
+  step(1);
+  assert.equal(m.y, 0);
+  assert.ok(canStand(g.dungeon, m.x, m.z, m.r));
 });

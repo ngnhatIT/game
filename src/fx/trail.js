@@ -36,6 +36,8 @@ export class WeaponTrail {
     scene.add(this.mesh);
   }
 
+  tint(hex) { this.mesh.material.uniforms.uColor.value.set(hex); }
+
   update(dt, baseObj, tipObj, active) {
     const p = this.pts;
     if (active && !this.was) this.n = 0; // không nối với vệt của đòn trước

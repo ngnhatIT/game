@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/core/rng.js';
-import { generateItem } from '../src/loot/items.js';
+import { generateItem, SLOTS } from '../src/loot/items.js';
 import { Shop } from '../src/town/shop.js';
 import { compareStats, fullName, previewUpgrade, shortBy } from '../src/ui/dom.js';
 
@@ -22,6 +22,7 @@ test('chênh lệch bị làm tròn về 0 thì không hiện mũi tên', () => 
 
 test('chưa mặc gì thì mọi chỉ số là phần tăng thêm', () => {
   assert.equal(compareStats({ stats: { armor: 20 } }, null)[0].delta, '▲ +20');
+  assert.equal(compareStats({ stats: { crit: 0.004 } }, null)[0].delta, '▲ +0,4%', 'số lẻ dùng dấu phẩy và không bị coi là 0');
 });
 
 test('thiếu vàng nói đúng số còn thiếu, đủ thì im lặng', () => {
@@ -38,7 +39,7 @@ test('tên món kèm cấp rèn', () => {
 
 test('xem trước nâng cấp khớp kết quả rèn thật và không động vào món gốc', () => {
   const shop = new Shop(makeRng(7));
-  for (const slot of ['weapon', 'armor', 'ring']) {
+  for (const slot of Object.keys(SLOTS)) {
     const item = generateItem(makeRng(3), 1.5, 0, { slot, rarity: 2 });
     const player = { gold: 1e9, inventory: { equipment: { [slot]: item } } };
     for (let i = 0; i < 10; i++) {

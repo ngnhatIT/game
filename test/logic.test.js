@@ -155,7 +155,7 @@ test('mặc đồ đổi chỗ với đồ cũ; túi đầy từ chối; bán đ
   assert.ok(inv.bag.includes(a));
   assert.equal(inv.equip(20), false);
   while (inv.add(mk('ring')));
-  assert.equal(inv.bag.filter(Boolean).length, 24);
+  assert.equal(inv.bag.filter(Boolean).length, 40);
   assert.equal(inv.unequip('weapon'), false);
   assert.equal(inv.equipment.weapon, b);
   assert.equal(inv.sell(3), 5);

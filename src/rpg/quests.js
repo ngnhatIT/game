@@ -1,9 +1,10 @@
 import { toWorld } from '../world/dungeon.js';
+import { TYPES } from '../entities/types.js';
+import { roster } from '../entities/packs.js';
 import { generateItem, itemPower } from '../loot/items.js';
 
 const MAX_ACTIVE = 3, OFFERS = 2, COLLECT_CHANCE = 0.45;
-const FOES = { ghoul: 'Xác Sống', cultist: 'Tà Giáo Đồ', knight: 'Hiệp Sĩ Sa Ngã' };
-const RELICS = { ghoul: { id: 'fang', name: 'Răng Xác Sống', color: '#ffe9a8' }, cultist: { id: 'page', name: 'Trang Kinh Cấm', color: '#ffb0d8' } };
+const PREY = ['knight', 'archer', 'brute', 'wraith']; // loại quái làm con mồi có tên của việc săn
 const NAMES = ['Grumhold Xé Xác', 'Velsine Không Mắt', 'Thống Lĩnh Karr', 'Ozrik Nuốt Mộ', 'Mẹ Đỏ Ysolde', 'Draskar Gãy Kiếm', 'Hollun Lột Da', 'Đao Phủ Merek'];
 
 // Cùng một việc nhưng mỗi NPC có lý do riêng để nhờ.
@@ -65,9 +66,15 @@ export class Quests {
 
   #taken(kind) { return [...this.active, ...Object.values(this.board).flat()].filter((q) => q.kind === kind); }
 
+  // Chỉ nhờ diệt loại có mặt ở những vùng đã tới.
+  #foes() {
+    const seen = new Set(this.camps.map((c) => c.region));
+    return [...new Set([...seen].flatMap(roster))].filter((type) => TYPES[type].quota);
+  }
+
   #relicsLeft() {
     const taken = this.#taken('collect');
-    return Object.keys(RELICS).filter((type) => !taken.some((q) => q.type === type));
+    return this.#foes().filter((type) => !taken.some((q) => q.type === type));
   }
 
   #make(npc, kind) {
@@ -79,16 +86,16 @@ export class Quests {
       const free = (list, key) => { const left = list.filter((v) => !taken.some((o) => o[key] === v)); return left.length ? left : list; };
       const camp = rng.pick(free(this.camps, 'camp')), name = rng.pick(free(NAMES, 'name'));
       return Object.assign(q, {
-        name, camp, goal: 1, title: `Săn ${name}`, desc: why(name, camp.name), target: { x: toWorld(camp.cx), z: toWorld(camp.cz) },
+        name, camp, foe: rng.pick(PREY), goal: 1, title: `Săn ${name}`, desc: why(name, camp.name), target: { x: toWorld(camp.cx), z: toWorld(camp.cz) },
         reward: reward(260, 170, { steel: 3, soul: 1 }, true),
       });
     }
     if (kind === 'collect') {
-      const type = rng.pick(this.#relicsLeft()), goal = rng.int(6, 9);
-      return Object.assign(q, { type, goal, title: `Thu ${RELICS[type].name}`, desc: why(goal, RELICS[type].name), reward: reward(170, 110, type === 'ghoul' ? { bone: 6 } : { cloth: 6 }) });
+      const type = rng.pick(this.#relicsLeft()), { relic, mat } = TYPES[type], goal = relic.few ? rng.int(3, 4) : rng.int(6, 9);
+      return Object.assign(q, { type, goal, title: `Thu ${relic.name}`, desc: why(goal, relic.name), reward: reward(170, 110, { [mat[0]]: relic.few ? 4 : 6 }) });
     }
-    const type = rng.pick([null, 'ghoul', 'cultist']), goal = type === 'cultist' ? rng.int(10, 14) : rng.int(20, 28), foe = type ? FOES[type] : 'quái vật';
-    return Object.assign(q, { type, goal, title: `Diệt ${foe}`, desc: why(goal, foe), reward: reward(150, 100, type === 'cultist' ? { cloth: 4 } : { bone: 5 }) });
+    const type = rng.pick([null, ...this.#foes()]), { name: foe, quota, mat } = type ? TYPES[type] : { ...TYPES.ghoul, name: 'quái vật' }, goal = rng.int(...quota);
+    return Object.assign(q, { type, goal, title: `Diệt ${foe}`, desc: why(goal, foe), reward: reward(150, 100, { [mat[0]]: mat[0] === 'bone' ? 5 : 4 }) });
   }
 
   accept(npc, index) {
@@ -109,7 +116,7 @@ export class Quests {
 
   // Vật phẩm quái này rơi ra cho các việc thu thập; chỉ tính khi người chơi nhặt.
   relics(m) {
-    return this.active.filter((q) => q.kind === 'collect' && !q.done && q.type === m.type && this.rng.chance(COLLECT_CHANCE)).map((q) => ({ ...RELICS[q.type], n: 1, quest: q.id }));
+    return this.active.filter((q) => q.kind === 'collect' && !q.done && q.type === m.type && this.rng.chance(COLLECT_CHANCE)).map((q) => ({ ...TYPES[q.type].relic, n: 1, quest: q.id }));
   }
 
   collect(id) {

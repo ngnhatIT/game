@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { SKILLS } from '../src/combat/skills.js';
 import { makeRng } from '../src/core/rng.js';
 import { generateItem, Inventory, SLOTS } from '../src/loot/items.js';
 import { POWERS, rollPower } from '../src/loot/powers.js';
 import { equippedPowers } from '../src/combat/stats.js';
 import { Shop, PLUS_MAX, POTION_MAX } from '../src/town/shop.js';
 
-const MAIN = { weapon: 'damage', armor: 'armor', ring: 'crit' };
+const MAIN = { weapon: 'damage', offhand: 'damage', helm: 'maxHp', armor: 'armor', gloves: 'critDamage', boots: 'speed', amulet: 'cdr', ring: 'crit' };
 const makePlayer = (gold = 1e9) => ({ gold, potions: 0, inventory: new Inventory() });
 const open = (seed = 1, depth = 1) => {
   const shop = new Shop(makeRng(seed));
@@ -29,14 +31,14 @@ function refuses(shop, player, act) {
   assert.deepEqual(structuredClone({ player: { ...player, inventory: { ...player.inventory } }, state: after }), before);
 }
 
-test('8 biến thể, đúng 2 mỗi chiêu, rollPower ra đủ cả 8', () => {
-  assert.deepEqual(POWERS.map((p) => p.id).sort(), [
-    'cleave_double', 'cleave_pull', 'drain_burst', 'drain_chain', 'meteor_burn', 'meteor_split', 'nova_shield', 'nova_twice',
-  ]);
-  for (const s of ['cleave', 'nova', 'drain', 'meteor']) assert.equal(POWERS.filter((p) => p.skill === s && p.id.startsWith(s)).length, 2);
+test('chiêu nào cũng có biến thể, biến thể nào cũng có nơi thi hành, rollPower ra đủ cả', () => {
+  const code = ['bone', 'blood', 'summon'].map((b) => readFileSync(new URL(`../src/combat/skills/${b}.js`, import.meta.url), 'utf8')).join('') + readFileSync(new URL('../src/entities/player.js', import.meta.url), 'utf8');
+  for (const s of SKILLS) assert.ok(POWERS.some((p) => p.skill === s.id), s.id);
+  for (const p of POWERS) assert.ok(p.id.startsWith(`${p.skill}_`) && code.includes(`'${p.id}'`), p.id);
+  for (const id of ['cleave_double', 'cleave_pull', 'drain_burst', 'drain_chain', 'meteor_burn', 'meteor_split', 'nova_shield', 'nova_twice']) assert.ok(POWERS.some((p) => p.id === id), `bản lưu cũ còn giữ ${id}`);
   assert.ok(POWERS.every((p) => p.name && p.desc));
   const rng = makeRng(3);
-  assert.equal(new Set(Array.from({ length: 400 }, () => rollPower(rng))).size, 8);
+  assert.equal(new Set(Array.from({ length: 1000 }, () => rollPower(rng))).size, POWERS.length);
 });
 
 test('chỉ Huyền Thoại có power; ép được ô và độ hiếm; món mới có plus 0', () => {
@@ -57,11 +59,11 @@ test('equippedPowers gom biến thể từ đồ đang mặc', () => {
   assert.deepEqual([...equippedPowers(eq)], ['nova_twice']);
 });
 
-test('quầy hàng: đúng loại, đủ ba ô, không bán Huyền Thoại', () => {
+test('quầy hàng: đúng loại, đủ tám ô, không bán Huyền Thoại', () => {
   for (let s = 0; s < 50; s++) {
     const { stock } = open(s);
-    assert.deepEqual([...new Set(stock.smith.map((i) => i.slot))].sort(), ['armor', 'weapon']);
-    assert.deepEqual([...new Set(stock.merchant.map((i) => i.slot))], ['ring']);
+    assert.deepEqual([...new Set(stock.smith.map((i) => i.slot))].sort(), ['armor', 'boots', 'gloves', 'helm', 'offhand', 'weapon']);
+    assert.deepEqual([...new Set(stock.merchant.map((i) => i.slot))], ['amulet', 'ring']);
     assert.ok([...stock.smith, ...stock.merchant].every((i) => i.rarity < 3));
     for (const list of Object.values(stock)) assert.ok(list.some((i) => i.rarity === 2));
   }
@@ -116,7 +118,7 @@ test('Bà Đồng: đúng ô, Huyền Thoại khoảng 5%, không có đồ Thư
   const shop = open(5);
   let legends = 0;
   for (let i = 0; i < 20000; i++) {
-    const p = makePlayer(), slot = Object.keys(SLOTS)[i % 3];
+    const p = makePlayer(), slot = Object.keys(SLOTS)[i % 8];
     shop.pity = 0;
     const { ok, item } = shop.gamble(p, slot, 1);
     assert.ok(ok && item.slot === slot && item.rarity > 0 && p.inventory.bag[0] === item);

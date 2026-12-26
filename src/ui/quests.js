@@ -29,7 +29,7 @@ export class QuestBook {
     this.unsure = null;
 
     // Bảng theo dõi luôn hiện: số dòng cố định, chỉ đổi chữ.
-    const box = el('div', 'tracker', root);
+    const box = (this.box = el('div', 'tracker', root));
     this.event = el('div', 'track event', box);
     const head = el('div', 'track-head', this.event);
     this.eventTitle = el('b', '', head);

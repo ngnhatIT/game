@@ -3,6 +3,7 @@ import './ui/style.css';
 import './ui/tree.css';
 import './ui/map.css';
 import './ui/waypoints.css';
+import './ui/endgame.css';
 import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
 import { restore, SaveSlot } from './core/save.js';
@@ -15,6 +16,8 @@ import { Particles } from './fx/particles.js';
 import { Effects } from './fx/effects.js';
 import { Decals } from './fx/decals.js';
 import { Debris } from './fx/debris.js';
+import { Weather } from './fx/weather.js';
+import { FootShadows } from './fx/footShadows.js';
 import { Combat } from './combat/combat.js';
 import { Projectiles } from './combat/projectiles.js';
 import { Corpses } from './combat/corpses.js';
@@ -23,9 +26,9 @@ import { BloodFx } from './fx/bloodFx.js';
 import { Minions } from './entities/minions.js';
 import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
-import { Boss } from './entities/boss.js';
+import { Boss, activeBoss } from './entities/boss.js';
+import { Bosses } from './entities/worldBoss.js';
 import { createBots } from './entities/bots.js';
-import { RARITIES } from './loot/items.js';
 import { loadModels } from './entities/skinnedRig.js';
 import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
@@ -37,10 +40,14 @@ import { Waypoints } from './rpg/waypoints.js';
 import { BRANCHES, NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
+import { LOOK_NAMES, Rift } from './rpg/rift.js';
+import { Feats } from './rpg/feats.js';
+import { gearActions } from './rpg/gearActions.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
+import { Settings, calm } from './ui/settings.js';
 
 const canvas = document.getElementById('game');
 try {
@@ -58,6 +65,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const params = new URLSearchParams(location.search), chance = () => Math.floor(Math.random() * 1e9);
 // Địa chỉ có seed hoặc zone là để thử: không đọc cũng không ghi đè tiến trình thật.
 const storage = () => { try { return params.has('seed') || params.has('zone') ? null : localStorage; } catch { return null; } };
+const browserStore = () => { try { return localStorage; } catch { return null; } };
 const slot = new SaveSlot(storage()), saved = slot.data;
 const seed = saved?.seed ?? (Number(params.get('seed')) || chance());
 const scene = new THREE.Scene();
@@ -69,7 +77,7 @@ const game = {
   scene,
   time: saved?.time ?? 0,
   running: false,
-  controlMode: 'click',
+  paused: false,
   hovered: null,
   rng: makeRng(saved ? chance() : seed + 1),
   dungeon: null, // bản đồ của vùng đang đứng, do Zones đặt
@@ -77,9 +85,11 @@ const game = {
   audio: new AudioEngine(),
   enemies: () => game.enemyList,
   enemyList: [],
+  settings: new Settings(browserStore()),
 };
+game.controlMode = game.settings.mode;
 // Combat gọi game.camera.shake(); UI cần camera Three.js để chiếu tọa độ.
-game.camera.shake = (amount) => rig.shake(amount);
+game.camera.shake = (amount) => rig.shake(amount * game.settings.shake);
 
 game.zones = new Zones(game, seed, saved ?? {});
 const { depth } = game.zones;
@@ -91,7 +101,14 @@ game.bloodFx = new BloodFx(scene, game.particles);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
+game.weather = new Weather(scene, game.postfx);
+game.footShadows = new FootShadows(scene);
 game.combat = new Combat(game);
+// Nhớ ai đánh đòn cuối để màn chết nói được; ghi trước vì die() chạy ngay bên trong.
+game.combat.hurtHero = (h, raw, source) => {
+  if (h === game.player) game.lastFoe = source;
+  return Combat.prototype.hurtHero.call(game.combat, h, raw, source);
+};
 game.projectiles = new Projectiles(game);
 game.corpses = new Corpses(game);
 game.player = new Player(game);
@@ -100,11 +117,15 @@ const { dungeon, wild } = game.zones;
 game.zones.arm({ dungeon: new Monsters(game, undefined, { depth }), wild: new Monsters(game, undefined, { map: wild.map, depth, respawn: 15, apart: 26 }) });
 Object.assign(game, { monsters: dungeon.monsters, drops: dungeon.drops });
 game.boss = new Boss(game, undefined, game.zones.record('crypt3').map, depth); // tầng 1, 2 không có boss
+game.bosses = new Bosses(game);
+Object.defineProperty(game, 'activeBoss', { get: () => activeBoss(game) });
 game.bots = createBots(game);
 game.heroes = [game.player, ...game.bots];
 game.town = new Town(game);
 game.shop = new Shop(game.rng);
 game.shop.restock(depth);
+game.rift = new Rift(game);
+game.feats = new Feats(game);
 game.waypoints = new Waypoints(game);
 game.den = new Den(game);
 for (const r of [dungeon, wild]) r.site = new Wild(game, r);
@@ -121,7 +142,7 @@ const placePrey = () => {
 // Một vùng khác vừa thế chỗ trong ô cảnh.
 game.onMount = (r) => {
   r.site = new Wild(game, r);
-  if (!r.map.wild) return;
+  if (!r.map.wild || r.id === 'rift') return;
   game.patrol.reset(r.map);
   game.quests.chart(r.monsters.rooms);
   placePrey();
@@ -167,11 +188,14 @@ const advanced = (q) => {
 };
 game.onKill = (m) => {
   const { player, quests } = game;
-  if (m.room) player.earn(xpOf(m)); // quái boss gọi ra không cho kinh nghiệm
+  if (m.room) player.earn(xpOf(m) * game.rift.xp); // quái boss gọi ra không cho kinh nghiệm
   player.slew(m);
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
+  if (player.sets.legion >= 4) game.minions.conscript(m);
   game.events.kill(m);
   game.den.kill(m);
+  game.rift.kill(m);
+  game.feats.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
   quests.kill(m).forEach(advanced);
 };
@@ -200,14 +224,7 @@ game.actions = {
     if (inventory.unequip(slot)) equipmentChanged();
     else game.ui.toast('Túi đồ đã đầy', '#ff8a6a');
   },
-  sell(i) {
-    const { inventory } = game.player, item = inventory.bag[i];
-    if (!item) return;
-    game.player.gold += inventory.sell(i);
-    game.audio.play('gold');
-    game.ui.toast(`Đã bán ${item.name}: +${item.value} vàng`, RARITIES[item.rarity].color);
-    game.ui.inventory.refresh();
-  },
+  ...gearActions(game, (result) => traded(result)),
   // Hạ boss xong: về thành, hầm sau là hầm mới; đồ và vàng giữ nguyên.
   restart() {
     if (trip) return;
@@ -217,8 +234,8 @@ game.actions = {
   townPortal() {
     const p = game.player;
     if (game.zones.inTown || !p.alive) return;
-    if (game.boss.alive && game.boss.engaged) return p.deny('Không thể mở cổng khi đang đánh boss');
-    if (p.act) return;
+    if (game.activeBoss && !game.rift.inside) return p.deny('Không thể mở cổng khi đang đánh boss');
+    if (p.act || game.rift.holds()) return;
     game.audio.play('portal');
     p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
   },
@@ -239,7 +256,7 @@ game.actions = {
   },
   // Vùng chưa có cảnh thì phải dựng, mất vài trăm mili giây: tắt màn hình trước rồi mới dựng.
   travel(id, arrive) {
-    if (trip) return;
+    if (trip || game.rift.holds()) return;
     game.audio.play('portal');
     if (game.zones.mounted(id)) return game.zones.enter(id, arrive);
     trip = { id, arrive, at: performance.now() + FADE, done: false };
@@ -272,6 +289,7 @@ game.actions = {
       if (!Object.keys(BRANCHES).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
       p.gold -= cost;
       p.tree.respec();
+      game.combat.clear(); // tuyệt kỹ đang dở không được sống lâu hơn điểm đã học
       p.refreshStats();
       p.energy = Math.min(p.energy, p.maxEnergy);
       game.minions.clear();
@@ -295,6 +313,7 @@ game.actions = {
       if (!r.ok) return r;
       gainMats(r.quest.reward.mats);
       game.player.earn(r.xp);
+      game.feats.bump('deeds');
       game.ui.questDone(r.quest);
       return r;
     },
@@ -306,12 +325,24 @@ game.actions = {
     potion: () => traded(game.shop.buyPotion(game.player)),
   },
 };
+game.applySettings = () => {
+  const { master, music, sfx, quality } = game.settings;
+  game.audio.setVolume({ master, music, sfx });
+  if (game.postfx.quality !== quality) game.postfx.setQuality?.(quality);
+};
+game.applySettings();
 game.ui = new UI(game);
 game.onZone = () => {
+  game.rift.moved();
+  game.bosses.settle(game.zones.current);
+  game.weather.set(game.zones.look);
+  game.postfx.setRegion(game.zones.look, !game.running);
   game.ui.zoneChanged();
+  game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
-  const { name, sub } = REGIONS[game.zones.id];
-  game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
+  const { name, sub } = REGIONS[game.zones.id], { run } = game.rift;
+  if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
+  else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
 };
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
 
@@ -340,13 +371,17 @@ function handleGlobalKeys() {
   if (pressed.has('KeyI')) game.ui.inventory.toggle();
   if (pressed.has('KeyK')) game.ui.tree.toggle();
   if (pressed.has('KeyJ')) game.ui.quests.toggle();
+  if (pressed.has('KeyP')) game.ui.paragon.toggle();
+  if (pressed.has('KeyB')) game.ui.featBook.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyM')) game.ui.minimap.toggle();
   if (pressed.has('KeyN')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
   if (pressed.has('Tab')) {
     game.controlMode = game.controlMode === 'click' ? 'wasd' : 'click';
     game.player.dest = game.player.target = null;
+    game.settings.set('mode', game.controlMode);
     game.ui.modeChanged(game.controlMode);
+    game.ui.toast(game.controlMode === 'wasd' ? 'Đi bằng W A S D, tung chiêu bằng 1 2 3 4' : 'Đi bằng chuột, tung chiêu bằng Q W E R', '#c9a86a');
   }
   if (wheel) rig.zoom(wheel);
 }
@@ -356,11 +391,11 @@ function update(dt) {
   game.enemyList.length = 0;
   const inTown = game.zones.inTown;
   if (!inTown) for (const m of game.monsters.active) if (m.alive) game.enemyList.push(m);
-  if (game.zones.bossHere && game.boss.alive && game.boss.engaged) game.enemyList.push(game.boss);
+  game.bosses.foes(game.enemyList);
   let near = 0;
   for (const m of game.enemyList) if (Math.hypot(m.x - game.player.x, m.z - game.player.z) < 14) near++;
-  const { boss } = game, foe = game.events.current?.foe;
-  game.audio.setIntensity(!game.player.alive || inTown ? 0 : boss.alive && boss.engaged ? (boss.phase === 2 ? 1 : 0.4) : foe?.alive ? 1 : near / 8);
+  const boss = game.activeBoss, foe = game.events.current?.foe;
+  game.audio.setIntensity(!game.player.alive || inTown ? 0 : boss ? (boss.phase > 1 ? 1 : 0.4) : foe?.alive ? 1 : near / 8);
   game.input.aim(rig.camera);
   game.hovered = findHovered();
   handleGlobalKeys();
@@ -368,15 +403,22 @@ function update(dt) {
   if (game.zones.name === 'dungeon') {
     for (const b of game.bots) b.update(dt);
     game.monsters.update(dt);
-    if (game.zones.bossHere) game.boss.update(dt);
   } else if (!inTown) {
     if (game.zones.inWild) {
-      game.events.update(dt);
-      game.patrol.update(dt);
+      if (boss) game.events.clear(); // đấu boss vùng thì không chuyện gì khác chen vào
+      else {
+        game.events.update(dt);
+        game.patrol.update(dt);
+      }
     }
     game.monsters.update(dt);
   }
-  if (!inTown) game.minions.update(dt);
+  game.bosses.update(dt);
+  if (!inTown) {
+    game.rift.update(dt);
+    game.minions.update(dt);
+  }
+  game.feats.update(dt);
   game.combat.update();
   game.corpses.update();
   game.projectiles.update(dt);
@@ -407,19 +449,29 @@ function save() {
 }
 addEventListener('pagehide', save);
 
+// Màn mở đầu: camera trôi chậm quanh nhân vật, lệch để người đứng bên phải hàng nút.
+function drift(t) {
+  const s = calm() ? 0 : 1, right = -3.2 + s * 1.4 * Math.sin(t * 0.11), up = s * 1.1 * Math.sin(t * 0.073);
+  focus.x += right - up;
+  focus.z -= right + up;
+}
+
 let last = performance.now();
 function frame(now) {
-  const real = Math.min(0.05, (now - last) / 1000); // tab ẩn trả về dt khổng lồ
+  const real = Math.max(0, Math.min(0.05, (now - last) / 1000)); // tab ẩn trả về dt khổng lồ; khung đầu có thể mang giờ trước lúc nạp xong, số âm làm camera rung dữ dội
   last = now;
   if (trip) stepTrip(now);
-  const live = game.running && !trip, dt = live ? real * game.combat.timeScale(real) : 0;
+  const live = game.running && !game.paused && !trip, dt = live ? real * game.combat.timeScale(real) : 0;
   if (live) update(dt);
   if (live && now - savedAt > SAVE_EVERY) save();
   (game.zones.inTown ? game.town : game.zones.current.site).update(game.running ? dt : real);
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
+  if (!game.running) drift(now / 1000);
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
+  game.weather.update(real, focus);
+  game.footShadows.update(game);
   game.effects.update(dt, visualTime);
   game.boneFx.update(dt, visualTime);
   game.bloodFx.update(dt, visualTime);
@@ -427,12 +479,12 @@ function frame(now) {
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
   game.particles.update(visualTime);
-  rig.update(real, focus.x, focus.z);
+  rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
   if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
   game.postfx.render(real);
   game.zones.flush();
-  game.ui.update(real);
+  game.ui.update(game.paused ? 0 : real);
   if (game.running) game.input.endFrame();
   requestAnimationFrame(frame);
 }

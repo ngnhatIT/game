@@ -1,3 +1,4 @@
+import { RARITIES } from '../loot/items.js';
 import { el } from './dom.js';
 
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -68,7 +69,8 @@ export class Chat {
     const text = this.input.value.trim();
     this.close();
     if (!text) return;
-    this.say('Bạn', text, '#e6d7b0');
+    const title = this.game.feats?.title;
+    this.say(title ? `Bạn, ${title}` : 'Bạn', text, '#e6d7b0');
     const bots = (this.game.bots ?? []).filter((b) => b.alive);
     const lines = REPLIES.find(([re]) => re.test(text))?.[1] ?? DEFAULT;
     const bot = bots.length ? pick(bots) : null;
@@ -94,10 +96,11 @@ export class Chat {
 
   event(type, data = {}) {
     const who = nameOf(data.who);
-    if (type === 'legendary') this.system(`${who} nhặt được ${nameOf(data.item)}`, '#ff8000');
-    if (type === 'bossAggro') this.system('Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#c65343');
-    if (type === 'bossPhase') this.system('Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#c65343');
-    if (type === 'bossDead') this.system('Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');
+    if (type === 'legendary') this.system(`${who} nhặt được ${nameOf(data.item)}`, RARITIES[data.item?.rarity ?? 3].color);
+    if (type === 'bossAggro') this.system(data.text ?? 'Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#c65343');
+    if (type === 'bossPhase') this.system(data.text ?? 'Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#c65343');
+    if (type === 'bossDead') this.system(data.text ?? 'Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');
+    if (type.startsWith('boss') && data.text) return; // boss vùng đánh một mình, không có đồng đội bàn ra tán vào
     if (type === 'playerDeath') this.system('Bạn đã gục ngã.', '#c65343');
     if (type === 'eliteDead') this.system(`${who} đã hạ gục ${data.victim}.`);
     if (type === 'botDeath') { this.system(`${who} đã gục ngã.`); this.later(1.5, who, pick(['Đau thế!', 'Chờ tôi hồi sinh với', 'Tôi tham quá rồi…']), this.game.bots?.find((b) => b.name === who)?.color); return; }

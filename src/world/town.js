@@ -48,6 +48,8 @@ const ITEMS = [
   ['brazier', -2, -9], ['brazier', 2, -9], ['brazier', 8, 8], ['brazier', -8, 9],
 ];
 
+const RIFT = { x: C + 8, z: C }; // Vết Nứt Hư Vô ở sân phía đông
+
 /** Màu nền theo điểm world: đường và quảng trường lát đá sáng, viền sẫm, còn lại là đất nện. */
 function paint(px, pz) {
   const x = px - toWorld(C), z = pz - toWorld(C), r = Math.hypot(x, z);
@@ -80,9 +82,10 @@ export function generateTown() {
     portal: { x: C, z: C - 8 },
     exit: { x: C, z: C + 9 }, // cổng phụ cuối trục chính, ra hoang dã
     waypoint: { x: C + 4, z: C + 4 },
+    rift: RIFT,
     region: 'town',
     tier: 1,
-    exits: [{ x: C, z: C - 8, to: 'crypt1', kind: 'stairs' }, { x: C, z: C + 9, to: 'wild', kind: 'gate' }], // trùng chỗ với portal và exit
+    exits: [{ x: C, z: C - 8, to: 'crypt1', kind: 'stairs' }, { x: C, z: C + 9, to: 'wild', kind: 'gate' }, { ...RIFT, to: 'rift', kind: 'gate' }], // trùng chỗ với portal và exit
     shrines: [],
     chest: null,
     // Vòng đá lát quanh giếng và bệ dưới cổng dịch chuyển.

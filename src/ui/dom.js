@@ -1,4 +1,5 @@
-import { RARITIES, STAT_LABELS, formatStat } from '../loot/items.js';
+import { RARITIES, STAT_LABELS, formatStat, itemStats } from '../loot/items.js';
+import { GEMS } from '../loot/gems.js';
 import { MATERIALS } from '../rpg/materials.js';
 import { SETS } from '../rpg/sets.js';
 import { REGIONS } from '../world/regions.js';
@@ -39,7 +40,7 @@ export function rewardList(reward = {}) {
   const out = [];
   if (reward.gold) out.push({ text: `${num(reward.gold)} vàng`, color: '#dcb75a' });
   if (reward.xp) out.push({ text: `${num(reward.xp)} kinh nghiệm`, color: XP });
-  for (const id in reward.mats) if (reward.mats[id]) out.push({ text: `${reward.mats[id]} ${MATERIALS[id].name}`, color: MATERIALS[id].color });
+  for (const id in reward.mats) if (reward.mats[id]) { const { name, color } = MATERIALS[id] ?? GEMS[id]; out.push({ text: `${reward.mats[id]} ${name}`, color }); }
   if (reward.item) out.push({ text: '1 món Hiếm', color: RARITIES[2].color });
   return out;
 }
@@ -95,13 +96,13 @@ export function panelKey(e, panel, body) {
 
 // Một dòng cho mỗi chỉ số có ở món này hoặc ở món đang mặc.
 export function compareStats(item, worn) {
-  const rows = [];
+  const rows = [], my = itemStats(item), their = worn ? itemStats(worn) : {};
   for (const key in STAT_LABELS) {
-    const mine = item.stats[key] ?? 0, theirs = worn?.stats[key] ?? 0;
+    const mine = my[key] ?? 0, theirs = their[key] ?? 0;
     if (!mine && !theirs) continue;
     const diff = mine - theirs, size = formatStat(key, Math.abs(diff));
     // So theo số đã làm tròn, để không hiện mũi tên kèm số 0.
-    const delta = parseFloat(size) ? `${diff > 0 ? '▲ +' : '▼ -'}${size}` : '';
+    const delta = /[1-9]/.test(size) ? `${diff > 0 ? '▲ +' : '▼ -'}${size}` : '';
     rows.push({ key, label: STAT_LABELS[key], value: formatStat(key, mine), delta, up: diff > 0, lost: !mine });
   }
   return rows;

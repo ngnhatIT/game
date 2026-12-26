@@ -110,3 +110,20 @@ test('xóa để chơi mới: lần lưu lúc rời trang không ghi lại bản
   slot.write(makeGame());
   assert.equal(new SaveSlot(store).data, null);
 });
+
+test('bản lưu thiếu ô đồ, nguyên liệu, ô túi, ô chiêu thì phần thiếu giữ giá trị của ván mới', () => {
+  const store = disk(), old = played();
+  new SaveSlot(store).write(old);
+  const data = new SaveSlot(store).data, { player: p, tree } = data;
+  delete p.equipment.ring;
+  delete p.mats.bone;
+  p.bag.length = 20;
+  tree.slots.length = 3;
+  const g = makeGame(data), full = g.player.inventory.bag.length;
+  g.player.mats.bone = 7;
+  restore(g, data);
+  assert.equal(g.player.inventory.equipment.ring, null);
+  assert.equal(g.player.mats.bone, 7);
+  assert.equal(g.player.inventory.bag.length, full);
+  assert.equal(g.player.tree.slots.length, 6);
+});

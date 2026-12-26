@@ -3,11 +3,11 @@ import { BRANCHES, GATES, NODES } from '../rpg/tree.js';
 import { cssVar, el, flag, num, put, shortBy } from './dom.js';
 import { ICONS } from './icons.js';
 
-const LETTERS = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'], DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
-const LABELS = { click: ['Q', 'W', 'E', 'R'], wasd: ['1', '2', '3', '4'] };
+const LETTERS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', null, 'KeyA'], wasd: [null, null, null, null, null, 'KeyE'] }, DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+const RIGHT = 4, LABELS = { click: ['Q', 'W', 'E', 'R', 'Chuột phải', 'A'], wasd: ['1', '2', '3', '4', 'Chuột phải', 'E'] };
 const KINDS = { skill: 'Chiêu', passive: 'Nội tại', key: 'Chủ chốt' };
 const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-const PASS = /^(Key[KIJMG]|F\d+)$/; // mở bảng khác, tắt tiếng, uống máu vẫn dùng được khi bảng mở
+const PASS = /^(Key[KIJMGNPB]|F\d+)$/; // mở bảng khác, tắt tiếng, uống máu vẫn dùng được khi bảng mở
 const TICK = 0.2, DRAG_FROM = 6;
 const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -52,14 +52,14 @@ export function tipOf(tree, id, book = SKILL) {
   if (n.max > 1) tip.sub += `, bậc ${rank}/${n.max}`;
   if (!s) return tip;
   const at = (r) => s.desc(s.nums(r)) + (r === rank ? tree.extras(id) : '');
-  tip.meta = `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String((book[id] ?? s).cooldown).replace('.', ',')} giây`;
+  tip.meta = `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String(+(book[id] ?? s).cooldown.toFixed(1)).replace('.', ',')} giây`;
   tip.now = rank ? at(rank) : '';
   tip.next = max ? '' : at(rank + 1);
   return tip;
 }
 
-// Phím số tung chiêu ở cả hai chế độ, phím chữ thì không: WASD cần W để đi.
-export const keySlot = (code, mode) => Math.max(DIGITS.indexOf(code), mode === 'wasd' ? -1 : LETTERS.indexOf(code));
+// Phím số tung chiêu ở cả hai chế độ; ở WASD chỉ còn chữ E vì W A S D để đi.
+export const keySlot = (code, mode) => Math.max(DIGITS.indexOf(code), (LETTERS[mode] ?? LETTERS.click).indexOf(code));
 
 export function respecBlock({ inTown, spent, cost, gold }) {
   if (!inTown) return 'Chỉ tẩy được trong thành';
@@ -120,7 +120,7 @@ export class TreePanel {
     this.note = el('p', 't-note', foot);
     this.note.setAttribute('role', 'status');
     const bar = el('div', 't-bar', foot);
-    this.slots = [0, 1, 2, 3].map((i) => this.addSlot(bar, i));
+    this.slots = LABELS.click.map((_, i) => this.addSlot(bar, i));
     this.wash = el('button', 'deal t-wash', foot);
     this.washText = el('span', '', this.wash);
     this.washCost = el('b', '', this.wash);
@@ -128,7 +128,10 @@ export class TreePanel {
     this.wash.addEventListener('click', () => this.respec());
 
     // Chuột không chiếm focus, cùng cách với túi đồ.
-    panel.addEventListener('mousedown', (e) => e.preventDefault());
+    panel.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      if (e.button === 2 && this.at) this.assign(RIGHT, this.at);
+    });
     addEventListener('pointermove', (e) => this.dragMove(e));
     addEventListener('pointerup', (e) => this.dragEnd(e));
     addEventListener('pointercancel', () => this.dragEnd());
@@ -318,7 +321,7 @@ export class TreePanel {
 
   // Không có gì để báo thì chỗ này là lời hướng dẫn.
   say(text, bad = false) {
-    const keys = [0, 1, 2, 3].map((i) => this.label(i)).join(' ');
+    const keys = LABELS.click.map((_, i) => this.label(i)).join(', ');
     put(this.note, text || `Bấm nút để cộng điểm. Gán chiêu: kéo xuống ô, trỏ vào chiêu rồi bấm ${keys}, hoặc bấm ô rồi bấm chiêu.`);
     flag(this.note, 'bad', bad);
     flag(this.note, 'told', Boolean(text) && !bad);

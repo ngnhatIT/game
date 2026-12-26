@@ -1,9 +1,20 @@
 import { el, put, flag, cssVar, xpShare } from './dom.js';
+import { MAX_LEVEL } from '../rpg/level.js';
 import { ICONS } from './icons.js';
 import { Globe } from './globe.js';
 
-const KEYS = { click: ['Q', 'W', 'E', 'R'], wasd: ['1', '2', '3', '4'] };
-const POTION = 5;
+const MOUSE = 'chuột phải', KEYS = { click: ['Q', 'W', 'E', 'R', MOUSE, 'A'], wasd: ['1', '2', '3', '4', MOUSE, 'E'] };
+const MOUSE_ICON = '<svg viewBox="0 0 16 20" role="img" aria-label="Chuột phải"><rect x="1.5" y="1.5" width="13" height="17" rx="6.5" fill="#0b0908" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5A6.5 6.5 0 0 1 14.5 8V9H8Z" fill="currentColor"/></svg>';
+const HALF = [0.5], NONE = [];
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+const STREAK_TIERS = ['#e6d7b0', '#ffd84a', '#ffab3d', '#ff7a36', '#ff4a3a']; // bậc 0 là chưa chạm mốc nào
+
+// Boss đang giao chiến. Vạch pha là các tỉ lệ máu ở `boss.phases`; Malgrath đổi pha ở nửa máu.
+export const bossOf = (g) => {
+  const foe = g.events?.current?.foe;
+  return ('activeBoss' in g ? g.activeBoss : g.boss?.engaged && g.boss.alive ? g.boss : null) ?? (foe?.hp > 0 ? foe : null);
+};
+export const phasesOf = (g, b) => b.phases ?? (b === g.boss ? HALF : NONE);
 const num = (v) => Math.max(0, Math.round(v)).toLocaleString('vi-VN');
 const seconds = (v) => (v < 1 ? v.toFixed(1).replace('.', ',') : String(Math.ceil(v)));
 
@@ -16,16 +27,11 @@ export class Hud {
     this.energy = new Globe(root, 'energy', { top: '#1f5c96', deep: '#050f24', glow: [70, 150, 215], edge: '#8fc3dd' });
 
     const bar = el('div', 'skillbar iron', root);
-    this.slots = [0, 1, 2, 3, 4, POTION].map((i) => {
-      const slot = el('div', i === 4 ? 'skill dash' : i === POTION ? 'skill elixir' : 'skill', bar);
-      slot.dataset.tip = 'above';
-      const icon = el('div', 'icon', slot);
-      el('div', 'sweep', slot);
-      const cd = el('div', 'cd', slot), key = el('kbd', '', slot), cost = el('div', 'cost', slot);
-      slot.addEventListener('mouseenter', () => this.skillTip(i));
-      slot.addEventListener('mouseleave', () => tip.hide());
-      return { slot, icon, cd, key, cost, id: null, busy: false };
-    });
+    this.skillBox = el('div', 'skillset', bar);
+    this.skills = [];
+    this.dash = this.addSlot(bar, 'dash', () => this.showTip(this.dash.slot, 'Lướt Bóng', 'Lao nhanh theo hướng di chuyển, thoát khỏi vùng nguy hiểm.', this.game.player.dash));
+    this.pips = el('div', 'pips', this.dash.slot);
+    this.potion = this.addSlot(bar, 'elixir', () => this.showTip(this.potion.slot, 'Bình Máu', 'Hồi 45% máu tối đa. Mua thêm ở Thương Nhân trong thành.', this.game.player.potion));
 
     this.xp = el('div', 'xp', bar);
     this.xp.dataset.tip = 'above';
@@ -34,24 +40,27 @@ export class Hud {
     this.xp.addEventListener('mouseenter', () => this.xpTip());
     this.xp.addEventListener('mouseleave', () => tip.hide());
 
+    // Chỉ nhắc thứ đang cần; danh sách phím đầy đủ nằm trong bảng tạm dừng.
     const hints = el('div', 'hints', root);
-    const hint = (key, text) => { const n = el('span', '', hints); el('kbd', '', n, key); return el('span', '', n, text); };
-    hint('I', 'túi đồ');
+    const hint = (key, text) => { const n = el('span', '', hints); el('kbd', '', n, key); el('span', '', n, text); return n; };
     this.treeHint = hint('K', '');
-    hint('J', 'nhiệm vụ');
-    this.useHint = hint('F', '');
-    this.portalHint = hint('T', 'về thành');
-    hint('Enter', 'chat');
-    this.modeHint = hint('Tab', '');
-    hint('M', 'bản đồ');
-    this.muteHint = hint('N', '');
+    this.essenceHint = hint('P', '');
+    this.featHint = hint('B', '');
+    this.muteHint = hint('N', 'đang tắt tiếng');
+    hint('Esc', 'phím tắt, cài đặt');
+
+    this.streak = el('div', 'streak', root);
+    this.streakCount = el('b', '', this.streak);
+    el('span', '', this.streak, 'hạ gục liên tiếp');
+    this.streakBar = el('i', '', this.streak);
 
     this.boss = el('div', 'boss', root);
     this.bossName = el('div', 'boss-name', this.boss);
     const track = el('div', 'boss-track iron', this.boss);
     this.bossLag = el('div', 'fill lag', track);
     this.bossFill = el('div', 'fill', track);
-    el('div', 'phase-mark', track);
+    this.track = track;
+    this.marks = [];
     this.bossHp = el('div', 'boss-hp', track);
     this.bossPhase = el('div', 'boss-phase', this.boss);
 
@@ -67,39 +76,46 @@ export class Hud {
     this.energy.resize(dpr);
   }
 
-  modeChanged(mode) {
-    const keys = KEYS[mode] ?? KEYS.click;
-    this.slots.forEach((s, i) => put(s.key, keys[i] ?? (i === POTION ? 'G' : 'Space')));
-    put(this.modeHint, mode === 'wasd' ? 'đổi sang chuột' : 'đổi sang WASD');
+  addSlot(parent, cls, enter) {
+    const slot = el('div', `skill ${cls}`, parent);
+    slot.dataset.tip = 'above';
+    const icon = el('div', 'icon', slot);
+    el('div', 'sweep', slot);
+    const cd = el('div', 'cd', slot), key = el('kbd', '', slot), cost = el('div', 'cost', slot);
+    slot.addEventListener('mouseenter', enter);
+    slot.addEventListener('mouseleave', () => this.tip.hide());
+    return { slot, icon, cd, key, cost, id: null, busy: false };
   }
 
-  skillTip(i) {
-    if (i === POTION) {
-      return this.tip.show(this.slots[i].slot, (n) => {
-        el('h3', '', n, 'Bình Máu');
-        el('p', '', n, 'Hồi 45% máu tối đa. Mua thêm ở Thương Nhân trong thành.');
-        el('div', 'meta', n, 'hồi chiêu 6 giây');
-      });
-    }
-    const p = this.game.player, s = i === 4 ? p?.dash : p?.skills[i];
-    if (!s) {
-      return this.tip.show(this.slots[i].slot, (n) => {
-        el('h3', '', n, 'Ô trống');
-        el('p', '', n, 'Bấm K để học chiêu và gán vào ô này.');
-      });
-    }
-    this.tip.show(this.slots[i].slot, (n) => {
-      el('h3', '', n, i === 4 ? 'Lướt Bóng' : s.name);
-      el('p', '', n, i === 4 ? 'Lao nhanh theo hướng di chuyển, thoát khỏi vùng nguy hiểm.' : s.desc);
-      el('div', 'meta', n, `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String(s.cooldown).replace('.', ',')} giây`);
+  modeChanged(mode = this.game.controlMode) {
+    const keys = KEYS[mode] ?? KEYS.click;
+    this.skills.forEach((s, i) => {
+      if (keys[i] === MOUSE) s.key.innerHTML = MOUSE_ICON;
+      else s.key.textContent = keys[i] ?? '';
+    });
+    put(this.dash.key, 'Space');
+    put(this.potion.key, 'G');
+  }
+
+  showTip(slot, name, text, s) {
+    this.tip.show(slot, (n) => {
+      el('h3', '', n, name);
+      el('p', '', n, text);
+      if (s) el('div', 'meta', n, `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String(+s.cooldown.toFixed(1)).replace('.', ',')} giây`);
     });
   }
 
+  skillTip(i) {
+    const s = this.game.player.skills[i], { slot } = this.skills[i];
+    if (s) this.showTip(slot, s.name, s.desc, s);
+    else this.showTip(slot, 'Ô trống', 'Bấm K để học chiêu và gán vào ô này.');
+  }
+
   xpTip() {
-    const { level, xp, xpNext } = this.game.player;
+    const p = this.game.player, { level } = p, { xp, xpNext } = level >= MAX_LEVEL ? p.paragon : p;
     this.tip.show(this.xp, (n) => {
       el('h3', '', n, `Cấp ${level}`);
-      el('p', '', n, xpNext > 0 && xpNext < Infinity ? `Kinh nghiệm: ${num(xp)} / ${num(xpNext)}` : 'Đã đạt cấp tối đa.');
+      el('p', '', n, `${level >= MAX_LEVEL ? `Đã đạt cấp tối đa. Điểm Tinh Hoa kế tiếp` : 'Kinh nghiệm'}: ${num(xp)} / ${num(xpNext)}`);
     });
   }
 
@@ -126,42 +142,41 @@ export class Hud {
     cssVar(this.boon, 'color', blessed?.color ?? '');
     flag(this.xp, 'on', Boolean(p.level));
     if (p.level) {
-      put(this.level, `Cấp ${p.level}`);
-      cssVar(this.xpFill, '--v', xpShare(p).toFixed(3));
+      const peak = p.level >= MAX_LEVEL, title = g.feats?.title;
+      put(this.level, `${title ? `${title}, cấp` : 'Cấp'} ${p.level}${peak && p.paragon.level ? `, Tinh Hoa ${p.paragon.level}` : ''}`);
+      cssVar(this.xpFill, '--v', xpShare(peak ? p.paragon : p).toFixed(3));
+      flag(this.xp, 'essence', peak);
     }
-    const { inTown, inWild } = g.zones;
-    put(this.useHint, inTown ? 'nói chuyện, vào cổng' : inWild || g.zones.id === 'den' ? 'nhặt đồ, mở rương, vào cổng' : 'nhặt đồ, đi cầu thang');
-    flag(this.portalHint.parentNode, 'gone', inTown);
-    put(this.treeHint, p.tree.points ? `kỹ năng (${p.tree.points} điểm)` : 'kỹ năng');
-    flag(this.treeHint.parentNode, 'fresh', p.tree.points > 0);
-    put(this.muteHint, g.audio?.muted ? 'bật tiếng' : 'tắt tiếng');
+    put(this.treeHint.lastChild, `${p.tree.points} điểm kỹ năng chưa cộng`);
+    flag(this.treeHint, 'fresh', p.tree.points > 0);
+    put(this.essenceHint.lastChild, `${p.paragon.points} điểm Tinh Hoa chưa cộng`);
+    flag(this.essenceHint, 'fresh', p.paragon.points > 0);
+    put(this.featHint.lastChild, `${g.feats?.ready ?? 0} phần thưởng thử thách`);
+    flag(this.featHint, 'fresh', g.feats?.ready > 0);
+    flag(this.muteHint, 'on', Boolean(g.audio?.muted));
 
-    for (let i = 0; i <= POTION; i++) {
-      const ui = this.slots[i], s = i === 4 ? p.dash : i === POTION ? p.potion : p.skills[i], id = i === 4 ? 'dash' : i === POTION ? 'potion' : s?.id ?? 'empty';
-      if (ui.id !== id) { ui.id = id; ui.icon.innerHTML = ICONS[id] ?? ''; put(ui.cost, s?.cost ? String(s.cost) : ''); }
-      flag(ui.slot, 'empty', !s);
-      const busy = s?.cd > 0.01;
-      put(ui.cd, busy ? seconds(s.cd) : '');
-      if (busy) cssVar(ui.slot, '--cd', `${Math.min(360, Math.round((s.cd / s.cooldown) * 180) * 2)}deg`);
-      flag(ui.slot, 'busy', busy);
-      flag(ui.slot, 'ready', ui.busy && !busy);
-      if (busy) ui.busy = true;
-      flag(ui.slot, 'poor', i === POTION ? !p.potions : !!s?.cost && p.energy < s.cost && !p.tree.has('blood_key'));
+    const { skills } = p;
+    if (this.skills.length !== skills.length) {
+      this.skillBox.replaceChildren();
+      this.skills = skills.map((_, i) => this.addSlot(this.skillBox, '', () => this.skillTip(i)));
+      this.modeChanged();
     }
-    put(this.slots[POTION].cost, String(p.potions));
-
-    const foe = g.events?.current?.foe, b = foe ?? g.boss, show = foe ? foe.hp > 0 : !!(b?.engaged && b.alive);
-    this.bossOn = show;
-    flag(this.boss, 'on', show);
-    if (show) {
-      const k = `scaleX(${Math.max(0, b.hp / b.maxHp).toFixed(3)})`;
-      if (this.bossScale !== k) this.bossFill.style.transform = this.bossLag.style.transform = this.bossScale = k;
-      put(this.bossName, b.name);
-      put(this.bossHp, `${num(b.hp)} / ${num(b.maxHp)}`);
-      flag(this.boss, 'plain', b === foe); // boss của sự kiện không có giai đoạn
-      put(this.bossPhase, b === foe ? '' : b.phase === 2 ? 'Giai đoạn II: Cuồng nộ' : 'Giai đoạn I');
-      flag(this.boss, 'rage', b !== foe && b.phase === 2);
+    const blood = p.tree.has('blood_key');
+    for (let i = 0; i < skills.length; i++) {
+      const s = skills[i];
+      this.drawSlot(this.skills[i], s, s?.id ?? 'empty', Boolean(s?.cost) && p.energy < s.cost && !blood);
+      put(this.skills[i].cost, s?.cost ? String(s.cost) : '');
     }
+    const { dash } = p, many = dash.max > 1;
+    this.drawSlot(this.dash, dash, 'dash', false, many && dash.charges > 0);
+    if (many) {
+      while (this.pips.childElementCount < dash.max) el('i', '', this.pips);
+      for (let i = 0; i < dash.max; i++) flag(this.pips.children[i], 'on', i < dash.charges);
+    }
+    this.drawSlot(this.potion, p.potion, 'potion', !p.potions);
+    put(this.potion.cost, String(p.potions));
+    this.drawStreak(g, p.streak);
+    this.drawBoss(g);
 
     const bots = g.zones.name === 'dungeon' ? g.bots ?? [] : [];
     while (this.frames.length < bots.length) {
@@ -178,5 +193,50 @@ export class Hud {
       cssVar(f.bar, '--v', Math.max(0, bot.alive ? bot.hp / bot.maxHp : 0).toFixed(2));
       flag(f.f, 'dead', !bot.alive);
     });
+  }
+
+  // `spare`: còn lượt dùng được dù lượt sau đang hồi.
+  drawSlot(ui, s, id, poor, spare = false) {
+    if (ui.id !== id) { ui.id = id; ui.icon.innerHTML = ICONS[id] ?? ''; }
+    flag(ui.slot, 'empty', !s);
+    const cooling = s?.cd > 0.01, busy = cooling && !spare;
+    put(ui.cd, busy ? seconds(s.cd) : '');
+    if (cooling) cssVar(ui.slot, '--cd', `${Math.min(360, Math.round((s.cd / s.cooldown) * 180) * 2)}deg`);
+    flag(ui.slot, 'busy', busy);
+    flag(ui.slot, 'refill', cooling && spare);
+    flag(ui.slot, 'ready', ui.busy && !busy);
+    if (busy) ui.busy = true;
+    flag(ui.slot, 'poor', poor);
+  }
+
+  drawStreak(g, streak) {
+    const left = streak ? streak.until - g.time : 0, on = left > 0 && streak.count > 1;
+    flag(this.streak, 'on', on);
+    if (!on) { this.streakSpan = 0; return; }
+    if (this.streakSeen !== streak.count) { this.streakSeen = streak.count; this.streakSpan = left; }
+    this.streakSpan = Math.max(this.streakSpan, left);
+    put(this.streakCount, `x${streak.count}`);
+    cssVar(this.streak, 'color', STREAK_TIERS[Math.min(streak.tier ?? 0, STREAK_TIERS.length - 1)]);
+    cssVar(this.streakBar, '--v', (left / this.streakSpan).toFixed(2));
+  }
+
+  drawBoss(g) {
+    const b = bossOf(g);
+    this.foe = b;
+    this.bossOn = Boolean(b);
+    flag(this.boss, 'on', this.bossOn);
+    if (!b) return;
+    const k = `scaleX(${Math.max(0, b.hp / b.maxHp).toFixed(3)})`, phases = phasesOf(g, b);
+    if (this.bossScale !== k) this.bossFill.style.transform = this.bossLag.style.transform = this.bossScale = k;
+    put(this.bossName, b.name);
+    put(this.bossHp, `${num(b.hp)} / ${num(b.maxHp)}`);
+    if (this.phases !== phases.join()) {
+      this.phases = phases.join();
+      for (const n of this.marks) n.remove();
+      this.marks = phases.map((at) => { const n = el('div', 'phase-mark', this.track); n.style.left = `${at * 100}%`; return n; });
+    }
+    this.marks.forEach((n, i) => flag(n, 'past', b.hp / b.maxHp <= phases[i]));
+    put(this.bossPhase, b.phase ? `Giai đoạn ${ROMAN[b.phase] ?? b.phase}${phases.length ? ` / ${ROMAN[phases.length + 1]}` : ''}` : '');
+    flag(this.boss, 'rage', phases.length > 0 && b.phase > phases.length);
   }
 }
