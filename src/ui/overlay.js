@@ -70,7 +70,7 @@ export class Overlay {
     n.amount = amount;
     n.target = target;
     n.born = n.last = time;
-    n.lift = target?.elite ? 34 : 0; // bay lên từ phía trên bảng tên
+    n.lift = (target?.elite ? 34 : 0) + (kind === 'crit' ? 20 : 0); // từ phía trên bảng tên; chí mạng không che số thường của cùng con quái
     n.crit = kind === 'crit';
     n.text = this.write(n);
     n.x = x; n.y = y; n.z = z;
@@ -160,29 +160,30 @@ export class Overlay {
     this.drawPlates(); // sau cùng: số bay ngang thì chui ra sau tên
   }
 
-  // Ghi nhận bảng tên, đẩy lên trên bảng đã đặt trước nếu đè nhau; vẽ ở drawPlates().
+  // Ghi nhận bảng tên; xếp chỗ và vẽ ở drawPlates().
   plate(name, x, y) {
     const { plates, k } = this, H = 18 * k, id = `^${name}`; // cỡ chữ khác nhãn đồ nên khóa riêng
     let w = this.widths.get(id);
     if (!w) this.widths.set(id, (w = Math.ceil(this.g.measureText(name).width) + 12 * k));
     const r = (plates[this.plateCount] ??= {});
     Object.assign(r, { name, x: x - w / 2, y: y - H + 4 * k, w, h: H });
-    for (let i = 0; i < this.plateCount; i++) {
-      const o = plates[i];
-      if (r.x >= o.x + o.w || o.x >= r.x + w || r.y >= o.y + o.h || o.y >= r.y + H) continue;
-      r.y = o.y - H - 2; // chỉ đi lên nên chắc chắn dừng
-      i = -1;
-    }
     this.plateCount++;
   }
 
   drawPlates() {
-    const { g, k } = this;
+    const { g, k, labels, labelCount } = this;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (!this.plateCount) return;
     g.font = `600 ${14 * k}px ${FONT}`;
     for (let i = 0; i < this.plateCount; i++) {
       const r = this.plates[i];
+      // Tên nhường nhãn đồ chứ không ngược lại: quái đi lại, nhãn mà chạy theo thì không bấm trúng được.
+      for (let j = 0; j < labelCount + i; j++) {
+        const o = j < labelCount ? labels[j] : this.plates[j - labelCount];
+        if (r.x >= o.x + o.w || o.x >= r.x + r.w || r.y >= o.y + o.h || o.y >= r.y + r.h) continue;
+        r.y = o.y - r.h - 3; // chỉ đi lên nên chắc chắn dừng
+        j = -1;
+      }
       g.fillStyle = 'rgba(12,7,4,.78)';
       g.fillRect(r.x, r.y, r.w, r.h);
       this.text(r.name, r.x + r.w / 2, r.y + r.h - 5 * k, '#f0a45c', 2);

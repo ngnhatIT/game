@@ -224,7 +224,7 @@ export class UI {
     // Nút này ở lại sau khi đóng bảng, nếu không sẽ hết cách sang hầm mới.
     this.restart ??= el('button', 'iron-button restart', this.root, 'Về thành Valdrak');
     this.restart.onclick = onRestart;
-    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Về thành sắm sửa, rồi hầm mộ sâu hơn sẽ mở ra.', { buttons: [
+    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Về thành sắm sửa, rồi hầm mộ sâu hơn sẽ mở ra.', { onEscape() {}, buttons: [
       { label: 'Về thành Valdrak', run: onRestart }, { label: 'Ở lại nhặt đồ', focus: true },
     ] });
   }

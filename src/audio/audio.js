@@ -576,13 +576,14 @@ const LOOT = ['drop', 'dropMagic', 'dropRare', 'dropLegendary', 'dropMythic'];
 const PADS = [[146.8, 155.6, 220], [130.8, 185, 196], [116.5, 164.8, 233.1], [146.8, 207.7, 220]];
 // Sắc thái từng vùng khi đi lại: `shift` nửa cung so với Rê, `lead` nhạc cụ điểm xuyết, `gap` giây giữa hai lần.
 // `air` mức gió, mưa, lửa của tiếng nền; `spot` tiếng lẻ của vùng.
-const CRYPT = { shift: 0, tone: 520, spread: 8, lead: 'bell', gap: [6, 15], air: [0.25, 0, 0], spot: 'drip' };
+// `bed` mức âm trì: hầm mộ dày nhất, ngoài trời lùi lại cho nhạc riêng của vùng nổi lên.
+const CRYPT = { bed: 1, shift: 0, tone: 520, spread: 8, lead: 'bell', gap: [6, 15], air: [0.25, 0, 0], spot: 'drip' };
 export const MOODS = {
   town: { ...CRYPT, air: [0.12, 0, 0.55], spot: null },
-  wild: { shift: 3, tone: 720, spread: 6, lead: 'flute', gap: [9, 17], air: [0.6, 0, 0], spot: 'owl' },
-  swamp: { shift: -2, tone: 400, spread: 17, lead: 'moan', gap: [8, 16], air: [0.2, 0.55, 0], spot: 'frog' },
-  ash: { shift: -4, tone: 460, spread: 11, lead: 'horn', gap: [10, 18], air: [0.5, 0, 0.7], spot: 'ember' },
-  abbey: { shift: 1, tone: 600, spread: 7, lead: 'choir', gap: [9, 16], air: [0.7, 0.22, 0], spot: 'toll' },
+  wild: { bed: 0.3, shift: 3, tone: 720, spread: 6, lead: 'flute', gap: [9, 17], air: [0.6, 0, 0], spot: 'owl' },
+  swamp: { bed: 0.45, shift: -2, tone: 400, spread: 17, lead: 'moan', gap: [8, 16], air: [0.2, 0.55, 0], spot: 'frog' },
+  ash: { bed: 0.45, shift: -4, tone: 460, spread: 11, lead: 'horn', gap: [10, 18], air: [0.5, 0, 0.7], spot: 'ember' },
+  abbey: { bed: 0.3, shift: 1, tone: 600, spread: 7, lead: 'choir', gap: [9, 16], air: [0.7, 0.22, 0], spot: 'toll' },
   den: { ...CRYPT, shift: -5, tone: 380, air: [0.35, 0, 0] },
 };
 const LEADS = {
@@ -736,6 +737,8 @@ export class AudioEngine {
     this.region = id;
     if (!this.ctx) return;
     this.setAir(1.2);
+    this.bed.gain.setTargetAtTime(this.bedLevel(), this.ctx.currentTime, 0.8);
+    for (const o of this.drones) o.detune.setTargetAtTime(this.mood.shift * 100, this.ctx.currentTime, 0.8); // âm trì cùng giọng với vùng
     // Hợp âm vùng cũ còn ngân tới 10 giây và khác giọng: cho lặng đi trước khi vùng mới cất tiếng.
     for (const v of this.tunes) v.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.7);
     if (this.mode === 'explore') this.resetMusic();
@@ -779,7 +782,7 @@ export class AudioEngine {
   }
 
   // Âm trì và gió hầm làm hỏng cảm giác ấm của thành nên chỉ để lại chút gió.
-  bedLevel() { return this.mode === 'town' ? 0.12 : 1; }
+  bedLevel() { return this.mode === 'town' ? 0.12 : this.mood.bed; }
 
   setMusic(mode) {
     if (mode === this.mode) return;
@@ -811,12 +814,13 @@ export class AudioEngine {
     level.gain.value = 0.17;
     lfo(0.043, 90, drone.frequency);
     lfo(0.071, 0.05, level.gain);
-    for (const [f, type] of [[36.7, 'sawtooth'], [36.95, 'sawtooth'], [55.1, 'sawtooth'], [73.4, 'sine']]) {
+    this.drones = [[36.7, 'sawtooth'], [36.95, 'sawtooth'], [55.1, 'sawtooth'], [73.4, 'sine']].map(([f, type]) => {
       const o = ctx.createOscillator();
-      o.type = type; o.frequency.value = f;
+      o.type = type; o.frequency.value = f; o.detune.value = this.mood.shift * 100;
       o.connect(drone);
       o.start();
-    }
+      return o;
+    });
     drone.connect(level).connect(this.bed);
     for (const [f, q, amp, rate, pan] of [[420, 3.5, 0.13, 0.061, -0.5], [760, 6, 0.08, 0.097, 0.55]]) {
       const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
@@ -902,7 +906,7 @@ export class AudioEngine {
     // Chỉ lên lịch trước 1,2 giây, xa hơn thì trống phản ứng trễ so với trận đánh.
     while (this.nextStep < now + 1.2) {
       const { step } = this, beat = 60 / bpm(k) / 4, v = voice(this.nextStep), hit = drumAt(step, k) * (0.55 + 0.45 * k), low = step % 8 === 0;
-      const chord = boss ? CHOIR[(step >> 5) % CHOIR.length] : CHOIR[0].map((f) => f * r);
+      const chord = CHOIR[boss ? (step >> 5) % CHOIR.length : 0].map((f) => f * r);
       if (boss && step % 32 === 0) {
         const len = beat * 32;
         for (const f of chord) v.formant({ f, dur: len + 1.2, gain: 0.24, attack: 0.9, hold: len * 0.5, vowels: step & 32 ? [430, 820, 2400] : [640, 1080, 2500], q: 7, detunes: [-11, 0, 12] });

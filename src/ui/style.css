@@ -12,7 +12,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #060505; }
 #game { touch-action: none; }
 #ui { font: 1rem/1.4 var(--serif); color: var(--bone); user-select: none; -webkit-user-select: none; overflow: hidden; }
 #ui h1, #ui h2, #ui h3, #ui p, #ui dl, #ui dd { margin: 0; font-weight: normal; }
-#ui button, #ui input { font: inherit; color: inherit; }
+#ui :is(button, input, select) { font: inherit; color: inherit; }
 #ui :focus-visible { outline: 2px solid #e6d7b0; outline-offset: 2px; }
 /* Hiện ngay khi mở: đang chuyển từ hidden thì focus() không ăn. */
 #ui .shop.on, #ui .inventory.on { transition: opacity .15s, transform .15s; }
@@ -149,7 +149,7 @@ kbd { font: inherit; color: var(--bone); }
 .gains { position: absolute; left: calc(50% + 20rem); bottom: 2.2rem; display: grid; font-size: .9rem; line-height: 1.35; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 .gain { animation: toast 2.2s both; }
 
-.chat { position: absolute; left: 1rem; bottom: 12.4rem; width: 22rem; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.chat { position: absolute; left: 1rem; bottom: 14rem; width: 22rem; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 .chat-log { height: 9.5rem; overflow: hidden; display: flex; flex-direction: column-reverse; font-size: .92rem; line-height: 1.35; mask-image: linear-gradient(transparent, #000 35%); }
 .chat-log .line { flex: none; padding: .05rem 0; overflow-wrap: anywhere; }
 .chat-log b { font-weight: normal; }
@@ -216,10 +216,13 @@ kbd { font: inherit; color: var(--bone); }
 .modal.victory { background: radial-gradient(ellipse, #14100ae0, #070504f0 75%); }
 .modal.pause { background: radial-gradient(ellipse, #0a0807d9, #050403ed 75%); animation-duration: .15s; }
 .modal.sheet { animation: none; }
+.modal.sheet .modal-box { width: min(48rem, 90vw); }
 /* Màn mở đầu: cảnh thật của game ở bên phải, chữ và nút dựa vào mảng tối bên trái. */
 .modal.start { justify-items: start; padding: 0 max(4vw, 2rem); background: linear-gradient(90deg, #060404f2, #060404d9 28%, #06040466 52%, transparent 72%), linear-gradient(transparent 70%, #060404b0); }
 .modal.start .modal-box { justify-items: start; text-align: left; }
 .modal.start .choices { justify-items: start; }
+/* Bảng nhiều chữ: cảnh lùi hẳn ra sau. */
+.modal.start.sheet { background: linear-gradient(90deg, #060404f5 45%, #06040480 75%, #06040440); }
 /* Chưa vào trận hoặc đang dừng thì giao diện trận đánh lui đi, chỉ còn cảnh. */
 #ui:has(.modal.start) > :not(.modal, .tip) { visibility: hidden; }
 #ui:has(.modal.pause) :is(.toast, .banner, .feat, .gain) { animation-play-state: paused; }

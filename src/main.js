@@ -432,7 +432,7 @@ function drift(t) {
 
 let last = performance.now();
 function frame(now) {
-  const real = Math.min(0.05, (now - last) / 1000); // tab ẩn trả về dt khổng lồ
+  const real = Math.max(0, Math.min(0.05, (now - last) / 1000)); // tab ẩn trả về dt khổng lồ; khung đầu có thể mang giờ trước lúc nạp xong, số âm làm camera rung dữ dội
   last = now;
   if (trip) stepTrip(now);
   const live = game.running && !game.paused && !trip, dt = live ? real * game.combat.timeScale(real) : 0;
