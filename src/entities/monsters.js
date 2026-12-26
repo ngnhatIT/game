@@ -116,7 +116,7 @@ class Monster extends Actor {
     this.quest = this.dx = undefined;
     this.marks = null;
     this.weakUntil = this.openUntil = this.flankAt = this.corneredUntil = 0;
-    this.veilUntil = this.showUntil = this.mendAt = this.haloAt = 0;
+    this.veilUntil = this.showUntil = this.mendAt = this.haloAt = this.chainAt = 0;
     this.invulnerable = this.bonded = this.raged = this.landed = false;
     if (this.opening) this.opening.visible = false;
     this.titan = false;
@@ -355,13 +355,13 @@ class Monster extends Actor {
     if (!t) return;
     this.sees = lineClear(g.dungeon, this.x, this.z, t.x, t.z, 0.2);
     this.clear = this.sees && lineClear(g.dungeon, this.x, this.z, t.x, t.z, this.r);
-    if (this.has('bond')) this.chain();
   }
 
   // Xiềng Hồn: tia nối tới tối đa ba con cho thấy vì sao đánh không thấm.
   chain() {
     const g = this.game;
     let n = 0;
+    this.chainAt = g.time + 0.4;
     for (const m of g.monsters.active) {
       if (m === this || !m.alive || m.room !== this.room || dist(m, this) > BOND.range) continue;
       if (++n <= 3) g.effects.beam(m, this, { color: AFFIXES.bond.color, duration: 0.5 });
@@ -381,6 +381,8 @@ class Monster extends Actor {
     if (this.opening?.visible && now >= this.openUntil) this.opening.visible = false;
     // Theo đồng hồ, không theo lượt đánh: không bao giờ có con mờ mãi khiến bãi không dọn sạch được.
     if (this.invulnerable && (now >= this.veilUntil || !this.target?.alive)) this.reveal();
+    // Đồng hồ riêng: con đang đánh liên tục rất ít khi tới lượt nghĩ.
+    if (this.target && now >= this.chainAt && this.has('bond')) this.chain();
     if ((this.y > 0 && !this.leap) || now < this.stunUntil) {
       this.anim.state = 'stun';
       this.anim.clip = null;

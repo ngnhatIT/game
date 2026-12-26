@@ -606,10 +606,10 @@ test('ba thuộc tính tinh anh mới: vành chừa ruột, xiềng che khi còn
   const ring = g.log.strikes.find((s) => s.shape.type === 'ring');
   assert.ok(ring && ring.shape.inner > 2);
   m.affixes = ['bond'];
-  run(g, 3);
+  run(g, 1);
   assert.ok(m.vulnerable < 0.5);
   for (const o of list) if (o !== m) o.die(g.player);
-  run(g, 3);
+  run(g, 1);
   assert.equal(m.vulnerable, 1);
   m.affixes = ['rage'];
   m.hp = m.maxHp * 0.3;
