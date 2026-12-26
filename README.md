@@ -15,7 +15,7 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 ## Vòng chơi
 
 1. **Thành Valdrak**: mua đồ, rèn, lật bài, nhận tối đa 3 nhiệm vụ từ ba NPC, chế hai bộ trang bị ở Thợ Rèn.
-2. **Ngoài trời** (cổng xanh lục): Hoang Dã, Đầm Lầy Sương Độc, Cao Nguyên Tro Tàn, Tu Viện Đổ Nát, nối nhau bằng cổng và khó dần; thêm Hang Quỷ Đói. Farm một mình, quái kéo về liên tục, có toán tinh anh đi tuần và ba sự kiện bất ngờ. Quái cho kinh nghiệm, vàng, đồ và nguyên liệu.
+2. **Ngoài trời** (cổng xanh lục): Hoang Dã, Đầm Lầy Sương Độc, Cao Nguyên Tro Tàn, Tu Viện Đổ Nát, nối nhau bằng cổng và khó dần; thêm Hang Quỷ Đói. Farm một mình, quái kéo về liên tục, có toán tinh anh đi tuần và ba sự kiện bất ngờ. Quái cho kinh nghiệm, vàng, đồ và nguyên liệu. Bảy loại quái, mỗi vùng một tỉ lệ bầy riêng: Xạ Thủ Xương giữ khoảng cách, Chó Săn vòng sau lưng, Đồ Tể đập trượt thì hở sườn, Oan Hồn hồi máu cho bầy nên giết trước.
 3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc.
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
 5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 18 chiêu; mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.

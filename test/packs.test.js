@@ -531,7 +531,7 @@ test('hạn mức cùng đánh giữ nguyên với mọi kiểu bầy', () => {
     run(g, 12, () => {
       const busy = list.filter((m) => m.alive && !m.elite && m.act && m.target === g.player);
       melee = Math.max(melee, busy.filter((m) => !m.def.ranged).length);
-      ranged = Math.max(ranged, busy.filter((m) => m.def.ranged && m.act.state !== 'cast' || m.type === 'archer' || m.type === 'cultist').length);
+      ranged = Math.max(ranged, busy.filter((m) => m.def.ranged && !(m.type === 'wraith' && m.act.state === 'cast')).length);
     });
     assert.ok(melee <= meleeLimit(1) + (pack === 'warband' ? 2 : 0) && ranged <= rangedLimit(1) && melee + ranged > 0, `${pack}: cận ${melee}, xa ${ranged}`);
   }
