@@ -10,7 +10,7 @@ export const LAYERS = {
   ash: { count: 620, box: [30, 13, 30], vel: [-0.9, -0.85, 0.5], size: [0.062, 0.044], sway: 0.55, color: [0.34, 0.32, 0.32], alpha: 0.75, cover: 1 },
   ember: { count: 110, box: [30, 8, 30], vel: [-0.7, 0.8, 0.3], size: [0.045, 0.045], sway: 0.8, blink: 0.6, color: [3.4, 1.15, 0.2], alpha: 1 },
   snow: { count: 640, box: [30, 14, 30], vel: [-0.7, -1.5, 0.35], size: [0.042, 0.042], sway: 0.5, color: [0.72, 0.84, 1.05], alpha: 0.7, cover: 0.4 },
-  dust: { count: 170, box: [24, 5, 24], vel: [0.07, 0.05, 0.04], size: [0.022, 0.022], sway: 0.7, blink: 0.4, color: [0.95, 0.85, 0.7], alpha: 0.55 },
+  dust: { count: 120, box: [18, 5, 18], vel: [0.07, 0.05, 0.04], size: [0.022, 0.022], sway: 0.7, blink: 0.4, color: [0.95, 0.85, 0.7], alpha: 0.55 },
   motes: { count: 110, box: [26, 6, 26], vel: [0.1, 0.09, 0.05], size: [0.026, 0.026], sway: 0.8, blink: 0.5, color: [1.4, 0.95, 0.5], alpha: 0.6 },
 };
 const SHARE = { low: 0.4, medium: 0.7, high: 1 };
@@ -25,7 +25,7 @@ void main() {
   if (uShape > 1.5) {
     float cycle = uTime * 1.9 + aSeed.w, n = floor(cycle);
     vAge = fract(cycle);
-    p = fract(aSeed.xyz + n * vec3(0.618, 0.0, 0.7549)) * uBox;
+    p = fract(aSeed.xyz + n * vec3(0.618, 0.0, 0.7549)) * uBox * vec3(1.0, 0.0, 1.0); // vòng nước nằm sát đất
   }
   p.xz = mod(p.xz - uFocus.xz + uBox.xz * 0.5, uBox.xz) - uBox.xz * 0.5;
   vec2 q = abs(p.xz) / (uBox.xz * 0.5);

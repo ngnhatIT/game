@@ -21,7 +21,8 @@ export class FootShadows {
 
   #add(e) {
     const p = this.focus;
-    if (this.mesh.count >= MAX || e.alive === false || Math.abs(e.x - p.x) > REACH || Math.abs(e.z - p.z) > REACH) return;
+    if (this.mesh.count >= MAX || e.alive === false || !e.rig.group.visible || // ở thành, bot và lính vẫn trong danh sách nhưng bị ẩn
+       Math.abs(e.x - p.x) > REACH || Math.abs(e.z - p.z) > REACH) return;
     // Bị hất lên cao thì bóng nhỏ lại.
     const r = ((e.r ?? 0.45) * 1.7 + 0.12) / (1 + (e.y ?? 0) * 0.5);
     M.makeScale(r, 1, r).setPosition(e.x, 0.015, e.z);

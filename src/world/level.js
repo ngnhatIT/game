@@ -128,11 +128,13 @@ function stoneMaterial(pattern, size, seed, uniforms, soil = false) {
         float dust = uDust.a * smoothstep(0.6, 0.92, vFace.y) * smoothstep(0.42, 0.7, macro.a * 0.5 + ${isFloor ? 'fine.g' : 'macro.g'} * 0.35 + (1.0 - relief) * 0.2);
         diffuseColor.rgb = mix(diffuseColor.rgb, uDust.rgb * (0.7 + relief * 0.5) * shade, dust);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        ${isFloor ? 'roughnessFactor = mix(mix(roughnessFactor, 0.46, damp * 0.8), 0.09, pool);' : 'roughnessFactor = mix(roughnessFactor, 0.5, side * (1.0 - streak) * uWater.y);'}`)
+        ${isFloor ? 'roughnessFactor = mix(mix(roughnessFactor, 0.46, damp * 0.8), 0.2, pool);' : 'roughnessFactor = mix(roughnessFactor, 0.5, side * (1.0 - streak) * uWater.y);'}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${isFloor ? `// Nước phủ phẳng vân đá: vũng soi thành mảng thay vì lấp lánh từng hạt.
         vec2 wave = uWater.z > 0.0 && pool > 0.0 ? ripple(vWorld.xz * 1.7) * 0.32 + ripple(vWorld.xz * 2.3 + 7.3) * 0.26 : vec2(0.0);
         normal = normalize(mix(normal, nonPerturbedNormal, max(damp * 0.45, pool * 0.97)) + (viewMatrix * vec4(wave.x, 0.0, wave.y, 0.0)).xyz * pool);` : ''}`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        ${isFloor ? '// Bóng đuốc soi trong vũng phải dịu, sáng quá thì trông như đồ rơi.\n        reflectedLight.directSpecular /= 1.0 + pool * 5.0 * reflectedLight.directSpecular.r;' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, (vWorld.xz + vFace.xz * 0.55) / uSpan).rgb;
         ${isFloor ? `if (pool > 0.0) {
