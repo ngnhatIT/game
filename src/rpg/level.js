@@ -1,6 +1,6 @@
 export const MAX_LEVEL = 30;
 const GROWTH = 0.04;
-const XP = { ghoul: 4, cultist: 5, knight: 30, boss: 260 };
+const XP = { ghoul: 4, cultist: 5, knight: 30, boss: 260, matron: 200, colossus: 200 };
 
 export const xpNeed = (level) => (level >= MAX_LEVEL ? Infinity : Math.round(50 * level ** 1.45));
 // Tinh anh hóa từ quái thường đáng giá bằng cả nhóm nhỏ.

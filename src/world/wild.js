@@ -35,7 +35,7 @@ function placeRooms(rng) {
 }
 
 /** Vùng ngoài trời: cùng cấu trúc với generateTown, một vùng đất liền mạch không tường không hành lang. `links[0]` là lối về, `links[1]` lối ra chính. */
-export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, links = ['town', 'swamp', 'den'] } = {}) {
+export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, links = ['town', 'swamp', 'den'], lair = null } = {}) {
   // Lối ra, trụ, bàn thờ gieo bằng chuỗi riêng để địa hình và vật cản của cùng seed giữ như trước.
   const rng = makeRng(seed), extra = makeRng(seed + 77), size = GRID, cells = new Uint8Array(size * size);
   const { biomes } = theme, kinds = Object.keys(biomes);
@@ -193,7 +193,24 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
     place(rng.pick(b.stray), x, z);
   }
 
-  d.sigils = camps.filter((r) => biomes[r.biome].sigil).map((r) => ({ x: toWorld(r.cx), z: toWorld(r.cz), r: Math.min(r.w, r.h) * 0.62 }));
+  if (lair) clearLair();
+
+  // Bãi của boss: lấy một bãi quái có sẵn, dọn trống vòng đấu. Làm sau cùng để địa hình của cùng seed giữ như trước, bản lưu cũ không lệch.
+  function clearLair() {
+    const R = lair.radius / CELL, apart = (r) => Math.min(...keep.map((k) => Math.hypot(k.x - r.cx, k.z - r.cz)));
+    const fit = camps.slice(0, -1).filter((r) => apart(r) > R + 3);
+    const camp = fit.length ? fit.at(-1) : camps.slice(0, -1).reduce((a, b) => (apart(b) > apart(a) ? b : a));
+    const reach = (x, z) => Math.hypot(x - camp.cx, z - camp.cz);
+    const inside = (o) => { for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) if (reach(o.x + i, o.z + j) < R + 1) return true; return false; };
+    for (const o of d.obstacles) if (inside(o)) for (let j = 0; j < o.h; j++) cells.fill(1, (o.z + j) * size + o.x, (o.z + j) * size + o.x + o.w);
+    d.obstacles = d.obstacles.filter((o) => !inside(o));
+    d.lights = d.lights.filter((l) => reach(l.x / CELL - 0.5, l.z / CELL - 0.5) > R + 1);
+    for (let z = 2; z < size - 2; z++) for (let x = 2; x < size - 2; x++) if (!cells[z * size + x] && reach(x, z) < R + 0.5) cells[z * size + x] = 1;
+    Object.assign(camp, { kind: 'lair', name: lair.name });
+    d.arena = { boss: lair.boss, name: lair.name, cx: camp.cx, cz: camp.cz, x: toWorld(camp.cx), z: toWorld(camp.cz), radius: lair.radius };
+  }
+
+  d.sigils = camps.filter((r) => r.kind !== 'lair' && biomes[r.biome].sigil).map((r) => ({ x: toWorld(r.cx), z: toWorld(r.cz), r: Math.min(r.w, r.h) * 0.62 }));
   /** Khoảng cách tới đường mòn, chỉ cần đúng trong vài đơn vị. */
   d.trailAt = (px, pz) => trail[Math.min(S - 1, Math.max(0, Math.round(pz))) * S + Math.min(S - 1, Math.max(0, Math.round(px)))];
   // Màu đất: trộn mềm ba miền, đường mòn sáng hơn hẳn để dẫn mắt.

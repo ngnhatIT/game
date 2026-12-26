@@ -1,4 +1,5 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
+import { activeBoss } from './boss.js';
 import { createRig } from './models.js';
 import { inShape } from '../combat/shapes.js';
 import { lineClear, nearestFree } from '../world/pathfinding.js';
@@ -65,7 +66,8 @@ export class Bot extends Actor {
 
   chooseTarget() {
     const g = this.game;
-    if (g.boss.alive && g.boss.engaged) return g.boss;
+    const boss = activeBoss(g);
+    if (boss) return boss;
     const { anchor } = this, fit = this.hp > this.maxHp * 0.7;
     let best = null, bestD = Infinity;
     for (const m of g.monsters.active) {
@@ -155,7 +157,7 @@ export class Bot extends Actor {
     if (this.think <= 0 || !this.target?.alive) {
       this.think = 0.6;
       // Boss reset vẫn còn sống nhưng không đánh được nữa: phải bỏ mục tiêu, không đứng chém gió.
-      if (!this.target?.alive || (this.target === g.boss) !== g.boss.engaged || dist(this.anchor, this.target) > HUNT + 4) this.target = this.chooseTarget();
+      if (!this.target?.alive || Boolean(this.target.boss) !== Boolean(activeBoss(g)) || dist(this.anchor, this.target) > HUNT + 4) this.target = this.chooseTarget();
     }
     const t = this.target;
     if (!t) return this.follow(dt);

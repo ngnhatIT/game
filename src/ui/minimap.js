@@ -22,7 +22,7 @@ export function waysOf({ town, zones, gates }) {
 }
 
 /** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
-export function goalsOf({ quests, events, zones }, ways) {
+export function goalsOf({ quests, events, zones, bosses }, ways) {
   const out = [];
   for (const q of quests?.active ?? []) {
     if (q.done) continue;
@@ -30,6 +30,9 @@ export function goalsOf({ quests, events, zones }, ways) {
     const at = away ? ways.find((o) => o.to === nextRegion(zones.id, q.camp.region)) : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
     if (at) out.push({ at, color: '#ffd84a', size: 6 });
   }
+  // Bãi boss vùng chưa hạ: chỉ hướng từ đầu, khỏi phải mò.
+  const { arena } = zones.current?.map ?? {};
+  if (arena && bosses?.here?.alive) out.push({ at: arena, color: '#ff2a1c', size: 6.5, name: arena.name });
   // Bầy Tràn bám theo người chơi nên không cần mốc.
   if (events?.current && events.current.kind !== 'horde') out.push({ at: events.current, color: '#ff5a36', size: 7.5 });
   return out;
@@ -206,8 +209,8 @@ export class Minimap {
       const { gates, zones } = this.game;
       for (const o of gates) if (visible(o)) { gem(o, 6.4, '#000'); gem(o, 5, '#4a7dff'); }
       if (zones.name === 'dungeon') for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
-      const boss = this.game.boss;
-      if (zones.bossHere && boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
+      const boss = this.game.bosses?.here;
+      if (boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
     }
 
     this.drawPlayer(g, r);
@@ -267,8 +270,8 @@ export class Minimap {
     if (d.chest) relic(d.chest, 'coffer', COFFER, cofferReady(zones.current));
     for (const o of ways) if (visible(o)) add(o, 'way', '#7fa4ff', 1.15, o.name);
     if (zones.name === 'dungeon') for (const b of game.bots ?? []) if (b.alive) add(b, 'dot', b.color);
-    const { boss } = game;
-    if (zones.bossHere && boss?.alive && visible(boss)) add(boss, 'gem', '#ff2a1c', 1.7, boss.name);
+    const boss = game.bosses?.here;
+    if (boss?.alive && visible(boss)) add(boss, 'gem', '#ff2a1c', 1.7, boss.name);
     return out;
   }
 

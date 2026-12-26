@@ -9,34 +9,51 @@ const SPEED = 3.6;
 const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
 const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
 
-export class Boss extends Actor {
-  constructor(game, makeRig = createRig, map = game.zones.dungeon.map, depth = 1) {
-    super(game, makeRig('boss'), 0.95);
-    game.scene.add(this.rig.group);
-    this.name = 'Malgrath, Chúa Tể Hài Cốt';
+// Boss đang giao chiến, null nếu không có. Mọi nơi hỏi "có đang đánh boss không" đều đi qua đây.
+export function activeBoss({ boss, bosses }) {
+  const b = bosses ? bosses.here : boss;
+  return b?.alive && b.engaged ? b : null;
+}
+
+// Phần chung của mọi boss: bãi đấu, vào trận, bỏ trận, khoảng hở, chết. Bãi đấu là phòng chữ nhật (ô) hoặc `{cx, cz, radius}` với bán kính world.
+export class BossCore extends Actor {
+  // def: {type, name, radius, tier: bậc gốc, rank: cấp gốc, hp: máu ở bậc gốc, leash, title, sub, aggro, hint, rage, fall}
+  constructor(game, rig, def) {
+    super(game, rig, def.radius);
+    game.scene.add(rig.group);
+    this.def = def;
+    this.type = def.type;
+    this.name = def.name;
     this.heavy = true;
     this.boss = true;
     this.armor = 40;
+    this.brood = []; // vật thể đánh được do boss đẻ ra, đứng chung danh sách địch
     // Vòng xanh dưới chân: lúc này đánh thoải mái. Đỏ là né, xanh là vào.
     this.opening = game.effects.createAura(0x3dffb0, 3.4);
-    this.rig.group.add(this.opening);
-    this.load(map, depth);
+    rig.group.add(this.opening);
   }
 
-  load(map, depth) {
-    this.type = 'boss';
-    this.level = roomLevel(0, depth);
-    this.room = map.boss;
+  // `onDeath`: người thả boss tự lo phần thưởng, thay cho cái kết của cốt truyện.
+  load(map, depth, { room = map.boss, tier = this.def.tier, onDeath = null } = {}) {
+    const k = tier / this.def.tier;
+    this.map = map;
+    this.room = room;
+    this.onDeath = onDeath;
+    this.level = roomLevel(0, depth) * this.def.rank * k;
     this.alive = true;
-    this.maxHp = Math.round(6500 * (1 + (depth - 1) * 0.35));
-    this.power = 1 + (depth - 1) * 0.15;
-    this.packLevel = 1.6 + (depth - 1) * 0.45;
+    this.maxHp = Math.round(this.def.hp * k * (1 + (depth - 1) * 0.35));
+    this.power = (1 + (depth - 1) * 0.15) * (0.64 + 0.36 * k);
+    this.packLevel = (1.6 + (depth - 1) * 0.45) * k;
     this.reset();
   }
+
+  get homeX() { return toWorld(this.room.cx); }
+  get homeZ() { return toWorld(this.room.cz); }
 
   reset() {
     const g = this.game;
     g.combat.cancelOwner(this);
+    this.tidy();
     this.rig.reset();
     this.hp = this.maxHp;
     this.phase = 1;
@@ -45,32 +62,35 @@ export class Boss extends Actor {
     this.byPlayer = false;
     this.act = this.rush = this.target = null;
     this.next = this.beats = 0;
-    this.wheeled = false;
     this.recover();
     this.last = '';
     this.slowUntil = this.weakUntil = 0;
     this.marks = null;
     this.bled = 0;
     this.yaw = Math.PI / 4;
-    this.place(toWorld(this.room.cx), toWorld(this.room.cz));
+    Object.assign(this.anim, { state: 'idle', clip: null, t: 0 });
+    this.place(this.homeX, this.homeZ);
   }
+
+  tidy() {} // dọn vũng độc, trứng, cột than: gọi khi bỏ trận, sang pha, chết
 
   contains(e) {
     const r = this.room;
+    if (r.radius) return Math.hypot(e.x - this.homeX, e.z - this.homeZ) < r.radius;
     return e.x > (r.x + 1) * CELL && e.x < (r.x + r.w - 1) * CELL && e.z > (r.z + 1) * CELL && e.z < (r.z + r.h - 1) * CELL;
   }
 
   engage() {
-    const g = this.game;
+    const g = this.game, { title, sub, aggro, color } = this.def;
     this.engaged = true;
     this.next = g.time + 1.6;
     this.perform('cast', 0.7, 0.8, () => {
       g.audio.play('roar', this);
       g.camera.shake(0.8);
-      g.effects.shockwave(this.x, this.z, { radius: 9, color: 0xff3a10, duration: 0.8 });
+      g.effects.shockwave(this.x, this.z, { radius: 9, color, duration: 0.8 });
     }, 'roar');
-    g.ui.banner('MALGRATH', 'Chúa Tể Hài Cốt đã thức giấc');
-    g.ui.chat.event('bossAggro');
+    g.ui.banner(title, sub);
+    g.ui.chat.event('bossAggro', { text: aggro });
     g.audio.setMusic('boss');
   }
 
@@ -81,31 +101,29 @@ export class Boss extends Actor {
     this.game.audio.setMusic('explore');
   }
 
-  onHit() {
-    // Giai đoạn đầu không có quân: boss tự rơi xác để lối chơi dùng xác không bị đói.
+  // Giai đoạn đầu không có quân: boss tự rơi xác để lối chơi dùng xác không bị đói.
+  bleed() {
     const bled = Math.floor((1 - this.hp / this.maxHp) * 20);
     for (; this.bled < bled; this.bled++) {
       const a = this.bled * 2.4;
       this.game.corpses?.add(this.x + Math.sin(a) * 2.6, this.z + Math.cos(a) * 2.6);
     }
-    if (this.phase === 1 && this.hp <= this.maxHp / 2) this.enterPhase2();
   }
 
-  // Khoảng hở để đánh trả: gục xuống, lõi nguội, ăn thêm 40% sát thương.
-  exhaust(seconds) {
+  // Khoảng hở để đánh trả: gục xuống, lõi nguội, ăn thêm sát thương.
+  exhaust(seconds, vulnerable = 1.4) {
     const g = this.game;
     this.beats = 0;
-    this.wheeled = false;
     this.tiredFor = seconds;
     this.tiredUntil = g.time + seconds;
     this.next = this.tiredUntil + 0.8;
-    this.vulnerable = 1.4;
+    this.vulnerable = vulnerable;
     this.opening.visible = true;
     this.rig.setGlow(0.2);
     g.effects.shockwave(this.x, this.z, { radius: 5, color: 0x3dffb0, duration: 0.6 });
     g.particles.emit({ x: this.x, y: 2.4, z: this.z, count: 50, color: 0x8a94a0, color2: 0x14181c, blend: 'normal', radius: 1, spread: 0.6, dir: [0, 1, 0], speed: 2.5, gravity: -0.5, drag: 1, size: 0.6, life: 1.6 });
     g.audio.play('slam', this);
-    if (!this.hinted) g.ui.toast('Malgrath kiệt sức! Dồn sát thương ngay!', '#6affc8');
+    if (!this.hinted) g.ui.toast(this.def.hint, '#6affc8');
     this.hinted = true;
   }
 
@@ -113,7 +131,125 @@ export class Boss extends Actor {
     this.tiredUntil = 0;
     this.vulnerable = 1;
     this.opening.visible = false;
-    this.rig.setGlow(this.phase === 2 ? 3 : 1);
+    this.rig.setGlow(1);
+  }
+
+  die() {
+    const g = this.game;
+    this.alive = false;
+    this.engaged = false;
+    this.deadFor = 0;
+    this.hp = 0;
+    this.act = null;
+    this.recover();
+    g.combat.cancelOwner(this);
+    this.tidy();
+    g.monsters.clearSummons();
+    g.projectiles.clear();
+    Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
+    g.combat.hitStop(0.35, true);
+    g.camera.shake(1);
+    g.audio.play('roar', this);
+    g.audio.play('explosion', this);
+    g.audio.setMusic('victory');
+    g.effects.shockwave(this.x, this.z, { radius: 16, color: 0xffb060, duration: 1.4 });
+    g.particles.emit({ x: this.x, y: 2, z: this.z, count: 260, color: 0xffb060, color2: 0x501000, radius: 2, spread: 1, speed: 13, up: 5, gravity: 6, drag: 1, size: 0.35, life: 2.2 });
+    this.onDeath ? this.onDeath(this) : this.finale();
+    g.ui.chat.event('bossDead', { text: this.def.fall });
+    if (this.onDeath) g.combat.after(14, () => g.audio.setMusic('explore'));
+  }
+
+  update(dt) {
+    const g = this.game;
+    if (!this.alive) {
+      this.deadFor += dt;
+      this.anim.t = Math.min(1, this.deadFor / (this.def.dying ?? 2.2));
+    } else if (!this.engaged) {
+      this.idle();
+      if (g.player.alive && this.contains(g.player)) this.engage();
+    } else if (!g.player.alive || Math.hypot(g.player.x - this.homeX, g.player.z - this.homeZ) > this.def.leash) {
+      this.disengage();
+    } else this.fight(dt);
+    const near = dist(this, g.player) < 42;
+    this.rig.group.visible = near;
+    this.syncRig();
+    if (near) this.rig.update(dt, this.anim);
+  }
+
+  // Đang thở dốc thì chưa làm gì khác.
+  resting() {
+    const { time } = this.game;
+    if (time < this.tiredUntil) {
+      Object.assign(this.anim, { state: 'stun', clip: null, t: 1 - (this.tiredUntil - time) / this.tiredFor });
+      return true;
+    }
+    if (this.tiredUntil) this.recover();
+    return false;
+  }
+
+  dashOn(dt) {
+    const c = this.rush, g = this.game;
+    if (!c) return;
+    moveCircle(g.dungeon, this, Math.sin(this.yaw) * c.speed * dt, Math.cos(this.yaw) * c.speed * dt);
+    g.particles.emit({ x: this.x, y: 0.3, z: this.z, count: 6, color: 0x8a7a6a, color2: 0x1a1512, blend: 'normal', radius: 0.8, spread: 1, speed: 3, up: 2, gravity: 4, size: 0.6, life: 0.7 });
+    if ((c.time -= dt) > 0) return;
+    this.rush = null;
+    c.end?.();
+  }
+
+  // Nhịp chung: thở, lao, diễn nốt đòn, rồi chọn đòn mới hoặc áp sát.
+  fight(dt) {
+    const g = this.game;
+    if (this.resting()) return;
+    this.dashOn(dt);
+    if (this.stepAct(dt)) return;
+    if (!this.target?.alive || !this.contains(this.target)) this.target = this.pickTarget();
+    const t = this.target, d = dist(this, t);
+    if (g.time >= this.next) return this.chooseAttack(t, d);
+    if (d > this.r + 2.65) this.travel(t.x, t.z, this.pace * (g.time < this.slowUntil ? 0.7 : 1), dt);
+    else {
+      turn(this, yawTo(this, t), 5, dt);
+      this.idle();
+    }
+  }
+
+  pickTarget() {
+    const allies = this.game.heroes.filter((h) => h !== this.game.player && h.alive && this.contains(h));
+    return allies.length && this.game.rng.chance(0.3) ? this.game.rng.pick(allies) : this.game.player;
+  }
+}
+
+const MALGRATH = {
+  type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, leash: 32, color: 0xff3a10,
+  stages: ['Giai đoạn I', 'Giai đoạn II: Cuồng nộ'], title: 'MALGRATH', sub: 'Chúa Tể Hài Cốt đã thức giấc', hint: 'Malgrath kiệt sức! Dồn sát thương ngay!',
+};
+
+export class Boss extends BossCore {
+  constructor(game, makeRig = createRig, map = game.zones.dungeon.map, depth = 1) {
+    super(game, makeRig('boss'), MALGRATH);
+    this.load(map, depth);
+  }
+
+  get pace() { return SPEED * (this.phase === 2 ? 1.35 : 1); }
+
+  reset() {
+    this.wheeled = false;
+    super.reset();
+  }
+
+  onHit() {
+    this.bleed();
+    if (this.phase === 1 && this.hp <= this.maxHp / 2) this.enterPhase2();
+  }
+
+  exhaust(seconds) {
+    this.wheeled = false;
+    super.exhaust(seconds);
+  }
+
+  recover() {
+    super.recover();
+    if (this.phase === 2) this.rig.setGlow(3);
   }
 
   enterPhase2() {
@@ -140,77 +276,13 @@ export class Boss extends Actor {
     this.next = g.time + 2.6;
   }
 
-  die() {
+  finale() {
     const g = this.game;
-    this.alive = false;
-    this.engaged = false;
-    this.deadFor = 0;
-    this.hp = 0;
-    this.act = null;
-    this.recover();
-    g.combat.cancelOwner(this);
-    g.monsters.clearSummons();
-    g.projectiles.clear();
-    Object.assign(this.anim, { state: 'dead', t: 0 });
-    g.combat.hitStop(0.35, true);
-    g.camera.shake(1);
-    g.audio.play('roar', this);
-    g.audio.play('explosion', this);
-    g.audio.setMusic('victory');
-    g.effects.shockwave(this.x, this.z, { radius: 16, color: 0xffb060, duration: 1.4 });
-    g.particles.emit({ x: this.x, y: 2, z: this.z, count: 260, color: 0xffb060, color2: 0x501000, radius: 2, spread: 1, speed: 13, up: 5, gravity: 6, drag: 1, size: 0.35, life: 2.2 });
     g.drops.fromBoss(this);
     if (this.byPlayer) g.onKill?.(this);
-    g.ui.chat.event('bossDead');
     // Chờ người chơi còn sống mới báo thắng, để không đè lên màn hồi sinh.
     const celebrate = () => (g.player.alive ? g.ui.showVictory(g.actions.restart) : g.combat.after(2, celebrate));
     g.combat.after(6, celebrate);
-  }
-
-  update(dt) {
-    const g = this.game;
-    if (!this.alive) {
-      this.deadFor += dt;
-      this.anim.t = Math.min(1, this.deadFor / 2.2);
-    } else if (!this.engaged) {
-      this.idle();
-      if (g.player.alive && this.contains(g.player)) this.engage();
-    } else if (!g.player.alive || Math.hypot(g.player.x - toWorld(this.room.cx), g.player.z - toWorld(this.room.cz)) > 32) {
-      this.disengage();
-    } else this.fight(dt);
-    const near = dist(this, g.player) < 42;
-    this.rig.group.visible = near;
-    this.syncRig();
-    if (near) this.rig.update(dt, this.anim);
-  }
-
-  fight(dt) {
-    const g = this.game;
-    if (g.time < this.tiredUntil) {
-      Object.assign(this.anim, { state: 'stun', clip: null, t: 1 - (this.tiredUntil - g.time) / this.tiredFor });
-      return;
-    }
-    if (this.tiredUntil) this.recover();
-    if (this.rush) {
-      const c = this.rush;
-      moveCircle(g.dungeon, this, Math.sin(this.yaw) * c.speed * dt, Math.cos(this.yaw) * c.speed * dt);
-      g.particles.emit({ x: this.x, y: 0.3, z: this.z, count: 6, color: 0x8a7a6a, color2: 0x1a1512, blend: 'normal', radius: 0.8, spread: 1, speed: 3, up: 2, gravity: 4, size: 0.6, life: 0.7 });
-      if ((c.time -= dt) <= 0) this.rush = null;
-    }
-    if (this.stepAct(dt)) return;
-    if (!this.target?.alive || !this.contains(this.target)) this.target = this.pickTarget();
-    const t = this.target, d = dist(this, t);
-    if (g.time >= this.next) return this.chooseAttack(t, d);
-    if (d > 3.6) this.travel(t.x, t.z, SPEED * (this.phase === 2 ? 1.35 : 1) * (g.time < this.slowUntil ? 0.7 : 1), dt);
-    else {
-      turn(this, yawTo(this, t), 5, dt);
-      this.idle();
-    }
-  }
-
-  pickTarget() {
-    const allies = this.game.heroes.filter((h) => h !== this.game.player && h.alive && this.contains(h));
-    return allies.length && this.game.rng.chance(0.3) ? this.game.rng.pick(allies) : this.game.player;
   }
 
   chooseAttack(t, d) {

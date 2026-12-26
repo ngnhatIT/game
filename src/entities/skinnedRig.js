@@ -5,13 +5,15 @@ import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
 
-const models = {};
+const models = {}, loader = new GLTFLoader();
 
 export async function loadModels() {
-  const loader = new GLTFLoader();
-  await Promise.all(Object.keys(DEFS).map(async (type) => {
-    models[type] = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
-  }));
+  await Promise.all(Object.keys(DEFS).filter((type) => !DEFS[type].lazy).map(loadModel));
+}
+
+// Boss vùng chỉ nạp khi tới vùng của nó, để màn mở đầu không phải chờ thêm.
+export async function loadModel(type) {
+  models[type] ??= await loader.loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
 }
 
 export const hasModel = (type) => type in DEFS;
@@ -154,6 +156,9 @@ export class SkinnedRig {
   }
 
   setGlow(k = 1) { this.glow = k; }
+
+  // Lớp giáp rời của Khổng Lồ Tro: vỡ ra rồi đúc lại.
+  setShell(on) { this.parts.armor0.visible = on; }
 
   setTint(hex) { this.material.emissive.copy(this.glowColor); if (hex != null) this.material.emissive.set(hex); }
 

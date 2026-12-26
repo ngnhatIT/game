@@ -1,6 +1,7 @@
 import { el, put, flag, cssVar, xpShare } from './dom.js';
 import { ICONS } from './icons.js';
 import { Globe } from './globe.js';
+import { activeBoss } from '../entities/boss.js';
 
 const KEYS = { click: ['Q', 'W', 'E', 'R'], wasd: ['1', '2', '3', '4'] };
 const POTION = 5;
@@ -150,7 +151,7 @@ export class Hud {
     }
     put(this.slots[POTION].cost, String(p.potions));
 
-    const foe = g.events?.current?.foe, b = foe ?? g.boss, show = foe ? foe.hp > 0 : !!(b?.engaged && b.alive);
+    const boss = activeBoss(g), foe = boss ? null : g.events?.current?.foe, b = boss ?? foe, show = !!b && b.hp > 0;
     this.bossOn = show;
     flag(this.boss, 'on', show);
     if (show) {
@@ -159,8 +160,8 @@ export class Hud {
       put(this.bossName, b.name);
       put(this.bossHp, `${num(b.hp)} / ${num(b.maxHp)}`);
       flag(this.boss, 'plain', b === foe); // boss của sự kiện không có giai đoạn
-      put(this.bossPhase, b === foe ? '' : b.phase === 2 ? 'Giai đoạn II: Cuồng nộ' : 'Giai đoạn I');
-      flag(this.boss, 'rage', b !== foe && b.phase === 2);
+      put(this.bossPhase, b === foe ? '' : b.def.stages[b.phase - 1]);
+      flag(this.boss, 'rage', b !== foe && b.phase === b.def.stages.length);
     }
 
     const bots = g.zones.name === 'dungeon' ? g.bots ?? [] : [];
