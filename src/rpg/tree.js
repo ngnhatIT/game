@@ -4,8 +4,8 @@ export const GATES = [0, 2, 5, 9, 13, 16]; // điểm đã cộng trong nhánh �
 export const START_POINTS = 2;
 const FREE = 'cleave';
 // Số vừa để đánh vừa để in mô tả. `SAC.rank`: mỗi bậc Lính Xương sau bậc 1, để điểm đã dồn vào lính không mất trắng khi hiến tế.
-const SAC = { might: 0.12, rank: 0.04, crit: 0.08, life: 0.2 };
-export const QUAKE = { radius: 5, stun: 1 };
+const SAC = { might: 0.12, rank: 0.04, crit: 0.08, life: 0.15 };
+export const QUAKE = { radius: 5, stun: 2 };
 const pct = (v) => `${Math.round(v * 100)}%`;
 
 const LAYOUT = {

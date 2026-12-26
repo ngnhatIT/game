@@ -268,7 +268,7 @@ export class Player extends Actor {
     this.act = this.dest = this.target = this.loot = null;
     breakCombo(this.combo);
     this.game.audio.play('dash', this);
-    this.game.effects.shockwave(this.x, this.z, { radius: 2, color: 0x2a8a78, duration: 0.3 });
+    this.game.effects.shockwave(this.x, this.z, { radius: 2, color: this.demon ? FIEND : 0x2a8a78, duration: 0.3 });
     if (close) this.graze();
   }
 
@@ -426,7 +426,7 @@ export class Player extends Actor {
       this.dash.time = Math.max(0, this.dash.time - dt);
       Object.assign(this.anim, { state: 'walk', clip: 'dash', t: 1 - this.dash.time / DASH_TIME, speed: 2 });
       moveCircle(g.dungeon, this, this.dash.x * DASH_SPEED * dt, this.dash.z * DASH_SPEED * dt);
-      g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: 5, color: 0x3dffc0, color2: 0x05302a, radius: 0.5, spread: 1, speed: 1, size: 0.3, life: 0.45 });
+      g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: 5, color: this.demon ? FIEND : 0x3dffc0, color2: this.demon ? 0x300004 : 0x05302a, radius: 0.5, spread: 1, speed: 1, size: 0.3, life: 0.45 });
       return;
     }
     if (this.stepAct(dt)) return;

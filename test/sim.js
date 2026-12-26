@@ -150,7 +150,7 @@ function pilot(g, order) {
       if (!at) continue;
       if (p.energy < s.cost && !(p.tree.has('blood_key') && p.hp > p.maxHp * 0.6)) break;
       aim(at);
-      pressed.add(`Digit${i + 1}`);
+      pressed.add(i < 4 ? `Digit${i + 1}` : ['Mouse2', 'KeyA'][i - 4]);
       return;
     }
   }

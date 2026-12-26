@@ -165,7 +165,7 @@ test('Hung Hãn đánh nhanh hơn khoảng 30%, Băng Cốt làm chậm 1,5 giâ
   near(dealt('skelmage', { mages_frost: 1 }).slowed, 1.5);
 });
 
-test('golem đập đất mỗi 5 giây; Địa Chấn rộng 5 m, choáng 1 giây và kéo quái sang đánh golem', () => {
+test('golem đập đất mỗi 5 giây; Địa Chấn rộng 5 m, choáng 2 giây và kéo quái sang đánh golem', () => {
   const g = arena({ ...ALL, golem_quake: 1 }), main = dummy(g, 3, 0), side = dummy(g, 3, 2), slams = [], held = [];
   g.combat.hold = (m, s) => { held.push([m, s]); if (m === side) slams.push(g.time); };
   const golem = g.minions.summon('golem', C, C);
@@ -175,7 +175,7 @@ test('golem đập đất mỗi 5 giây; Địa Chấn rộng 5 m, choáng 1 gi�
   assert.ok(slams.length >= 4 && slams.length <= 5, `${slams.length} cú`);
   for (let i = 1; i < slams.length; i++) near(slams[i] - slams[i - 1], 5, 1.5);
   assert.equal(held.length, slams.length * 2);
-  assert.ok(held.every(([, s]) => s === 1));
+  assert.ok(held.every(([, s]) => s === 2));
   assert.ok(side.hp < side.maxHp);
   // Quái ở rìa: ngoài vòng 3 mét thường, trong vòng Địa Chấn.
   for (const quake of [0, 1]) {

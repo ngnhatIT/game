@@ -89,6 +89,8 @@ export class Combat {
     for (const f of this.flows) f.on = false;
     this.flows = [];
     this.slow = 0;
+    this.game.boneFx?.clear(); // lốc, rồng, cổng, cánh quỷ không được sống lâu hơn phép sinh ra chúng
+    this.game.bloodFx?.clear();
     this.game.player?.calm?.(); // lịch hết hạn vừa bị xóa nên trạng thái tạm cũng phải hết theo
   }
 
