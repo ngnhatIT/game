@@ -97,9 +97,10 @@ export class Chat {
   event(type, data = {}) {
     const who = nameOf(data.who);
     if (type === 'legendary') this.system(`${who} nhặt được ${nameOf(data.item)}`, RARITIES[data.item?.rarity ?? 3].color);
-    if (type === 'bossAggro') this.system('Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#c65343');
-    if (type === 'bossPhase') this.system('Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#c65343');
-    if (type === 'bossDead') this.system('Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');
+    if (type === 'bossAggro') this.system(data.text ?? 'Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#c65343');
+    if (type === 'bossPhase') this.system(data.text ?? 'Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#c65343');
+    if (type === 'bossDead') this.system(data.text ?? 'Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');
+    if (type.startsWith('boss') && data.text) return; // boss vùng đánh một mình, không có đồng đội bàn ra tán vào
     if (type === 'playerDeath') this.system('Bạn đã gục ngã.', '#c65343');
     if (type === 'eliteDead') this.system(`${who} đã hạ gục ${data.victim}.`);
     if (type === 'botDeath') { this.system(`${who} đã gục ngã.`); this.later(1.5, who, pick(['Đau thế!', 'Chờ tôi hồi sinh với', 'Tôi tham quá rồi…']), this.game.bots?.find((b) => b.name === who)?.color); return; }

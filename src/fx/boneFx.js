@@ -4,6 +4,7 @@ import { Pool } from '../core/pool.js';
 import { Effects } from './effects.js';
 import { fxMaterial } from './particles.js';
 import { createComet } from './visuals.js';
+import { skinMaterial, wingBones, wingSkin } from './wings.js';
 import { Kit, makeMaterial, mat, ball, box, tube } from '../entities/models/kit.js';
 
 const TAU = Math.PI * 2;
@@ -63,6 +64,28 @@ const FS_WALL = /* glsl */`
     float a=vUv.x*6.28318+uTime*3.4+vUv.y*1.6, n=fbm(vec2(cos(a),sin(a))*3.2+vec2(vUv.y*5.,-vUv.y*2.));
     float h=pow(max(1.-vUv.y,0.),1.6)*smoothstep(0.,.05,vUv.y), s=smoothstep(.5,.82,n)*h*uFade;
     gl_FragColor=vec4(uColor*s*.13+vec3(.085,.08,.07)*s, s*.45);
+  }`;
+
+// Miệng mộ dưới đất: xoáy cuộn vào hố đen giữa, vành ngoài nằm đúng bán kính hút.
+const FS_ABYSS = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uFade, uOpen; varying vec2 vP;
+  void main(){
+    float r=length(vP)/max(uOpen,.01), a=atan(vP.y,vP.x), b=a+uTime*1.4+log(max(r,.04))*3.2;
+    float n=fbm(vec2(cos(b),sin(b))*2.4+r*2.2+uTime*.15), n2=fbm(vec2(cos(b*1.),sin(b))*5.+vec2(0.,log(max(r,.04))*3.+uTime*1.6));
+    float in1=smoothstep(1.01,.985,r), arm=smoothstep(.5,.78,n)*smoothstep(.12,.4,r), streak=smoothstep(.58,.8,n2)*smoothstep(1.,.5,r)*smoothstep(.1,.25,r);
+    float hole=smoothstep(.3,.12,r+(n-.5)*.16), rim=exp(-pow((r-.2-(n-.5)*.08)*17.,2.));
+    float edge=exp(-pow((r-.985)*52.,2.))*(.7+.7*n)+exp(-abs(r-.97)*14.)*.2;
+    vec3 c=uColor*(edge*.8+arm*.2+streak*.4+rim*.8)*(1.-hole);
+    gl_FragColor=vec4(c*uFade*step(r,1.05), in1*(.45+.3*n+hole)*uFade);
+  }`;
+// Màn hồn giữa hai trụ cổng.
+const FS_VEIL = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uFade, uOpen; varying vec2 vUv;
+  void main(){
+    vec2 p=(vUv*2.-1.)*vec2(1.,1.); float r=length(p)/max(uOpen,.01), a=atan(p.y,p.x), b=a-uTime*2.2+r*4.;
+    float n=fbm(vec2(cos(b),sin(b))*1.8+r*2.-uTime*.4), face=smoothstep(.56,.8,fbm(p*3.+vec2(0.,uTime*.8)));
+    float in1=smoothstep(1.,.86,r+(n-.5)*.22), rim=in1*smoothstep(.62,.95,r+(n-.5)*.2);
+    gl_FragColor=vec4(uColor*(rim*1.1+.5*n*n*smoothstep(.1,.8,r)+face*.3)*in1*uFade, in1*(.85-.4*rim)*uFade);
   }`;
 
 const FS_CURSE = /* glsl */`
@@ -237,6 +260,57 @@ function handGeo() {
   return k.build();
 }
 
+// Đầu rồng nhìn về +Z, dài chừng 2,2; gáy ở gốc tọa độ.
+function wyrmGeo() {
+  const k = new Kit();
+  k.add(ball(0.5, 14, 10), BONE, [0, 0.1, 0.1], [0, 0, 0], [0.9, 0.75, 1.15]);
+  k.add(tube([[0, 0.16, 0.3], [0, 0.12, 0.95], [0, -0.02, 1.75]], [0.4, 0.27, 0.15], 8, 10), BONE, [0, 0, 0], [0, 0, 0], [1, 0.72, 1]);
+  k.add(tube([[0, -0.3, 0.1], [0, -0.62, 0.85], [0, -0.72, 1.55]], [0.28, 0.17, 0.09], 7, 8), OLD_BONE, [0, 0, 0], [0, 0, 0], [1.15, 1, 1]);
+  k.add(ball(0.2, 8, 6), LIT, [0, -0.2, 0.75], [0, 0, 0], [1, 0.8, 2.4]); // lửa hồn trong họng
+  for (const s of [-1, 1]) {
+    k.add(ball(0.15, 9, 7), SOCKET, [s * 0.31, 0.22, 0.5], [0, 0, 0], [0.7, 0.9, 1.1]);
+    k.add(ball(0.085, 8, 6), LIT, [s * 0.38, 0.23, 0.55]);
+    k.add(tube([[s * 0.3, 0.32, 0], [s * 0.6, 0.72, -0.55], [s * 0.72, 0.85, -1.3], [s * 0.6, 1.2, -2]], [0.17, 0.14, 0.09, 0.004], 7, 14), OLD_BONE);
+    k.add(tube([[s * 0.4, 0.02, 0], [s * 0.78, 0.05, -0.4], [s * 0.95, 0.2, -0.95]], [0.12, 0.08, 0.004], 6, 8), BONE);
+    k.add(tube([[s * 0.2, 0.4, 0.55], [s * 0.36, 0.38, 0.5], [s * 0.44, 0.2, 0.2]], [0.05, 0.09, 0.05], 5, 6), OLD_BONE);
+    for (let i = 0; i < 6; i++) {
+      const z = 0.7 + i * 0.18, w = 0.27 - i * 0.028;
+      k.add(tube([[s * w, 0, z], [s * w * 1.05, -0.14, z + 0.02], [s * w * 0.95, -0.3 + i * 0.015, z + 0.05]], [0.045, 0.035, 0.002], 5, 4), BONE);
+      k.add(tube([[s * w * 0.8, -0.6, z], [s * w * 0.85, -0.42, z + 0.03]], [0.04, 0.002], 5, 3), BONE);
+    }
+  }
+  return k.build();
+}
+
+// Một đốt sống có gai lưng và đôi sườn ôm xuống, dọc theo Z.
+function segmentGeo() {
+  const k = new Kit();
+  k.add(ball(0.24, 8, 6), BONE, [0, 0, 0], [0, 0, 0], [1, 0.9, 1.25]);
+  k.add(tube([[0, 0.1, 0.1], [0, 0.5, -0.05], [0, 0.85, -0.4]], [0.12, 0.08, 0.003], 5, 6), OLD_BONE);
+  k.add(ball(0.12, 6, 5), LIT, [0, 0, 0.27]);
+  for (const s of [-1, 1]) k.add(tube([[s * 0.12, 0, 0], [s * 0.72, -0.08, -0.06], [s * 0.88, -0.65, -0.14], [s * 0.42, -1.12, -0.1]], [0.09, 0.075, 0.06, 0.004], 6, 12), BONE);
+  return k.build();
+}
+
+// Cổng Mộ: hai ngà lớn chụm đầu, sọ đính ở đỉnh, gai cắm dọc lưng ngà.
+function archGeo() {
+  const k = new Kit();
+  for (const s of [-1, 1]) {
+    k.add(tube([[s * 2, -0.4, 0], [s * 2.45, 1.4, 0], [s * 2.2, 3.1, 0], [s * 1.3, 4.4, 0], [s * 0.35, 4.75, 0]], [0.42, 0.36, 0.3, 0.22, 0.12], 9, 24), BONE);
+    k.add(tube([[s * 2.5, -0.3, -0.35], [s * 3.05, 1, -0.3], [s * 2.95, 2.3, -0.1], [s * 2.5, 3.2, 0]], [0.24, 0.2, 0.13, 0.004], 7, 16), OLD_BONE);
+    for (let i = 0; i < 6; i++) {
+      const y = 0.7 + i * 0.62, x = [2.42, 2.55, 2.5, 2.35, 2, 1.5][i];
+      k.add(tube([[s * x, y, 0], [s * (x + 0.45), y + 0.22, 0.05], [s * (x + 0.72), y + 0.62, 0]], [0.13, 0.09, 0.003], 5, 6), i % 2 ? OLD_BONE : BONE);
+      k.add(ball(0.07, 6, 5), LIT, [s * (x - 0.3), y, 0.16]);
+    }
+    k.add(ball(0.5, 8, 6), OLD_BONE, [s * 2.05, 0, 0.05], [0, 0, 0], [1.2, 0.6, 1.2]);
+  }
+  return k.build();
+}
+
+const SPINE = 24, SPINE_GAP = 0.56, SPINE_WING = 6; // số đốt, khoảng cách, đốt mang cánh
+const WYRM_Y = 2.3;   // độ cao khi lướt
+const WYRM_OUT = 0.8; // bay quá đích rồi tan
 const SHARDS = 30;    // mảnh rơi dọc đường thương
 const RIBS = 40;
 const RIBS_PER_M = 5; // khe giữa hai sườn khoảng 1,25 m
@@ -271,6 +345,8 @@ export class BoneFx {
     this.cyclones = kind(1, this.makeCyclone, this.stepCyclone);
     this.graves = kind(12, this.makeGrave, this.stepGrave);
     this.curses = kind(3, this.makeCurse, this.stepCurse);
+    this.wyrms = kind(2, this.makeWyrm, this.stepWyrm); // Lượn Về: con sau hiện khi con trước còn đang tan
+    this.gates = kind(1, this.makeGate, this.stepGate);
   }
 
   // Dùng chung vòng đời pool của Effects: cùng dạng `kinds`, `uTime`.
@@ -584,6 +660,156 @@ export class BoneFx {
       for (o.drip += dt * 26; o.drip >= 1; o.drip--) { p.x = x; p.z = z; this.particles.emit(p); }
     }
     return t >= dur + 0.45;
+  }
+
+  // ---- Rồng Xương: chui lên từ đất ở `x, z`, mũi bay đều và chạm `length` đúng lúc hết `duration`, rồi vút lên tan
+  makeWyrm() {
+    const obj = new THREE.Group(), u = { uT: val(0), uFly: val(1), uHalf: val(3.5), uLen: val(20) };
+    const path = this.flat(FS_PATH, { ...u, uSeed: val(0) }), m = makeMaterial(SOUL), mu = m.userData.u;
+    mu.uTime = this.uTime;
+    mu.uGlow.value = 1.5;
+    mu.uTint.value = 1;
+    const solid = (geo) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.castShadow = true; return o; };
+    const head = solid(this.wyrmGeo ??= wyrmGeo()), spine = this.swarm(this.segmentGeo ??= segmentGeo(), SPINE, m), wings = [];
+    spine.castShadow = true;
+    const su = { uTime: this.uTime, uColor: val(new THREE.Color(SOUL)), uFade: val(1), uDense: val(0) }, skin = skinMaterial(su);
+    this.wingGeo ??= wingBones(BONE, OLD_BONE);
+    this.skinGeo ??= wingSkin();
+    for (const s of [1, -1]) {
+      const w = solid(this.wingGeo), film = new THREE.Mesh(this.skinGeo, skin);
+      film.frustumCulled = false;
+      film.renderOrder = 3;
+      w.add(film);
+      w.scale.set(s, 1, 1);
+      wings.push(w);
+    }
+    const comet = this.comet(0.7, 7);
+    obj.add(path.mesh, head, spine, ...wings, comet.mesh);
+    return { obj, u, path, head, spine, wings, comet, mu, su, valid: null, out: 0, drip: 0, at: new THREE.Vector3(), next: new THREE.Vector3(), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), s: new THREE.Vector3() };
+  }
+
+  dragon(x, z, yaw, { length = 20, width = 7, duration = 1.5, valid = null } = {}) {
+    const o = this.spawn(this.wyrms, duration), { u, path } = o, half = width / 2;
+    Object.assign(o, { valid, out: 0, drip: 0 });
+    o.obj.position.set(x, 0, z);
+    o.obj.rotation.y = yaw;
+    u.uFly.value = duration; u.uHalf.value = half; u.uLen.value = length;
+    path.u.uExt.value.set(half + 0.5, length / 2 + 0.3);
+    path.mesh.scale.set(half + 0.5, 1, length / 2 + 0.3);
+    path.mesh.position.z = length / 2;
+    path.u.uSeed.value = Math.random() * 50;
+    o.comet.u.uDir.value.set(Math.sin(yaw), 0, Math.cos(yaw));
+    this.particles.emit({ ...CHIPS, x, y: 0.2, z, count: 70, color: 0x5a4c3c, color2: 0x1c1712, speed: 7, up: 6, size: 0.24, life: 1, radius: 1.6 });
+    this.stepWyrm(o, 0);
+  }
+
+  // Điểm trên đường bay cách gốc `s` mét, trong hệ của obj.
+  wyrmAt(o, s, out) {
+    const over = Math.max(0, s - o.u.uLen.value), born = clamp01((s + 5) / 6);
+    return out.set(Math.sin(s * 0.42 + 1) * 0.55, WYRM_Y * (born * born * (3 - 2 * born)) - 3.4 * (1 - born) + Math.sin(s * 0.55) * 0.25 + over * 0.55, s);
+  }
+
+  // Đặt `q` hướng dọc đường bay tại s.
+  wyrmTurn(o, s, roll) {
+    this.wyrmAt(o, s, o.at);
+    this.wyrmAt(o, s + 0.3, o.next).sub(o.at);
+    o.e.set(-Math.atan2(o.next.y, Math.hypot(o.next.x, o.next.z)), Math.atan2(o.next.x, o.next.z), roll);
+    o.q.setFromEuler(o.e);
+  }
+
+  stepWyrm(o, dt) {
+    const { u, dur, head, spine, wings, comet, mu, su } = o, len = u.uLen.value, s = (o.t / dur) * len, front = Math.min(s, len + 7);
+    // Bị dọn giữa đường thì tan ngay tại chỗ.
+    if (o.t >= dur || (o.valid && !o.valid())) o.out += dt;
+    const gone = clamp01(o.out / WYRM_OUT);
+    u.uT.value = o.t;
+    mu.uDissolve.value = clamp01((gone - 0.25) / 0.75);
+    su.uFade.value = clamp01(o.t / 0.25) * (1 - gone);
+    this.wyrmTurn(o, front, Math.sin(o.t * 6) * 0.08);
+    head.position.copy(o.at);
+    head.quaternion.copy(o.q);
+    head.scale.setScalar(1.25);
+    comet.mesh.position.set(o.at.x, o.at.y - 0.2, o.at.z + 1.2);
+    comet.u.uColor.value.set(SOUL).multiplyScalar(0.42 * (1 - gone) * clamp01(o.t / 0.2));
+    for (let i = 0; i < SPINE; i++) {
+      const at = front - 0.5 - i * SPINE_GAP, k = i / SPINE, size = i < 4 ? 0.7 + i * 0.13 : 1.25 * (1 - ((i - 4) / (SPINE - 4)) ** 1.4 * 0.86);
+      this.wyrmTurn(o, at, Math.sin(o.t * 6 - k * 5) * 0.12);
+      spine.setMatrixAt(i, o.m4.compose(o.at, o.q, o.s.setScalar(size)));
+    }
+    spine.instanceMatrix.needsUpdate = true;
+    this.wyrmTurn(o, front - 0.5 - SPINE_WING * SPINE_GAP, 0);
+    const beat = Math.sin(o.t * 8.5 + 0.6), open = 0.25 + 0.75 * clamp01(o.t / 0.45);
+    for (let i = 0; i < 2; i++) {
+      const w = wings[i], side = i ? -1 : 1;
+      w.position.set(o.at.x + side * 0.3, o.at.y + 0.25, o.at.z);
+      w.rotation.set(-0.08 + beat * 0.1, side * 0.12, side * (0.12 + beat * 0.42));
+      w.scale.set(side * open * 1.05, open * 1.05, 1.05);
+    }
+    if (gone >= 1) { o.valid = null; return true; }
+    const sin = Math.sin(o.obj.rotation.y), cos = Math.cos(o.obj.rotation.y), { x, z } = o.obj.position, p = this.p;
+    for (o.drip += dt * 150 * (1 - gone); o.drip >= 1; o.drip--) {
+      const back = front - Math.random() * 9, side = (Math.random() - 0.5) * u.uHalf.value * 1.9;
+      if (back < 0) continue;
+      Object.assign(p, Math.random() < 0.3 ? SMOKE : WISP);
+      p.x = x + sin * back + cos * side; p.z = z + cos * back - sin * side; p.y = 0.3 + Math.random() * 2;
+      p.size *= 1.3;
+      this.particles.emit(p);
+    }
+    return false;
+  }
+
+  // ---- Cổng Mộ: vành ngoài của xoáy đúng bán kính hút; `target` có thể là người đang đi
+  makeGate() {
+    const obj = new THREE.Group(), fade = val(0), open = val(0), { mesh, u } = this.flat(FS_ABYSS, { uFade: fade, uOpen: open });
+    u.uExt.value.setScalar(MARGIN);
+    const m = makeMaterial(SOUL), mu = m.userData.u, door = new THREE.Group();
+    mu.uTime = this.uTime;
+    mu.uTint.value = 1;
+    const arch = new THREE.Mesh(this.archGeo ??= archGeo(), m), skull = new THREE.Mesh(this.skullGeo, m);
+    arch.castShadow = skull.castShadow = true;
+    skull.position.set(0, 4.75, 0.15);
+    skull.scale.setScalar(2.5);
+    skull.rotation.x = 0.35;
+    const veil = new THREE.Mesh(this.veilGeo ??= new THREE.PlaneGeometry(4.6, 4.8), fxMaterial({ uTime: this.uTime, uColor: u.uColor, uFade: fade, uOpen: open }, VS_WALL, FS_VEIL));
+    veil.position.set(0, 2.15, -0.05);
+    veil.renderOrder = 2;
+    door.add(arch, skull, veil);
+    door.rotation.y = Math.PI / 4; // quay mặt về máy quay
+    obj.add(mesh, door);
+    return { obj, mesh, u, fade, open, door, mu, target: null, valid: null, r: 1, out: 0, drip: 0 };
+  }
+
+  gate(target, { radius = 8, duration = 4, valid = null } = {}) {
+    const o = this.spawn(this.gates, duration);
+    Object.assign(o, { target, valid, r: radius, out: 0, drip: 0 });
+    o.mesh.scale.set(radius * MARGIN, 1, radius * MARGIN);
+    this.particles.emit({ ...CHIPS, x: target.x - 1, y: 0.2, z: target.z - 1, count: 60, color: 0x5a4c3c, color2: 0x1c1712, speed: 5, up: 6, size: 0.22, life: 1, radius: 2.4 });
+    this.stepGate(o, 0);
+  }
+
+  stepGate(o, dt) {
+    const { obj, target: a, door, r } = o;
+    if (o.t >= o.dur || (o.valid && !o.valid())) o.out += dt;
+    const born = 1 - (1 - clamp01(o.t / 0.4)) ** 3, out = clamp01(o.out / 0.45);
+    obj.position.set(a.x, 0, a.z);
+    o.fade.value = born * (1 - out);
+    o.open.value = Math.max(0.02, born * (1 - out * 0.9));
+    o.mu.uGlow.value = 1.2 + 0.5 * Math.sin(o.t * 7);
+    // Trồi lên từ đất, đứng lùi sau tâm để không che đám quái bị hút.
+    door.position.set(-1.3 + Math.sin(o.t * 55) * 0.04 * (1 - born + out), -6 * (1 - born) - 6 * out * out, -1.3);
+    if (out >= 1) { o.target = o.valid = null; return true; }
+    if (o.out > 0) return false;
+    const p = this.p;
+    for (o.drip += dt * r * 16; o.drip >= 1; o.drip--) {
+      const t = Math.random() * TAU, d = r * (0.45 + 0.55 * Math.random()), c = Math.cos(t), s = Math.sin(t);
+      Object.assign(p, Math.random() < 0.3 ? DUST : WISP);
+      p.dir[0] = -c - s * 0.6; p.dir[1] = 0.15; p.dir[2] = -s + c * 0.6;
+      p.x = a.x + c * d; p.z = a.z + s * d; p.y = 0.15 + Math.random() * 0.8;
+      p.speed = d * 1.9; p.spread = 0.1; p.life = 0.6;
+      this.particles.emit(p);
+    }
+    p.dir[0] = p.dir[2] = 0; p.dir[1] = 1;
+    return false;
   }
 
   // ---- Ấn nguyền: biên hiện ngay, chữ tự vẽ rồi rã

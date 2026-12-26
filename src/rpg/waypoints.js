@@ -1,3 +1,4 @@
+import { activeBoss } from '../entities/boss.js';
 import { CRYPTS, REGIONS } from '../world/regions.js';
 
 // Luật của trụ dịch chuyển. Trụ đã mở nhớ ở đây chứ không ở `memo`: sang vòng mới vẫn còn.
@@ -20,9 +21,9 @@ export class Waypoints {
 
   /** Đi được tới đó ngay lúc này không; bảng dùng chung nên lời báo không lệch với luật. */
   check(id) {
-    const { player, boss, zones } = this.game;
+    const { player, zones } = this.game;
     const reason = !player.alive ? 'Đã gục thì không dịch chuyển được'
-      : boss.alive && boss.engaged ? 'Không thể dịch chuyển khi đang đánh boss'
+      : activeBoss(this.game) ? 'Không thể dịch chuyển khi đang đánh boss'
         : id === zones.id ? 'Bạn đang ở đây'
           : !this.open.has(id) ? 'Chưa mở: phải tới tận nơi chạm vào trụ' : '';
     return reason ? { ok: false, reason } : { ok: true };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
+import { skinMaterial, wingBones, wingSkin } from './wings.js';
 import { Kit, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
 
 const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -238,6 +239,17 @@ const FS_TRACK = /* glsl */`
     gl_FragColor=vec4(c,.88)*body*smoothstep(0.,.35,uFade);
   }`;
 
+// Vũng máu sôi dưới chân Huyết Quỷ, loang theo hình gai.
+const FS_POOL = /* glsl */`
+  uniform float uTime, uK, uSeed; varying vec2 vP;
+  void main(){
+    float r=length(vP), a=atan(vP.y,vP.x); if (r>1.) discard;
+    float n=fbm(vP*3.2+vec2(uTime*.25,-uTime*.2)+uSeed), ray=vn(vec2(cos(a),sin(a))*3.4+uSeed)*.6+vn(vec2(cos(a),sin(a))*9.+uTime*.5)*.4;
+    float reach=uK*(.45+.55*ray), body=smoothstep(reach,reach-.16,r+(n-.5)*.14), vein=smoothstep(.84,.98,1.-abs(n*2.-1.));
+    vec3 c=mix(vec3(.03,.001,.002),vec3(.12,.004,.004),n)+vec3(.55,.03,.012)*vein*(.6+.4*sin(uTime*5.+r*9.))*smoothstep(.95,.2,r);
+    gl_FragColor=vec4(c,.86)*body*uK;
+  }`;
+
 // Phần cố định của hạt nhả liên tục; mỗi khung chỉ ghi đè số đổi.
 const FUME = { y: 0.15, color: 0x3a3812, color2: 0x12100a, speed: 0.3, spread: 1, up: 0.9, gravity: -0.3, drag: 0.8, size: 0.6, life: 1.1, blend: 'normal' };
 const SPIT = { y: 0.08, color: 0x7a6a1a, color2: 0x241a08, speed: 0.5, spread: 0.7, up: 2.3, gravity: 9, drag: 0.4, size: 0.09, life: 0.6, blend: 'normal' };
@@ -264,6 +276,7 @@ export class BloodFx {
     this.grabs = kind(2, () => this.makeTendrils(), this.stepTendrils);
     this.mists = kind(1, () => this.makeMist(), this.stepMist);
     this.waves = kind(2, () => this.makeWave(), this.stepWave);
+    this.fiends = kind(1, () => this.makeFiend(), this.stepFiend);
   }
 
   spawn(pool, x, z, duration) {
@@ -451,6 +464,67 @@ export class BloodFx {
       p.dir[0] = s; p.dir[1] = 0.1; p.dir[2] = -c;
       p.speed = drip ? 1.2 : 3; p.up = drip ? 0.5 : 0.7; p.radius = 0.1;
       if (drip) { p.size = 0.1; p.life = 0.5; }
+      this.particles.emit(p);
+    }
+    return false;
+  }
+
+  // ---- Huyết Quỷ: đôi cánh thịt mọc sau lưng và vũng máu sôi, theo người tới khi `valid()` trả false
+  makeFiend() {
+    const obj = new THREE.Group(), u = this.uniforms('uK', 'uSeed'), pool = this.flat(u, FS_POOL), back = new THREE.Group(), wings = [];
+    const m = makeMaterial(0xff1a0a), mu = m.userData.u;
+    mu.uTime = this.uTime;
+    mu.uTint.value = 1;
+    const su = { uTime: this.uTime, uColor: { value: new THREE.Color(0xff1408) }, uFade: { value: 1 }, uDense: { value: 1 } }, skin = skinMaterial(su);
+    this.wingGeo ??= wingBones(mat(0x4a0d0e, 0, 0.35), mat(0x23080a, 0, 0.4));
+    this.skinGeo ??= wingSkin();
+    for (let i = 0; i < 2; i++) {
+      const w = new THREE.Mesh(this.wingGeo, m), film = new THREE.Mesh(this.skinGeo, skin);
+      w.frustumCulled = film.frustumCulled = false;
+      w.castShadow = true;
+      film.renderOrder = 2;
+      w.add(film);
+      wings.push(w);
+    }
+    pool.scale.set(2.6, 1, 2.6);
+    back.add(...wings);
+    obj.add(pool, back);
+    return { obj, u, back, wings, su, target: null, valid: null, out: 0 };
+  }
+
+  fiend(target, { valid = null } = {}) {
+    const o = this.spawn(this.fiends, target.x, target.z, Infinity);
+    Object.assign(o, { target, valid, out: 0 });
+    this.stepFiend(o, 0);
+  }
+
+  stepFiend(o, dt) {
+    const { target: a, back, wings, obj } = o, p = this.p;
+    if (o.out > 0 || (o.valid && !o.valid())) o.out += dt;
+    const grown = 1 - (1 - clamp01(o.t / 0.45)) ** 3, k = grown * (1 - clamp01(o.out / 0.3));
+    if (o.out >= 0.3) {
+      o.target = o.valid = null;
+      return true;
+    }
+    obj.position.set(a.x, a.y ?? 0, a.z);
+    o.u.uK.value = k;
+    o.su.uFade.value = k;
+    // Quạt chậm khi đứng, xòe hẳn lúc ra đòn.
+    const swing = a.act ? 0.5 : 0, flap = Math.sin(o.t * (a.act ? 9 : 3.6));
+    back.rotation.y = a.yaw ?? 0;
+    back.position.set(0, 1.75, 0);
+    for (let i = 0; i < 2; i++) {
+      const w = wings[i], side = i ? -1 : 1, size = 0.6 * Math.max(k, 0.001);
+      w.position.set(side * 0.16, 0.25, -0.32);
+      w.rotation.set(-0.95, side * (0.3 - swing * 0.25), side * (0.25 + flap * 0.16)); // màng rủ xuống sau lưng để nhìn từ trên vẫn thấy cả đôi
+      w.scale.set(side * size, size, size);
+    }
+    if (o.out > 0) return false;
+    for (let n = this.drops(o, dt, 34); n > 0; n--) {
+      const t = Math.random() * TAU, d = 0.4 + Math.random() * 1.6, haze = Math.random() < 0.4;
+      this.grain(haze ? HAZE : GORE);
+      p.x = a.x + Math.cos(t) * d; p.y = haze ? 0.2 : 1.6; p.z = a.z + Math.sin(t) * d;
+      p.count = 1; p.speed = 0.6; p.up = haze ? 1.8 : 0.4; p.radius = 0.1;
       this.particles.emit(p);
     }
     return false;

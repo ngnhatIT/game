@@ -24,7 +24,8 @@ import { BloodFx } from './fx/bloodFx.js';
 import { Minions } from './entities/minions.js';
 import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
-import { Boss } from './entities/boss.js';
+import { Boss, activeBoss } from './entities/boss.js';
+import { Bosses } from './entities/worldBoss.js';
 import { createBots } from './entities/bots.js';
 import { loadModels } from './entities/skinnedRig.js';
 import { Shop } from './town/shop.js';
@@ -112,6 +113,8 @@ const { dungeon, wild } = game.zones;
 game.zones.arm({ dungeon: new Monsters(game, undefined, { depth }), wild: new Monsters(game, undefined, { map: wild.map, depth, respawn: 15, apart: 26 }) });
 Object.assign(game, { monsters: dungeon.monsters, drops: dungeon.drops });
 game.boss = new Boss(game, undefined, game.zones.record('crypt3').map, depth); // tầng 1, 2 không có boss
+game.bosses = new Bosses(game);
+Object.defineProperty(game, 'activeBoss', { get: () => activeBoss(game) });
 game.bots = createBots(game);
 game.heroes = [game.player, ...game.bots];
 game.town = new Town(game);
@@ -227,7 +230,7 @@ game.actions = {
   townPortal() {
     const p = game.player;
     if (game.zones.inTown || !p.alive) return;
-    if (game.boss.alive && game.boss.engaged) return p.deny('Không thể mở cổng khi đang đánh boss');
+    if (game.activeBoss && !game.rift.inside) return p.deny('Không thể mở cổng khi đang đánh boss');
     if (p.act || game.rift.holds()) return;
     game.audio.play('portal');
     p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
@@ -282,6 +285,7 @@ game.actions = {
       if (!Object.keys(BRANCHES).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
       p.gold -= cost;
       p.tree.respec();
+      game.combat.clear(); // tuyệt kỹ đang dở không được sống lâu hơn điểm đã học
       p.refreshStats();
       p.energy = Math.min(p.energy, p.maxEnergy);
       game.minions.clear();
@@ -326,6 +330,7 @@ game.applySettings();
 game.ui = new UI(game);
 game.onZone = () => {
   game.rift.moved();
+  game.bosses.settle(game.zones.current);
   game.ui.zoneChanged();
   game.audio.setRegion(game.zones.look);
   if (!game.running) return;
@@ -378,11 +383,11 @@ function update(dt) {
   game.enemyList.length = 0;
   const inTown = game.zones.inTown;
   if (!inTown) for (const m of game.monsters.active) if (m.alive) game.enemyList.push(m);
-  if (game.zones.bossHere && game.boss.alive && game.boss.engaged) game.enemyList.push(game.boss);
+  game.bosses.foes(game.enemyList);
   let near = 0;
   for (const m of game.enemyList) if (Math.hypot(m.x - game.player.x, m.z - game.player.z) < 14) near++;
-  const { boss } = game, foe = game.events.current?.foe ?? game.rift.foe;
-  game.audio.setIntensity(!game.player.alive || inTown ? 0 : boss.alive && boss.engaged ? (boss.phase === 2 ? 1 : 0.4) : foe?.alive ? 1 : near / 8);
+  const boss = game.activeBoss, foe = game.events.current?.foe;
+  game.audio.setIntensity(!game.player.alive || inTown ? 0 : boss ? (boss.phase > 1 ? 1 : 0.4) : foe?.alive ? 1 : near / 8);
   game.input.aim(rig.camera);
   game.hovered = findHovered();
   handleGlobalKeys();
@@ -390,14 +395,17 @@ function update(dt) {
   if (game.zones.name === 'dungeon') {
     for (const b of game.bots) b.update(dt);
     game.monsters.update(dt);
-    if (game.zones.bossHere) game.boss.update(dt);
   } else if (!inTown) {
     if (game.zones.inWild) {
-      game.events.update(dt);
-      game.patrol.update(dt);
+      if (boss) game.events.clear(); // đấu boss vùng thì không chuyện gì khác chen vào
+      else {
+        game.events.update(dt);
+        game.patrol.update(dt);
+      }
     }
     game.monsters.update(dt);
   }
+  game.bosses.update(dt);
   if (!inTown) {
     game.rift.update(dt);
     game.minions.update(dt);

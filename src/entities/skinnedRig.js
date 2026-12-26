@@ -5,13 +5,15 @@ import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
 
-const models = {};
+const models = {}, loader = new GLTFLoader();
 
 export async function loadModels() {
-  const loader = new GLTFLoader();
-  await Promise.all(Object.keys(DEFS).map(async (type) => {
-    models[type] = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
-  }));
+  await Promise.all(Object.keys(DEFS).filter((type) => !DEFS[type].lazy).map(loadModel));
+}
+
+// Boss vùng chỉ nạp khi tới vùng của nó, để màn mở đầu không phải chờ thêm.
+export async function loadModel(type) {
+  models[type] ??= await loader.loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
 }
 
 export const hasModel = (type) => type in DEFS;
@@ -19,7 +21,7 @@ export const hasModel = (type) => type in DEFS;
 function makeMaterial(source, uFlash) {
   const m = source.clone();
   m.side = THREE.DoubleSide;
-  m.color.setScalar(1.7);
+  m.color.setScalar(SKIN);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uFlash = uFlash;
     shader.fragmentShader = shader.fragmentShader
@@ -48,6 +50,7 @@ function haloTexture() {
   return halo;
 }
 
+const SKIN = 1.7; // nâng sáng vân bề mặt cho hợp ánh đèn hầm
 export class SkinnedRig {
   constructor(type) {
     const def = (this.def = DEFS[type]), { scene, animations } = models[type];
@@ -61,6 +64,8 @@ export class SkinnedRig {
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       this.material ??= makeMaterial(o.material, this.uFlash);
+      if (def.ghost) this.material.transparent = true; // bật một lần: đổi lúc chạy là biên dịch lại shader
+      if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
       o.material = this.material;
       o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
@@ -144,6 +149,7 @@ export class SkinnedRig {
     this.group.updateMatrixWorld(true);
     this.cloth.update(dt, this.group);
 
+    if (this.def.ghost) this.material.opacity += (this.fadeTo - this.material.opacity) * Math.min(1, dt * 9);
     this.uFlash.value = this.uFlash.value > 0.01 ? this.uFlash.value * Math.exp(-dt * 11) : 0;
     this.material.emissiveIntensity = this.glow * (2.4 + 0.6 * Math.sin(this.time * 2.6));
   }
@@ -155,7 +161,16 @@ export class SkinnedRig {
 
   setGlow(k = 1) { this.glow = k; }
 
+  /** Độ đục muốn tới; chỉ loại có `ghost` mới mờ được. */
+  setFade(k = 1) { if (this.def.ghost) this.fadeTo = k; }
+
+  // Lớp giáp rời của Khổng Lồ Tro: vỡ ra rồi đúc lại.
+  setShell(on) { this.parts.armor0.visible = on; }
+
   setTint(hex) { this.material.emissive.copy(this.glowColor); if (hex != null) this.material.emissive.set(hex); }
+
+  // Nhuộm cả da lẫn áo; null là trả màu gốc.
+  dye(hex) { this.material.color.set(hex ?? 0xffffff).multiplyScalar(hex == null ? SKIN : SKIN * 1.6); }
 
   reset() {
     for (const k in this.actions) this.actions[k].weight = k === 'idle' ? 1 : 0;
@@ -164,7 +179,9 @@ export class SkinnedRig {
     this.hurt = 1;
     this.uFlash.value = 0;
     this.cloth.fresh = true;
+    this.material.opacity = this.fadeTo = 1;
     this.setGlow();
     this.setTint(null);
+    this.dye(null);
   }
 }

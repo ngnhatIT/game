@@ -7,10 +7,10 @@ import { C, world } from './world.js';
 
 const grow = (t, ...ids) => ids.forEach((id) => assert.deepEqual(t.add(id), { ok: true }, id));
 
-test('cây khớp danh sách chiêu: 18 chiêu, mỗi chiêu hai nâng cấp, mỗi nhánh 4 nội tại và 1 chủ chốt', () => {
+test('cây khớp danh sách chiêu: 21 chiêu, mỗi chiêu hai nâng cấp, mỗi nhánh 4 nội tại và 1 chủ chốt', () => {
   const of = (kind) => Object.values(NODES).filter((n) => n.kind === kind);
   assert.deepEqual(of('skill').map((n) => n.id).sort(), SKILLS.map((s) => s.id).sort());
-  assert.equal(SKILLS.length, 18);
+  assert.equal(SKILLS.length, 21);
   for (const s of SKILLS) assert.equal(of('upgrade').filter((n) => n.of === s.id).length, 2, s.id);
   for (const b in BRANCHES) assert.deepEqual([of('passive'), of('key')].map((l) => l.filter((n) => n.branch === b).length), [4, 1]);
 });
@@ -40,9 +40,9 @@ test('nâng cấp: cần học chiêu, chỉ một trong hai', () => {
 test('học chiêu thì vào ô trống; gán chiêu đang có ở ô khác thì đổi chỗ', () => {
   const t = new SkillTree();
   grow(t, 'spear');
-  assert.deepEqual(t.slots, ['cleave', 'spear', null, null]);
+  assert.deepEqual(t.slots, ['cleave', 'spear', null, null, null, null]);
   assert.ok(t.assign(0, 'spear'));
-  assert.deepEqual(t.slots, ['spear', 'cleave', null, null]);
+  assert.deepEqual(t.slots, ['spear', 'cleave', null, null, null, null]);
   assert.equal(t.assign(0, 'golem'), false);
   assert.equal(t.assign(7, 'spear'), false);
 });
@@ -53,14 +53,14 @@ test('tẩy điểm trả đủ, không sinh thêm điểm', () => {
   grow(t, 'cleave', 'cleave_reap', 'spear', 'nova', 'warriors', 'minion_might', 'amplify');
   t.respec();
   t.respec();
-  assert.deepEqual([t.points, t.ranks, t.slots], [31, { cleave: 1 }, ['cleave', null, null, null]]);
+  assert.deepEqual([t.points, t.ranks, t.slots], [31, { cleave: 1 }, ['cleave', null, null, null, null, null]]);
 });
 
 test('nội tại cộng vào chỉ số, máu tính theo tỉ lệ sau cùng', () => {
   const t = new SkillTree();
   Object.assign(t.ranks, { blood_vital: 3, bone_skin: 2, bone_focus: 1, mages_sac: 1, golem_sac: 1 });
   const s = computeStats({ damage: 1, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 }, {}, t.bonus());
-  assert.deepEqual([s.armor, s.crit.toFixed(2), s.maxHp, s.energy], [40, '0.20', 324, 6]);
+  assert.deepEqual([s.armor, s.crit.toFixed(2), s.maxHp, s.energy], [40, '0.20', 312, 6]);
 });
 
 test('bậc chiêu và Hài Cốt Cộng Hưởng nhân vào sát thương; mô tả đổi theo bậc', () => {

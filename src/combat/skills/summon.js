@@ -1,7 +1,8 @@
 import { inShape } from '../shapes.js';
 import { VS_BOSS } from '../../entities/minions.js';
-import { nearestFree } from '../../world/pathfinding.js';
-import { BONE, SOUL, SOUL_DEEP, ash, clampAim, glint, growth, later, numsOf, pct, smoke, up, windUp } from './shared.js';
+import { moveCircle, nearestFree } from '../../world/pathfinding.js';
+import { dist, yawTo } from '../../entities/actor.js';
+import { BONE, SOUL, SOUL_DEEP, ash, clampAim, glint, growth, has, later, numsOf, pct, smiteArea, smoke, up, windUp } from './shared.js';
 
 const CAST_RANGE = 14; // bằng Thiên Thạch: xa nhất vẫn còn trong khung hình
 const BOSS_NOTE = `Lên boss chỉ gây ${pct(VS_BOSS)} sát thương đó.`;
@@ -21,10 +22,42 @@ function rise(g, type, at, { size = 1, ...opts } = {}) {
 // ---- Lính Xương và Pháp Sư Xương: dựng dậy từ xác quanh con trỏ
 const RAISE_TIME = 0.28, RAISE_RANGE = 5;
 
+// Quyền năng của hai chiêu gọi lính: đủ quân rồi thì bấm nữa là ra lệnh, không cần xác.
+const BOMB = 2.5, VOLLEY = [-0.16, 0, 0.16], ORDER_RADIUS = 3;
+
+function command(g, p, aim, type, clip, order) {
+  const { x, z } = aim;
+  g.audio.play('cast', p);
+  windUp(g, p, ['cast', 0.2, 0.25, clip], { radius: 2.4, color: SOUL, color2: 0x06382c }, () => order({ x, z }, g.minions.active.filter((m) => m.type === type && !m.timed)));
+}
+
+const detonate = (g, p, k) => (at, squad) => {
+  const m = squad.reduce((a, b) => (!a || dist(b, at) < dist(a, at) ? b : a), null);
+  if (!m) return;
+  g.effects.beam(p, { x: m.x, z: m.z }, { color: SOUL, color2: 0x04201a, duration: 0.25 });
+  g.bloodFx.corpseBlast(m.x, m.z, { radius: ORDER_RADIUS });
+  g.camera.shake(0.3);
+  m.blast = BOMB * k;
+  m.die();
+};
+
+const volley = (g) => (at, squad) => {
+  for (const m of squad) {
+    m.yaw = yawTo(m, at);
+    for (const turn of VOLLEY) g.projectiles.fire({ x: m.x, z: m.z, yaw: m.yaw + turn, speed: 18, color: SOUL, source: m, hit: up(g.player, 'mages_frost') ? { slow: 1.5 } : undefined });
+    glint(g, m.x, 1.4, m.z, SOUL, 1.4);
+  }
+  g.audio.play('shoot', at);
+};
+
 function raise(g, p, aim, skill, type, limit, clip) {
   const { id, name } = skill, { x, z } = aim; // aim đổi theo chuột mỗi khung
   if (up(p, `${id}_sac`)) return `Đã hiến tế ${name}`;
-  if (g.minions.count(type) >= g.minions.cap(type)) return `Đã đủ ${name}`;
+  if (g.minions.count(type) >= g.minions.cap(type)) {
+    if (has(p, 'warriors_bomb') && type === 'skeleton') return void command(g, p, aim, type, clip, detonate(g, p, numsOf(p, skill).k));
+    if (has(p, 'mages_volley') && type === 'skelmage') return void command(g, p, aim, type, clip, volley(g));
+    return `Đã đủ ${name}`;
+  }
   // Xác sắp tan trước nhịp tung không tính, nếu không sẽ mất năng lượng mà chẳng gọi được gì.
   if (!g.corpses.list.some((c) => c.until > g.time + RAISE_TIME + 0.1 && Math.hypot(c.x - x, c.z - z) <= RAISE_RANGE)) return 'Không có xác gần con trỏ';
   g.audio.play('cast', p);
@@ -45,8 +78,40 @@ function raise(g, p, aim, skill, type, limit, clip) {
 }
 
 // ---- Golem Xương
+const LEAP = { time: 0.5, mult: 3, radius: 4 };
+
+// Golem đang có nhảy tới con trỏ thay vì bị thay con mới; máu giữ nguyên.
+function pounce(g, p, m, at) {
+  const { x, z } = m;
+  m.perform('cast', LEAP.time, 0.4, null, 'slam');
+  m.yaw = yawTo(m, at);
+  g.audio.play('launch', m);
+  g.combat.during(LEAP.time, (k) => {
+    if (!m.alive) return;
+    m.x = x + (at.x - x) * k;
+    m.z = z + (at.z - z) * k;
+    m.y = Math.sin(k * Math.PI) * 4;
+  }, () => {
+    if (!m.alive) return;
+    m.place(at.x, at.z);
+    m.smash(at.x, at.z, LEAP.radius, LEAP.mult);
+    g.effects.shockwave(at.x, at.z, { radius: LEAP.radius * 1.3, color: SOUL, duration: 0.6 });
+    g.effects.boneSpikes(at.x, at.z, { radius: LEAP.radius, duration: 0.9 });
+    g.decals?.add(at.x, at.z, { kind: 'crack', radius: LEAP.radius, color: SOUL_DEEP, life: 5, yaw: m.yaw });
+    g.debris?.burst(at.x, 0.4, at.z, { kind: 'stone', count: 16, speed: 7, up: 6, color: 0x6b645a });
+    g.audio.play('slam', at);
+    g.camera.shake(0.6);
+  });
+}
+
 function golem(g, p, aim) {
   if (up(p, 'golem_sac')) return `Đã hiến tế ${GOLEM.name}`;
+  const old = has(p, 'golem_leap') && g.minions.active.find((m) => m.type === 'golem' && m.alive);
+  if (old) {
+    const spot = clampAim(g, p, aim, CAST_RANGE);
+    g.audio.play('cast', p);
+    return void windUp(g, p, ['cast', 0.25, 0.3, 'meteor'], { radius: 3, color: BONE, color2: 0x06382c }, () => { if (old.alive) pounce(g, p, old, spot); });
+  }
   const at = clampAim(g, p, aim, CAST_RANGE), { x, z } = at;
   g.audio.play('charge', p);
   windUp(g, p, ['cast', 0.5, 0.45, 'meteor'], { radius: 3.6, color: BONE, color2: 0x06382c }, () => {
@@ -68,7 +133,7 @@ function golem(g, p, aim) {
 }
 
 // ---- Đạo Quân Tử Thần
-const ARMY_SIZE = 8, ARMY_STEP = 0.07;
+const ARMY_SIZE = 8, ARMY_STEP = 0.07, CRYPT = { range: 10, most: 14, least: 4 };
 
 function army(g, p, aim) {
   const { k, time } = numsOf(p, ARMY), at = clampAim(g, p, aim, CAST_RANGE), { x, z } = at;
@@ -82,8 +147,11 @@ function army(g, p, aim) {
     g.lighting.flash(x, 2.5, z, SOUL, 34, 0.8);
     g.postfx.pulse(0.25);
     g.camera.shake(0.6);
+    // Mộ Địa Thức Giấc: mỗi xác một lính, đứng ngay chỗ xác nằm.
+    const bodies = has(p, 'army_crypt') ? g.corpses.take(x, z, CRYPT.range, CRYPT.most) : [], size = has(p, 'army_crypt') ? Math.max(CRYPT.least, bodies.length) : ARMY_SIZE;
     // Vòng trong 3, vòng ngoài 5, trồi lên lần lượt.
-    for (let i = 0; i < ARMY_SIZE; i++) {
+    for (let i = 0; i < size; i++) {
+      if (bodies[i]) { later(g, p, i * ARMY_STEP, () => rise(g, 'skeleton', bodies[i], opts)); continue; }
       const inner = i < 3, a = p.yaw + (inner ? i / 3 : (i - 3) / 5 + 0.1) * Math.PI * 2, d = inner ? 1.5 : 3.4;
       later(g, p, i * ARMY_STEP, () => rise(g, 'skeleton', { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }, opts));
     }
@@ -121,6 +189,29 @@ function curse(g, p, aim, { radius, time }, [color, dark], afflict) {
   });
 }
 
+// Nguyền Lây: quái chết khi dính nguyền truyền nguyền sang con chưa dính ở quanh.
+const CONTAGION = { radius: 4, time: 6 };
+function infect(g, p, m) {
+  if (!has(p, 'amplify_spread') || !g.combat.marked(m, 'amplify')) return;
+  const { amp } = m.marks.amplify;
+  for (const e of g.enemies()) {
+    if (!e.alive || e.invulnerable || g.combat.marked(e, 'amplify') || dist(e, m) > CONTAGION.radius + e.r) continue;
+    g.combat.expose(e, 'amplify', amp, CONTAGION.time);
+    g.effects.beam(m, e, { color: HEX, color2: HEX_DEEP, duration: 0.35 });
+  }
+}
+
+// Nguyền Phản Phệ: hẹn sang nhịp sau để không trừ máu quái ngay giữa đòn của nó.
+const THORNS = 2;
+function recoil(g, p, m) {
+  if (!has(p, 'decrepify_thorns') || !(m.weakUntil > g.time)) return;
+  later(g, p, 0, () => {
+    if (!m.alive) return;
+    g.effects.beam(p, m, { color: ROT, color2: ROT_DEEP, duration: 0.3 });
+    g.combat.hitEnemy(m, p, THORNS, { color: ROT });
+  });
+}
+
 function amplify(g, p, aim) {
   const n = numsOf(p, AMPLIFY);
   curse(g, p, aim, { ...n, radius: up(p, 'amplify_wide') ? 7 : n.radius }, [HEX, HEX_DEEP], (m, time) => g.combat.expose(m, 'amplify', n.amp, time));
@@ -135,20 +226,78 @@ function decrepify(g, p, aim) {
   });
 }
 
+// ---- Cổng Mộ
+const GATE = { radius: 8, time: 4, step: 0.5, mult: 0.6, pull: 6, most: 6, deep: 10, least: 2, life: 14, slam: 4, slamRadius: 5 };
+
+function gate(g, p, aim) {
+  const { k } = numsOf(p, TOMB), walk = has(p, 'gate_walk'), at = walk ? p : clampAim(g, p, aim, CAST_RANGE);
+  g.audio.play('charge', p);
+  windUp(g, p, ['cast', 0.55, 0.5, 'nova'], { radius: 6, color: SOUL, color2: 0x1a0a30 }, () => {
+    let beats = 0;
+    g.audio.play('portal', at);
+    g.audio.play('army', at);
+    g.effects.shockwave(at.x, at.z, { radius: GATE.radius * 1.2, color: SOUL, duration: 0.8 });
+    g.decals?.add(at.x, at.z, { kind: 'crack', radius: GATE.radius * 0.8, color: SOUL_DEEP, life: 8, yaw: p.yaw });
+    g.lighting.flash(at.x, 3, at.z, SOUL, 60, 1);
+    g.postfx.pulse(0.5);
+    g.camera.shake(0.8);
+    const flow = g.combat.during(GATE.time, (t, dt) => {
+      const { x, z } = at, beat = t * GATE.time >= beats * GATE.step && beats < GATE.time / GATE.step;
+      if (beat) {
+        beats++;
+        smiteArea(g, p, x, z, GATE.radius, GATE.mult * k, { color: SOUL_DEEP, slow: 1 });
+        g.camera.shake(0.22);
+      }
+      for (const m of g.enemies()) {
+        if (!m.alive || m.heavy || m.invulnerable) continue;
+        const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz);
+        if (d > GATE.radius + m.r || d < 1.4) continue;
+        const step = Math.min(d - 1.4, GATE.pull * dt) / d;
+        moveCircle(g.dungeon, m, dx * step, dz * step);
+      }
+    }, () => shut(g, p, at.x, at.z, k));
+    g.boneFx.gate(at, { radius: GATE.radius, duration: GATE.time, valid: () => flow.on || g.time - flow.from >= GATE.time });
+  });
+}
+
+// Cổng khép: sập xuống nếu có Cổng Sập, một nhịp sau thì người chết đứng dậy.
+function shut(g, p, x, z, k) {
+  g.effects.shockwave(x, z, { radius: GATE.radius, color: SOUL, duration: 0.6 });
+  g.lighting.flash(x, 3, z, SOUL, 50, 0.7);
+  g.camera.shake(0.7);
+  if (up(p, 'gate_slam')) {
+    g.effects.boneSpikes(x, z, { radius: GATE.slamRadius, duration: 1.1, crowns: 3 });
+    g.audio.play('explosion', { x, z });
+    smiteArea(g, p, x, z, GATE.slamRadius, GATE.slam * k, { launch: 8, knock: 0.6 });
+  }
+  later(g, p, 0.2, () => {
+    const bodies = g.corpses.take(x, z, GATE.radius, up(p, 'gate_deep') ? GATE.deep : GATE.most);
+    while (bodies.length < GATE.least) bodies.push({ x: x + (bodies.length ? 1.4 : -1.4), z });
+    bodies.forEach((c, i) => later(g, p, i * 0.08, () => {
+      g.audio.play('raise', c);
+      g.effects.beam({ x, z }, c, { color: SOUL, color2: 0x04201a, duration: 0.4 });
+      rise(g, 'thrall', c, { size: 1.2, life: GATE.life });
+    }));
+  });
+}
+
 // `cap` chỉ để mô tả; lúc đánh hỏi game.minions.cap vì còn cộng nút chủ chốt.
 const WARRIORS = { id: 'warriors', name: 'Lính Xương', cost: 12, cooldown: 1, nums: (r) => ({ k: growth(r), cap: 4 + (r >= 3) + (r >= 5) }),
   cast: (g, p, aim) => raise(g, p, aim, WARRIORS, 'skeleton', 2, 'attack2'),
   desc: ({ k, cap }) => `Dựng tối đa 2 xác gần con trỏ thành Lính Xương, mỗi lính có ${pct(0.35 * k)} sát thương và ${pct(0.45 * k)} máu của bạn. Tối đa ${cap} lính. ${BOSS_NOTE}` };
-const AMPLIFY = { id: 'amplify', name: 'Nguyền Khuếch Đại', cost: 16, cooldown: 4, nums: (r) => ({ amp: 0.25 + 0.04 * (r - 1), radius: 5, time: 10 }), cast: amplify,
+const AMPLIFY = { id: 'amplify', name: 'Nguyền Khuếch Đại', cost: 16, cooldown: 4, nums: (r) => ({ amp: 0.25 + 0.04 * (r - 1), radius: 5, time: 10 }), cast: amplify, onSlay: infect,
   desc: ({ amp, radius, time }) => `Yểm vòng ${radius} mét tại con trỏ, kẻ địch bên trong chịu thêm ${pct(amp)} sát thương trong ${time} giây.` };
 const MAGES = { id: 'mages', name: 'Pháp Sư Xương', cost: 16, cooldown: 1, nums: (r) => ({ k: growth(r), cap: 2 + (r >= 4) }),
   cast: (g, p, aim) => raise(g, p, aim, MAGES, 'skelmage', 1, 'attack3'),
   desc: ({ k, cap }) => `Dựng 1 xác gần con trỏ thành Pháp Sư Xương bắn xa, có ${pct(0.45 * k)} sát thương và ${pct(0.3 * k)} máu của bạn. Tối đa ${cap} pháp sư. ${BOSS_NOTE}` };
-const DECREPIFY = { id: 'decrepify', name: 'Nguyền Suy Kiệt', cost: 16, cooldown: 6, nums: (r) => ({ amp: 0.25 + 0.04 * (r - 1), radius: 5, time: 8 }), cast: decrepify,
+const DECREPIFY = { id: 'decrepify', name: 'Nguyền Suy Kiệt', cost: 16, cooldown: 6, nums: (r) => ({ amp: 0.25 + 0.04 * (r - 1), radius: 5, time: 8 }), cast: decrepify, onHurt: recoil,
   desc: ({ amp, radius, time }) => `Yểm vòng ${radius} mét tại con trỏ, kẻ địch bên trong bị chậm và gây ít hơn ${pct(amp)} sát thương trong ${time} giây.` };
 const GOLEM = { id: 'golem', name: 'Golem Xương', cost: 40, cooldown: 20, nums: (r) => ({ k: growth(r) }), cast: golem,
   desc: ({ k }) => `Gọi một Golem có ${pct(0.9 * k)} sát thương và ${pct(2 * k)} máu của bạn, mỗi 5 giây đập đất trong 3 mét. Không cần xác; gọi lại thì thay con cũ. ${BOSS_NOTE}` };
 const ARMY = { id: 'army', name: 'Đạo Quân Tử Thần', cost: 55, cooldown: 40, nums: (r) => ({ k: growth(r), time: 12 }), cast: army,
   desc: ({ k, time }) => `Chiêu cuối. ${ARMY_SIZE} Lính Xương trồi lên quanh con trỏ trong ${time} giây, mỗi lính có ${pct(0.35 * k)} sát thương và ${pct(0.45 * k)} máu của bạn. Không cần xác, không tính vào giới hạn lính. ${BOSS_NOTE}` };
 
-export const SUMMON_SKILLS = [WARRIORS, AMPLIFY, MAGES, DECREPIFY, GOLEM, ARMY];
+const TOMB = { id: 'gate', name: 'Cổng Mộ', cost: 55, cooldown: 50, nums: (r) => ({ k: growth(r) }), cast: gate,
+  desc: ({ k }) => `Tuyệt kỹ. Mở Cổng Mộ tại con trỏ ${GATE.time} giây: hút quái trong ${GATE.radius} mét, gây ${pct(GATE.mult * k)} sát thương mỗi nửa giây. Cổng khép thì tối đa ${GATE.most} xác quanh đó đứng dậy đánh thuê ${GATE.life} giây (ít nhất ${GATE.least}), mỗi con có ${pct(0.5 * k)} sát thương và ${pct(0.5 * k)} máu của bạn. ${BOSS_NOTE}` };
+
+export const SUMMON_SKILLS = [WARRIORS, AMPLIFY, MAGES, DECREPIFY, GOLEM, ARMY, TOMB];

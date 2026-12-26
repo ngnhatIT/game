@@ -26,7 +26,7 @@ export function waysOf({ town, zones, gates }) {
 export const treasures = (game) => (game.zones.inTown ? [] : game.drops?.active ?? []).filter((d) => d.item?.rarity >= 3);
 
 /** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
-export function goalsOf({ quests, events, zones }, ways) {
+export function goalsOf({ quests, events, zones, bosses }, ways) {
   const out = [];
   for (const q of quests?.active ?? []) {
     if (q.done) continue;
@@ -34,6 +34,9 @@ export function goalsOf({ quests, events, zones }, ways) {
     const at = away ? ways.find((o) => o.to === nextRegion(zones.id, q.camp.region)) : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
     if (at) out.push({ at, color: '#ffd84a', size: 6 });
   }
+  // Bãi boss vùng chưa hạ: chỉ hướng từ đầu, khỏi phải mò.
+  const { arena } = zones.current?.map ?? {};
+  if (arena && bosses?.here?.alive) out.push({ at: arena, color: '#ff2a1c', size: 6.5, name: arena.name });
   // Bầy Tràn bám theo người chơi nên không cần mốc.
   if (events?.current && events.current.kind !== 'horde') out.push({ at: events.current, color: '#ff5a36', size: 7.5 });
   return out;
@@ -199,19 +202,20 @@ export class Minimap {
     g.lineWidth = r;
     g.strokeStyle = '#000';
     if (d.town) {
-      const { npcs, portal, exit } = this.game.town;
+      const { npcs, portal, exit, tear } = this.game.town;
       for (const n of npcs) { gem(n, 4.4, '#000'); gem(n, 3.4, '#ffc46a'); }
       gem(portal, 6.4, '#000');
       gem(portal, 5, '#4a7dff');
       if (exit) { gem(exit, 6.4, '#000'); gem(exit, 5, '#8fbf5a'); }
+      if (tear) { gem(tear, 6.4, '#000'); gem(tear, 5, SITES.rift); }
     } else {
       for (const o of this.game.drops?.active ?? []) if (visible(o)) o.item ? gem(o, 2.2, RARITIES[o.item.rarity].color) : dot(o, 1.2, o.mat ? o.mat.color : '#b8923a');
       for (const m of this.game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? gem(m, 3.4, '#e0762c') : dot(m, 2.1, '#b3261a');
       const { gates, zones } = this.game;
       for (const o of gates) if (visible(o)) { gem(o, 6.4, '#000'); gem(o, 5, '#4a7dff'); }
       if (zones.name === 'dungeon') for (const b of this.game.bots ?? []) if (b.alive) { dot(b, 3.4, '#000'); dot(b, 2.6, b.color); }
-      const boss = this.game.boss;
-      if (zones.bossHere && boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
+      const boss = this.game.bosses?.here;
+      if (boss?.alive && visible(boss)) { gem(boss, 6.5, '#000'); gem(boss, 5, '#c22318'); gem(boss, 1.8, '#e8d9b4'); }
     }
 
     this.drawPlayer(g, r);
@@ -276,8 +280,8 @@ export class Minimap {
     for (const o of ways) if (visible(o)) add(o, 'way', '#7fa4ff', 1.15, o.name);
     if (zones.name === 'dungeon') for (const b of game.bots ?? []) if (b.alive) add(b, 'dot', b.color);
     for (const o of treasures(game)) add(o, 'star', RARITIES[o.item.rarity].color, 1.3);
-    const { boss } = game;
-    if (zones.bossHere && boss?.alive && visible(boss)) add(boss, 'gem', '#ff2a1c', 1.7, boss.name);
+    const boss = game.bosses?.here;
+    if (boss?.alive && visible(boss)) add(boss, 'gem', '#ff2a1c', 1.7, boss.name);
     return out;
   }
 

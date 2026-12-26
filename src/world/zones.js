@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
+import { activeBoss } from '../entities/boss.js';
 import { Drops, isPrecious } from '../loot/drops.js';
 import { generateDungeon, toWorld } from './dungeon.js';
 import { buildLevel } from './level.js';
@@ -121,7 +122,7 @@ export class Zones {
   enter(id, arrive = 'start') {
     const g = this.game, p = g.player, from = this.id, fresh = !this.mounted(id);
     if (!this.inTown) this.current.back = { x: p.x, z: p.z };
-    if (g.boss.alive && g.boss.engaged) g.boss.disengage();
+    activeBoss(g)?.disengage();
     if (this.inWild) g.events.clear();
     g.combat.clear();
     g.projectiles.clear();
@@ -153,6 +154,7 @@ export class Zones {
   // Hình gắn thẳng vào scene; vùng mới tự bật lại hình của mình ở lượt cập nhật kế.
   #hideActors() {
     const { monsters, drops } = this.current;
+    this.game.bosses?.hide();
     monsters?.hide();
     this.game.minions?.hide();
     drops?.hide();

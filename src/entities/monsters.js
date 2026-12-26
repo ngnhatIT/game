@@ -1,16 +1,15 @@
-import { BoxGeometry, ConeGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, ConeGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { CELL, GRID } from '../core/config.js';
 import { Pool } from '../core/pool.js';
 import { lineClear, moveCircle, canStand } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
+import { PACKS, mixOf } from './packs.js';
+import { TYPES } from './types.js';
 
-const TYPES = {
-  ghoul: { name: 'Xác Sống', hp: 34, damage: 8, armor: 0, speed: 5.1, r: 0.45, range: 1.3, windup: 0.45, recover: 0.55, aggro: 12 },
-  cultist: { name: 'Tà Giáo Đồ', hp: 30, damage: 12, armor: 0, speed: 3.4, r: 0.45, range: 11, windup: 0.75, recover: 1, aggro: 14 },
-  knight: { name: 'Hiệp Sĩ Sa Ngã', hp: 380, damage: 28, armor: 35, speed: 3.9, r: 0.75, range: 2.6, windup: 0.85, recover: 0.7, aggro: 12, elite: true },
-};
+export { PACKS, TYPES };
+
 const TITLES = ['Vorgath', 'Azmorr', 'Skarn', 'Ulthrek', 'Morvane', 'Drazhul', 'Keth', 'Ormund'];
 
 // Mỗi thuộc tính của tinh anh có màu và hình riêng, bay quanh thân thành ấn.
@@ -21,6 +20,12 @@ export const AFFIXES = {
   iron: { name: 'Da Sắt', color: 0xb9c4d8, geo: new BoxGeometry(0.24, 0.3, 0.07) },
   ember: { name: 'Địa Hỏa', color: 0xffc23a, geo: new OctahedronGeometry(0.18) },
   blink: { name: 'Dịch Chuyển', color: 0xb060ff, geo: new TorusGeometry(0.13, 0.04, 6, 14) },
+  // Vành nổ quanh thân chừa ruột: ôm sát hoặc chạy hẳn ra ngoài.
+  halo: { name: 'Vành Tử Khí', color: 0x7dff4a, geo: new TorusGeometry(0.17, 0.025, 5, 18) },
+  // Còn lính quanh mình thì gần như không mất máu: dọn lính trước.
+  bond: { name: 'Xiềng Hồn', color: 0xff5ad0, geo: new TorusKnotGeometry(0.1, 0.03, 32, 5) },
+  // Yếu máu thì hóa điên: để dành chiêu mạnh kết liễu, hoặc chạy cho qua cơn.
+  rage: { name: 'Cuồng Nộ', color: 0xff3a00, geo: new DodecahedronGeometry(0.15) },
 };
 for (const a of Object.values(AFFIXES)) {
   a.mat = new MeshBasicMaterial({ color: a.color });
@@ -30,43 +35,19 @@ for (const a of Object.values(AFFIXES)) {
 const TAU = Math.PI * 2, GOLDEN = 2.39996;
 const RESPAWN = 45, LEASH = 30, WAKE = 24, GRAVITY = 22, SLIDE = 9;
 const POUNCE = { radius: 1.35, windup: 0.62, near: 2.4, far: 6 };
+const LUNGE = { near: 0.8, far: 5.6, past: 3, width: 1.3, wait: 2.6 }; // chó: vọt quá người mục tiêu, chờ ra sau lưng tối đa `wait` giây
+const SMASH = { reach: 2.4, radius: 2.9, stuck: 2.8, open: 1.6 }; // đồ tể: đập trượt thì kẹt dao `stuck` giây, chịu sát thương nhân `open`
+const VEIL = { hide: 2.4, show: 3.2, alpha: 0.2 }; // oan hồn: mờ tối đa, hiện tối thiểu (giây)
+const MEND = { range: 9, share: 0.24, most: 5, windup: 1.3, every: 7 };
+const HALO = { inner: 2.6, outer: 6 }, BOND = { range: 9, keep: 0.35 }, RAGE = { below: 0.4, seconds: 7, power: 1.35 };
 const HEX_RADIUS = 3, BURST_RADIUS = 3.6;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-
-// Mỗi kiểu bầy trả về đội hình quanh tâm, +Z là phía địch sẽ tới.
-export const PACKS = {
-  // Bầy đói: hai cụm kẹp hai bên, vồ từ xa.
-  swarm(size, rng) {
-    const champion = rng.chance(0.4);
-    return Array.from({ length: size }, (_, i) => {
-      const k = i >> 1, r = 1.15 * Math.sqrt(k), a = k * GOLDEN;
-      return { type: 'ghoul', elite: champion && i === 0, x: (i % 2 ? 3.2 : -3.2) + Math.sin(a) * r, z: Math.cos(a) * r };
-    });
-  },
-  // Hội tế: tà giáo đồ đứng vòng trong, xác sống giữ vòng ngoài.
-  ritual(size, rng) {
-    const casters = Math.round(size * 0.38), champion = rng.chance(0.5);
-    return Array.from({ length: size }, (_, i) => {
-      const inner = i < casters, n = inner ? casters : size - casters, a = (i / n) * TAU, r = inner ? 2 : 4.2;
-      return { type: inner ? 'cultist' : 'ghoul', elite: champion && i === 0, x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: inner ? a + Math.PI : a };
-    });
-  },
-  // Đội cận vệ: hiệp sĩ dẫn đầu, quân xếp hàng phía sau chờ hiệu lệnh.
-  warband(size) {
-    return Array.from({ length: size }, (_, i) => {
-      if (!i) return { type: 'knight', x: 0, z: 2.6 };
-      const row = (i - 1) >> 2, col = (i - 1) % 4;
-      return { type: i > size - 2 ? 'cultist' : 'ghoul', x: (col - 1.5) * 1.5, z: 0.6 - row * 1.5 };
-    });
-  },
-};
-const KINDS = Object.keys(PACKS);
 
 export const packSize = (area, depth) => Math.min(16, Math.max(10, Math.round(10 + (area - 64) / 26 + (depth - 1) * 0.5)));
 export const roomLevel = (far, depth, tier = 1) => (tier + far / 60) * (1 + (depth - 1) * 0.3);
 // Số quái cận chiến được cùng lúc áp sát người chơi.
 export const meleeLimit = (depth) => Math.min(6, 3 + Math.floor((depth - 1) / 2));
-const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
+export const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
 
 export function rollAffixes(rng, depth) {
   const left = Object.keys(AFFIXES), out = [];
@@ -117,11 +98,11 @@ class Monster extends Actor {
     this.homeX = x;
     this.homeZ = z;
     this.elite = elite || Boolean(def.elite);
-    this.heavy = this.elite;
+    this.heavy = this.elite || Boolean(def.heavy);
     const champion = this.elite && !def.elite;
     this.rig.group.scale.setScalar(champion ? 1.3 : 1);
     this.r = def.r * (champion ? 1.3 : 1);
-    this.maxHp = this.hp = Math.round(def.hp * level * (champion ? 7 : 1));
+    this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1));
     this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1);
     this.affixes = this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
     this.armor = def.armor + (this.has('iron') ? 60 : 0);
@@ -134,7 +115,10 @@ class Monster extends Actor {
     this.pounceAt = this.emberAt = this.blinkAt = this.rallyAt = 0;
     this.quest = this.dx = undefined;
     this.marks = null;
-    this.weakUntil = 0;
+    this.weakUntil = this.openUntil = this.flankAt = this.corneredUntil = 0;
+    this.veilUntil = this.showUntil = this.mendAt = this.haloAt = this.chainAt = 0;
+    this.invulnerable = this.bonded = this.raged = this.landed = false;
+    if (this.opening) this.opening.visible = false;
     this.titan = false;
     this.vy = this.kx = this.kz = this.lag = this.deadFor = this.slot = 0;
     this.slotR = 3.3;
@@ -145,6 +129,11 @@ class Monster extends Actor {
     this.place(x, z);
     Object.assign(this.anim, { state: 'idle', clip: null, t: 0, speed: 1 });
     this.game.rift?.temper(this);
+  }
+
+  /** Hệ số sát thương phải chịu, Combat đọc. */
+  get vulnerable() {
+    return (this.game.time < this.openUntil ? SMASH.open : 1) * (this.bonded ? BOND.keep : 1) * (this.pact ?? 1);
   }
 
   has(id) {
@@ -253,9 +242,20 @@ class Monster extends Actor {
       this.interrupt();
     }
     if (!this.target) this.engage(source);
+    if (!this.raged && this.hp < this.maxHp * RAGE.below && this.has('rage')) this.enrage();
+  }
+
+  enrage() {
+    const g = this.game;
+    this.raged = true;
+    this.damage *= RAGE.power;
+    this.hastedUntil = g.time + RAGE.seconds;
+    g.effects.shockwave(this.x, this.z, { radius: 4, color: AFFIXES.rage.color, duration: 0.5 });
+    g.audio.play('roar', { x: this.x, z: this.z, volume: 0.6 });
   }
 
   onDealt(h, amount) {
+    this.landed = true;
     if (!this.alive || !this.has('leech')) return;
     this.hp = Math.min(this.maxHp, this.hp + Math.min(amount * 2, this.maxHp * 0.03)); // chặn trên để không thành bất tử
     this.game.effects.beam(h, this, { color: AFFIXES.leech.color, duration: 0.45 });
@@ -269,6 +269,9 @@ class Monster extends Actor {
     this.deadFor = 0;
     this.hp = 0;
     this.hideMarks();
+    this.reveal();
+    this.openUntil = 0;
+    if (this.opening) this.opening.visible = false;
     this.rig.setGlow(1);
     Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
     g.audio.play('death', { x: this.x, z: this.z, volume: this.elite ? 1 : 0.6 });
@@ -355,6 +358,18 @@ class Monster extends Actor {
     this.clear = this.sees && lineClear(g.dungeon, this.x, this.z, t.x, t.z, this.r);
   }
 
+  // Xiềng Hồn: tia nối tới tối đa ba con cho thấy vì sao đánh không thấm.
+  chain() {
+    const g = this.game;
+    let n = 0;
+    this.chainAt = g.time + 0.4;
+    for (const m of g.monsters.active) {
+      if (m === this || !m.alive || m.room !== this.room || dist(m, this) > BOND.range) continue;
+      if (++n <= 3) g.effects.beam(m, this, { color: AFFIXES.bond.color, duration: 0.5 });
+    }
+    this.bonded = n > 0;
+  }
+
   update(dt) {
     const g = this.game, now = g.time;
     this.drift(dt);
@@ -364,6 +379,11 @@ class Monster extends Actor {
       this.anim.t = Math.min(1, this.deadFor / 1.1);
       return;
     }
+    if (this.opening?.visible && now >= this.openUntil) this.opening.visible = false;
+    // Theo đồng hồ, không theo lượt đánh: không bao giờ có con mờ mãi khiến bãi không dọn sạch được.
+    if (this.invulnerable && (now >= this.veilUntil || !this.target?.alive)) this.reveal();
+    // Đồng hồ riêng: con đang đánh liên tục rất ít khi tới lượt nghĩ.
+    if (this.target && now >= this.chainAt && this.has('bond')) this.chain();
     if ((this.y > 0 && !this.leap) || now < this.stunUntil) {
       this.anim.state = 'stun';
       this.anim.clip = null;
@@ -386,7 +406,8 @@ class Monster extends Actor {
     }
     const d = dist(this, t) - t.r - this.r;
     if (this.elite && this.sees) this.useAffixes(t, d);
-    if (this.type === 'cultist') this.harass(t, d, speed, dt);
+    if (this.type === 'wraith') this.prowl(t, d, speed, dt);
+    else if (this.def.ranged) this.harass(t, d, speed, dt);
     else this.brawl(t, d, speed, dt);
   }
 
@@ -399,6 +420,14 @@ class Monster extends Actor {
         g.particles.emit({ x, y: 0.2, z, count: 46, color: AFFIXES.ember.color, color2: 0x5a1000, radius: 1.3, spread: 0.35, dir: [0, 1, 0], speed: 7, gravity: 5, drag: 1.5, size: 0.3, life: 0.8 });
         g.decals?.add(x, z, { kind: 'scorch', radius: 2, color: AFFIXES.ember.color, life: 5 });
         g.audio.play('explosion', { x, z, volume: 0.35 });
+      });
+    }
+    if (now >= this.haloAt && d < HALO.outer && this.has('halo')) {
+      this.haloAt = now + 7;
+      const { x, z } = this;
+      g.combat.strike({ type: 'ring', x, z, ...HALO }, 1.35, this.damage * 0.9, this, () => {
+        g.effects.shockwave(x, z, { radius: HALO.outer * 1.1, color: AFFIXES.halo.color, duration: 0.45 });
+        g.audio.play('explosion', { x, z, volume: 0.4 });
       });
     }
     if (now >= this.blinkAt && d > 5 && d < 14 && this.has('blink')) {
@@ -423,19 +452,22 @@ class Monster extends Actor {
   // ---- Cận chiến: có lượt thì áp sát, chưa có thì giữ vòng vây.
   brawl(t, d, speed, dt) {
     const g = this.game, now = g.time, front = g.monsters.front(t);
-    if (this.token && now > this.tokenUntil && !this.heavy) {
+    if (d > 8) this.flankAt = now + LUNGE.wait;
+    if (this.token && now > this.tokenUntil && !this.elite) {
       this.token = false;
       this.coolUntil = Math.max(this.coolUntil, now + 0.7);
     }
-    if (!this.token && now >= this.coolUntil && (this.heavy || (d < 6.5 && this.sees && this.mayLeavePost(t) && g.monsters.open(t, this)))) {
+    if (!this.token && now >= this.coolUntil && (this.elite || (d < 6.5 && this.sees && this.behind(t) && this.mayLeavePost(t) && g.monsters.open(t, this)))) {
       this.token = true;
       this.tokenUntil = now + 2.6;
-      if (!this.heavy) front.melee++;
+      if (!this.elite) front.melee++;
     }
     if (!this.token) return this.surround(t, d, speed, front, dt);
     if (now >= this.coolUntil && now >= front.nextAt && this.sees) {
       if (this.type === 'knight' && this.room?.pack === 'warband' && now >= this.rallyAt && this.room.left > 1) return this.rally();
-      if (d < this.def.range) return this.strike(t, front);
+      if (this.type === 'hound') {
+        if (d > LUNGE.near && d < LUNGE.far && this.clear) return this.lunge(t, d, front);
+      } else if (d < this.def.range) return this.strike(t, front);
       if (this.type === 'ghoul' && (this.room?.pack ?? 'swarm') === 'swarm'
         && d > POUNCE.near && d < POUNCE.far && now >= this.pounceAt && this.clear) return this.pounce(t, front);
     }
@@ -445,6 +477,11 @@ class Monster extends Actor {
     }
     if (this.clear && d < 8) return this.steer(t.x, t.z, speed, dt);
     if (!this.travel(t.x, t.z, speed, dt)) this.idle();
+  }
+
+  // Chó chỉ lao khi đã ở sau lưng; mục tiêu cứ quay mặt theo thì hết kiên nhẫn cũng lao.
+  behind(t) {
+    return this.type !== 'hound' || this.game.time > this.flankAt || Math.abs(wrap(Math.atan2(this.x - t.x, this.z - t.z) - t.yaw)) > 1.9;
   }
 
   guarding() {
@@ -469,10 +506,11 @@ class Monster extends Actor {
         return;
       }
       // Đi vòng theo cung, không cắt ngang qua người mục tiêu.
-      const now = Math.atan2(this.x - t.x, this.z - t.z), diff = wrap(this.slot + front.spin - now);
+      const flank = this.type === 'hound', goal = flank ? t.yaw + Math.PI + this.post * 0.8 : this.slot + front.spin, far = flank ? 4.8 : this.slotR;
+      const now = Math.atan2(this.x - t.x, this.z - t.z), diff = wrap(goal - now);
       const a = now + Math.max(-0.6, Math.min(0.6, diff));
-      x = t.x + Math.sin(a) * (this.slotR + t.r);
-      z = t.z + Math.cos(a) * (this.slotR + t.r);
+      x = t.x + Math.sin(a) * (far + t.r);
+      z = t.z + Math.cos(a) * (far + t.r);
     }
     const off = Math.hypot(x - this.x, z - this.z);
     this.settled = off < (this.settled ? 0.9 : 0.35);
@@ -513,6 +551,7 @@ class Monster extends Actor {
       });
       return this.perform('attack', windup * k, recover * k, null);
     }
+    if (this.type === 'brute') return this.smash(windup * k, recover * k);
     return this.perform('attack', windup * k, recover * k, () => {
       if (t.alive && dist(this, t) - t.r - this.r < range + 0.6) g.combat.hurtHero(t, this.damage, this);
     });
@@ -530,12 +569,41 @@ class Monster extends Actor {
     this.perform('attack', windup * k, 0.6 * k, null);
   }
 
+  // Đập trúng thì hồi thế nhanh; đập trượt thì dao kẹt dưới đất, vòng xanh báo lúc vào đánh.
+  smash(windup, recover) {
+    const g = this.game, x = this.x + Math.sin(this.yaw) * SMASH.reach, z = this.z + Math.cos(this.yaw) * SMASH.reach;
+    this.landed = false;
+    g.combat.strike({ type: 'circle', x, z, radius: SMASH.radius }, windup, this.damage, this, () => {
+      g.effects.shockwave(x, z, { radius: SMASH.radius * 1.3, color: 0xff6a3a, duration: 0.45 });
+      g.particles.emit({ x, y: 0.1, z, count: 30, color: 0x7a6c5e, color2: 0x1c1815, blend: 'normal', radius: 1.6, spread: 0.8, speed: 5, up: 3, gravity: 9, drag: 2, size: 0.5, life: 0.7 });
+      g.decals?.add(x, z, { kind: 'crack', radius: SMASH.radius * 0.8, color: 0xff5a2a, life: 5 });
+      g.audio.play('slam', { x, z, volume: 0.8 });
+      g.camera.shake(0.35);
+      if (this.landed || !this.alive || !this.act) return;
+      this.act.recover = SMASH.stuck;
+      this.openUntil = g.time + SMASH.stuck;
+      this.coolUntil = Math.max(this.coolUntil, this.openUntil);
+      if (!this.opening) this.rig.group.add((this.opening = g.effects.createAura(0x3dffb0, 2)));
+      this.opening.visible = true;
+    });
+    this.perform('attack', windup, recover, null);
+  }
+
+  // Vọt thẳng qua người mục tiêu theo dải báo trước; trượt thì đáp ra phía bên kia.
+  lunge(t, d, front) {
+    const g = this.game, { windup, recover } = this.def, k = this.commit(t, front, windup, recover), { x, z, yaw } = this, length = d + t.r + LUNGE.past;
+    this.flankAt = this.coolUntil + LUNGE.wait;
+    this.leap = { x0: x, z0: z, x: x + Math.sin(yaw) * length, z: z + Math.cos(yaw) * length, up: 0.7 };
+    g.combat.strike({ type: 'line', x, z, yaw, length, width: LUNGE.width }, windup * k, this.damage, this, null, true);
+    this.perform('attack', windup * k, recover * k, null);
+  }
+
   // Thu mình nửa đầu, bật lên nửa sau, chạm đất đúng lúc vòng cảnh báo đầy.
   fly() {
     const { leap, act } = this;
     const k = act ? Math.min(1, (act.time / act.windup - 0.5) * 2) : 1;
     if (k <= 0) return;
-    this.y = Math.max(0, Math.sin(k * Math.PI) * 1.3);
+    this.y = Math.max(0, Math.sin(k * Math.PI) * (leap.up ?? 1.3));
     moveCircle(this.game.dungeon, this, leap.x0 + (leap.x - leap.x0) * k - this.x, leap.z0 + (leap.z - leap.z0) * k - this.z);
     if (k < 1) return;
     this.y = 0;
@@ -557,17 +625,19 @@ class Monster extends Actor {
   // ---- Đánh xa: đường ngắm khóa từ lúc lấy đà nên bước ngang là né được.
   harass(t, d, speed, dt) {
     const g = this.game, now = g.time, front = g.monsters.front(t);
-    if (this.sees && d < this.def.range && now >= this.coolUntil && now >= front.nextAt && g.monsters.open(t, this)) {
+    const { keep, shy = 0, range } = this.def, close = d < shy && now >= this.corneredUntil; // bị áp sát thì lo chạy, dồn góc mới bắn liều
+    if (!close && this.sees && d < range && now >= this.coolUntil && now >= front.nextAt && g.monsters.open(t, this)) {
       front.ranged++;
       if (this.room?.pack === 'ritual' && this.room.casters > 1 && now >= this.room.hexAt) return this.hex(t, front);
       return this.bolt(t, front);
     }
-    if (d < 4.5) {
+    if (d < keep && now >= this.corneredUntil) {
       // Lùi giữ khoảng cách, bị dồn tường thì đứng lại.
       const yaw = yawTo(t, this);
       turn(this, yaw, 10, dt);
       this.anim.speed = speed / 5;
       if (this.step(Math.sin(yaw) * speed, Math.cos(yaw) * speed, dt)) return;
+      if (shy) this.corneredUntil = now + 1.6;
     }
     if (this.sees && d < this.def.range) {
       turn(this, yawTo(this, t), 10, dt);
@@ -577,13 +647,82 @@ class Monster extends Actor {
   }
 
   bolt(t, front) {
-    const g = this.game, { windup, recover } = this.def, k = this.commit(t, front, windup, recover), shots = this.elite ? 1 : 0;
-    this.tell = g.effects.telegraph({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length: 11, width: 0.5 }, windup * k, 0x9a3aff);
+    const g = this.game, { windup, recover, shot } = this.def, k = this.commit(t, front, windup, recover), shots = this.elite ? 1 : 0;
+    this.tell = g.effects.telegraph({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length: shot.length, width: 0.5 }, windup * k, shot.tell);
     this.perform('cast', windup * k, recover * k, () => {
       this.tell = null;
-      for (let i = -shots; i <= shots; i++) g.projectiles.fire({ x: this.x, z: this.z, yaw: this.yaw + i * 0.26, speed: 12, color: 0xb04aff, damage: this.damage, owner: this });
+      for (let i = -shots; i <= shots; i++) g.projectiles.fire({ x: this.x, z: this.z, yaw: this.yaw + i * 0.26, speed: shot.speed, color: shot.color, damage: this.damage, owner: this });
       g.audio.play('shoot', this);
     });
+  }
+
+  // ---- Oan hồn: mờ thì lướt tới và không trúng đòn, hiện ra mới hồi máu cho bầy hoặc thét.
+  prowl(t, d, speed, dt) {
+    const g = this.game, now = g.time, front = g.monsters.front(t);
+    if (this.invulnerable) {
+      if (d < 1.8 && this.sees) return this.reveal();
+      if (this.clear && d < 8) return this.steer(t.x, t.z, speed, dt);
+      if (!this.travel(t.x, t.z, speed, dt)) this.idle();
+      return;
+    }
+    if (now >= this.showUntil) return this.vanish();
+    if (now >= this.coolUntil) {
+      if (now >= this.mendAt) {
+        if (this.wounded().length) return this.mend(t, front);
+        this.mendAt = now + 0.5; // chưa ai bị thương: lát nữa ngó lại, khỏi dò mỗi khung
+      }
+      if (this.sees && d < this.def.range && now >= front.nextAt && g.monsters.open(t, this)) return this.wail(t, front);
+    }
+    turn(this, yawTo(this, t), 8, dt);
+    this.idle();
+  }
+
+  vanish() {
+    const g = this.game;
+    this.invulnerable = true;
+    this.veilUntil = g.time + VEIL.hide;
+    this.rig.setFade?.(VEIL.alpha);
+    g.particles.emit({ x: this.x, y: 1.1, z: this.z, count: 14, color: 0x9ae8ff, color2: 0x06222c, radius: 0.5, spread: 1, speed: 1.6, up: 0.6, drag: 2, size: 0.3, life: 0.7 });
+  }
+
+  reveal() {
+    if (!this.invulnerable) return;
+    const g = this.game;
+    this.invulnerable = false;
+    this.showUntil = g.time + VEIL.show;
+    this.coolUntil = Math.max(this.coolUntil, g.time + 0.45); // hiện hình xong mới được ra đòn
+    this.rig.setFade?.(1);
+    g.effects.shockwave(this.x, this.z, { radius: 1.5, color: 0x9ae8ff, duration: 0.35 });
+  }
+
+  wounded() {
+    return this.game.monsters.active.filter((m) => m !== this && m.alive && m.room === this.room && m.hp < m.maxHp * 0.85 && dist(m, this) < MEND.range).slice(0, MEND.most);
+  }
+
+  // Vận lâu và đứng yên: đánh chết hoặc làm choáng thì bầy không được hồi.
+  mend(t, front) {
+    const g = this.game;
+    this.mendAt = g.time + MEND.every;
+    this.commit(t, front, MEND.windup, 0.6);
+    g.audio.play('spirit', { x: this.x, z: this.z, volume: 0.6 });
+    for (const m of this.wounded()) g.effects.beam(this, m, { color: 0x3dffb0, duration: MEND.windup });
+    this.perform('cast', MEND.windup, 0.6, () => {
+      for (const m of this.wounded()) {
+        m.hp = Math.min(m.maxHp, m.hp + m.maxHp * MEND.share * (m.heavy ? 0.4 : 1));
+        g.particles.emit({ x: m.x, y: 0.4, z: m.z, count: 12, color: 0x3dffb0, color2: 0x04301e, radius: 0.5, spread: 0.2, dir: [0, 1, 0], speed: 2.4, size: 0.22, life: 0.8 });
+      }
+      g.effects.shockwave(this.x, this.z, { radius: 3, color: 0x3dffb0, duration: 0.5 });
+    });
+  }
+
+  wail(t, front) {
+    const g = this.game, { windup, recover } = this.def, k = this.commit(t, front, windup, recover), { x, z, yaw } = this;
+    front.ranged++;
+    g.combat.strike({ type: 'cone', x, z, yaw, radius: 5, arc: 1.3 }, windup * k, this.damage, this, () => {
+      g.effects.slash(x, z, yaw, { radius: 5, arc: 1.3, color: 0x9ae8ff, duration: 0.35 });
+      g.audio.play('spirit', { x, z, volume: 0.8 });
+    });
+    this.perform('attack', windup * k, recover * k, null);
   }
 
   hex(t, front) {
@@ -631,12 +770,13 @@ export class Monsters {
     // Rời vùng rồi quay lại trong cùng vòng: bãi đã dọn mà chưa tới giờ hồi thì vẫn trống.
     const wait = map.respawn ?? this.respawn, same = map.stocked === depth;
     map.stocked = depth;
-    // Xếp xen kẽ từ gần ra xa: gặp đủ ba kiểu bầy sớm, kiểu dễ đọc nhất trước.
+    // Xếp xen kẽ từ gần ra xa: gặp đủ các kiểu bầy của vùng sớm, kiểu dễ đọc nhất trước.
+    const kinds = mixOf(map.region);
     this.rooms.forEach((r, i) => {
       r.level = roomLevel(far(r), depth, map.tier);
       const empty = map.cleared || (same && r.clearedAt != null && this.game.time - r.clearedAt <= wait);
       if (empty) r.left = r.casters = 0;
-      else this.populate(r, KINDS[(i + depth - 1) % KINDS.length]);
+      else this.populate(r, kinds[(i + depth - 1) % kinds.length]);
     });
   }
 
@@ -661,7 +801,7 @@ export class Monsters {
     return null;
   }
 
-  populate(room, pack = this.game.rng.pick(KINDS)) {
+  populate(room, pack = this.game.rng.pick(mixOf(this.map.region))) {
     const { rng } = this.game, { start } = this.map;
     room.pack = pack;
     room.left = room.casters = room.rallyUntil = room.hexAt = 0;
@@ -707,11 +847,12 @@ export class Monsters {
   // Tinh anh có tên của một nhiệm vụ săn, đứng giữa bãi của nó.
   hunt(quest) {
     const { camp } = quest, at = this.seat(camp, toWorld(camp.cx), toWorld(camp.cz), 0.9);
-    const m = this.spawn('knight', at?.x ?? toWorld(camp.cx), at?.z ?? toWorld(camp.cz), camp, camp.level * 1.2);
+    // Bản lưu cũ chưa ghi loài con mồi: vẫn là hiệp sĩ.
+    const m = this.spawn(quest.foe ?? 'knight', at?.x ?? toWorld(camp.cx), at?.z ?? toWorld(camp.cz), camp, camp.level * 1.2, { elite: true });
     camp.clearedAt = null; // bãi có quái trở lại, giờ dọn xong phải tính lại từ đầu
     m.quest = quest.id;
     m.name = quest.name;
-    m.rig.group.scale.setScalar(1.18);
+    m.rig.group.scale.setScalar(m.def.elite ? 1.18 : 1.4);
   }
 
   clearSummons() {
@@ -731,7 +872,7 @@ export class Monsters {
   // Còn lượt đánh vào `hero` cho con `m` không. Bot chịu ít hơn để không bị nghiền; lính đông nên mỗi con chỉ một lượt.
   open(hero, m) {
     const f = this.front(hero), mine = hero === this.game.player;
-    if (m.type === 'cultist') return f.ranged < (mine ? rangedLimit(this.depth) : 1);
+    if (m.def.ranged) return f.ranged < (mine ? rangedLimit(this.depth) : 1);
     return f.melee < (mine ? meleeLimit(this.depth) + (m.room?.rallyUntil > this.game.time ? 2 : 0) : hero.owner ? 1 : 2);
   }
 
@@ -745,10 +886,10 @@ export class Monsters {
     for (const m of this.active) {
       if (!m.alive || !m.target) continue;
       const f = this.front(m.target);
-      if (m.type === 'cultist') { if (m.act) f.ranged++; continue; }
-      if (m.heavy) continue;
+      if (m.def.ranged) { if (m.act) f.ranged++; continue; }
+      if (m.elite) continue;
       if (m.token) f.melee++;
-      f.list.push(m);
+      if (m.type !== 'hound') f.list.push(m); // chó tự vòng sau lưng, không giữ chỗ trong vòng vây
     }
     for (const [hero, f] of this.fronts) {
       if (now < f.planAt || !f.list.length) continue;

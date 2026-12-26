@@ -2,13 +2,14 @@ import { dist } from '../entities/actor.js';
 import { inShape } from '../combat/shapes.js';
 import { isPrecious, matDrop } from '../loot/drops.js';
 import { rollGem } from '../loot/gems.js';
+import { BOSS_IDS } from '../entities/worldBoss.js';
+import { toCell, toWorld } from '../world/dungeon.js';
 import { nearestFree } from '../world/pathfinding.js';
 
 export const LIMIT = 480, TOLL = 30; // giây cho một lượt, giây mất mỗi lần gục
 const FILL = 90, SHARE = 0.7, ELITE = 8; // điểm cần để gọi boss (không quá SHARE số quái có trên bản đồ), điểm của một tinh anh
 const LOOKS = ['crypt', 'wild', 'swamp', 'ash', 'abbey'];
 export const LOOK_NAMES = { crypt: 'Hầm mộ lạc giữa hư không', wild: 'Đồng hoang không người nhớ', swamp: 'Đầm lầy đọng bóng tối', ash: 'Cao nguyên còn âm ỉ cháy', abbey: 'Tu viện không có chuông' };
-const TAU = Math.PI * 2;
 
 /**
  * Độ khó bậc `k`, hàm mũ êm: máu x1,12 và sát thương x1,08 mỗi bậc.
@@ -88,7 +89,7 @@ export const MODS = {
       for (const m of g.monsters.active) {
         if (!m.alive || m.elite || !m.awake) continue;
         const lord = lords.find((e) => dist(e, m) < OATH.range);
-        m.vulnerable = lord ? OATH.taken : 1;
+        m.pact = lord ? OATH.taken : 1;
         if (lord && show && dist(m, g.player) < 16) g.effects.beam(lord, m, { color: 0xff2a3a, duration: 0.8 });
       }
     },
@@ -113,7 +114,7 @@ export const MODS = {
   },
   glass: {
     name: 'Giao Kèo Thủy Tinh', bad: `Quái đánh đau hơn ${pct(GLASS.take - 1)}`, good: `Quái ăn thêm ${pct(GLASS.deal - 1)} sát thương, +25% May Mắn`, luck: 0.25,
-    temper(m) { m.vulnerable = GLASS.deal; m.damage *= GLASS.take; },
+    temper(m) { m.pact = GLASS.deal; m.damage *= GLASS.take; },
   },
   still: {
     name: 'Đất Đói', bad: `Đứng yên quá ${STILL.time} giây thì gai trồi lên dưới chân`, good: 'Thưởng cuối thêm 3 Hồn Thạch và 1 ngọc', soul: 3, gems: 1,
@@ -132,68 +133,22 @@ export const MODS = {
   },
 };
 
-/**
- * CHỖ NỐI BOSS GÁC KHE, nơi duy nhất cần đổi. Trả về (hoặc Promise của) một địch có `{name, hp, maxHp, alive, x, z}`; rift.js chỉ đợi `alive` tắt.
- * Trả null là chưa thả được, khung sau gọi lại; ném lỗi thì dùng `effigy`. Boss chung nối kiểu:
- * `g.bosses.summon(g.rng.pick(BOSS_IDS), { room: { cx: toCell(at.x), cz: toCell(at.z), radius: 14 }, depth: 1, tier: run.toll.level })`
- * rồi nhân `maxHp`, `hp` với `run.toll.hp` và `power` với `run.toll.damage`. `run.rite` chỉ có khi dùng `effigy`.
- */
-export const guardian = (g, at, run) => effigy(g, at, run);
+const ARENA = 11, HERALD = 2.4, BOSS = { tier: 1.8, hp: 0.8 }; // bán kính bãi đấu; giây báo trước; bậc chung để ba boss ngang sức, phần máu so với bản gốc
 
-const WARDENS = ['Ulgrim, Kẻ Gác Khe', 'Neshka Không Đáy', 'Varoth Nuốt Đêm', 'Kẻ Đếm Giờ Azrakel'];
-const EFFIGY = { hp: 8, scale: 1.75, every: 5, first: 2 };
-// Bản tạm: hiệp sĩ khổng lồ, ba đòn vùng báo trước luân phiên, dưới nửa máu thì ra đòn dày hơn.
-export function effigy(g, { x, z }, run) {
-  const m = g.monsters.spawn('knight', x, z, null, run.toll.level);
-  Object.assign(m, { name: g.rng.pick(WARDENS), titan: true, r: 0.95, target: g.player }); // rộng hơn 0,95 là kẹt ô chéo
-  m.maxHp = m.hp = Math.round(m.maxHp * EFFIGY.hp);
-  m.rig.group.scale.setScalar(EFFIGY.scale);
-  m.rise();
-  let next = g.time + EFFIGY.first, turn = 0, bled = 0;
-  run.rite = () => {
-    const bleed = Math.floor((1 - m.hp / m.maxHp) * 16);
-    for (; bled < bleed; bled++) g.corpses?.add(m.x + Math.sin(bled * 2.4) * 2.4, m.z + Math.cos(bled * 2.4) * 2.4); // lối chơi dùng xác không bị đói
-    m.target ??= g.player;
-    if (m.act || g.time < next || !g.player.alive) return;
-    next = g.time + (m.hp < m.maxHp / 2 ? EFFIGY.every * 0.65 : EFFIGY.every);
-    RITES[turn++ % RITES.length](g, m, m.damage);
-  };
-  return m;
+/** Chỗ nối boss, nơi duy nhất gọi `game.bosses`. Trả về Promise của boss đã chỉnh theo bậc và thẻ, hoặc null nếu vừa có lệnh khác chen vào. */
+export async function guardian(g, run, room, onDeath) {
+  const opts = { map: g.dungeon, room, depth: 1, tier: BOSS.tier, onDeath };
+  const b = await g.bosses.summon(run.boss, opts).catch((error) => { // mất mạng: Malgrath có sẵn model
+    console.error(error);
+    return g.bosses.summon('malgrath', opts);
+  });
+  if (!b) return null;
+  const k = run.tier - 1, [deal, take] = run.mod === 'glass' ? [GLASS.deal, GLASS.take] : [1, 1];
+  b.maxHp = b.hp = Math.round((b.maxHp * BOSS.hp * 1.12 ** k) / deal);
+  b.power *= 1.08 ** k * take;
+  b.level = b.packLevel = run.toll.level + 0.5;
+  return b;
 }
-const RITES = [
-  // Sóng: vành ngoài nổ trước rồi tới tâm, phải áp sát rồi chạy ra.
-  (g, m, hurt) => {
-    const { x, z } = m;
-    m.perform('cast', 1.1, 1, null);
-    g.combat.strike({ type: 'ring', x, z, inner: 3.6, outer: 10 }, 1.1, hurt, m, () => {
-      g.effects.shockwave(x, z, { radius: 10, color: 0xb060ff, duration: 0.6 });
-      g.camera.shake(0.5);
-      g.audio.play('slam', { x, z });
-      g.combat.strike({ type: 'circle', x, z, radius: 3.6 }, 0.8, hurt, m, () => g.effects.boneSpikes(x, z, { radius: 3.6, duration: 0.8 }));
-    });
-  },
-  // Sao: sáu nan quanh thân, đứng vào khe giữa hai nan.
-  (g, m, hurt) => {
-    const { x, z } = m, base = m.yaw + TAU / 12;
-    m.perform('cast', 1.2, 0.8, null);
-    for (let i = 0; i < 6; i++) g.combat.strike({ type: 'line', x, z, yaw: base + (i / 6) * TAU, length: 12, width: 1.7 }, 1.2, hurt, m, i ? null : () => {
-      g.effects.shockwave(x, z, { radius: 12, color: 0x8a3aff, duration: 0.5 });
-      g.audio.play('explosion', { x, z, volume: 0.6 });
-      g.camera.shake(0.4);
-    }, i > 0);
-  },
-  // Mưa: năm vòng nối nhau theo bước chân.
-  (g, m, hurt) => {
-    m.perform('cast', 0.8, 1.6, null);
-    for (let i = 0; i < 5; i++) g.combat.after(i * 0.35, () => {
-      const { x, z } = g.player;
-      g.combat.strike({ type: 'circle', x, z, radius: 2.2 }, 0.9, hurt * 0.7, m, () => {
-        g.effects.shockwave(x, z, { radius: 2.6, color: 0xb060ff, duration: 0.4 });
-        g.audio.play('explosion', { x, z, volume: 0.35 });
-      }, i > 0);
-    }, m);
-  },
-];
 
 /** Phần thưởng cuối: `late` là quá giờ, chỉ còn một phần. */
 export function spoils(k, mod = {}, late = false) {
@@ -216,7 +171,7 @@ export class Rift {
     this.best = 0; // bậc cao nhất đã khép kịp giờ
     this.wins = this.swift = 0; // số lượt kịp giờ, số lượt còn hơn nửa giờ
     this.left = []; // đồ hiếm chưa mang về được vì túi đầy
-    this.last = null; // vẻ bản đồ lượt trước, để hai lượt liền không giống nhau
+    this.last = null; // vẻ bản đồ lượt trước, `boss` cũng vậy: hai lượt liền không giống nhau
     this.deal();
   }
 
@@ -229,8 +184,6 @@ export class Rift {
   get level() { return this.run.toll.level + 0.5; }
   /** Hệ số sát thương quái của bậc, cho đòn của biến số. */
   get sting() { const { level, damage } = this.run.toll; return damage * (0.7 + 0.3 * level); }
-  /** Boss đang đánh, cho thanh máu và nhạc. */
-  get foe() { return this.run?.foe?.alive ? this.run.foe : null; }
 
   /** Rút ba thẻ mới; chỉ đổi khi vào một lượt để đóng mở bảng không thành cách chọn lại. */
   deal() {
@@ -245,9 +198,11 @@ export class Rift {
     if (!(tier >= 1 && tier <= this.top)) return { ok: false, reason: `Bậc ${tier} chưa mở` };
     if (!this.offer.includes(mod)) return { ok: false, reason: 'Hãy chọn một thẻ' };
     const { rng, zones } = g, look = rng.pick(LOOKS.filter((l) => l !== this.last)), t = toll(tier);
-    this.last = look;
+    const boss = rng.pick(BOSS_IDS.filter((id) => id !== this.boss));
+    Object.assign(this, { last: look, boss });
+    g.bosses.ready(boss).catch(() => {}); // nạp trước cho khỏi khựng; hỏng thì lúc gọi thử lại
     // `wait`, `at`, `fires`, `x`, `z`: chỗ ghi nhớ của biến số đang chọn.
-    this.run = { tier, mod, look, toll: t, time: LIMIT, points: 0, goal: FILL, band: newBand(), foe: null, called: false, late: false, done: false, falls: 0, wait: 0, at: 0, fires: [], x: 0, z: 0, warned: 0 };
+    this.run = { tier, mod, look, boss, toll: t, time: LIMIT, points: 0, goal: FILL, band: newBand(), foe: null, slain: false, called: 0, seat: null, hp: 0, late: false, done: false, falls: 0, wait: 0, at: 0, fires: [], x: 0, z: 0, warned: 0 };
     zones.openRift({ seed: rng.int(1, 1e9), look, tier: t.level / (1 + (t.crowd - 1) * 0.3), depth: t.crowd });
     this.deal();
     g.player.refreshStats();
@@ -255,9 +210,9 @@ export class Rift {
     return { ok: true };
   }
 
-  /** Quái vừa hiện ra, ở bất cứ vùng nào. Luôn xóa dấu cũ vì quái được dùng lại giữa các vùng. */
+  /** Quái vừa hiện ra, ở bất cứ vùng nào. `pact`: hệ số sát thương phải chịu do thẻ, luôn đặt lại vì quái được dùng lại. */
   temper(m) {
-    m.vulnerable = 1;
+    m.pact = 1;
     if (!this.run) return;
     m.maxHp = m.hp = Math.round(m.maxHp * this.run.toll.hp);
     m.damage *= this.run.toll.damage;
@@ -276,12 +231,13 @@ export class Rift {
   update(dt) {
     const { run, game: g } = this;
     if (!this.inside || run.done) return;
-    if (run.foe && !run.foe.alive) return this.win();
+    if (run.slain) return this.win();
     if (!g.player.alive) return; // đang ở màn gục: đồng hồ chờ, cái giá đã tính một lần lúc đứng dậy
     this.clock(dt);
     this.mod.step?.(this, dt);
-    run.rite?.();
-    if (!run.called && run.points >= run.goal) this.call();
+    if (run.foe?.engaged) run.hp = run.foe.hp;
+    if (!run.called && run.points >= run.goal) this.herald();
+    if (run.seat && g.time > run.called) this.call();
   }
 
   clock(dt) {
@@ -294,25 +250,33 @@ export class Rift {
     g.ui.banner('QUÁ GIỜ', 'Hạ boss gác khe vẫn được thưởng, nhưng ít hơn và không lên bậc.');
   }
 
-  // Đầy thanh: quái thường tan hết, boss hiện ra gần người chơi.
-  async call() {
-    const { run, game: g } = this, { monsters, particles } = g;
-    run.called = true;
-    for (const m of monsters.active) if (m.alive && dist(m, g.player) < 26) particles.emit({ x: m.x, y: 1, z: m.z, count: 14, color: 0xb060ff, color2: 0x14042a, radius: 0.5, spread: 0.6, dir: [0, 1, 0], speed: 4, drag: 2, size: 0.28, life: 0.9 });
+  // Đầy thanh: quái thường tan hết, phòng gần nhất rực lên báo chỗ boss sắp hiện.
+  herald() {
+    const { run, game: g } = this, { monsters, particles, player: p, dungeon: d } = g;
+    run.called = g.time + HERALD;
+    for (const m of monsters.active) if (m.alive && dist(m, p) < 26) particles.emit({ x: m.x, y: 1, z: m.z, count: 14, color: 0xb060ff, color2: 0x14042a, radius: 0.5, spread: 0.6, dir: [0, 1, 0], speed: 4, drag: 2, size: 0.28, life: 0.9 });
     monsters.dismiss((m) => m.alive);
-    g.dungeon.respawn = Infinity;
-    const at = g.events.spot(6, 9);
+    d.respawn = Infinity;
+    const far = (r) => Math.hypot(toWorld(r.cx) - p.x, toWorld(r.cz) - p.z);
+    const room = d.rooms.reduce((a, r) => (far(r) < far(a) ? r : a)), at = nearestFree(d, toWorld(room.cx), toWorld(room.cz));
+    run.seat = { cx: toCell(at.x), cz: toCell(at.z), radius: ARENA };
+    d.arena = { ...run.seat, ...at, name: 'Kẻ gác khe' }; // bản đồ nhỏ chỉ đường tới đây
+    g.effects.shockwave(at.x, at.z, { radius: ARENA, color: 0xb060ff, duration: HERALD });
     g.camera.shake(0.9);
     g.audio.play('roar', at);
-    let foe;
-    try { foe = await guardian(g, at, run); } catch (error) { console.error(error); foe = effigy(g, at, run); }
+    g.ui.banner('KẺ GÁC KHE ĐANG TỚI', 'Hạ nó trước khi vết nứt khép lại');
+  }
+
+  async call() {
+    const { run, game: g } = this, { seat } = run;
+    run.seat = null;
+    const foe = await guardian(g, run, seat, () => { run.slain = true; });
     if (this.run !== run || !this.inside) return;
-    if (!foe) { run.called = false; return; }
+    if (!foe) { run.seat = seat; return; }
     run.foe = foe;
-    g.effects.shockwave(foe.x, foe.z, { radius: 11, color: 0xb060ff, duration: 0.9 });
+    run.hp = foe.hp;
+    g.effects.shockwave(foe.x, foe.z, { radius: ARENA, color: 0xb060ff, duration: 0.9 });
     g.lighting.flash(foe.x, 3, foe.z, 0xb060ff, 160, 0.9);
-    g.audio.setMusic('boss');
-    g.ui.banner(foe.name.toUpperCase(), 'Kẻ gác khe đã tới');
   }
 
   win() {
@@ -336,7 +300,7 @@ export class Rift {
     for (let i = 0; i < 6; i++) drops.spawn(x, z, Math.round(s.gold / 6), null);
     g.player.earn(Math.round(s.xp * this.xp));
     g.audio.play('legendary', foe);
-    g.audio.setMusic('victory');
+    g.combat.after(14, () => g.audio.setMusic('explore'));
     g.ui.banner(late ? 'KHE NỨT ĐÃ KHÉP' : `KHÉP BẬC ${tier}`, late ? 'Quá giờ nên chỉ nhận một phần thưởng.' : run.up ? `Mở tới bậc ${this.top}. Nhặt đồ rồi bấm T để về thành.` : 'Nhặt đồ rồi bấm T để về thành.');
   }
 
@@ -397,6 +361,7 @@ export class Rift {
     g.combat.clear();
     g.projectiles.clear();
     run.fires.length = 0;
+    if (run.foe?.alive) run.foe.hp = run.hp; // boss bỏ trận là đầy máu, nhưng gục trong khe chỉ mất thời gian
     p.mistUntil = g.time + 2.5;
     g.effects.shockwave(p.x, p.z, { radius: 7, color: 0x9affe0, duration: 0.7 });
   }

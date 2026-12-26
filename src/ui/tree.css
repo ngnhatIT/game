@@ -36,7 +36,7 @@
 .t-side { grid-column: 4; }
 .t-name { position: absolute; left: -.2rem; right: -.2rem; top: 3.85rem; text-align: center; font-size: .85rem; line-height: 1.05; color: var(--bone-dim); text-shadow: 0 1px 2px #000; }
 .t-node.t-passive ~ .t-name { top: 3.15rem; }
-.t-node.t-key ~ .t-name { top: 3.6rem; font-size: .95rem; white-space: nowrap; }
+.t-node.t-key ~ .t-name { top: 3.6rem; font-size: .9rem; left: -.9rem; right: -.9rem; }
 .t-node.own ~ .t-name { color: var(--bone); }
 
 .t-node { position: absolute; left: 50%; padding: 0; cursor: pointer; border: 0; background: none; translate: -50% 0; }
@@ -81,6 +81,8 @@
 #ui .t-note.bad { color: #ec6a53; }
 .t-bar { display: flex; gap: .6rem; }
 .t-slot { padding: 0; cursor: pointer; }
+.t-slot kbd { white-space: nowrap; }
+.t-slot:nth-child(5) kbd { font-size: .68rem; } /* "Chuột phải" dài hơn một chữ cái */
 .t-slot[aria-pressed="true"], .t-slot.over { box-shadow: 0 0 0 2px #ffd84a, 0 0 .8rem #ffd84a99, inset 0 0 .7rem #000; }
 .t-slot.wait:not(.over) { box-shadow: 0 0 0 2px #a88a3c, inset 0 0 .7rem #000; }
 .t-slot:hover { filter: brightness(1.25); }
