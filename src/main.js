@@ -25,7 +25,6 @@ import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
 import { Boss } from './entities/boss.js';
 import { createBots } from './entities/bots.js';
-import { RARITIES } from './loot/items.js';
 import { loadModels } from './entities/skinnedRig.js';
 import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
@@ -37,6 +36,7 @@ import { Waypoints } from './rpg/waypoints.js';
 import { BRANCHES, NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
+import { gearActions } from './rpg/gearActions.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
@@ -179,6 +179,7 @@ game.onKill = (m) => {
   if (m.room) player.earn(xpOf(m)); // quái boss gọi ra không cho kinh nghiệm
   player.slew(m);
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
+  if (player.sets.legion >= 4) game.minions.conscript(m);
   game.events.kill(m);
   game.den.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
@@ -209,14 +210,7 @@ game.actions = {
     if (inventory.unequip(slot)) equipmentChanged();
     else game.ui.toast('Túi đồ đã đầy', '#ff8a6a');
   },
-  sell(i) {
-    const { inventory } = game.player, item = inventory.bag[i];
-    if (!item) return;
-    game.player.gold += inventory.sell(i);
-    game.audio.play('gold');
-    game.ui.toast(`Đã bán ${item.name}: +${item.value} vàng`, RARITIES[item.rarity].color);
-    game.ui.inventory.refresh();
-  },
+  ...gearActions(game, (result) => traded(result)),
   // Hạ boss xong: về thành, hầm sau là hầm mới; đồ và vàng giữ nguyên.
   restart() {
     if (trip) return;

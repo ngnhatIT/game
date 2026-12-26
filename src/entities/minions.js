@@ -14,7 +14,7 @@ const TYPES = {
   golem: { name: 'Golem Xương', skill: 'golem', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
 };
 export const VS_BOSS = 0.35; // cả đội dồn được vào một mục tiêu nên không giảm thì hạ boss nhanh gấp 2,5 lần nhánh khác
-const CATCH_UP = 9; // nhanh hơn người chơi để không bị bỏ lại
+const CATCH_UP = 10; // nhanh hơn người chơi để không bị bỏ lại
 const HUNT = 17, NEAR = 7, AIMED = 11, LOST = 26; // đo từ người chơi: quái đã tỉnh, quái còn ngủ, quái được chỉ mặt, lạc
 const SLAM_EVERY = 5, SLAM_RADIUS = 3, BLAST_RADIUS = 3;
 const FROST = { slow: 1.5 }, GOLDEN = 2.39996;
@@ -50,7 +50,7 @@ class Minion extends Actor {
     this.perform('spawn', 0.3, 0.35, null);
   }
 
-  might(m) { return (m.boss ? VS_BOSS : 1) * (1 + (this.owner.blessing?.might ?? 0) + this.owner.tree.sacrifice); }
+  might(m) { return (m.boss ? VS_BOSS : 1) * (1 + (this.owner.blessing?.might ?? 0) + this.owner.tree.sacrifice + (m.elite ? this.owner.stats.elite ?? 0 : 0)); }
 
   get frailty() {
     return this.owner.tree.has('summon_key') ? 0.7 : 1;
@@ -60,7 +60,7 @@ class Minion extends Actor {
   tune() {
     const { owner: p, def, stats } = this, { tree } = p;
     const k = growth(Math.max(1, tree.rank(this.timed ? 'army' : def.skill)));
-    stats.damage = p.stats.damage * def.damage * k * (1 + 0.12 * tree.rank('minion_might'));
+    stats.damage = p.stats.damage * def.damage * k * (1 + 0.12 * tree.rank('minion_might') + (p.stats.minion ?? 0));
     stats.armor = p.stats.armor;
     stats.crit = p.stats.crit;
     stats.critDamage = p.stats.critDamage;
@@ -184,7 +184,7 @@ export class Minions {
     this.pools = {};
     for (const type in TYPES) this.pools[type] = new Pool(() => new Minion(game, type, makeRig));
     this.focus = null; // quái người chơi đang đánh
-    this.heading = this.frame = 0;
+    this.heading = this.frame = this.risenAt = 0;
     this.anchor = { x: 0, z: 0 };
   }
 
@@ -217,6 +217,13 @@ export class Minions {
     this.show(m, !g.zones?.inTown);
     g.zones?.rally?.();
     return m;
+  }
+
+  // Bộ Quân Đoàn Câm: kẻ vừa gục đứng dậy theo mình một lúc.
+  conscript({ x, z }) {
+    if (this.game.time < this.risenAt) return;
+    this.risenAt = this.game.time + 1.5;
+    this.summon('skeleton', x, z, { life: 8 });
   }
 
   // Chỗ trống gần (x, z) nhất, không bị tường ngăn, không trùng con khác.

@@ -37,6 +37,7 @@ export class Player extends Actor {
     this.xp = 0;
     this.xpNext = xpNeed(1);
     this.mats = noMaterials();
+    this.aspects = []; // Kho Quyền Năng: id trong POWERS, có một lần là dùng mãi
     this.boon = null; // phúc lành bàn thờ {id, until}
     this.leechAt = 0;
     this.potion = { cooldown: 6, cd: 0 };
@@ -83,6 +84,8 @@ export class Player extends Actor {
     const { tree, game: g } = this;
     let k = 1 + tree.sacrifice + (this.blessing?.might ?? 0);
     if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
+    if (m.elite) k += this.stats?.elite ?? 0;
+    if (this.sets?.marrow >= 4 && (m.slowUntil > g.time || m.stunUntil > g.time)) k += 0.15;
     if (this.hp < this.maxHp / 2) k += 0.07 * tree.rank('blood_rage');
     if (tree.has('grave_call')) k += 0.01 * tree.rank('grave_call') * Math.min(8, g.minions.active.filter((x) => x.alive).length);
     return k;
@@ -91,6 +94,7 @@ export class Player extends Actor {
   // Mình hoặc lính vừa đánh trúng `m`.
   struck(m) {
     const { game: g } = this;
+    if (this.sets?.marrow >= 4) m.slowUntil = Math.max(m.slowUntil ?? 0, g.time + 1.5);
     if (!this.tree.has('decrepify_leech') || !(m.weakUntil > g.time) || g.time < this.sapAt) return;
     this.sapAt = g.time + 0.25;
     g.combat.heal(this, this.maxHp * 0.005);
@@ -114,10 +118,12 @@ export class Player extends Actor {
     for (const def of SKILLS) {
       const s = this.book[def.id];
       s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1)) + this.tree.extras(def.id);
-      s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1);
+      s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1) * (1 - this.stats.cdr);
     }
     this.rig.setOutfit(this.outfit);
   }
+
+  get pace() { return SPEED * (1 + this.stats.speed); }
 
   // Độ hiếm từng món đang mặc; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
   get outfit() {
@@ -338,8 +344,8 @@ export class Player extends Actor {
     if (this.wish) {
       const l = Math.hypot(this.wish.x, this.wish.z), { x, z } = this.wish;
       turn(this, Math.atan2(x, z), 16, dt);
-      this.anim.speed = SPEED / 5;
-      this.step((x / l) * SPEED, (z / l) * SPEED, dt);
+      this.anim.speed = this.pace / 5;
+      this.step((x / l) * this.pace, (z / l) * this.pace, dt);
       this.footstep();
       return;
     }
@@ -366,7 +372,7 @@ export class Player extends Actor {
       this.loot = null;
       return this.idle();
     }
-    if (this.travel(goal.x, goal.z, SPEED, dt)) this.footstep();
+    if (this.travel(goal.x, goal.z, this.pace, dt)) this.footstep();
     else {
       if (goal === this.dest) this.dest = null;
       this.idle();

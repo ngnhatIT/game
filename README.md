@@ -14,7 +14,7 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 
 ## Vòng chơi
 
-1. **Thành Valdrak**: mua đồ, rèn, lật bài, nhận tối đa 3 nhiệm vụ từ ba NPC, chế hai bộ trang bị ở Thợ Rèn.
+1. **Thành Valdrak**: mua đồ, rèn, lật bài, nhận tối đa 3 nhiệm vụ từ ba NPC, chế bốn bộ trang bị ở Thợ Rèn. Cũng ở Thợ Rèn: phân giải đồ lấy nguyên liệu và cất quyền năng vào Kho, khắc quyền năng sang món khác, tôi lại một dòng chỉ số (tốn Tiềm Lực của món), khảm và ghép ngọc.
 2. **Ngoài trời** (cổng xanh lục): Hoang Dã, Đầm Lầy Sương Độc, Cao Nguyên Tro Tàn, Tu Viện Đổ Nát, nối nhau bằng cổng và khó dần; thêm Hang Quỷ Đói. Farm một mình, quái kéo về liên tục, có toán tinh anh đi tuần và ba sự kiện bất ngờ. Quái cho kinh nghiệm, vàng, đồ và nguyên liệu.
 3. **Hầm Mộ** (cổng xanh lam): ba tầng, đi cùng ba đồng đội, Malgrath ở tầng cuối. Hạ boss thì mọi vùng khó lên một bậc.
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
@@ -33,6 +33,7 @@ Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: 
 | `T` | Mở cổng về thành |
 | `K` | Cây kỹ năng |
 | `M` | Bản đồ phủ màn hình |
+| `L` / `X` trên ô túi đồ | Khóa món / phân giải (khi đang ở Thợ Rèn); chuột phải để bán |
 | `I` / `J` / `N` / `Enter` | Túi đồ / sổ nhiệm vụ / tắt tiếng / chat |
 | `Alt` | Giữ để hiện mọi nhãn đồ dưới đất |
 | `Esc` | Đóng bảng đang mở; không có bảng nào thì tạm dừng, vào cài đặt và bảng phím |
