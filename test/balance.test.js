@@ -131,6 +131,15 @@ test('đường cong: từ vòng 4 đứng ì chịu đòn giữa bầy thì đa
   }
 });
 
+test('đường cong: vòng 24 dữ hết mức, người kín đồ Huyền Thoại vẫn dọn được và không đòn nào quá một phần ba máu', () => {
+  const stage = { depth: 24, gear: 3 };
+  for (const branch of NAMES) for (const region of ['abbey', 'crypt3']) for (const seed of [1, 2]) {
+    const r = crawl(BUILDS[branch][30], 30, seed, { rooms: 5, region, stage });
+    assert.ok(r.won && r.worst < 0.33, `${branch} ${region}: ${r.won ? 'xong' : 'gục'}, đòn nặng nhất ${r.worst}`);
+    assert.ok(r.time < 150, `${branch} ${region}: ${r.time} giây, quái thành bao cát`);
+  }
+});
+
 test('bầy theo vùng: vùng nào cũng dọn xong đúng hạn, kể cả vùng nhiều Oan Hồn', () => {
   for (const level of LEVELS) for (const region of ['wild', 'swamp', 'ash', 'abbey', 'crypt1', 'crypt2', 'crypt3', 'den']) for (const branch of NAMES) {
     const r = crawl(BUILDS[branch][level], level, 1, { rooms: 5, region });

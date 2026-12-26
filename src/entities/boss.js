@@ -7,7 +7,7 @@ import { toWorld } from '../world/dungeon.js';
 
 const SPEED = 3.6;
 // Phần cộng vào boss khi vòng dữ hết mức; `call` là số quân kéo tới mỗi `every` giây: thêm sức ép, và nuôi các lối chơi cần xác.
-const DIRE = { hp: 0.8, power: 0.65, haste: 0.35, call: 6, every: 12 };
+const DIRE = { hp: 0.8, power: 0.55, haste: 0.35, call: 6, every: 12 };
 const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
 const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
 
