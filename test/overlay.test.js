@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Overlay } from '../src/ui/overlay.js';
+
+const node = (offsetLeft, offsetTop, offsetWidth, offsetHeight, more) => ({ offsetLeft, offsetTop, offsetWidth, offsetHeight, ...more });
+const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+// Tọa độ world của món đồ chính là pixel, để đặt nhãn thẳng vào chỗ cần thử.
+function build(drops = [], typing = false) {
+  const drawn = [], chat = { box: node(16, 250, 330, 190), log: node(0, 0, 330, 150), isTyping: typing };
+  const ui = { chat, hud: { party: node(16, 16, 180, 200), bossOn: false } };
+  const g = { measureText: (s) => ({ width: s.length * 8 }), fillRect() {}, strokeRect() {}, strokeText() {}, fillText: (s, x, y) => drawn.push({ s, x, y }) };
+  const o = Object.assign(Object.create(Overlay.prototype), {
+    game: { ui, drops: { active: drops }, nearest: null }, g, k: 1, w: 1000, h: 600, rem: 15, labels: [], labelCount: 0, widths: new Map(), walls: [{}, { aside: true }],
+  });
+  return { o, ui, drawn };
+}
+
+// project() thật cần camera; ở đây chỉ chiếu thẳng x, z ra màn hình qua một camera giả.
+const flat = { matrixWorldInverse: { elements: [2 / 1000, 0, 0, 0, 0, 0, 0, 0, 0, -2 / 600, 0, 0, -1, 1, 0, 1] }, projectionMatrix: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } };
+const item = (x, z) => ({ x, z, item: { name: 'Liềm Xương Cổ', rarity: 1 } });
+
+test('nhãn trang bị né khung chat và khung tổ đội mà vẫn nhấp được', () => {
+  const drops = [item(100, 300), item(110, 330), item(200, 390), item(600, 300), { x: 250, z: 350, gold: 9 }];
+  for (const typing of [false, true]) {
+    const { o } = build(drops, typing);
+    o.game.camera = flat;
+    o.drawLabels(() => true);
+    const seen = o.labels.slice(0, o.labelCount);
+    assert.deepEqual(seen.map((r) => r.drop), drops.slice(0, 4), 'vàng nằm sau chat thì không hiện nhãn');
+    for (const r of seen) {
+      for (const wall of o.walls) assert.ok(!hits(r, wall));
+      assert.equal(o.dropAt(r.x + r.w / 2, r.y + r.h / 2), r.drop);
+    }
+    assert.equal(seen[3].x + seen[3].w / 2, 600, 'nhãn ở chỗ trống đứng yên');
+  }
+});
+
+test('ô nhập chat chỉ chiếm chỗ khi đang gõ', () => {
+  for (const [typing, y] of [[false, 430], [true, 250 - 22.5 + 20]]) {
+    const { o } = build([item(100, 430)], typing);
+    o.game.camera = flat;
+    o.drawLabels(() => true);
+    assert.ok(Math.abs(o.labels[0].y + 20 - y) < 0.01);
+  }
+});
+
+test('tên cổng xuống dưới biểu ngữ, hết biểu ngữ thì về chỗ cũ', () => {
+  const { o, ui, drawn } = build(), gate = { x: 500, z: 200, name: 'Về Thành', kind: 'gate' };
+  o.game.camera = flat;
+  o.game.nearest = gate;
+  ui.bannerNode = node(0, 132, 1000, 105, { isConnected: true });
+  o.place(gate, '#fff');
+  ui.bannerNode.isConnected = false;
+  o.place(gate, '#fff');
+  assert.deepEqual(drawn.map((d) => Math.round(d.y)), [253, 268, 200, 215]);
+});

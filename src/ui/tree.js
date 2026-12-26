@@ -76,6 +76,12 @@ export function nearest(key, from, spots) {
   return best;
 }
 
+// Chú thích đứng bên trái nút, hết chỗ thì sang phải, và luôn ở trên hàng ô để còn thấy ô mà gán.
+export const tipSpot = (node, box, floor) => ({
+  x: box.right > node.left ? node.right + 12 : box.left,
+  y: Math.max(8, Math.min(box.top, floor - 8 - box.height)),
+});
+
 export class TreePanel {
   constructor(game, root, tip) {
     this.game = game;
@@ -85,6 +91,7 @@ export class TreePanel {
     this.nodes = {};
     this.branches = [];
     this.at = null; // nút đang được trỏ hoặc focus, đích của phím Q W E R
+    this.holder = null; // phần tử đang giữ `at` và chú thích
     this.picked = null; // chiêu vừa chọn, chờ bấm ô
     this.armed = -1; // ô vừa chọn, chờ bấm chiêu
     this.unsure = false;
@@ -109,7 +116,7 @@ export class TreePanel {
     const body = el('div', 't-body', panel);
     for (const branch in BRANCHES) this.addBranch(body, branch);
 
-    const foot = el('footer', '', panel);
+    const foot = (this.foot = el('footer', '', panel));
     this.note = el('p', 't-note', foot);
     this.note.setAttribute('role', 'status');
     const bar = el('div', 't-bar', foot);
@@ -180,8 +187,21 @@ export class TreePanel {
   }
 
   watch(b, idOf, show) {
-    for (const t of ['mouseenter', 'focus']) b.addEventListener(t, () => { this.at = idOf(); if (!this.drag?.ghost) show?.(); });
-    for (const t of ['mouseleave', 'blur']) b.addEventListener(t, () => { this.at = null; this.tip.hide(); });
+    const enter = (e) => {
+      // Phím làm bảng tự cuộn dưới con trỏ đứng yên thì chú thích vẫn theo nút đang focus.
+      if (this.holder && e.type === 'mouseenter' && !e.movementX && !e.movementY) return;
+      this.holder = b;
+      this.at = idOf();
+      if (!this.drag?.ghost) show?.();
+    };
+    const leave = () => { if (this.holder === b) this.letGo(); };
+    for (const t of ['mouseenter', 'focus']) b.addEventListener(t, enter);
+    for (const t of ['mouseleave', 'blur']) b.addEventListener(t, leave);
+  }
+
+  letGo() {
+    this.holder = this.at = null;
+    this.tip.hide();
   }
 
   get tree() { return this.game.player.tree; }
@@ -208,8 +228,7 @@ export class TreePanel {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.dragEnd();
-    this.at = null;
-    this.tip.hide();
+    this.letGo();
     this.panel.classList.remove('on');
     if (this.panel.contains(document.activeElement)) document.activeElement.blur();
     this.panel.inert = true;
@@ -436,8 +455,7 @@ export class TreePanel {
       }
       el('div', t.why ? 't-why' : 't-go', n, t.why || 'Bấm để cộng 1 điểm');
     });
-    // Sát mép trái thì Tooltip bị ép đè lên nút, nên lật sang phải.
-    const a = b.getBoundingClientRect(), box = this.tip.node.getBoundingClientRect();
-    if (box.right > a.left) this.tip.node.style.transform = `translate(${Math.round(a.right + 12)}px,${Math.round(box.top)}px)`;
+    const { x, y } = tipSpot(b.getBoundingClientRect(), this.tip.node.getBoundingClientRect(), this.foot.getBoundingClientRect().top);
+    this.tip.node.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   }
 }

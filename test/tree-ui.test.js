@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKILLS } from '../src/combat/skills.js';
 import { GATES, NODES, SkillTree } from '../src/rpg/tree.js';
-import { gateFill, gateLine, keySlot, nearest, nodeState, respecBlock, rowsOf, signOf, tipOf } from '../src/ui/tree.js';
+import { gateFill, gateLine, keySlot, nearest, nodeState, respecBlock, rowsOf, signOf, tipOf, tipSpot } from '../src/ui/tree.js';
 
 const BRANCH_IDS = ['bone', 'blood', 'summon'];
 const grown = (points, ...ids) => {
@@ -93,4 +93,12 @@ test('phím mũi tên tới nút gần nhất đúng hướng, hết đường t
   assert.equal(nearest('ArrowRight', spots[0], spots), 1);
   assert.equal(nearest('ArrowDown', spots[1], spots), 3);
   assert.equal(nearest('ArrowUp', spots[0], spots), -1);
+});
+
+test('chú thích của nút không che nút, không che hàng ô chiêu', () => {
+  const box = (left, top) => ({ left, top, right: left + 285, height: 200 });
+  assert.deepEqual(tipSpot({ left: 400, right: 450 }, box(103, 100), 600), { x: 103, y: 100 });
+  assert.deepEqual(tipSpot({ left: 400, right: 450 }, box(103, 560), 600), { x: 103, y: 392 });
+  assert.equal(tipSpot({ left: 60, right: 110 }, box(8, 100), 600).x, 122);
+  assert.equal(tipSpot({ left: 400, right: 450 }, box(103, 100), 150).y, 8);
 });
