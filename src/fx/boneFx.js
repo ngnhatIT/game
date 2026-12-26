@@ -345,7 +345,7 @@ export class BoneFx {
     this.cyclones = kind(1, this.makeCyclone, this.stepCyclone);
     this.graves = kind(12, this.makeGrave, this.stepGrave);
     this.curses = kind(3, this.makeCurse, this.stepCurse);
-    this.wyrms = kind(1, this.makeWyrm, this.stepWyrm);
+    this.wyrms = kind(2, this.makeWyrm, this.stepWyrm); // Lượn Về: con sau hiện khi con trước còn đang tan
     this.gates = kind(1, this.makeGate, this.stepGate);
   }
 
@@ -739,12 +739,12 @@ export class BoneFx {
     spine.instanceMatrix.needsUpdate = true;
     this.wyrmTurn(o, front - 0.5 - SPINE_WING * SPINE_GAP, 0);
     const beat = Math.sin(o.t * 8.5 + 0.6), open = 0.25 + 0.75 * clamp01(o.t / 0.45);
-    wings.forEach((w, i) => {
-      const side = i ? -1 : 1;
+    for (let i = 0; i < 2; i++) {
+      const w = wings[i], side = i ? -1 : 1;
       w.position.set(o.at.x + side * 0.3, o.at.y + 0.25, o.at.z);
       w.rotation.set(-0.08 + beat * 0.1, side * 0.12, side * (0.12 + beat * 0.42));
       w.scale.set(side * open * 1.05, open * 1.05, 1.05);
-    });
+    }
     if (gone >= 1) { o.valid = null; return true; }
     const sin = Math.sin(o.obj.rotation.y), cos = Math.cos(o.obj.rotation.y), { x, z } = o.obj.position, p = this.p;
     for (o.drip += dt * 150 * (1 - gone); o.drip >= 1; o.drip--) {

@@ -362,11 +362,12 @@ const DRAGON = { length: 20, width: 7, time: 1.5, mult: 9, slow: 3, back: 0.6, b
 // Một lượt bay từ (x, z): mũi quét đi đều, quái bị quét qua mới dính đòn.
 function flight(g, p, { x, z, yaw, length }, mult, bodies, ride) {
   const sin = Math.sin(yaw), cos = Math.cos(yaw), hit = new Set(), area = { type: 'line', x: x - sin * DRAGON.tail, z: z - cos * DRAGON.tail, yaw, width: DRAGON.width, length: 0 };
+  const blow = { color: 0xcfd8c8, slow: DRAGON.slow, launch: 8, knock: 0.8 };
   let mark = 0, gone = 0;
   const flow = g.combat.during(DRAGON.time, (k, dt) => {
     const far = k * length;
     area.length = DRAGON.tail + far;
-    strike(g, p, area, mult, { color: 0xcfd8c8, slow: DRAGON.slow, launch: 8, knock: 0.8 }, null, hit);
+    strike(g, p, area, mult, blow, null, hit);
     if (ride && g.time < p.mistUntil) {
       if (p.dash?.time > 0) p.mistUntil = p.y = 0; // lướt là nhảy khỏi lưng rồng
       else {

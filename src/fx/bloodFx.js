@@ -513,16 +513,18 @@ export class BloodFx {
     const swing = a.act ? 0.5 : 0, flap = Math.sin(o.t * (a.act ? 9 : 3.6));
     back.rotation.y = a.yaw ?? 0;
     back.position.set(0, 1.75, 0);
-    wings.forEach((w, i) => {
-      const side = i ? -1 : 1, size = 0.6 * Math.max(k, 0.001);
+    for (let i = 0; i < 2; i++) {
+      const w = wings[i], side = i ? -1 : 1, size = 0.6 * Math.max(k, 0.001);
       w.position.set(side * 0.16, 0.25, -0.32);
       w.rotation.set(-0.95, side * (0.3 - swing * 0.25), side * (0.25 + flap * 0.16)); // màng rủ xuống sau lưng để nhìn từ trên vẫn thấy cả đôi
       w.scale.set(side * size, size, size);
-    });
+    }
     if (o.out > 0) return false;
     for (let n = this.drops(o, dt, 34); n > 0; n--) {
       const t = Math.random() * TAU, d = 0.4 + Math.random() * 1.6, haze = Math.random() < 0.4;
-      Object.assign(this.grain(haze ? HAZE : GORE), { x: a.x + Math.cos(t) * d, y: haze ? 0.2 : 1.6, z: a.z + Math.sin(t) * d, count: 1, speed: 0.6, up: haze ? 1.8 : 0.4, radius: 0.1 });
+      this.grain(haze ? HAZE : GORE);
+      p.x = a.x + Math.cos(t) * d; p.y = haze ? 0.2 : 1.6; p.z = a.z + Math.sin(t) * d;
+      p.count = 1; p.speed = 0.6; p.up = haze ? 1.8 : 0.4; p.radius = 0.1;
       this.particles.emit(p);
     }
     return false;

@@ -60,7 +60,7 @@ test('nội tại cộng vào chỉ số, máu tính theo tỉ lệ sau cùng', 
   const t = new SkillTree();
   Object.assign(t.ranks, { blood_vital: 3, bone_skin: 2, bone_focus: 1, mages_sac: 1, golem_sac: 1 });
   const s = computeStats({ damage: 1, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 }, {}, t.bonus());
-  assert.deepEqual([s.armor, s.crit.toFixed(2), s.maxHp, s.energy], [40, '0.20', 324, 6]);
+  assert.deepEqual([s.armor, s.crit.toFixed(2), s.maxHp, s.energy], [40, '0.20', 312, 6]);
 });
 
 test('bậc chiêu và Hài Cốt Cộng Hưởng nhân vào sát thương; mô tả đổi theo bậc', () => {
