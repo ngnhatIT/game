@@ -113,7 +113,7 @@ export class Combat {
       g.camera.shake(0.3);
     }
     if (isPlayer || (m.x - g.player.x) ** 2 + (m.z - g.player.z) ** 2 < 400) {
-      g.ui.damageNumber(m.x, m.rig.height, m.z, amount, !isPlayer ? 'ally' : roll.crit ? 'crit' : 'normal');
+      g.ui.damageNumber(m.x, m.rig.height, m.z, amount, !isPlayer ? 'ally' : roll.crit ? 'crit' : 'normal', m);
       g.audio.play(roll.crit && isPlayer ? 'crit' : 'hit', { x: m.x, z: m.z, volume: isPlayer ? 1 : 0.35 });
     }
     if (m.hp <= 0) m.die(source);

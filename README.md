@@ -34,6 +34,10 @@ Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: 
 | `K` | Cây kỹ năng |
 | `M` | Bản đồ phủ màn hình |
 | `I` / `J` / `N` / `Enter` | Túi đồ / sổ nhiệm vụ / tắt tiếng / chat |
+| `Alt` | Giữ để hiện mọi nhãn đồ dưới đất |
+| `Esc` | Đóng bảng đang mở; không có bảng nào thì tạm dừng, vào cài đặt và bảng phím |
+
+Cài đặt (âm lượng, chất lượng hình, rung, số sát thương, nhãn đồ) nhớ riêng trong trình duyệt, chơi mới không mất.
 
 ## Cấu trúc
 
