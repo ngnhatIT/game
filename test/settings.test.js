@@ -57,6 +57,16 @@ test('mỗi lời nhắc hiện một lần đời và tắt khi đã làm', () 
   assert.equal(again.now, null);
 });
 
+test('cộng điểm xong mà còn trong thành thì chỉ đường ra, ra rồi thì thôi', () => {
+  const h = new Hints(new Settings(box())), g = { ...world(hero({ level: 1 })), zones: { inTown: true } };
+  h.learn(['move']);
+  h.update(0.1, g);
+  assert.equal(h.now.id, 'leave');
+  g.zones.inTown = false;
+  h.update(0.1, g);
+  assert.equal(h.now, null);
+});
+
 test('đã tự làm thì khỏi nhắc; bản lưu cấp cao không bị nhắc', () => {
   const settings = new Settings(box()), h = new Hints(settings), g = world(hero({ act: { state: 'attack' } }));
   g.enemyList = [{ alive: true, x: 1, z: 0 }];

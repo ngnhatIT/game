@@ -6,7 +6,7 @@ const skilled = (p) => p.skills.some((s) => s?.cd > 0);
 const worn = (p) => Object.values(p.inventory.equipment).map((i) => i?.id ?? '').join();
 const better = ({ inventory: { bag, equipment } }, by = 0) => bag.some((i) => i && i.rarity >= (equipment[i.slot]?.rarity ?? -1) + by);
 
-// `when`: đúng lúc để nhắc. `done(p, at)`: đã làm, so với mốc `at` = `mark(p)`.
+// `when`: đúng lúc để nhắc. `done(p, at, game)`: đã làm, so với mốc `at` = `mark(p)`.
 export const HINTS = [
   { id: 'move', when: () => true, mark: (p) => ({ x: p.x, z: p.z }), done: (p, at) => Math.hypot(p.x - at.x, p.z - at.z) > 1.5,
     text: (wasd) => (wasd ? 'Giữ W A S D để đi' : 'Bấm chuột trái xuống đất để đi') },
@@ -14,6 +14,7 @@ export const HINTS = [
   { id: 'skill', when: (p, danger) => danger && p.skills.some((s) => s && s.cost <= p.energy), done: skilled, text: (wasd) => `Bấm ${wasd ? '1' : 'Q'} để tung chiêu về phía con trỏ` },
   { id: 'dash', when: (p, danger, g) => danger && g.time - (p.lastHit ?? -9) < 3, done: (p) => p.dash.time > 0, text: () => 'Bấm Space để lướt khỏi vòng đỏ' },
   { id: 'point', when: (p, danger) => !danger && p.tree.points > 0, mark: (p) => p.tree.points, done: (p, at) => p.tree.points < at, text: () => 'Có điểm kỹ năng: bấm K để cộng' },
+  { id: 'leave', when: (p, danger, g) => g.zones?.inTown && p.level < 3 && !p.tree.points, done: (p, at, g) => g.zones?.inTown === false, text: () => 'Nhận việc ở người có dấu !, rồi vào cổng xanh lục ra săn quái (M: bản đồ)' },
   { id: 'gear', when: (p, danger) => !danger && better(p), mark: worn, done: (p, at) => worn(p) !== at, text: () => 'Túi có đồ mới: bấm I rồi bấm vào món đồ để mặc' },
 ];
 
@@ -36,7 +37,7 @@ export class Hints {
   met(h, game) {
     const p = game.player;
     if (!this.marks.has(h)) this.marks.set(h, h.mark?.(p));
-    const met = h.done(p, this.marks.get(h));
+    const met = h.done(p, this.marks.get(h), game);
     if (!met && h.mark && h.id !== 'move') this.marks.set(h, h.mark(p));
     return met;
   }
