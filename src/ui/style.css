@@ -183,6 +183,8 @@ kbd { font: inherit; color: var(--bone); }
 .toast { font-size: 1.05rem; text-shadow: 0 1px 3px #000, 0 0 6px #000; animation: toast 2.6s both; }
 @keyframes toast { from { opacity: 0; transform: translateY(.5rem); } 8%, 75% { opacity: 1; transform: none; } to { opacity: 0; } }
 .banner { position: absolute; left: 0; right: 0; top: 22%; padding: 1rem 0 1.2rem; text-align: center; background: linear-gradient(90deg, transparent, #070504d9 32% 68%, transparent); animation: banner 3.6s both; }
+#ui:has(.boss.on) .banner { top: 8rem; padding: .3rem 0 .5rem; } /* đang đánh boss: nép dưới thanh máu, chừa chỗ nhìn vùng đỏ */
+#ui:has(.boss.on) .banner-title { font-size: 1.9rem; }
 .banner-title { font-size: 2.7rem; line-height: 1.2; color: #e8dcbe; text-shadow: 0 2px 0 #000, 0 0 1rem #000; }
 .banner-sub { font-size: 1.1rem; color: #c9a583; }
 @keyframes banner { from { opacity: 0; } 12%, 76% { opacity: 1; } to { opacity: 0; } }
