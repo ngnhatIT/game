@@ -36,6 +36,7 @@ export class Paragon {
 
   /** Trả về số điểm vừa nhận. */
   gain(xp) {
+    if (!Number.isFinite(xp)) return 0; // như gainXp: NaN lọt vào là hỏng bản lưu mãi mãi
     const from = this.level;
     for (this.xp += xp; this.xp >= this.xpNext; this.level++) this.xp -= this.xpNext;
     return this.level - from;

@@ -393,3 +393,20 @@ test('làm chậm ngắn không cắt ngắn làm chậm dài', () => {
   g.combat.hitEnemy(foe, g.player, 0.1, { slow: 1.5 });
   assert.equal(foe.slowUntil, g.time + 8);
 });
+
+test('Golem đang nhảy mà lịch bị dọn (khép khe, đứng dậy trong khe): rơi xuống đất, không treo lơ lửng', () => {
+  const g = makeGame({ map: openMap(), ranks: { golem: 1 } }), p = g.player;
+  p.powers = new Set(['golem_leap']);
+  Object.assign(g, { decals: quiet() });
+  const m = g.minions.summon('golem', C + 2, C), step = (s) => {
+    for (const end = g.time + s; g.time < end;) { g.time += STEP; p.stepAct(STEP); g.combat.update(); g.minions.update(STEP); }
+  };
+  step(1);
+  assert.ok(!SKILLS.find((s) => s.id === 'golem').cast(g, p, { x: C + 8, z: C }));
+  while (!(m.y > 2) && g.time < 5) step(STEP);
+  assert.ok(m.y > 2, 'chưa nhảy');
+  g.combat.clear();
+  step(1);
+  assert.equal(m.y, 0);
+  assert.ok(canStand(g.dungeon, m.x, m.z, m.r));
+});

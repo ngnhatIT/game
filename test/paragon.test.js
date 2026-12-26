@@ -71,3 +71,9 @@ test('bản lưu: đi về nguyên vẹn, bản cũ không có thì trống, tr�
   q.load(undefined);
   assert.deepEqual([q.level, q.points], [0, 0]);
 });
+
+test('kinh nghiệm hỏng không làm hỏng Tinh Hoa', () => {
+  const p = new Paragon();
+  p.gain(NaN);
+  assert.equal(p.xp, 0);
+});

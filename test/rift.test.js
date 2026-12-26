@@ -263,3 +263,13 @@ test('quái trong khe không cộng chồng độ khó của vòng, dù được
   assert.ok(Math.abs(pack('rift', 6) - 1) < 0.05);
   assert.ok(pack('wild', 6) > 1.7); // vùng thường thì vẫn dữ lên theo vòng
 });
+
+test('Tro Nóng: lướt hay lẫn sương qua vũng lửa không tính là né sát nút', () => {
+  const g = makeGame(), r = start(g, 1, 'embers'), p = g.player;
+  g.combat.hurtHero = Combat.prototype.hurtHero;
+  p.graze = () => { g.grazed = true; };
+  p.invulnerable = true;
+  r.fires.push({ type: 'circle', x: p.x, z: p.z, radius: 2, until: g.time + 9 });
+  run(g, 2);
+  assert.ok(!g.grazed, 'đứng trong lửa mà được thưởng né');
+});

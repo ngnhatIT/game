@@ -44,7 +44,7 @@ export const MODS = {
     step({ game: g, run, sting }) {
       while (run.fires[0]?.until <= g.time) run.fires.shift();
       const p = g.player;
-      if (g.time < run.at || !run.fires.some((f) => inShape(f, p.x, p.z, 0))) return;
+      if (g.time < run.at || p.invulnerable || !run.fires.some((f) => inShape(f, p.x, p.z, 0))) return; // lướt qua lửa không phải né sát nút
       run.at = g.time + 0.5;
       g.combat.hurtHero(p, 7 * sting);
     },

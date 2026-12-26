@@ -289,3 +289,14 @@ test('từ vòng 4 boss vùng gọi quân tới chỗ đứng được; thua hay
     }
   }
 });
+
+test('Khổng Lồ Tro chết lúc đang vỡ giáp: xác không tự đúc lại giáp', async () => {
+  const g = makeGame();
+  await g.go('ash');
+  const b = stepIn(g);
+  b.crackShell();
+  b.exhaust(5);
+  b.hp = 0;
+  b.die();
+  assert.equal(b.shell, false);
+});
