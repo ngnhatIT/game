@@ -187,3 +187,16 @@ test('việc săn ở bãi đã dọn: giết con mồi xong mới bắt đầu 
   g.monsters.hunt({ id: 9, name: 'Thử', camp });
   assert.equal(camp.clearedAt, null);
 });
+
+test('vừa tới nơi thì lối đi khóa một giây, kể cả vào lại đúng chỗ cạnh cầu thang', () => {
+  const g = makeGame(), { zones } = g;
+  g.time = 50;
+  zones.enter('crypt2', 'gate');
+  assert.ok(zones.settling);
+  g.time = 51;
+  assert.ok(!zones.settling);
+  zones.enter('town');
+  g.time = 60;
+  zones.enter('crypt2', 'back');
+  assert.ok(zones.settling);
+});
