@@ -84,8 +84,8 @@ export class Player extends Actor {
     const { tree, game: g } = this;
     let k = 1 + tree.sacrifice + (this.blessing?.might ?? 0);
     if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
-    if (m.elite || m.boss) k += this.stats?.elite ?? 0;
-    if (this.sets?.marrow >= 4 && (m.slowUntil > g.time || m.stunUntil > g.time)) k += 0.25;
+    if (m.elite) k += this.stats?.elite ?? 0;
+    if (this.sets?.marrow >= 4 && (m.slowUntil > g.time || m.stunUntil > g.time)) k += 0.15;
     if (this.hp < this.maxHp / 2) k += 0.07 * tree.rank('blood_rage');
     if (tree.has('grave_call')) k += 0.01 * tree.rank('grave_call') * Math.min(8, g.minions.active.filter((x) => x.alive).length);
     return k;

@@ -14,7 +14,7 @@ const TYPES = {
   golem: { name: 'Golem Xương', skill: 'golem', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
 };
 export const VS_BOSS = 0.35; // cả đội dồn được vào một mục tiêu nên không giảm thì hạ boss nhanh gấp 2,5 lần nhánh khác
-const CATCH_UP = 9; // nhanh hơn người chơi để không bị bỏ lại
+const CATCH_UP = 10; // nhanh hơn người chơi để không bị bỏ lại
 const HUNT = 17, NEAR = 7, AIMED = 11, LOST = 26; // đo từ người chơi: quái đã tỉnh, quái còn ngủ, quái được chỉ mặt, lạc
 const SLAM_EVERY = 5, SLAM_RADIUS = 3, BLAST_RADIUS = 3;
 const FROST = { slow: 1.5 }, GOLDEN = 2.39996;
@@ -50,7 +50,7 @@ class Minion extends Actor {
     this.perform('spawn', 0.3, 0.35, null);
   }
 
-  might(m) { return (m.boss ? VS_BOSS : 1) * (1 + (this.owner.blessing?.might ?? 0) + this.owner.tree.sacrifice + (m.elite || m.boss ? this.owner.stats.elite ?? 0 : 0)); }
+  might(m) { return (m.boss ? VS_BOSS : 1) * (1 + (this.owner.blessing?.might ?? 0) + this.owner.tree.sacrifice + (m.elite ? this.owner.stats.elite ?? 0 : 0)); }
 
   get frailty() {
     return this.owner.tree.has('summon_key') ? 0.7 : 1;

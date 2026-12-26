@@ -17,7 +17,7 @@ export const SETS = {
   },
   marrow: {
     name: 'Tủy Lạnh', color: '#b9d4ff', stats: { critDamage: 0.2, energy: 20 },
-    bonus: { 2: '+20% sát thương chí mạng, +20 năng lượng tối đa', 4: 'Đòn của bạn và lính làm chậm quái 1,5 giây. Bạn gây thêm 25% sát thương lên quái đang chậm hoặc choáng.' },
+    bonus: { 2: '+20% sát thương chí mạng, +20 năng lượng tối đa', 4: 'Đòn của bạn và lính làm chậm quái 1,5 giây. Bạn gây thêm 15% sát thương lên quái đang chậm hoặc choáng.' },
   },
 };
 

@@ -13,6 +13,7 @@ import { noMaterials } from '../src/rpg/materials.js';
 import { craft, RECIPES, SETS } from '../src/rpg/sets.js';
 import { PLUS_MAX, Shop } from '../src/town/shop.js';
 import { SkillTree } from '../src/rpg/tree.js';
+import { Player } from '../src/entities/player.js';
 
 const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
 const hero = (n = 99) => ({ gold: 1e6, mats: Object.fromEntries(Object.keys(noMaterials()).map((k) => [k, n])), aspects: [], inventory: new Inventory() });
@@ -204,4 +205,11 @@ test('bán món có ngọc: ngọc về túi, vàng đúng giá', () => {
   assert.deepEqual([p.gold, p.mats.topaz1], [1e6 + item.value, 1]);
   freeGems(p, item);
   assert.equal(p.mats.topaz1, 1);
+});
+
+test('sát thương tinh anh chỉ tính lên tinh anh; Tủy Lạnh 4 món làm chậm rồi mới gây thêm', () => {
+  const p = Object.assign(Object.create(Player.prototype), { game: { time: 1 }, tree: new SkillTree(), hp: 9, maxHp: 9, boon: null, stats: { elite: 0.2 }, sets: { marrow: 4 } }), m = { slowUntil: 0 };
+  assert.deepEqual([p.might(m), p.might({ elite: true }), p.might({ boss: true })], [1, 1.2, 1]);
+  p.struck(m);
+  assert.deepEqual([m.slowUntil, p.might(m)], [2.5, 1.15]);
 });
