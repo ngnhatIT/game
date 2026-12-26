@@ -57,9 +57,17 @@ export class Quests {
   #fill(npc) {
     const list = this.board[npc];
     while (list.length < OFFERS) {
-      const kinds = ['kill', 'collect', 'hunt'].filter((k) => !list.some((q) => q.kind === k));
+      // Hết loại vật phẩm chưa ai nhờ thì thôi việc thu thập, để không có hai việc trùng tên.
+      const kinds = ['kill', 'collect', 'hunt'].filter((k) => !list.some((q) => q.kind === k) && (k !== 'collect' || this.#relicsLeft().length));
       list.push(this.#make(npc, this.rng.pick(kinds)));
     }
+  }
+
+  #taken(kind) { return [...this.active, ...Object.values(this.board).flat()].filter((q) => q.kind === kind); }
+
+  #relicsLeft() {
+    const taken = this.#taken('collect');
+    return Object.keys(RELICS).filter((type) => !taken.some((q) => q.type === type));
   }
 
   #make(npc, kind) {
@@ -67,7 +75,7 @@ export class Quests {
     const q = { id: this.nextId++, npc, kind, have: 0, done: false };
     const reward = (gold, xp, mats, item = false) => ({ gold: Math.round((gold * rich) / 5) * 5, xp: Math.round(xp * rich), mats, item });
     if (kind === 'hunt') {
-      const taken = [...this.active, ...Object.values(this.board).flat()].filter((o) => o.kind === 'hunt');
+      const taken = this.#taken('hunt');
       const free = (list, key) => { const left = list.filter((v) => !taken.some((o) => o[key] === v)); return left.length ? left : list; };
       const camp = rng.pick(free(this.camps, 'camp')), name = rng.pick(free(NAMES, 'name'));
       return Object.assign(q, {
@@ -76,7 +84,7 @@ export class Quests {
       });
     }
     if (kind === 'collect') {
-      const type = rng.pick(Object.keys(RELICS)), goal = rng.int(6, 9);
+      const type = rng.pick(this.#relicsLeft()), goal = rng.int(6, 9);
       return Object.assign(q, { type, goal, title: `Thu ${RELICS[type].name}`, desc: why(goal, RELICS[type].name), reward: reward(170, 110, type === 'ghoul' ? { bone: 6 } : { cloth: 6 }) });
     }
     const type = rng.pick([null, 'ghoul', 'cultist']), goal = type === 'cultist' ? rng.int(10, 14) : rng.int(20, 28), foe = type ? FOES[type] : 'quái vật';

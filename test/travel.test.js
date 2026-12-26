@@ -6,6 +6,7 @@ import { Combat } from '../src/combat/combat.js';
 import { Boss } from '../src/entities/boss.js';
 import { Monsters } from '../src/entities/monsters.js';
 import { Den } from '../src/rpg/den.js';
+import { toWorld } from '../src/world/dungeon.js';
 import { Zones } from '../src/world/zones.js';
 
 const noop = () => {};
@@ -186,4 +187,32 @@ test('việc săn ở bãi đã dọn: giết con mồi xong mới bắt đầu 
   camp.clearedAt = -100;
   g.monsters.hunt({ id: 9, name: 'Thử', camp });
   assert.equal(camp.clearedAt, null);
+});
+
+test('vừa tới nơi thì lối đi khóa một giây, kể cả vào lại đúng chỗ cạnh cầu thang', () => {
+  const g = makeGame(), { zones } = g;
+  g.time = 50;
+  zones.enter('crypt2', 'gate');
+  assert.ok(zones.settling);
+  g.time = 51;
+  assert.ok(!zones.settling);
+  zones.enter('town');
+  g.time = 60;
+  zones.enter('crypt2', 'back');
+  assert.ok(zones.settling);
+});
+
+test('vào hang bằng cổng: quái đứng sát cửa không bị dọn mất', () => {
+  const g = makeGame(), { zones } = g, { load } = Monsters.prototype;
+  let near;
+  zones.enter('wild');
+  // Đặt một con ngay cửa lúc vùng vừa xếp quái xong, trước khi `enter` dọn chỗ đặt chân.
+  Monsters.prototype.load = function (...a) {
+    load.apply(this, a);
+    const e = zones.record('den').map.exits.find((o) => o.to === 'wild');
+    near = this.active.find((m) => m.alive && m.room);
+    near.x = toWorld(e.x) + 4; near.z = toWorld(e.z);
+  };
+  try { zones.enter('den', 'gate'); } finally { Monsters.prototype.load = load; }
+  assert.ok(near.alive);
 });

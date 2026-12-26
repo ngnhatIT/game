@@ -3,6 +3,10 @@ export const BRANCHES = { bone: 'Hài Cốt', blood: 'Huyết Thi', summon: 'Tri
 export const GATES = [0, 2, 5, 9, 13, 16]; // điểm đã cộng trong nhánh để mở mỗi tầng
 export const START_POINTS = 2;
 const FREE = 'cleave';
+// Số vừa để đánh vừa để in mô tả. `SAC.rank`: mỗi bậc Lính Xương sau bậc 1, để điểm đã dồn vào lính không mất trắng khi hiến tế.
+const SAC = { might: 0.12, rank: 0.04, crit: 0.08, life: 0.2 };
+export const QUAKE = { radius: 5, stun: 1 };
+const pct = (v) => `${Math.round(v * 100)}%`;
 
 const LAYOUT = {
   bone: {
@@ -50,9 +54,9 @@ const UPGRADES = {
   mist: [['mist_long', 'Sương Dày', 'Kéo dài thêm 1 giây.'], ['mist_corpse', 'Sương Tử Thi', 'Mỗi nhịp làm nổ 1 xác trong sương, 150% trong 3 mét, tăng theo bậc chiêu.']],
   wave: [['wave_twice', 'Sóng Dồn', 'Thêm sóng thứ hai sau 0,5 giây, gây 50% của đòn gốc.'], ['wave_corpse', 'Sóng Tử Thi', 'Để lại 5 xác trên đường sóng.']],
   meteor: [['meteor_corpse', 'Thiên Thạch Đói', 'Nuốt tối đa 5 xác ở chỗ rơi, mỗi xác cộng thêm 60% vào sức nổ, tăng theo bậc chiêu.'], ['meteor_quick', 'Sao Dồn', 'Hồi chiêu ngắn hơn 25%.']],
-  warriors: [['warriors_fury', 'Hung Hãn', 'Lính Xương đánh nhanh hơn 30%.'], ['warriors_sac', 'Hiến Tế Lính', 'Không gọi Lính Xương nữa, đổi lấy +15% sát thương vĩnh viễn.']],
-  mages: [['mages_frost', 'Băng Cốt', 'Đạn làm chậm 1,5 giây.'], ['mages_sac', 'Hiến Tế Pháp Sư', 'Không gọi Pháp Sư nữa, đổi lấy +8% tỷ lệ chí mạng.']],
-  golem: [['golem_quake', 'Địa Chấn', 'Cú đập đất làm choáng 1 giây.'], ['golem_sac', 'Hiến Tế Golem', 'Không gọi Golem nữa, đổi lấy +20% máu tối đa.']],
+  warriors: [['warriors_fury', 'Hung Hãn', 'Lính Xương đánh nhanh hơn 30%.'], ['warriors_sac', 'Hiến Tế Lính', `Không gọi Lính Xương nữa, đổi lấy +${pct(SAC.might)} sát thương vĩnh viễn cho bạn và mọi lính khác, mỗi bậc Lính Xương sau bậc 1 thêm ${pct(SAC.rank)}.`]],
+  mages: [['mages_frost', 'Băng Cốt', 'Đạn làm chậm 1,5 giây.'], ['mages_sac', 'Hiến Tế Pháp Sư', `Không gọi Pháp Sư nữa, đổi lấy +${pct(SAC.crit)} tỷ lệ chí mạng.`]],
+  golem: [['golem_quake', 'Địa Chấn', `Cú đập đất rộng ${QUAKE.radius} mét, làm choáng ${QUAKE.stun} giây và khiến quái trúng quay sang đánh Golem. Tinh anh và boss chỉ bị chậm.`], ['golem_sac', 'Hiến Tế Golem', `Không gọi Golem nữa, đổi lấy +${pct(SAC.life)} máu tối đa.`]],
   amplify: [['amplify_feed', 'Nguyền Nuôi Hồn', 'Quái chết khi dính nguyền hồi 4 năng lượng.'], ['amplify_wide', 'Nguyền Lan', 'Vòng nguyền rộng 7 mét.']],
   decrepify: [['decrepify_leech', 'Hút Sinh Lực', 'Đánh quái dính nguyền hồi 0,5% máu tối đa, nhiều nhất 4 lần mỗi giây.'], ['decrepify_stop', 'Khựng Lại', 'Yểm xong làm choáng 0,8 giây.']],
   army: [['army_blast', 'Đạo Quân Nổ', 'Hết giờ mỗi lính nổ, gây 150% trong 3 mét, tăng theo bậc chiêu.'], ['army_long', 'Trường Chinh', 'Đạo quân ở lại thêm 6 giây.']],
@@ -134,12 +138,17 @@ export class SkillTree {
     this.#clear();
   }
 
+  // Hiến Tế Lính: phần sát thương cộng thêm cho người chơi và cho lính còn lại.
+  get sacrifice() {
+    return this.has('warriors_sac') ? SAC.might + SAC.rank * (this.rank('warriors') - 1) : 0;
+  }
+
   // Phần cộng thẳng vào chỉ số nhân vật; các nội tại còn lại do nơi dùng tự đọc bậc.
   bonus() {
     return {
       critDamage: 0.08 * this.rank('bone_edge'), armor: 10 * this.rank('bone_skin'),
-      crit: this.has('mages_sac') ? 0.08 : 0,
-      lifeShare: 0.05 * this.rank('blood_vital') + (this.has('golem_sac') ? 0.2 : 0),
+      crit: this.has('mages_sac') ? SAC.crit : 0,
+      lifeShare: 0.05 * this.rank('blood_vital') + (this.has('golem_sac') ? SAC.life : 0),
       energy: 6 * this.rank('bone_focus'), regen: 0.7 * this.rank('bone_focus'),
     };
   }

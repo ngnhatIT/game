@@ -81,7 +81,7 @@ export class Player extends Actor {
   // Hệ số sát thương theo cây kỹ năng, tính lúc chạm.
   might(m) {
     const { tree, game: g } = this;
-    let k = 1 + (tree.has('warriors_sac') ? 0.15 : 0) + (this.blessing?.might ?? 0);
+    let k = 1 + tree.sacrifice + (this.blessing?.might ?? 0);
     if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
     if (this.hp < this.maxHp / 2) k += 0.07 * tree.rank('blood_rage');
     if (tree.has('grave_call')) k += 0.01 * tree.rank('grave_call') * Math.min(8, g.minions.active.filter((x) => x.alive).length);
@@ -116,8 +116,13 @@ export class Player extends Actor {
       s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1)) + this.tree.extras(def.id);
       s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1);
     }
-    const { armor, weapon } = this.inventory.equipment;
-    this.rig.setOutfit({ armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0 });
+    this.rig.setOutfit(this.outfit);
+  }
+
+  // Độ hiếm từng món đang mặc; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
+  get outfit() {
+    const { armor, weapon, ring } = this.inventory.equipment;
+    return { armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0, ring: ring?.rarity ?? null };
   }
 
   deny(text) {
@@ -252,15 +257,16 @@ export class Player extends Actor {
 
     const standing = wasd || input.held.has('ShiftLeft') || input.held.has('ShiftRight');
     if (input.mouse.clicked) {
+      // Nhãn đồ vẽ đè lên cảnh nên được chọn trước: bấm nhặt đồ cạnh cầu thang không được thành đi cầu thang.
+      const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       // Cắt tia ở ngang ngực để bấm vào người chứ không phải nền sau lưng họ.
-      const seen = !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      const seen = !drop && !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
       if (seen) {
         this.setDest(seen);
         this.visit = seen;
         input.mouse.down = false;
         return;
       }
-      const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       if (drop) {
         if (drop.item) this.goLoot(drop);
         else this.setDest(drop); // vàng tự hút khi tới gần

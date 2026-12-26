@@ -227,6 +227,7 @@ game.actions = {
   },
   interact(target) {
     const { actions } = game;
+    if (game.zones.settling && (target.to || target.kind === 'portal' || target.kind === 'exit')) return;
     if (target.kind === 'portal') actions.enterDungeon();
     else if (target.kind === 'exit') actions.travel(game.zones.outside, 'back');
     else if (target.to) actions.travel(target.to, 'gate');
@@ -368,10 +369,10 @@ let trip = null; // chuyến sang vùng phải dựng cảnh
 function stepTrip(now) {
   if (trip.done) {
     trip = null;
+    game.input.reset(); // bấm dồn lúc màn tối dồn lại tới giờ mới tới, không được thành lệnh ở vùng mới
     game.ui.fade(false);
   } else if (now >= trip.at) {
     game.zones.enter(trip.id, trip.arrive);
-    game.input.reset();
     trip.done = true;
   }
 }
@@ -397,6 +398,7 @@ function frame(now) {
   game.particles.update(visualTime);
   rig.update(real, focus.x, focus.z);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
+  if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
   game.postfx.render(real);
   game.zones.flush();
   game.ui.update(real);

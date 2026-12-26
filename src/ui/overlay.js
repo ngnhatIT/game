@@ -22,6 +22,7 @@ export class Overlay {
     this.cursor = 0;
     this.labels = [];
     this.labelCount = 0;
+    this.walls = [{}, { aside: true }]; // khung chat, khung tổ đội: nhãn đồ phải tránh
     this.hover = null;
     this.widths = new Map();
   }
@@ -129,8 +130,11 @@ export class Overlay {
   // Tên một chỗ bấm F được; đứng gần thì thêm lời nhắc phím.
   place(o, color) {
     if (!o || !this.project(o.x, 0.4, o.z)) return;
+    const b = this.game.ui.bannerNode, { k } = this;
+    // Biểu ngữ nằm trên canvas: tên rơi vào đó thì xuống ngay dưới mép, kèm cả dòng nhắc phím.
+    if (b?.isConnected && v.y + 19 * k > b.offsetTop && v.y - 14 * k < b.offsetTop + b.offsetHeight) v.y = b.offsetTop + b.offsetHeight + 16 * k;
     this.text(o.name, v.x, v.y, color);
-    if (o === this.nearest) this.text(`F: ${USE[o.kind] ?? 'Dùng'}`, v.x, v.y + 15 * this.k, '#fff2d0');
+    if (o === this.nearest) this.text(`F: ${USE[o.kind] ?? 'Dùng'}`, v.x, v.y + 15 * k, '#fff2d0');
   }
 
   drawTown() {
@@ -179,12 +183,20 @@ export class Overlay {
   // Trang bị giành chỗ trước và xếp chồng lên nhau; vàng, nguyên liệu nhỏ hơn và chỉ hiện khi còn chỗ trống.
   drawLabels(near) {
     if (this.widths.size > 400) this.widths.clear();
+    const { chat, hud } = this.game.ui;
+    this.wall(0, chat.box, chat.isTyping ? chat.box.offsetHeight : chat.log.offsetHeight); // ô nhập đang ẩn thì không chiếm chỗ
+    this.wall(1, hud.party, hud.party.offsetHeight);
     this.labelPass(near, true, 14.5 * this.k, 20 * this.k);
     this.labelPass(near, false, 12 * this.k, 16 * this.k);
   }
 
+  wall(i, n, h) {
+    const r = this.walls[i];
+    r.x = n.offsetLeft; r.y = n.offsetTop; r.w = h && n.offsetWidth; r.h = h;
+  }
+
   labelPass(near, gear, size, H) {
-    const { g, k, labels } = this;
+    const { g, k, labels, walls } = this;
     g.font = `600 ${size}px ${FONT}`;
     for (const d of this.game.drops?.active ?? []) {
       if (Boolean(d.item) !== gear || !near(d, LABEL_RANGE) || !this.project(d.x, 0.7, d.z)) continue;
@@ -194,13 +206,18 @@ export class Overlay {
       const r = (labels[this.labelCount] ??= {});
       r.x = v.x - w / 2; r.y = v.y - H; r.w = w; r.h = H; r.drop = d;
       let clear = true;
-      // Đẩy lên trên nhãn bị đè cho tới khi trống; mỗi vòng y giảm nên chắc chắn dừng.
-      for (let i = 0; i < this.labelCount && clear; i++) {
-        const o = labels[i];
+      // Đẩy lên trên thứ bị đè, riêng khung tổ đội thì sang phải, cho tới khi trống; y chỉ giảm, x chỉ tăng nên chắc chắn dừng.
+      for (let i = 0; i < walls.length + this.labelCount && clear; i++) {
+        const o = walls[i] ?? labels[i - walls.length];
         if (r.x >= o.x + o.w + 3 || o.x >= r.x + r.w + 3 || r.y >= o.y + o.h + 2 || o.y >= r.y + H + 2) continue;
-        if (gear) { r.y = o.y - H - 2.5; i = -1; } else clear = false;
+        if (!gear) clear = false;
+        else {
+          if (o.aside) r.x = o.x + o.w + 3;
+          else r.y = o.y - H - 2.5;
+          i = -1;
+        }
       }
-      if (!clear || this.underBoss(v.x, r.y, w / 2)) continue;
+      if (!clear || this.underBoss(r.x + w / 2, r.y, w / 2)) continue;
       this.labelCount++;
       const color = gear ? itemColor(d.item) : d.mat ? d.mat.color : '#cfa94a', hot = d === this.hover;
       g.fillStyle = hot ? 'rgba(52,42,30,.95)' : gear ? 'rgba(9,7,6,.8)' : 'rgba(9,7,6,.5)';

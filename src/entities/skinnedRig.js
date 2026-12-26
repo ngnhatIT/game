@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
+import { RARITIES } from '../loot/items.js';
 
 const models = {};
 
@@ -32,6 +33,21 @@ function makeMaterial(source, uFlash) {
   return m;
 }
 
+// Đốm sáng tròn mờ dần ra mép, dùng chung cho mọi quầng nhẫn.
+let halo;
+function haloTexture() {
+  if (halo) return halo;
+  const n = 32, data = new Uint8Array(n * n * 4).fill(255);
+  for (let i = 0; i < n * n; i++) {
+    const d = Math.hypot((i % n) + 0.5 - n / 2, Math.floor(i / n) + 0.5 - n / 2) / (n / 2);
+    data[i * 4 + 3] = 255 * Math.max(0, 1 - d) ** 2;
+  }
+  halo = new THREE.DataTexture(data, n, n);
+  halo.magFilter = halo.minFilter = THREE.LinearFilter;
+  halo.needsUpdate = true;
+  return halo;
+}
+
 export class SkinnedRig {
   constructor(type) {
     const def = (this.def = DEFS[type]), { scene, animations } = models[type];
@@ -46,6 +62,7 @@ export class SkinnedRig {
       if (!o.isSkinnedMesh) return;
       this.material ??= makeMaterial(o.material, this.uFlash);
       o.material = this.material;
+      o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // khung bao tính ở tư thế nghỉ, vung tay ra ngoài sẽ bị cắt oan
       this.parts[o.name] = o;
@@ -54,6 +71,13 @@ export class SkinnedRig {
     this.weaponBase = new THREE.Object3D();
     this.weaponTip = new THREE.Object3D();
     weapon.add(this.weaponBase, this.weaponTip);
+
+    if (def.ring) {
+      this.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      this.ring.position.set(...def.ring.at);
+      this.ring.scale.setScalar(def.ring.size);
+      root.getObjectByName(def.ring.bone).add(this.ring);
+    }
 
     this.mixer = new THREE.AnimationMixer(root);
     this.actions = {};
@@ -72,12 +96,12 @@ export class SkinnedRig {
     this.glow = 1;
     this.glowColor = new THREE.Color(def.glow);
     this.material.emissive.copy(this.glowColor);
-    this.setOutfit({ armor: 0, weapon: 0 });
+    this.setOutfit({ armor: 0, weapon: 0, ring: null });
     this.reset();
   }
 
   // Bản mẫu có hai bậc: Huyền Thoại (3) và còn lại (0).
-  setOutfit({ armor, weapon }) {
+  setOutfit({ armor, weapon, ring }) {
     const tier = (rarity) => (rarity === 3 && this.def.blades[3] ? 3 : 0);
     for (const name in this.parts) {
       const [, slot, n] = name.match(/^(armor|weapon)(\d)$/) ?? [];
@@ -86,6 +110,9 @@ export class SkinnedRig {
     const [base, tip] = this.def.blades[tier(weapon)];
     this.weaponBase.position.set(...base);
     this.weaponTip.position.set(...tip);
+    if (!this.ring) return;
+    this.ring.visible = ring !== null;
+    if (this.ring.visible) this.ring.material.color.set(RARITIES[ring].color);
   }
 
   update(dt, anim) {

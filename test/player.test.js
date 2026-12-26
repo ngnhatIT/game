@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SkillTree } from '../src/rpg/tree.js';
 import { SKILLS } from '../src/combat/skills.js';
+import { Color, Object3D } from 'three';
 import { Player } from '../src/entities/player.js';
+import { SkinnedRig } from '../src/entities/skinnedRig.js';
+import { Inventory, RARITIES } from '../src/loot/items.js';
 
 function thirsty(fields) {
   const said = [], p = Object.create(Player.prototype);
@@ -80,4 +83,41 @@ test('đổi ô không xóa hồi chiêu; đang trong Sương Máu thì không b
   p.dash = { time: 0 };
   p.mistUntil = 11;
   assert.equal(p.invulnerable, true);
+});
+
+test('đổi đồ: rig nhận đúng độ hiếm, quầng nhẫn bật theo màu và tắt khi tháo', () => {
+  const worn = [], ring = { visible: false, material: { color: new Color() } };
+  const rig = Object.assign(Object.create(SkinnedRig.prototype), { def: { blades: { 0: [[0, 0, 0], [0, 0, 0]] } }, parts: {}, weaponBase: new Object3D(), weaponTip: new Object3D(), ring });
+  const p = thirsty({ level: 1, inventory: new Inventory(), tree: new SkillTree(), book: Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])) });
+  p.rig = { setOutfit(o) { worn.push(o); rig.setOutfit(o); } };
+  for (const rarity of [0, 3]) {
+    p.inventory.bag[0] = { slot: 'ring', rarity, stats: {} };
+    p.inventory.equip(0);
+    p.refreshStats();
+    assert.deepEqual(worn.at(-1), { armor: 0, weapon: 0, ring: rarity });
+    assert.equal(ring.visible, true);
+    assert.equal(ring.material.color.getHexString(), RARITIES[rarity].color.slice(1));
+  }
+  p.inventory.bag[0] = null;
+  p.inventory.unequip('ring');
+  p.refreshStats();
+  assert.equal(worn.at(-1).ring, null);
+  assert.equal(ring.visible, false);
+});
+
+test('nhấp nhãn đồ nằm đè cầu thang: đi nhặt đồ, không đi cầu thang', () => {
+  const stairs = { to: 'crypt1', kind: 'stairs', x: 1, z: 1 }, drop = { item: {}, x: 1.5, z: 1.5 };
+  const p = caster([null, null, null, null], { inventory: { bag: [null] } });
+  Object.assign(p.game, {
+    controlMode: 'click', hovered: null, interactAt: () => stairs,
+    input: { held: new Set(), pressed: new Set(), mouse: { x: 0, y: 0, down: true, clicked: true }, ground: { x: 1, z: 1 }, pointAt: (_, out) => Object.assign(out, { x: 1, z: 1 }) },
+  });
+  p.game.ui.dropAt = () => drop;
+  p.setDest = (at) => { p.dest = at; };
+  p.readInput();
+  assert.ok(p.loot === drop && !p.visit);
+  Object.assign(p.game.input.mouse, { down: true, clicked: true });
+  p.game.ui.dropAt = () => null;
+  p.readInput();
+  assert.equal(p.visit, stairs);
 });
