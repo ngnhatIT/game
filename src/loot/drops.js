@@ -2,6 +2,7 @@ import { Pool } from '../core/pool.js';
 import { createDropVisual } from '../fx/visuals.js';
 import { generateItem, RARITIES } from './items.js';
 import { MATERIALS, rollMaterials } from '../rpg/materials.js';
+import { TYPES } from '../entities/types.js';
 import { canStand } from '../world/pathfinding.js';
 
 // Đồ Hiếm trở lên không tự biến mất và giữ hầm cũ mở cho tới khi được nhặt.
@@ -10,7 +11,6 @@ export const matDrop = (id, n) => ({ id, n, ...MATERIALS[id] });
 
 const LAND = 0.45; // thời gian bay, bằng LAND trong fx/visuals.js
 const MAX = 70, LIFETIME = 240;
-const CHANCE = { ghoul: 0.14, cultist: 0.2, knight: 1 };
 
 export class Drops {
   constructor(game) {
@@ -72,7 +72,7 @@ export class Drops {
     const { rng } = this.game, mats = m.room ? rollMaterials(rng, m) : {};
     for (const id in mats) this.spawn(m.x, m.z, 0, null, matDrop(id, mats[id]));
     if (m.elite || rng.chance(0.65)) this.spawn(m.x, m.z, Math.round(rng.range(4, 14) * m.level * (m.elite ? 5 : 1)), null);
-    if (m.room && rng.chance(CHANCE[m.type])) this.spawn(m.x, m.z, 0, generateItem(rng, m.level, m.elite ? 1 : 0));
+    if (m.room && rng.chance(TYPES[m.type].drop)) this.spawn(m.x, m.z, 0, generateItem(rng, m.level, m.elite ? 1 : 0));
   }
 
   fromBoss(b) {

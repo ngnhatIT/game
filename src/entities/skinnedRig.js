@@ -61,6 +61,7 @@ export class SkinnedRig {
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       this.material ??= makeMaterial(o.material, this.uFlash);
+      if (def.ghost) this.material.transparent = true; // bật một lần: đổi lúc chạy là biên dịch lại shader
       o.material = this.material;
       o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
@@ -144,6 +145,7 @@ export class SkinnedRig {
     this.group.updateMatrixWorld(true);
     this.cloth.update(dt, this.group);
 
+    if (this.def.ghost) this.material.opacity += (this.fadeTo - this.material.opacity) * Math.min(1, dt * 9);
     this.uFlash.value = this.uFlash.value > 0.01 ? this.uFlash.value * Math.exp(-dt * 11) : 0;
     this.material.emissiveIntensity = this.glow * (2.4 + 0.6 * Math.sin(this.time * 2.6));
   }
@@ -155,6 +157,9 @@ export class SkinnedRig {
 
   setGlow(k = 1) { this.glow = k; }
 
+  /** Độ đục muốn tới; chỉ loại có `ghost` mới mờ được. */
+  setFade(k = 1) { if (this.def.ghost) this.fadeTo = k; }
+
   setTint(hex) { this.material.emissive.copy(this.glowColor); if (hex != null) this.material.emissive.set(hex); }
 
   reset() {
@@ -164,6 +169,7 @@ export class SkinnedRig {
     this.hurt = 1;
     this.uFlash.value = 0;
     this.cloth.fresh = true;
+    this.material.opacity = this.fadeTo = 1;
     this.setGlow();
     this.setTint(null);
   }

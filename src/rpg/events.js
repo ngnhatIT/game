@@ -1,5 +1,6 @@
 import { canStand, findPath, nearestFree } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
+import { raidOf } from '../entities/packs.js';
 import { roomLevel } from '../entities/monsters.js';
 import { generateItem, itemPower } from '../loot/items.js';
 import { matDrop } from '../loot/drops.js';
@@ -141,8 +142,9 @@ export class WildEvents {
     if (e.wave < HORDE.waves && (e.wait <= 0 || (e.wave && e.have >= e.wave * e.size))) {
       e.wave++;
       e.wait = HORDE.every;
+      const [many, some] = raidOf(g.dungeon.region);
       for (let i = 0; i < e.size; i++) {
-        const m = this.foe(i % 5 === 4 ? 'cultist' : 'ghoul', this.spot(11, 16), { elite: e.wave === HORDE.waves && i === 0 });
+        const m = this.foe(i % 5 === 4 ? some : many, this.spot(11, 16), { elite: e.wave === HORDE.waves && i === 0 });
         m.homeX = g.player.x;
         m.homeZ = g.player.z;
       }

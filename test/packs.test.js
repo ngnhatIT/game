@@ -7,7 +7,12 @@ import { canStand } from '../src/world/pathfinding.js';
 import { Combat } from '../src/combat/combat.js';
 import { Projectiles } from '../src/combat/projectiles.js';
 import { Actor, dist } from '../src/entities/actor.js';
-import { AFFIXES, Monsters, PACKS, meleeLimit, roomLevel, spread } from '../src/entities/monsters.js';
+import { AFFIXES, Monsters, PACKS, TYPES, meleeLimit, packSize, rangedLimit, roomLevel, spread } from '../src/entities/monsters.js';
+import { MIX, mixOf, raidOf, roster } from '../src/entities/packs.js';
+import { MATERIALS, rollMaterials } from '../src/rpg/materials.js';
+import { gainXp, xpNeed, xpOf } from '../src/rpg/level.js';
+import { Drops } from '../src/loot/drops.js';
+import { REGIONS } from '../src/world/regions.js';
 import { Boss } from '../src/entities/boss.js';
 import { createBots } from '../src/entities/bots.js';
 import { Patrol, WildEvents } from '../src/rpg/events.js';
@@ -86,7 +91,7 @@ test('mỗi phòng 10 đến 16 con, đứng được, xếp cụm, đủ 3 ki�
         assert.ok(reach < 5.2, `${r.pack} tản ${reach}`);
         for (const m of list) assert.ok(canStand(g.dungeon, m.x, m.z, m.r));
       }
-      assert.deepEqual([...kinds].sort(), Object.keys(PACKS).sort());
+      assert.deepEqual([...kinds].sort(), [...mixOf()].sort());
     }
   }
 });
@@ -134,9 +139,9 @@ test('bầy bao vây người chơi nhưng số con áp sát ra đòn không vư
   assert.ok(g.player.hp < 1e9);
 });
 
-test('ba kiểu bầy đánh khác nhau: vồ, tế lễ, hiệu lệnh', () => {
+test('ba kiểu bầy gốc đánh khác nhau: vồ, tế lễ, hiệu lệnh', () => {
   const seen = {};
-  for (const pack of Object.keys(PACKS)) {
+  for (const pack of mixOf()) {
     const { g, room } = stage(pack);
     g.player.maxHp = g.player.hp = 1e9;
     for (const m of g.monsters.active) m.affixes = [];
@@ -449,4 +454,167 @@ test('quái đáp gần trùng tâm anh hùng: bị đẩy nhẹ ra, không thà
     g.monsters.clearOf(g.dungeon, m, p);
     assert.ok(dist(m, p) > 0.05 && dist(m, p) < 0.5, `lệch ${dx}, ${dz}: ${dist(m, p)}`);
   }
+});
+
+// ---- Loại quái và bầy theo vùng
+
+test('mọi loại quái: kinh nghiệm, đồ rơi, nguyên liệu, việc diệt đều hữu hạn và có thật', () => {
+  const rng = makeRng(4), spoils = [], fake = { game: { rng }, spawn: (...a) => spoils.push(a) };
+  for (const [type, def] of Object.entries(TYPES)) {
+    for (const elite of [false, true]) {
+      const xp = xpOf({ type, elite, level: 1.7 });
+      assert.ok(Number.isFinite(xp) && xp > 0, `${type}: ${xp} xp`);
+      for (let i = 0; i < 60; i++) {
+        const mats = rollMaterials(rng, { type, elite });
+        for (const id in mats) assert.ok(MATERIALS[id] && Number.isInteger(mats[id]) && mats[id] > 0, `${type}: ${id} x${mats[id]}`);
+        if (elite) assert.ok(Object.keys(mats).length, `${type} tinh anh không rơi nguyên liệu`);
+        Drops.prototype.fromMonster.call(fake, { type, elite, level: 1.7, room: {}, x: 0, z: 0 });
+      }
+    }
+    assert.ok(def.drop > 0 && def.drop <= 1 && def.mat[1] > 0, type);
+    assert.ok(def.elite || (def.quota[0] <= def.quota[1] && def.relic.id && def.relic.name), `${type} thiếu nhiệm vụ`);
+  }
+  assert.ok(spoils.every(([, , gold]) => Number.isFinite(gold)));
+  const p = { level: 1, xp: 3, xpNext: xpNeed(1) };
+  assert.equal(gainXp(p, NaN), 0);
+  assert.equal(p.xp, 3);
+});
+
+test('mọi vùng đánh nhau có bầy riêng hợp lệ, không vùng nào giống vùng nào', () => {
+  const seen = new Set();
+  for (const id of Object.keys(REGIONS)) {
+    if (id === 'town') continue;
+    assert.ok(MIX[id]?.length, `${id} chưa có bầy`);
+    for (const kind of MIX[id]) assert.ok(PACKS[kind], `${id}: ${kind}`);
+    for (const type of [...roster(id), ...raidOf(id)]) assert.ok(TYPES[type], `${id}: ${type}`);
+    const share = MIX[id].flatMap((kind) => PACKS[kind](12, { chance: () => false }).map((p) => p.type)).sort().join();
+    assert.ok(!seen.has(share), `${id} trùng tỉ lệ với vùng khác`);
+    seen.add(share);
+  }
+  assert.equal(Object.keys(MIX).length, seen.size);
+});
+
+// Bầy bất kỳ ở phòng đầu tiên của hầm thử.
+function pit(pack, seed = 5, depth = 1) {
+  const g = makeGame(seed, depth), room = g.monsters.rooms[0];
+  g.monsters.dismiss(() => true);
+  g.monsters.populate(room, pack);
+  g.player.place(toWorld(room.cx), toWorld(room.cz));
+  g.player.hp = g.player.maxHp = 1e9;
+  return { g, room, list: members(g, room) };
+}
+const only = (type, pack, seed) => {
+  const s = pit(pack, seed), m = s.list.find((o) => o.type === type);
+  s.g.monsters.dismiss((o) => o !== m);
+  m.affixes = [];
+  return { ...s, m };
+};
+
+test('kiểu bầy nào cũng đủ quân, đứng được, xếp cụm', () => {
+  for (const pack of Object.keys(PACKS)) {
+    for (let size = 10; size <= 16; size++) assert.equal(PACKS[pack](size, makeRng(size)).length, size);
+    for (let seed = 1; seed < 12; seed++) {
+      const { g, room, list } = pit(pack, seed * 77, 6);
+      assert.equal(list.length, packSize(room.w * room.h, 6), `${pack} seed ${seed}`);
+      assert.equal(room.left, list.length);
+      const reach = list.reduce((sum, m) => sum + Math.hypot(m.x - room.px, m.z - room.pz), 0) / list.length;
+      assert.ok(reach < 5.2, `${pack} tản ${reach}`);
+      for (const m of list) assert.ok(canStand(g.dungeon, m.x, m.z, m.r));
+    }
+  }
+});
+
+test('hạn mức cùng đánh giữ nguyên với mọi kiểu bầy', () => {
+  for (const pack of Object.keys(PACKS)) {
+    const { g, list } = pit(pack);
+    let melee = 0, ranged = 0;
+    run(g, 12, () => {
+      const busy = list.filter((m) => m.alive && !m.elite && m.act && m.target === g.player);
+      melee = Math.max(melee, busy.filter((m) => !m.def.ranged).length);
+      ranged = Math.max(ranged, busy.filter((m) => m.def.ranged && m.act.state !== 'cast' || m.type === 'archer' || m.type === 'cultist').length);
+    });
+    assert.ok(melee <= meleeLimit(1) + (pack === 'warband' ? 2 : 0) && ranged <= rangedLimit(1) && melee + ranged > 0, `${pack}: cận ${melee}, xa ${ranged}`);
+  }
+});
+
+test('xạ thủ: bắn theo đường báo trước, bị áp sát thì lùi', () => {
+  const { g, m } = only('archer', 'hunt');
+  g.player.place(m.x + 1.6, m.z);
+  m.target = g.player;
+  const near = dist(m, g.player);
+  run(g, 1);
+  assert.ok(dist(m, g.player) > near + 1, `chỉ lùi ${dist(m, g.player) - near}`);
+  run(g, 10, () => g.player.place(m.x + 5, m.z));
+  assert.ok(g.player.hp < 1e9, 'không bắn phát nào');
+});
+
+test('chó săn: vòng ra sau lưng rồi vọt theo đường thẳng qua người', () => {
+  const { g, m } = only('hound', 'hunt');
+  g.player.place(m.x + 5, m.z);
+  g.player.yaw = Math.PI * 1.5; // nhìn thẳng vào nó
+  m.target = g.player;
+  let back = false;
+  run(g, 6, () => { if (!back && m.act) back = Math.abs(Math.atan2(Math.sin(Math.atan2(m.x - g.player.x, m.z - g.player.z) - g.player.yaw), Math.cos(Math.atan2(m.x - g.player.x, m.z - g.player.z) - g.player.yaw))) > 1.2; });
+  assert.ok(back, 'lao thẳng từ trước mặt');
+  assert.ok(g.log.strikes.some((s) => s.shape.type === 'line'));
+});
+
+test('đồ tể: đập trượt thì hở sườn chịu thêm sát thương, đập trúng thì không', () => {
+  for (const dodge of [true, false]) {
+    const { g, m } = only('brute', 'butchery');
+    g.player.place(m.x + 2.6, m.z);
+    m.target = g.player;
+    let open = 0;
+    run(g, 5, () => {
+      if (dodge && m.act) g.player.place(m.x - 5, m.z);
+      open = Math.max(open, m.vulnerable);
+    });
+    assert.equal(open > 1, dodge, `né ${dodge}: nhân ${open}`);
+    run(g, 0.1);
+    m.act = null;
+    run(g, 3, () => { m.stunUntil = 99; });
+    assert.equal(m.vulnerable, 1, 'hở sườn mãi');
+  }
+});
+
+test('oan hồn: mờ thì không trúng đòn, không bao giờ mờ quá lâu, hồi máu cho bầy', () => {
+  const { g, list } = pit('haunt'), soul = list.find((m) => m.type === 'wraith');
+  g.player.place(soul.x + 6, soul.z);
+  soul.engage(g.player);
+  let hidden = 0, longest = 0, shown = 0;
+  for (const m of list) if (m.type !== 'wraith') { m.affixes = []; m.stunUntil = 99; m.maxHp = 1000; m.hp = 300; }
+  run(g, 16, () => {
+    if (soul.invulnerable) { hidden += STEP; assert.equal(g.combat.hitEnemy(soul, g.player, 1), 0); } else { shown += STEP; hidden = 0; }
+    longest = Math.max(longest, hidden);
+  });
+  assert.ok(longest > 0.2 && longest < 2.6 && shown > 8, `mờ ${longest}, hiện ${shown}`);
+  assert.ok(list.some((m) => m.type !== 'wraith' && m.hp > 400), 'không hồi máu cho ai');
+  // Mất mục tiêu giữa lúc mờ: vẫn phải hiện ra để dọn sạch được bãi.
+  soul.vanish();
+  soul.target = null;
+  g.player.alive = false;
+  run(g, 0.1);
+  assert.equal(soul.invulnerable, false);
+});
+
+test('ba thuộc tính tinh anh mới: vành chừa ruột, xiềng che khi còn lính, cuồng nộ khi yếu', () => {
+  const { g, list } = pit('warband'), m = list.find((o) => o.elite);
+  for (const o of list) if (o !== m) o.stunUntil = 99;
+  m.affixes = ['halo'];
+  g.player.place(m.x + 2, m.z);
+  run(g, 2);
+  const ring = g.log.strikes.find((s) => s.shape.type === 'ring');
+  assert.ok(ring && ring.shape.inner > 2);
+  m.affixes = ['bond'];
+  run(g, 3);
+  assert.ok(m.vulnerable < 0.5);
+  for (const o of list) if (o !== m) o.die(g.player);
+  run(g, 3);
+  assert.equal(m.vulnerable, 1);
+  m.affixes = ['rage'];
+  m.hp = m.maxHp * 0.3;
+  const { damage } = m;
+  g.combat.hitEnemy(m, g.player, 0.01);
+  g.combat.hitEnemy(m, g.player, 0.01);
+  assert.ok(m.damage > damage && m.damage < damage * 1.5, 'chỉ điên một lần');
 });
