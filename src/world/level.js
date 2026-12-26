@@ -73,7 +73,7 @@ const CUTAWAY = /* glsl */`
     float gap = length((viewMatrix * vec4(off - toCam * ahead, 0.0)).xy * vec2(1.0, 0.72));
     vec2 q = mod(floor(gl_FragCoord.xy), 4.0), h = mod(q, 2.0), w = floor(q * 0.5);
     float bayer = (4.0 * mod(h.x * 2.0 + h.y * 3.0, 4.0) + mod(w.x * 2.0 + w.y * 3.0, 4.0) + 0.5) / 16.0;
-    if (bayer > 0.16 + smoothstep(0.75, 1.35, gap)) discard;
+    if (bayer > 0.1 + smoothstep(0.55, 1.1, gap)) discard;
   }`;
 
 function stoneMaterial(pattern, size, seed, uniforms, soil = false) {
@@ -117,8 +117,9 @@ function stoneMaterial(pattern, size, seed, uniforms, soil = false) {
         float silt = smoothstep(0.42, 0.74, macro.g * 0.55 + fine.r * 0.3 + (1.0 - relief) * 0.3);
         diffuseColor.rgb = mix(diffuseColor.rgb, uDirt.rgb * (0.6 + fine.g) * shade, silt * uDirt.a);
         float basin = macro.b + (macro.g - 0.5) * 0.25 + (fine.b - 0.5) * 0.1, damp = smoothstep(0.5, 0.68, basin) * uWater.y;
-        float pool = smoothstep(0.0, 0.045, basin - mix(0.92, 0.58, uWater.x) - relief * 0.07) * step(0.01, uWater.x);
-        diffuseColor.rgb *= (1.0 - damp * 0.42) * (1.0 - pool * 0.6);` : `
+        float depth = (basin - mix(0.92, 0.58, uWater.x) - relief * 0.07) * step(0.01, uWater.x) - step(uWater.x, 0.01), pool = smoothstep(0.0, 0.04, depth);
+        // Bờ vũng ngấm nước sẫm lại, lòng vũng gần đen: chỉ còn thấy ánh soi.
+        diffuseColor.rgb *= (1.0 - damp * 0.42) * (1.0 - 0.45 * smoothstep(-0.1, 0.0, depth)) * (1.0 - pool * 0.55);` : `
         // Tường: vệt nước chảy dọc, chân bám đất.
         float side = 1.0 - smoothstep(0.3, 0.7, abs(vFace.y)), streak = smoothstep(0.4, 0.62, fine.a);
         diffuseColor.rgb *= 1.0 - side * (1.0 - streak) * 0.42;
@@ -136,8 +137,8 @@ function stoneMaterial(pattern, size, seed, uniforms, soil = false) {
         totalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, (vWorld.xz + vFace.xz * 0.55) / uSpan).rgb;
         ${isFloor ? `if (pool > 0.0) {
           vec3 eye = normalize(vWorld - cameraPosition), up = normalize(vec3(wave.x, 1.0, wave.y)), ray = reflect(eye, up);
-          float cloud = texture2D(uNoise, vWorld.xz * 0.03 + ray.xz / max(ray.y, 0.2) * 0.12 + uTime * 0.003).r;
-          totalEmissiveRadiance += (uSky * (0.05 + 0.34 * smoothstep(0.35, 0.75, cloud)) + texture2D(uBake, (vWorld.xz + ray.xz * 1.6) / uSpan).rgb * 0.5) * pool * (0.4 + 0.6 * shade);
+          float cloud = texture2D(uNoise, vWorld.xz * 0.055 + ray.xz / max(ray.y, 0.2) * 0.3 + uTime * 0.004).r;
+          totalEmissiveRadiance += (uSky * (0.015 + 0.42 * smoothstep(0.48, 0.82, cloud)) + texture2D(uBake, (vWorld.xz + ray.xz * 1.6) / uSpan).rgb * 0.16) * pool * (0.4 + 0.6 * shade);
         }` : ''}`);
   };
   return m;
