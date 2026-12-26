@@ -22,6 +22,7 @@ test('chênh lệch bị làm tròn về 0 thì không hiện mũi tên', () => 
 
 test('chưa mặc gì thì mọi chỉ số là phần tăng thêm', () => {
   assert.equal(compareStats({ stats: { armor: 20 } }, null)[0].delta, '▲ +20');
+  assert.equal(compareStats({ stats: { crit: 0.004 } }, null)[0].delta, '▲ +0,4%', 'số lẻ dùng dấu phẩy và không bị coi là 0');
 });
 
 test('thiếu vàng nói đúng số còn thiếu, đủ thì im lặng', () => {

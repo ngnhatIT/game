@@ -95,7 +95,7 @@ export class RiftPanel extends Sheet {
     for (const r of rewardList({ gold: s.gold, mats: { soul: s.soul } })) el('span', '', chips, r.text).style.color = r.color;
     el('span', '', chips, `${s.gems} ngọc`).style.color = '#7fe0c0';
     el('span', '', chips, `${Math.round(s.legend * 100)}% thêm Huyền Thoại`).style.color = '#ff9a4a';
-    el('p', 'meta', info, `Còn nửa giờ thì mở thêm ${leap(LIMIT)} bậc. Quá giờ vẫn được một phần.`);
+    el('p', 'meta', info, `Khép khi còn hơn ${LIMIT / 120} phút thì mở thêm ${leap(LIMIT)} bậc. Quá giờ vẫn được một phần.`);
     const go = el('button', 'deal', foot);
     el('span', '', go, 'Bước vào');
     go.setAttribute('aria-disabled', String(!pick));

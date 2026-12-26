@@ -35,7 +35,7 @@ export const FEATS = [
   { id: 'flawless', span: 'long', name: 'Không Tì Vết', text: 'Ghép được một viên ngọc Hoàn Mỹ', goal: 1, have: (g) => Number(gemLevel(g) >= 3), reward: { mats: { topaz2: 2 } } },
   { id: 'mythic', span: 'long', name: 'Chạm Vào Thần Thoại', text: 'Mặc một món Thần Thoại', goal: 1, have: (g) => worn(g).filter((i) => i.rarity >= 4).length, reward: { gold: 4000, title: 'Kẻ Mang Thần Thoại' } },
   { id: 'rift15', span: 'long', name: 'Đáy Của Hư Vô', text: 'Khép Khe Nứt bậc 15 kịp giờ', goal: 15, have: (g) => g.rift?.best ?? 0, reward: { mats: { sapphire3: 1, soul: 10 }, title: 'Chúa Tể Khe Nứt' } },
-  { id: 'haste', span: 'long', name: 'Nhanh Hơn Bóng Tối', text: 'Khép 10 Khe Nứt khi còn hơn nửa giờ', goal: 10, have: (g) => g.rift?.swift ?? 0, reward: { gold: 3000, title: 'Tia Chớp Đen' } },
+  { id: 'haste', span: 'long', name: 'Nhanh Hơn Bóng Tối', text: 'Khép 10 Khe Nứt khi còn hơn 4 phút', goal: 10, have: (g) => g.rift?.swift ?? 0, reward: { gold: 3000, title: 'Tia Chớp Đen' } },
 ];
 
 /** Sổ Thử Thách. Bộ đếm nhận từ `game.onKill` và lúc trả nhiệm vụ, còn lại tự đọc trạng thái mỗi giây. */

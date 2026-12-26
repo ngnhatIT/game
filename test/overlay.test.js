@@ -8,10 +8,10 @@ const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && 
 // Tọa độ world của món đồ chính là pixel, để đặt nhãn thẳng vào chỗ cần thử.
 function build(drops = [], typing = false) {
   const drawn = [], chat = { box: node(16, 250, 330, 190), log: node(0, 0, 330, 150), isTyping: typing };
-  const ui = { chat, hud: { party: node(16, 16, 180, 200), bossOn: false } };
+  const ui = { chat, hud: { party: node(16, 16, 180, 200), bossOn: false }, quests: { box: node(780, 260, 210, 120) } };
   const g = { measureText: (s) => ({ width: s.length * 8 }), fillRect() {}, strokeRect() {}, strokeText() {}, fillText: (s, x, y) => drawn.push({ s, x, y }) };
   const o = Object.assign(Object.create(Overlay.prototype), {
-    game: { ui, drops: { active: drops }, nearest: null }, g, k: 1, w: 1000, h: 600, rem: 15, labels: [], labelCount: 0, widths: new Map(), walls: [{}, { aside: true }],
+    game: { ui, drops: { active: drops }, nearest: null }, g, k: 1, w: 1000, h: 600, rem: 15, labels: [], labelCount: 0, widths: new Map(), walls: [{}, { aside: 1 }, { aside: -1 }], plates: [], plateCount: 0,
   });
   return { o, ui, drawn };
 }
@@ -34,6 +34,20 @@ test('nhãn trang bị né khung chat và khung tổ đội mà vẫn nhấp đ�
     }
     assert.equal(seen[3].x + seen[3].w / 2, 600, 'nhãn ở chỗ trống đứng yên');
   }
+});
+
+test('nhãn đồ và tên tinh anh không chui dưới bản đồ góc và bảng việc', () => {
+  const drops = [item(800, 100), item(900, 300), item(850, 500)], { o } = build(drops);
+  o.game.camera = flat;
+  o.dpr = 1;
+  o.g.setTransform = () => {};
+  o.drawLabels(() => true);
+  const [a, b, c] = o.labels;
+  assert.ok(a.x + a.w < 780 && b.x + b.w < 780);
+  assert.equal(c.x + c.w / 2, 850, 'dưới bảng việc còn trống thì đứng yên');
+  o.plate('Drazhul Xiềng Xích', 860, 320);
+  o.drawPlates();
+  assert.ok(o.plates[0].x + o.plates[0].w < 780);
 });
 
 test('ô nhập chat chỉ chiếm chỗ khi đang gõ', () => {

@@ -20,7 +20,7 @@ const PERCENT = new Set(['crit', 'critDamage', 'cdr', 'speed', 'minion', 'elite'
 const STEPS = Object.fromEntries(Object.keys(STAT_LABELS).map((k) => [k, PERCENT.has(k) ? 1000 : k === 'regen' ? 10 : 1]));
 export const toSteps = (key, v) => Math.round(v * STEPS[key]);
 export const fromSteps = (key, n) => n / STEPS[key];
-export const formatStat = (key, v) => (PERCENT.has(key) ? `${Math.round(v * 1000) / 10}%` : `${Math.round(v * STEPS[key]) / STEPS[key]}`);
+export const formatStat = (key, v) => (PERCENT.has(key) ? `${Math.round(v * 1000) / 10}%` : `${Math.round(v * STEPS[key]) / STEPS[key]}`).replace('.', ',');
 
 const WEIGHTS = [0.57, 0.298, 0.12, 0.012]; // Huyền Thoại chủ yếu từ boss, mỗi vòng ba con: quái mà rơi 3% thì hết vòng đầu đã mặc năm món
 const POWER = [1, 1.35, 1.8, 2.3, 2.8];

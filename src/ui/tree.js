@@ -7,7 +7,7 @@ const LETTERS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', null, 'KeyA'], wasd: [
 const RIGHT = 4, LABELS = { click: ['Q', 'W', 'E', 'R', 'Chuột phải', 'A'], wasd: ['1', '2', '3', '4', 'Chuột phải', 'E'] };
 const KINDS = { skill: 'Chiêu', passive: 'Nội tại', key: 'Chủ chốt' };
 const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-const PASS = /^(Key[KIJMG]|F\d+)$/; // mở bảng khác, tắt tiếng, uống máu vẫn dùng được khi bảng mở
+const PASS = /^(Key[KIJMGNPB]|F\d+)$/; // mở bảng khác, tắt tiếng, uống máu vẫn dùng được khi bảng mở
 const TICK = 0.2, DRAG_FROM = 6;
 const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -52,7 +52,7 @@ export function tipOf(tree, id, book = SKILL) {
   if (n.max > 1) tip.sub += `, bậc ${rank}/${n.max}`;
   if (!s) return tip;
   const at = (r) => s.desc(s.nums(r)) + (r === rank ? tree.extras(id) : '');
-  tip.meta = `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String((book[id] ?? s).cooldown).replace('.', ',')} giây`;
+  tip.meta = `${s.cost ? `${s.cost} năng lượng, ` : ''}hồi chiêu ${String(+(book[id] ?? s).cooldown.toFixed(1)).replace('.', ',')} giây`;
   tip.now = rank ? at(rank) : '';
   tip.next = max ? '' : at(rank + 1);
   return tip;

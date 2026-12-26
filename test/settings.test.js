@@ -12,8 +12,9 @@ test('cài đặt nhớ được; hỏng, thiếu trường, sai kiểu hay bị
   const store = box(), a = new Settings(store);
   a.set('music', 0.3);
   a.set('quality', 'low');
+  a.set('mode', 'wasd');
   const b = new Settings(store);
-  assert.deepEqual([b.music, b.quality, b.sfx], [0.3, 'low', 1]);
+  assert.deepEqual([b.music, b.quality, b.sfx, b.mode], [0.3, 'low', 1, 'wasd']);
   const odd = new Settings(box(JSON.stringify({ master: 'to', sfx: 7, shake: null, quality: 'siêu', labels: 'rare', seen: [1] })));
   assert.deepEqual([odd.master, odd.sfx, odd.shake, odd.quality, odd.labels, odd.seen], [1, 1, 1, 'high', 'rare', []]);
   for (const s of [box('{hỏng'), box('null'), null, { getItem() { throw new Error('chặn'); }, setItem() { throw new Error('chặn'); } }]) {
@@ -55,6 +56,16 @@ test('mỗi lời nhắc hiện một lần đời và tắt khi đã làm', () 
   const again = new Hints(settings);
   again.update(0.1, g);
   assert.equal(again.now, null);
+});
+
+test('cộng điểm xong mà còn trong thành thì chỉ đường ra, ra rồi thì thôi', () => {
+  const h = new Hints(new Settings(box())), g = { ...world(hero({ level: 1 })), zones: { inTown: true } };
+  h.learn(['move']);
+  h.update(0.1, g);
+  assert.equal(h.now.id, 'leave');
+  g.zones.inTown = false;
+  h.update(0.1, g);
+  assert.equal(h.now, null);
 });
 
 test('đã tự làm thì khỏi nhắc; bản lưu cấp cao không bị nhắc', () => {

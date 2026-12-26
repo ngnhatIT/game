@@ -11,6 +11,7 @@ const FIELDS = {
   master: [() => 1, share], music: [() => 1, share], sfx: [() => 1, share],
   quality: [() => 'high', oneOf('low', 'medium', 'high')],
   shake: [() => (calm() ? 0 : 1), share],
+  mode: [() => 'click', oneOf('click', 'wasd')], // cách đi, đổi bằng Tab
   numbers: [() => true, (v) => typeof v === 'boolean'],
   labels: [() => 'auto', oneOf('auto', 'all', 'magic', 'rare')],
   seen: [() => [], (v) => Array.isArray(v) && v.every((x) => typeof x === 'string')], // lời nhắc người mới đã hiện
