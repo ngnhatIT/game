@@ -9,11 +9,14 @@ import { QuestBook } from './quests.js';
 import { WaypointPanel } from './waypoints.js';
 import { TreePanel } from './tree.js';
 import { Overlay } from './overlay.js';
+import { Hints, deathReport } from './hints.js';
+import { keyTable, settingRows } from './settings.js';
 
 export class UI {
   constructor(game) {
     this.game = game;
     const root = (this.root = document.getElementById('ui'));
+    addEventListener('keydown', (e) => this.escape(e), true); // phải đăng ký trước các bảng
     this.toasts = el('div', 'toasts', root);
     this.toasts.setAttribute('role', 'status');
     this.tip = new Tooltip(root);
@@ -25,6 +28,8 @@ export class UI {
     this.quests = new QuestBook(game, root);
     this.tree = new TreePanel(game, root, this.tip);
     this.waypoints = new WaypointPanel(game, root);
+    this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
+    this.hints = new Hints(game.settings, root);
     this.feats = el('div', 'feats', root);
     this.feats.setAttribute('role', 'status');
     this.gains = el('div', 'gains', root);
@@ -58,6 +63,7 @@ export class UI {
     this.overlay.update(dt);
     this.shop.update();
     this.waypoints.update(dt);
+    if (this.game.running && !this.game.paused && !this.hasModal) this.hints.update(dt, this.game);
   }
 
   // Vào vùng khác thì hầm đã hạ boss coi như xong, nút qua hầm không còn nghĩa.
@@ -73,7 +79,8 @@ export class UI {
   fade(on) { this.curtain.classList.toggle('on', on); }
 
   modeChanged(mode) { this.hud.modeChanged(mode); }
-  damageNumber(x, y, z, amount, kind) { this.overlay.number(x, y, z, amount, kind); }
+  /** `target`: thứ trúng đòn, để các số dồn dập trên cùng một mục tiêu gộp làm một. */
+  damageNumber(x, y, z, amount, kind, target) { this.overlay.number(x, y, z, amount, kind, target); }
   dropAt(mx, my) { return this.overlay.dropAt(mx, my); }
 
   toast(text, color) {
@@ -116,62 +123,109 @@ export class UI {
     n.addEventListener('animationend', (e) => e.target === n && n.remove());
   }
 
-  modal(cls, title, text, label, onDone, body, dismissLabel, onStay) {
+  /**
+   * Hộp thoại phủ màn hình, mỗi lúc một cái. `buttons`: [{label, run, cls?, focus?}]; `body(box)` thêm nội dung trước hàng nút.
+   * `onEscape` thiếu thì Esc không làm gì.
+   */
+  modal(cls, title, text, { buttons, body, onEscape, crest = true }) {
     this.root.querySelector('.modal')?.remove();
     this.bannerNode?.remove();
+    this.tip.hide();
     this.chat.close();
-    this.shop.close();
-    this.quests.close();
-    this.tree.close();
-    this.waypoints.close();
-    if (this.inventory.isOpen) this.inventory.toggle();
+    for (const p of this.panels) if (p.isOpen) (p.close ?? p.toggle).call(p);
     this.game.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
     const m = el('div', `modal ${cls}`, this.root);
     m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-modal', 'true');
     m.setAttribute('aria-label', title);
     const box = el('div', 'modal-box', m);
-    el('div', 'crest', box).innerHTML = ICONS.crest;
+    if (crest) el('div', 'crest', box).innerHTML = ICONS.crest;
     el('h1', '', box, title);
-    el('p', '', box, text);
+    if (text) el('p', '', box, text);
     body?.(box);
-    const b = el('button', 'iron-button', box, label);
-    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Tab' && m.querySelectorAll('button').length < 2) e.preventDefault(); });
-    b.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); onDone?.(); });
-    if (!dismissLabel) {
-      b.focus();
-      return box;
+    const row = el('div', 'choices', box), leave = (run) => { m.remove(); this.game.audio?.play('ui'); run?.(); };
+    let first = null;
+    for (const { label, run, cls: kind = 'iron-button', focus } of buttons) {
+      const b = el('button', kind, row, label);
+      b.addEventListener('click', () => leave(run));
+      if (!first || focus) first = b;
     }
-    // Nút an toàn nhận focus: người chơi đang bấm Space liên tục không được lỡ tay bỏ ván.
-    const stay = el('button', 'iron-button', box, dismissLabel);
-    stay.addEventListener('click', () => { m.remove(); this.game.audio?.play('ui'); onStay?.(); });
-    stay.focus();
+    m.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape' && onEscape && !e.repeat) return leave(onEscape);
+      // Focus chỉ đi vòng trong hộp thoại; mũi tên đi qua các nút, trừ khi đang chỉnh thanh trượt hoặc danh sách.
+      const step = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : e.target.tagName === 'BUTTON' ? { ArrowDown: 1, ArrowUp: -1 }[e.key] : 0;
+      if (!step) return;
+      e.preventDefault();
+      const all = [...m.querySelectorAll('button, input, select')], at = all.indexOf(document.activeElement);
+      all[(at + step + all.length) % all.length].focus();
+    });
+    // Bấm chuột ra ngoài nút không được làm rơi focus, nếu không Esc và mũi tên sẽ câm.
+    m.addEventListener('mousedown', (e) => { if (!e.target.closest('input, select, label')) e.preventDefault(); });
+    first.focus();
     return box;
   }
 
   // `saved`: {level, depth} của tiến trình đang có, null nếu chưa chơi lần nào. `broken`: có bản lưu mà không đọc được.
   showStart(onStart, saved, onNew, broken) {
+    const again = () => this.showStart(onStart, saved, onNew, broken);
     const text = saved ? `Tử linh sư cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : broken ? 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.' : 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
-    const box = this.modal('start', 'Hầm Mộ Malgrath', text, saved ? 'Chơi tiếp' : 'Bắt đầu', onStart, (box) => {
-      const list = el('dl', 'keys', box);
-      for (const [key, what] of [['Chuột trái', 'di chuyển, tấn công, nhặt đồ'], ['Q W E R', 'kỹ năng (1 2 3 4 khi dùng WASD)'], ['Space', 'lướt né đòn'], ['F', 'nói chuyện, vào cổng, nhặt đồ'], ['G', 'uống bình máu'], ['T', 'mở cổng về thành'], ['K', 'cây kỹ năng'], ['J', 'sổ nhiệm vụ và nguyên liệu'], ['M', 'mở bản đồ lớn'], ['Tab', 'đổi giữa chuột và WASD']]) {
-        el('dt', '', list, key);
-        el('dd', '', list, what);
-      }
-    });
-    if (!saved) return;
-    el('button', 'start-over', box, 'Chơi mới từ đầu').addEventListener('click', () => {
-      this.modal('start', 'Bỏ Tiến Trình?', `Nhân vật cấp ${saved.level} cùng toàn bộ đồ, vàng và nhiệm vụ sẽ mất hẳn.`, 'Xóa và chơi mới', onNew, null, 'Giữ lại', () => this.showStart(onStart, saved, onNew));
-    });
+    const start = () => { this.hints.welcome(saved); onStart(); };
+    this.modal('start', 'Hầm Mộ Malgrath', text, { crest: false, buttons: [
+      { label: saved ? 'Chơi tiếp' : 'Bắt đầu', run: start },
+      ...(saved ? [{ label: 'Chơi mới từ đầu', cls: 'plain-button', run: () => this.modal('start', 'Bỏ Tiến Trình?', `Nhân vật cấp ${saved.level} cùng toàn bộ đồ, vàng và nhiệm vụ sẽ mất hẳn.`, {
+        crest: false, onEscape: again,
+        // Nút an toàn nhận focus: người chơi đang bấm Space liên tục không được lỡ tay bỏ ván.
+        buttons: [{ label: 'Giữ lại', run: again, focus: true }, { label: 'Xóa và chơi mới', cls: 'plain-button', run: onNew }],
+      }) }] : []),
+      { label: 'Cài đặt', cls: 'plain-button', run: () => this.showSettings('start', again) },
+      { label: 'Phím tắt', cls: 'plain-button', run: () => this.showKeys('start', again) },
+    ] });
+  }
+
+  showSettings(cls, back) {
+    this.modal(`${cls} sheet`, 'Cài Đặt', '', { crest: false, onEscape: back, body: (box) => settingRows(box, this.game.settings, (key) => {
+      this.game.applySettings();
+      if (key === 'sfx' || key === 'master') this.game.audio.play('ui');
+    }), buttons: [{ label: 'Xong', run: back }] });
+  }
+
+  showKeys(cls, back) {
+    this.modal(`${cls} sheet`, 'Phím Tắt', '', { crest: false, onEscape: back, body: keyTable, buttons: [{ label: 'Xong', run: back }] });
+  }
+
+  /** Game dừng hẳn cho tới khi rời bảng này. */
+  pause() {
+    const { game } = this, again = () => this.pause(), play = () => { game.input.reset(); game.paused = false; };
+    game.paused = true;
+    game.audio.setIntensity(0);
+    this.modal('pause', 'Tạm Dừng', '', { crest: false, onEscape: play, buttons: [
+      { label: 'Chơi tiếp', run: play },
+      { label: 'Cài đặt', cls: 'plain-button', run: () => this.showSettings('pause', again) },
+      { label: 'Phím tắt', cls: 'plain-button', run: () => this.showKeys('pause', again) },
+    ] });
+  }
+
+  // Bắt ở pha capture, trước mọi bảng: tới lượt bubble thì bảng đã tự đóng và một lần Esc sẽ vừa đóng bảng vừa dừng game.
+  escape(e) {
+    const { game } = this;
+    if (e.key !== 'Escape' || e.repeat || !game.running || this.isTyping || this.hasModal || this.curtain.classList.contains('on') || this.panels.some((p) => p.isOpen)) return;
+    e.stopImmediatePropagation();
+    if (this.minimap.isOpen) this.minimap.toggle();
+    else this.pause();
   }
 
   showDeath(onRevive) {
-    this.modal('death', 'Bạn Đã Gục Ngã', 'Đất này nhận thêm một bộ xương. Nhưng tử linh sư thì không nằm yên lâu.', 'Hồi sinh', onRevive);
+    const { cause, tip } = deathReport(this.game, this.game.lastFoe);
+    this.modal('death', 'Bạn Đã Gục Ngã', cause, { body: (box) => el('p', 'advice', box, tip), buttons: [{ label: 'Hồi sinh ở thành', run: onRevive }] });
   }
 
   showVictory(onRestart) {
     // Nút này ở lại sau khi đóng bảng, nếu không sẽ hết cách sang hầm mới.
     this.restart ??= el('button', 'iron-button restart', this.root, 'Về thành Valdrak');
     this.restart.onclick = onRestart;
-    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Về thành sắm sửa, rồi hầm mộ sâu hơn sẽ mở ra.', 'Về thành Valdrak', onRestart, null, 'Ở lại nhặt đồ');
+    this.modal('victory', 'Hầm Mộ Đã Lặng', 'Malgrath nằm lại dưới đá. Về thành sắm sửa, rồi hầm mộ sâu hơn sẽ mở ra.', { buttons: [
+      { label: 'Về thành Valdrak', run: onRestart }, { label: 'Ở lại nhặt đồ', focus: true },
+    ] });
   }
 }

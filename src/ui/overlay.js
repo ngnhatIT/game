@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { itemColor, XP } from './dom.js';
+import { calm, labelFloor } from './settings.js';
 import { toWorld } from '../world/dungeon.js';
 
 const FONT = 'Baskerville, Cambria, "Times New Roman", serif';
@@ -9,6 +10,10 @@ const KINDS = {
   heal: ['#79c46a', 21, 1, 48, '+'], ally: ['#9b968c', 14, 0.65, 44, ''], gold: ['#e3bb4b', 18, 1.1, 40, '+'],
   xp: [XP, 16, 1.2, 34, '+', ' KN'],
 };
+const DAMAGE = new Set(['normal', 'crit', 'hurt', 'ally']);
+// Số của người chơi không có mục tiêu đi kèm: gộp theo loại.
+const SELF = new Set(['hurt', 'heal', 'gold', 'xp']);
+const JOIN = 0.3, JOIN_MAX = 1.2; // giây: hai số cách nhau chừng này thì gộp; một số nhận thêm tối đa chừng này
 const MAX = 90, LABEL_RANGE = 30, NAME_RANGE = 28;
 const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', stairs: 'Đi cầu thang', cave: 'Vào hang', chest: 'Mở rương', waypoint: 'Chạm vào trụ', shrine: 'Cầu nguyện', coffer: 'Mở rương lớn' };
 const v = new Vector3();
@@ -25,6 +30,15 @@ export class Overlay {
     this.walls = [{}, { aside: true }]; // khung chat, khung tổ đội: nhãn đồ phải tránh
     this.hover = null;
     this.widths = new Map();
+    this.plates = []; // tên tinh anh của khung này, để tấm sau né tấm trước
+    this.plateCount = 0;
+    this.still = calm();
+    // Giữ Alt hiện mọi nhãn. preventDefault để Windows không nhảy lên thanh trình đơn.
+    this.showAll = false;
+    const alt = (e) => { if (e.key !== 'Alt') return; e.preventDefault(); this.showAll = e.type === 'keydown'; };
+    addEventListener('keydown', alt);
+    addEventListener('keyup', alt);
+    addEventListener('blur', () => { this.showAll = false; });
   }
 
   resize(w, h) {
@@ -38,18 +52,34 @@ export class Overlay {
     this.widths.clear();
   }
 
-  number(x, y, z, amount, kind) {
+  number(x, y, z, amount, kind, target = SELF.has(kind) ? kind : null) {
+    if (this.game.settings?.numbers === false && DAMAGE.has(kind)) return;
+    const def = KINDS[kind] ?? KINDS.normal, { time } = this.game;
+    // Đòn dồn dập lên cùng một mục tiêu: cộng vào số đang hiện. Chí mạng chỉ gộp với chí mạng để luôn nổi bật.
+    const same = target && this.numbers.find((o) => o.life > 0 && o.target === target && o.def === def && time - o.last < JOIN && time - o.born < JOIN_MAX);
+    if (same) {
+      same.amount += amount;
+      same.text = this.write(same);
+      same.last = time;
+      same.life = Math.max(same.life, same.max * 0.85); // nảy lại và ở thêm, không quay về chỗ cũ hẳn
+      return;
+    }
     const n = this.numbers[this.cursor];
     this.cursor = (this.cursor + 1) % MAX;
-    const def = KINDS[kind] ?? KINDS.normal;
     n.def = def;
+    n.amount = amount;
+    n.target = target;
+    n.born = n.last = time;
+    n.lift = target?.elite ? 34 : 0; // bay lên từ phía trên bảng tên
     n.crit = kind === 'crit';
-    n.text = def[4] + Math.max(1, Math.round(amount)) + (def[5] ?? '');
+    n.text = this.write(n);
     n.x = x; n.y = y; n.z = z;
     n.life = n.max = def[2];
     n.ox = (Math.random() - 0.5) * 26;
     n.vx = (Math.random() - 0.5) * 46;
   }
+
+  write({ def, amount }) { return def[4] + Math.max(1, Math.round(amount)) + (def[5] ?? ''); }
 
   // Đổi world sang pixel CSS, trả false nếu ngoài màn hình.
   project(x, y, z) {
@@ -80,6 +110,7 @@ export class Overlay {
     if (!this.w || !game.camera || !p) return;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
+    if (!game.running) return; // màn mở đầu chỉ có cảnh
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
@@ -88,15 +119,17 @@ export class Overlay {
 
     g.font = `600 ${14 * k}px ${FONT}`;
     const { inTown } = game.zones;
+    this.plateCount = 0;
     if (inTown) this.drawTown();
     else for (const m of game.monsters?.active ?? []) {
-      if (!m.alive) continue;
+      if (!m.alive || m === game.ui.hud.foe) continue; // máu boss đã nằm ở thanh trên cùng
       const hot = m === game.hovered || game.time - m.lastHit < 3;
       if (!hot && !(m.elite && near(m, NAME_RANGE))) continue;
       if (!this.project(m.x, (m.rig?.height ?? 2) + 0.35, m.z) || this.underBoss(v.x, v.y - 20 * k, 40 * k)) continue;
       const w = (m.elite ? 84 : 48) * k;
       this.bar(v.x, v.y, w, (m.elite ? 6 : 4) * k, m.hp / m.maxHp, m.elite ? '#c8641f' : '#a3211a');
-      if (m.elite || m === game.hovered) this.text(m.name, v.x, v.y - 6 * k, m.elite ? '#f0a45c' : '#ddd0b4');
+      if (m.elite) this.plate(m.name, v.x, v.y - 6 * k);
+      else if (m === game.hovered) this.text(m.name, v.x, v.y - 6 * k, '#ddd0b4');
     }
     if (game.zones.name === 'dungeon') for (const b of game.bots ?? []) {
       if (!b.alive || !this.project(b.x, 2.45, b.z)) continue;
@@ -113,16 +146,47 @@ export class Overlay {
     for (const n of this.numbers) {
       if (n.life <= 0) continue;
       n.life -= dt;
-      if (n.life <= 0 || !this.project(n.x, n.y, n.z)) continue;
+      if (n.life <= 0) { n.target = null; continue; }
+      if (!this.project(n.x, n.y, n.z)) continue;
       const age = n.max - n.life, [color, size, , rise] = n.def;
-      const pop = n.crit ? 1 + 0.9 * Math.exp(-age * 9) * Math.cos(age * 22) : 1 + 0.25 * Math.exp(-age * 14);
+      const pop = this.still ? 1 : n.crit ? 1 + 0.9 * Math.exp(-age * 9) * Math.cos(age * 22) : 1 + 0.25 * Math.exp(-age * 14);
       const s = size * k * pop / 20; // đổi tỉ lệ thay vì đổi font: đổi font mỗi số rất chậm
-      g.setTransform(this.dpr * s, 0, 0, this.dpr * s, this.dpr * (v.x + n.ox + n.vx * age), this.dpr * (v.y - rise * age * (1.5 - age * 0.5)));
+      g.setTransform(this.dpr * s, 0, 0, this.dpr * s, this.dpr * (v.x + n.ox + n.vx * age), this.dpr * (v.y - n.lift * k - rise * age * (1.5 - age * 0.5)));
       g.globalAlpha = Math.min(1, (n.life / n.max) * 2.5);
       if (g.font !== this.numFont) { g.font = `bold 20px ${FONT}`; this.numFont = g.font; }
-      this.text(n.text, 0, 0, color, 4);
+      this.text(n.text, 0, 0, color, n.crit ? 5 : 4);
     }
     g.globalAlpha = 1;
+    this.drawPlates(); // sau cùng: số bay ngang thì chui ra sau tên
+  }
+
+  // Ghi nhận bảng tên, đẩy lên trên bảng đã đặt trước nếu đè nhau; vẽ ở drawPlates().
+  plate(name, x, y) {
+    const { plates, k } = this, H = 18 * k, id = `^${name}`; // cỡ chữ khác nhãn đồ nên khóa riêng
+    let w = this.widths.get(id);
+    if (!w) this.widths.set(id, (w = Math.ceil(this.g.measureText(name).width) + 12 * k));
+    const r = (plates[this.plateCount] ??= {});
+    Object.assign(r, { name, x: x - w / 2, y: y - H + 4 * k, w, h: H });
+    for (let i = 0; i < this.plateCount; i++) {
+      const o = plates[i];
+      if (r.x >= o.x + o.w || o.x >= r.x + w || r.y >= o.y + o.h || o.y >= r.y + H) continue;
+      r.y = o.y - H - 2; // chỉ đi lên nên chắc chắn dừng
+      i = -1;
+    }
+    this.plateCount++;
+  }
+
+  drawPlates() {
+    const { g, k } = this;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (!this.plateCount) return;
+    g.font = `600 ${14 * k}px ${FONT}`;
+    for (let i = 0; i < this.plateCount; i++) {
+      const r = this.plates[i];
+      g.fillStyle = 'rgba(12,7,4,.78)';
+      g.fillRect(r.x, r.y, r.w, r.h);
+      this.text(r.name, r.x + r.w / 2, r.y + r.h - 5 * k, '#f0a45c', 2);
+    }
   }
 
   get nearest() { return this.game.nearest ?? (this.game.zones.inTown ? this.game.town.nearest : null); }
@@ -177,7 +241,7 @@ export class Overlay {
 
   // Vùng thanh máu boss ở mép trên: nhãn rơi vào đây thì bỏ, không để chui bên dưới.
   underBoss(x, y, half = 0) {
-    return this.game.ui.hud.bossOn && y < 6.6 * this.rem && Math.abs(x - this.w / 2) < Math.min(23 * this.rem, this.w * 0.23) + half;
+    return this.game.ui.hud.bossOn && y < 7.6 * this.rem && Math.abs(x - this.w / 2) < Math.min(28 * this.rem, this.w / 2 - 17 * this.rem) + half;
   }
 
   // Trang bị giành chỗ trước và xếp chồng lên nhau; vàng, nguyên liệu nhỏ hơn và chỉ hiện khi còn chỗ trống.
@@ -186,8 +250,11 @@ export class Overlay {
     const { chat, hud } = this.game.ui;
     this.wall(0, chat.box, chat.isTyping ? chat.box.offsetHeight : chat.log.offsetHeight); // ô nhập đang ẩn thì không chiếm chỗ
     this.wall(1, hud.party, hud.party.offsetHeight);
-    this.labelPass(near, true, 14.5 * this.k, 20 * this.k);
-    this.labelPass(near, false, 12 * this.k, 16 * this.k);
+    // Huyền Thoại trở lên giành chỗ đầu tiên và luôn hiện.
+    this.labelPass(near, (i) => i?.rarity >= 3, true, 16 * this.k, 24 * this.k);
+    const floor = this.showAll ? 0 : labelFloor(this.game.settings?.labels ?? 'all', this.game.player?.level);
+    this.labelPass(near, (i) => i && i.rarity < 3 && i.rarity >= floor, true, 14.5 * this.k, 20 * this.k);
+    this.labelPass(near, (i) => !i, false, 12 * this.k, 16 * this.k);
   }
 
   wall(i, n, h) {
@@ -195,14 +262,15 @@ export class Overlay {
     r.x = n.offsetLeft; r.y = n.offsetTop; r.w = h && n.offsetWidth; r.h = h;
   }
 
-  labelPass(near, gear, size, H) {
+  labelPass(near, wanted, gear, size, H) {
     const { g, k, labels, walls } = this;
     g.font = `600 ${size}px ${FONT}`;
     for (const d of this.game.drops?.active ?? []) {
-      if (Boolean(d.item) !== gear || !near(d, LABEL_RANGE) || !this.project(d.x, 0.7, d.z)) continue;
+      if (!wanted(d.item) || !near(d, LABEL_RANGE) || !this.project(d.x, 0.7, d.z)) continue;
       const text = gear ? d.item.name : d.mat ? `${d.mat.n} ${d.mat.name}` : `${d.gold} vàng`;
-      let w = this.widths.get(text);
-      if (!w) this.widths.set(text, (w = Math.ceil(g.measureText(text).width) + (gear ? 14 : 9) * k));
+      const grand = d.item?.rarity >= 3, id = grand ? `*${text}` : text;
+      let w = this.widths.get(id);
+      if (!w) this.widths.set(id, (w = Math.ceil(g.measureText(text).width) + (grand ? 26 : gear ? 14 : 9) * k));
       const r = (labels[this.labelCount] ??= {});
       r.x = v.x - w / 2; r.y = v.y - H; r.w = w; r.h = H; r.drop = d;
       let clear = true;
@@ -230,6 +298,14 @@ export class Overlay {
       }
       g.fillStyle = color;
       g.fillText(text, r.x + w / 2, r.y + H * 0.72);
+      if (!grand) continue;
+      // Viền đôi và hai dải màu hai đầu: nhận ra từ khóe mắt.
+      g.fillRect(r.x, r.y, 4 * k, H);
+      g.fillRect(r.x + w - 4 * k, r.y, 4 * k, H);
+      g.strokeStyle = color;
+      g.lineWidth = 1;
+      g.strokeRect(r.x - 2.5, r.y - 2.5, w + 5, H + 5);
+      g.strokeStyle = 'rgba(5,3,2,.92)';
     }
   }
 

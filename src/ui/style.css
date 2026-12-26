@@ -41,16 +41,23 @@ kbd { font: inherit; color: var(--bone); }
 @keyframes beat { 50% { filter: brightness(1.7); } }
 
 .skillbar { position: absolute; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: .45rem; padding: .7rem .9rem; pointer-events: auto; }
+/* Khung chứa không tạo hộp riêng: các ô chiêu nằm thẳng hàng với lướt và bình máu. */
+.skillset { display: contents; }
 .skill { --cd: 0deg; position: relative; width: 4rem; height: 4rem; background: radial-gradient(circle at 50% 35%, #3a322a, #0c0a08 80%); border: 1px solid #000; box-shadow: 0 0 0 1px #5c5244, inset 0 0 .7rem #000; }
 .skill.dash, .skill.elixir { margin-left: .7rem; }
 .skill.elixir .cost { color: #f0c0a8; }
 .skill .icon, .skill .icon svg { display: block; width: 100%; height: 100%; }
 .skill .icon { padding: .3rem; }
 .skill .sweep { position: absolute; inset: 0; display: none; background: conic-gradient(transparent calc(360deg - var(--cd)), #0a0705d9 0); }
-.skill.busy .sweep { display: block; }
+.skill:is(.busy, .refill) .sweep { display: block; }
+.skill.refill .sweep { opacity: .45; }
+.pips { position: absolute; left: .25rem; top: .25rem; display: flex; gap: .2rem; }
+.pips i { width: .55rem; height: .55rem; rotate: 45deg; scale: .75; background: #0b0908; box-shadow: 0 0 0 1px #8d8069; }
+.pips i.on { background: #7ff0d0; box-shadow: 0 0 0 1px #050403, 0 0 .4rem #4dffc8; }
 .skill.busy .icon { filter: saturate(.35); }
 .skill .cd { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.5rem; font-variant-numeric: tabular-nums; text-shadow: 0 0 4px #000, 0 2px 3px #000; }
 .skill kbd { position: absolute; left: 50%; bottom: -.6rem; transform: translateX(-50%); min-width: 1.4rem; padding: 0 .3rem; text-align: center; font-size: .82rem; line-height: 1.2rem; background: #191512; box-shadow: 0 0 0 1px #5c5244, 0 0 0 2px #050403; }
+.skill kbd svg { display: block; height: 1rem; margin: .1rem auto; }
 .skill .cost { position: absolute; right: .2rem; top: .05rem; font-size: .8rem; color: #a9cbdc; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 .skill.poor { box-shadow: 0 0 0 1px #6b2019, inset 0 0 .7rem #000; }
 .skill.poor .icon { filter: grayscale(.9) brightness(.45); }
@@ -67,20 +74,34 @@ kbd { font: inherit; color: var(--bone); }
 .xp.up { animation: levelup 1.4s ease-out; }
 @keyframes levelup { 0% { filter: brightness(3) drop-shadow(0 0 1rem #9fc4e8); } to { filter: none; } }
 
-.hints { position: absolute; bottom: .3rem; left: 50%; transform: translateX(-50%); display: flex; gap: 1rem; white-space: nowrap; font-size: .8rem; color: var(--bone-dim); text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-.hints kbd { margin-right: .3rem; }
-.hints .gone { display: none; }
+.hints { position: absolute; bottom: .25rem; left: 50%; transform: translateX(-50%); display: flex; gap: 1.2rem; white-space: nowrap; font-size: .85rem; line-height: 1.1rem; color: #cbbd9c; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 6px #000; }
+.hints > span:not(.on, .fresh, :last-child) { display: none; }
+.hints kbd { margin-right: .4rem; padding: 0 .3rem; background: #191512; box-shadow: 0 0 0 1px #5c5244; }
+.hints .on { color: #ffd84a; }
 
-.boss { position: absolute; top: 1.1rem; left: 50%; width: min(46rem, 46vw); transform: translate(-50%, -1rem); text-align: center; opacity: 0; transition: opacity .5s, transform .5s; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+/* Chuỗi hạ gục: khoảng trống giữa bình máu và thanh chiêu, đối xứng với cột nguyên liệu vừa nhặt. */
+.streak { position: absolute; right: calc(50% + 20rem); bottom: 2.4rem; display: grid; justify-items: end; opacity: 0; transition: opacity .25s; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.streak.on { opacity: 1; }
+.streak b { font-weight: normal; font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.streak span { font-size: .85rem; line-height: 1.4; white-space: nowrap; color: #cbbd9c; }
+.streak i { width: 100%; height: .25rem; transform: scaleX(var(--v, 0)); transform-origin: right; background: currentColor; }
+
+/* Lời nhắc người mới: ngay trên thanh chiêu, dưới dòng báo, không chạm vào chỗ đánh nhau. */
+.hint { position: absolute; left: 50%; bottom: 8.7rem; transform: translate(-50%, .4rem); padding: .3rem 1.2rem .35rem; white-space: nowrap; opacity: 0; transition: opacity .25s, transform .25s; background: #0d0a08e6; border-block: 1px solid #8d8069; font-size: 1.05rem; color: #f0e2bf; }
+.hint.on { opacity: 1; transform: translate(-50%, 0); }
+#ui:has(:is(.tree, .shop, .inventory).on) .hint { opacity: 0; }
+
+.boss { position: absolute; top: 1.1rem; left: 50%; width: min(56rem, 100vw - 34rem); transform: translate(-50%, -1rem); text-align: center; opacity: 0; transition: opacity .5s, transform .5s; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
 .boss.on { opacity: 1; transform: translate(-50%, 0); }
-.boss-name { font-size: 1.6rem; line-height: 1.3; }
-.boss-track { position: relative; height: 1.7rem; margin: .15rem 0; padding: 0; }
+.boss-name { font-size: 1.9rem; line-height: 1.3; }
+.boss-track { position: relative; height: 2.1rem; margin: .15rem 0; padding: 0; }
 .boss-track .fill { position: absolute; inset: 4px; transform-origin: left; background: linear-gradient(#c23a28, #7a130e 45%, #430806); transition: transform .12s; }
 .boss.rage .fill:not(.lag) { background: linear-gradient(#e0692a, #96260e 45%, #4d0d05); }
 .boss-track .fill.lag { background: #b99a6b; transition: transform .7s .25s ease-out; }
-.phase-mark { position: absolute; left: 50%; top: -.35rem; bottom: -.35rem; width: .55rem; transform: translateX(-50%); background: linear-gradient(90deg, #0a0806, #a3977d 45%, #2a2520); clip-path: polygon(50% 0, 100% 22%, 65% 32%, 65% 68%, 100% 78%, 50% 100%, 0 78%, 35% 68%, 35% 32%, 0 22%); }
-.boss.plain .phase-mark { display: none; }
-.boss-hp { position: absolute; right: .8rem; top: 0; line-height: 1.6rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.phase-mark { position: absolute; top: -.35rem; bottom: -.35rem; width: .55rem; transform: translateX(-50%); background: linear-gradient(90deg, #0a0806, #a3977d 45%, #2a2520); clip-path: polygon(50% 0, 100% 22%, 65% 32%, 65% 68%, 100% 78%, 50% 100%, 0 78%, 35% 68%, 35% 32%, 0 22%); }
+.phase-mark.past { opacity: .45; }
+.boss-phase:empty { display: none; }
+.boss-hp { position: absolute; right: .8rem; top: 0; line-height: 2.05rem; font-size: .95rem; font-variant-numeric: tabular-nums; }
 .boss-phase { font-size: .9rem; color: var(--bone-dim); }
 .boss.rage .boss-phase { color: #ee8a5c; }
 
@@ -119,13 +140,13 @@ kbd { font: inherit; color: var(--bone); }
 .track-aim:empty, .track-text:empty { display: none; }
 
 /* Dưới thanh boss, trên chỗ đánh nhau. */
-.feats { position: absolute; left: 50%; top: 7.2rem; transform: translateX(-50%); display: flex; gap: 1.2rem; }
+.feats { position: absolute; left: 50%; top: 8rem; transform: translateX(-50%); display: flex; gap: 1.2rem; }
 #ui:has(:is(.shop, .tree).on):not(:has(.boss.on)) .feats { top: .8rem; } /* bảng đang mở: lên trên đầu bảng */
 .feat { padding: .3rem 1.6rem .4rem; text-align: center; white-space: nowrap; background: linear-gradient(90deg, transparent, #070504d0 20% 80%, transparent); text-shadow: 0 1px 2px #000, 0 0 6px #000; animation: toast 3.2s both; }
 .feat b { display: block; font-weight: normal; font-size: 1.4rem; line-height: 1.2; color: #ffd84a; }
 .feat.level b { color: #cfe4f6; }
 .feat span { font-size: .88rem; line-height: 1.3; color: #c9bb99; }
-.gains { position: absolute; left: calc(50% + 16rem); bottom: 2.2rem; display: grid; font-size: .9rem; line-height: 1.35; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.gains { position: absolute; left: calc(50% + 20rem); bottom: 2.2rem; display: grid; font-size: .9rem; line-height: 1.35; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 .gain { animation: toast 2.2s both; }
 
 .chat { position: absolute; left: 1rem; bottom: 12.4rem; width: 22rem; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
@@ -179,7 +200,7 @@ kbd { font: inherit; color: var(--bone); }
 .tip .flavor { font-style: italic; color: #c2a173; }
 .tip .price { color: #dcb75a; font-size: .85rem; }
 
-.toasts { position: absolute; left: 50%; bottom: 10.2rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .15rem; }
+.toasts { position: absolute; left: 50%; bottom: 11.4rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .15rem; }
 #ui:has(:is(.tree, .inventory).on) .toasts { z-index: 1; }
 #ui:has(:is(.tree, .inventory).on) .toast { padding: .1rem 1rem; background: #070504e6; }
 .toast { font-size: 1.05rem; text-shadow: 0 1px 3px #000, 0 0 6px #000; animation: toast 2.6s both; }
@@ -189,29 +210,59 @@ kbd { font: inherit; color: var(--bone); }
 .banner-sub { font-size: 1.1rem; color: #c9a583; }
 @keyframes banner { from { opacity: 0; } 12%, 76% { opacity: 1; } to { opacity: 0; } }
 
-.modal { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto; animation: fade .7s both; }
+.modal { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; pointer-events: auto; animation: fade .7s both; }
 @keyframes fade { from { opacity: 0; } }
-.modal.start { background: radial-gradient(ellipse at 50% 42%, #1c1310 0, #0a0706 55%, #040303); }
 .modal.death { background: radial-gradient(ellipse, #1a0302e0, #0a0101f2 75%); }
 .modal.victory { background: radial-gradient(ellipse, #14100ae0, #070504f0 75%); }
-.modal-box { position: relative; display: grid; justify-items: center; width: min(40rem, 90vw); text-align: center; }
+.modal.pause { background: radial-gradient(ellipse, #0a0807d9, #050403ed 75%); animation-duration: .15s; }
+.modal.sheet { animation: none; }
+/* Màn mở đầu: cảnh thật của game ở bên phải, chữ và nút dựa vào mảng tối bên trái. */
+.modal.start { justify-items: start; padding: 0 max(4vw, 2rem); background: linear-gradient(90deg, #060404f2, #060404d9 28%, #06040466 52%, transparent 72%), linear-gradient(transparent 70%, #060404b0); }
+.modal.start .modal-box { justify-items: start; text-align: left; }
+.modal.start .choices { justify-items: start; }
+/* Chưa vào trận hoặc đang dừng thì giao diện trận đánh lui đi, chỉ còn cảnh. */
+#ui:has(.modal.start) > :not(.modal, .tip) { visibility: hidden; }
+#ui:has(.modal.pause) :is(.toast, .banner, .feat, .gain) { animation-play-state: paused; }
+.modal-box { position: relative; display: grid; justify-items: center; width: min(40rem, 90vw); padding: 1.2rem 0; text-align: center; }
 .modal .crest { width: 15rem; height: 15rem; margin-bottom: -4.6rem; }
 .modal .crest svg { width: 100%; height: 100%; }
 #ui .modal h1 { position: relative; font-size: 4.2rem; line-height: 1.25; white-space: nowrap; color: transparent; background: linear-gradient(#f3e8cb 25%, #b3a17c 55%, #6d5c43 85%); background-clip: text; -webkit-background-clip: text; filter: drop-shadow(0 2px 0 #000) drop-shadow(0 0 .8rem #000); }
+#ui .modal.sheet h1 { font-size: 2.8rem; }
 #ui .modal.death h1 { background-image: linear-gradient(#e8705a 25%, #a1241a 60%, #55100b 90%); }
-#ui .modal p { max-width: 30rem; margin-top: .4rem; font-size: 1.1rem; color: #c3b698; text-wrap: balance; }
-#ui .keys { display: grid; grid-template-columns: auto auto; gap: .2rem 1.1rem; margin-top: 1.5rem; text-align: left; font-size: .95rem; }
-.keys dt { text-align: right; }
-.keys dd { color: var(--bone-dim); }
-.iron-button { margin-top: 1.7rem; padding: .7rem 2.6rem; cursor: pointer; border: 1px solid #000; background: var(--grain), linear-gradient(#6d1a13, #3d0b08 60%, #290605); box-shadow: inset 0 0 0 1px #a3593f80, 0 0 0 3px #1a1613, 0 0 0 4px #6a6050, 0 .4rem 1.2rem #000; text-shadow: 0 1px 2px #000; }
+#ui .modal p { max-width: 30rem; margin-top: .4rem; font-size: 1.1rem; color: #c3b698; text-wrap: balance; text-shadow: 0 1px 3px #000; }
+#ui .modal .advice { margin-top: 1.1rem; padding: .6rem 1.4rem .7rem; color: #f0e2bf; border-block: 1px solid #6b3a2c; }
+.choices { display: grid; justify-items: center; gap: .5rem; margin-top: 1.7rem; }
+.iron-button { padding: .7rem 2.6rem; cursor: pointer; border: 1px solid #000; background: var(--grain), linear-gradient(#6d1a13, #3d0b08 60%, #290605); box-shadow: inset 0 0 0 1px #a3593f80, 0 0 0 3px #1a1613, 0 0 0 4px #6a6050, 0 .4rem 1.2rem #000; text-shadow: 0 1px 2px #000; }
 #ui .iron-button { font-size: 1.25rem; }
-#ui .restart { position: absolute; right: 1rem; top: 17.4rem; margin: 0; padding: .4rem 1rem; font-size: 1rem; pointer-events: auto; }
+#ui .choices .iron-button { min-width: 15rem; margin-bottom: .5rem; }
+#ui .restart { position: absolute; right: 1rem; top: 17.4rem; padding: .4rem 1rem; font-size: 1rem; pointer-events: auto; }
 .iron-button:hover { filter: brightness(1.3); }
 .iron-button:active { transform: translateY(1px); }
-#ui .start-over { margin-top: 1.1rem; padding: .3rem .8rem; cursor: pointer; background: none; border: 0; font-size: 1rem; color: var(--bone-dim); text-decoration: underline; text-underline-offset: .25em; }
-#ui .start-over:hover { color: var(--bone); }
-@media (max-height: 680px) { .modal .crest { width: 9rem; height: 9rem; margin-bottom: -2.8rem; } #ui .modal .iron-button { margin-top: 1rem; } #ui .start-over { margin-top: .5rem; } }
+.plain-button { min-width: 15rem; padding: .35rem 1rem .4rem; cursor: pointer; background: linear-gradient(90deg, #171310d9, #171310a0); border: 0; border-left: 3px solid #5c5244; text-shadow: 0 1px 2px #000; }
+.modal:not(.start) .plain-button { border-right: 3px solid #5c5244; }
+#ui .plain-button { font-size: 1.1rem; color: #cbbd9c; }
+.modal.start .plain-button { text-align: left; }
+#ui .plain-button:is(:hover, :focus-visible) { color: #f3e8cb; border-color: #c9a86a; }
 
-@media (prefers-reduced-motion: reduce) { .globe.low canvas:first-child, .modal, .xp.up { animation: none; } }
+.keys { display: grid; grid-template-columns: auto auto; gap: .45rem 2.4rem; margin-top: 1.2rem; text-align: left; }
+#ui .keys { margin-top: 1.2rem; }
+.keys div { display: flex; align-items: baseline; gap: .7rem; }
+.keys dt { flex: none; min-width: 7.2rem; text-align: right; }
+.keys kbd { padding: .05rem .5rem .1rem; white-space: nowrap; background: #191512; box-shadow: 0 0 0 1px #5c5244, 0 0 0 2px #050403; }
+.keys dd { color: #cbbd9c; text-shadow: 0 1px 2px #000; }
+.options { display: grid; gap: .7rem; width: min(31rem, 90vw); margin-top: 1.2rem; text-align: left; }
+.option { display: grid; grid-template-columns: 11rem 1fr 3.4rem; align-items: center; gap: 0 1rem; min-height: 1.9rem; text-shadow: 0 1px 2px #000; }
+.option output { text-align: right; color: #cbbd9c; font-variant-numeric: tabular-nums; }
+.option small { grid-column: 2 / -1; padding-top: .2rem; font-size: .85rem; color: #b9ab8c; }
+.option select { width: 100%; padding: .25rem .5rem; cursor: pointer; background: #191512; border: 1px solid #000; box-shadow: 0 0 0 1px #6a6050; }
+.option option { background: #191512; color: var(--bone); }
+.option input[type="checkbox"] { width: 1.4rem; height: 1.4rem; margin: 0; cursor: pointer; appearance: none; background: #0b0908; box-shadow: 0 0 0 1px #6a6050, inset 0 0 .4rem #000; }
+.option input[type="checkbox"]:checked { background: linear-gradient(#d8bd7c, #8a6f3c); box-shadow: 0 0 0 1px #6a6050, inset 0 0 0 .3rem #0b0908; }
+.option input[type="range"] { width: 100%; height: 1.5rem; margin: 0; cursor: pointer; appearance: none; background: linear-gradient(90deg, #c9a86a var(--v), #0b0908 0) center / 100% .4rem no-repeat; }
+.option input[type="range"]::-webkit-slider-thumb { appearance: none; width: .9rem; height: 1.4rem; border: 1px solid #000; background: linear-gradient(90deg, #4a4236, #a89a80 45%, #2a2520); box-shadow: 0 0 0 1px #6a6050; }
+.option input[type="range"]::-moz-range-thumb { width: .9rem; height: 1.4rem; border: 1px solid #000; border-radius: 0; background: linear-gradient(90deg, #4a4236, #a89a80 45%, #2a2520); }
+@media (max-height: 680px) { .modal .crest { width: 9rem; height: 9rem; margin-bottom: -2.8rem; } .choices { margin-top: 1rem; } }
+
+@media (prefers-reduced-motion: reduce) { .globe.low canvas:first-child, .modal, .xp.up { animation: none; } .hint, .streak { transition: none; } }
 
 .load-error { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 2rem; text-align: center; font: 1.3rem Baskerville, Cambria, 'Times New Roman', serif; color: #e2d3b0; background: #0b0808; }
