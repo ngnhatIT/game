@@ -397,6 +397,7 @@ function frame(now) {
   game.particles.update(visualTime);
   rig.update(real, focus.x, focus.z);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
+  if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
   game.postfx.render(real);
   game.zones.flush();
   game.ui.update(real);

@@ -3,6 +3,7 @@ import { POWERS } from '../loot/powers.js';
 import { SETS, setCounts } from '../rpg/sets.js';
 import { compareStats, el, flag, fullName, itemColor, num, put } from './dom.js';
 import { ICONS } from './icons.js';
+import { Portrait } from './portrait.js';
 
 // Bảng chỉ số; `worn` là undefined thì không so sánh.
 export function statTable(parent, item, worn) {
@@ -49,7 +50,9 @@ export class Inventory {
     close.setAttribute('aria-label', 'Đóng túi đồ');
     close.addEventListener('click', () => this.toggle());
 
-    const top = el('div', 'worn', panel), equip = el('div', 'equip', top);
+    const top = el('div', 'worn', panel);
+    this.portrait = new Portrait(top);
+    const equip = el('div', 'equip', top);
     this.buttons = [];
     for (const slot of Object.keys(SLOTS)) {
       const box = el('div', 'equip-slot', equip);
@@ -112,6 +115,7 @@ export class Inventory {
   refresh() {
     const p = this.game.player;
     if (!p) return;
+    if (this.isOpen) this.portrait.wear(p.outfit);
     const { bag, equipment } = p.inventory;
     for (const entry of this.buttons) {
       const { b, ref } = entry, item = (ref.slot ? equipment[ref.slot] : bag[ref.index]) ?? null;

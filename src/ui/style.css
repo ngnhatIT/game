@@ -146,10 +146,11 @@ kbd { font: inherit; color: var(--bone); }
 .close { width: 1.9rem; height: 1.9rem; padding: 0; line-height: 1; background: none; border: 0; cursor: pointer; }
 #ui .close { font-size: 1.5rem; color: var(--bone-dim); }
 #ui .close:hover { color: var(--bone); }
-.worn { display: flex; justify-content: space-between; gap: .9rem; padding: .8rem 0; }
+.worn { display: grid; grid-template-columns: 1fr auto; gap: .5rem .9rem; padding: .8rem 0; }
+.portrait { grid-row: span 2; width: 100%; aspect-ratio: 9 / 10; cursor: ew-resize; touch-action: none; border: 1px solid #000; box-shadow: 0 0 0 1px #332c24; }
 .equip { display: flex; gap: .5rem; }
 .equip-slot { width: 3.4rem; text-align: center; font-size: .82rem; color: var(--bone-dim); white-space: nowrap; }
-.stats { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: 0 .4rem; align-content: center; font-size: .86rem; line-height: 1.35; white-space: nowrap; }
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 0 .4rem; align-content: center; font-size: .86rem; line-height: 1.35; white-space: nowrap; }
 .stats dt { color: var(--bone-dim); }
 .stats dd { text-align: right; font-variant-numeric: tabular-nums; }
 .bag { display: grid; grid-template-columns: repeat(6, 1fr); gap: .35rem; }
@@ -160,6 +161,8 @@ kbd { font: inherit; color: var(--bone); }
 .slot.empty { cursor: default; background: #0b0908; box-shadow: 0 0 0 1px #332c24, inset 0 0 .6rem #000; }
 .slot.empty svg { opacity: .16; filter: grayscale(1); }
 .slot.legend { box-shadow: 0 0 0 2px var(--r), inset 0 0 .7rem #6b2f00; }
+/* Màn thấp: túi 8 cột 3 hàng, nhường chỗ cho hình nhân vật. */
+@media (max-height: 700px) { .bag { grid-template-columns: repeat(8, 1fr); } }
 .inventory footer { display: flex; justify-content: space-between; padding-top: .6rem; font-size: .82rem; color: var(--bone-dim); }
 
 .tip { position: absolute; left: 0; top: 0; width: 19rem; padding: .8rem 1rem; opacity: 0; font-size: .92rem; }
