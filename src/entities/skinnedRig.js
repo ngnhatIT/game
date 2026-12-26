@@ -62,6 +62,7 @@ export class SkinnedRig {
       if (!o.isSkinnedMesh) return;
       this.material ??= makeMaterial(o.material, this.uFlash);
       o.material = this.material;
+      o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // khung bao tính ở tư thế nghỉ, vung tay ra ngoài sẽ bị cắt oan
       this.parts[o.name] = o;
