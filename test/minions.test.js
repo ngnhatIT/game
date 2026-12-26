@@ -13,7 +13,7 @@ import { SKILLS } from '../src/combat/skills.js';
 import { Effects } from '../src/fx/effects.js';
 import { Actor, dist } from '../src/entities/actor.js';
 import { Monsters } from '../src/entities/monsters.js';
-import { Minions } from '../src/entities/minions.js';
+import { Minions, VS_BOSS } from '../src/entities/minions.js';
 import { NODES, QUAKE, SkillTree } from '../src/rpg/tree.js';
 import { C, near, openMap } from './world.js';
 
@@ -193,7 +193,7 @@ test('Hiến Tế Lính: +12% và 4% mỗi bậc sau bậc 1, cho người chơi
     const g = arena({ ...ALL, warriors: rank, warriors_sac: 1 }), golem = g.minions.summon('golem', C, C);
     near(g.player.tree.sacrifice, k - 1);
     near(golem.might({}), k);
-    near(golem.might({ boss: true }), k * 0.35);
+    near(golem.might({ boss: true }), k * VS_BOSS);
   }
   for (const s of ['+12%', '4%']) assert.ok(NODES.warriors_sac.desc.includes(s));
   for (const s of [`${QUAKE.radius} mét`, `${QUAKE.stun} giây`]) assert.ok(NODES.golem_quake.desc.includes(s));

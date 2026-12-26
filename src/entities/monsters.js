@@ -37,7 +37,7 @@ const RESPAWN = 45, LEASH = 30, WAKE = 24, GRAVITY = 22, SLIDE = 9;
 const POUNCE = { radius: 1.35, windup: 0.62, near: 2.4, far: 6 };
 const LUNGE = { near: 0.8, far: 5.6, past: 3, width: 1.3, wait: 2.6 }; // chó: vọt quá người mục tiêu, chờ ra sau lưng tối đa `wait` giây
 const SMASH = { reach: 2.4, radius: 2.9, stuck: 2.8, open: 1.6 }; // đồ tể: đập trượt thì kẹt dao `stuck` giây, chịu sát thương nhân `open`
-const VEIL = { hide: 2.4, show: 3.2, alpha: 0.2 }; // oan hồn: mờ tối đa, hiện tối thiểu (giây)
+const VEIL = { hide: 2.4, show: 3.2, alpha: 0.2, pace: 1.5 }; // oan hồn: mờ tối đa, hiện tối thiểu (giây); lúc mờ lướt nhanh hơn để hiện ra là đã vào tầm
 const MEND = { range: 9, share: 0.24, most: 5, windup: 1.3, every: 7 };
 const HALO = { inner: 2.6, outer: 6 }, BOND = { range: 9, keep: 0.35 }, RAGE = { below: 0.4, seconds: 7, power: 1.35 };
 const HEX_RADIUS = 3, BURST_RADIUS = 3.6;
@@ -45,6 +45,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const packSize = (area, depth) => Math.min(16, Math.max(10, Math.round(10 + (area - 64) / 26 + (depth - 1) * 0.5)));
 export const roomLevel = (far, depth, tier = 1) => (tier + far / 60) * (1 + (depth - 1) * 0.3);
+const ramp = (v) => Math.min(1, Math.max(0, v));
+// Độ dữ: 0 ở hai vòng đầu để tập chơi, lên 1 qua vòng 3 và 4, rồi lên 3 từ vòng 12 tới 24 khi người chơi đã kín đồ Huyền Thoại. Khác `roomLevel` ở chỗ không kéo theo thưởng.
+export const menace = (depth) => ramp((depth - 2) / 2) + 2 * ramp((depth - 12) / 12);
+const DIRE = { hp: 0.8, damage: 1.6, haste: 0.35 }; // phần cộng khi dữ hết mức: máu, sát thương; `haste` là phần bớt của giờ nghỉ giữa hai đòn
 // Số quái cận chiến được cùng lúc áp sát người chơi.
 export const meleeLimit = (depth) => Math.min(6, 3 + Math.floor((depth - 1) / 2));
 export const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
@@ -92,7 +96,7 @@ class Monster extends Actor {
   }
 
   spawn(x, z, room, level, { elite = false, yaw = Math.random() * TAU } = {}) {
-    const { rng } = this.game, { def } = this;
+    const { rng } = this.game, { def } = this, dire = this.game.zones.id === 'rift' ? 0 : menace(this.game.zones.depth); // Khe Nứt có thang độ khó riêng
     this.rig.reset();
     this.room = room;
     this.homeX = x;
@@ -102,8 +106,9 @@ class Monster extends Actor {
     const champion = this.elite && !def.elite;
     this.rig.group.scale.setScalar(champion ? 1.3 : 1);
     this.r = def.r * (champion ? 1.3 : 1);
-    this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1));
-    this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1);
+    this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1) * (1 + DIRE.hp * dire));
+    this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (1 + DIRE.damage * dire);
+    this.pause = 1 - DIRE.haste * Math.min(1, dire);
     this.affixes = this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
     this.armor = def.armor + (this.has('iron') ? 60 : 0);
     this.level = level;
@@ -116,7 +121,7 @@ class Monster extends Actor {
     this.quest = this.dx = undefined;
     this.marks = null;
     this.weakUntil = this.openUntil = this.flankAt = this.corneredUntil = 0;
-    this.veilUntil = this.showUntil = this.mendAt = this.haloAt = this.chainAt = 0;
+    this.veilUntil = this.showUntil = this.wailAt = this.mendAt = this.haloAt = this.chainAt = 0;
     this.invulnerable = this.bonded = this.raged = this.landed = false;
     if (this.opening) this.opening.visible = false;
     this.titan = false;
@@ -535,7 +540,7 @@ class Monster extends Actor {
     const now = this.game.time, k = this.has('swift') ? 0.85 : 1;
     this.yaw = yawTo(this, t);
     front.nextAt = now + 0.2; // các đòn luôn lệch nhau để còn né được
-    this.coolUntil = now + (windup + recover) * k + (this.elite ? 0.3 : 0.7 + Math.random() * 0.8);
+    this.coolUntil = now + (windup + recover) * k + (this.elite ? 0.3 : 0.7 + Math.random() * 0.8) * this.pause;
     this.tokenUntil = now + (windup + recover) * k;
     return k;
   }
@@ -661,17 +666,18 @@ class Monster extends Actor {
     const g = this.game, now = g.time, front = g.monsters.front(t);
     if (this.invulnerable) {
       if (d < 1.8 && this.sees) return this.reveal();
-      if (this.clear && d < 8) return this.steer(t.x, t.z, speed, dt);
-      if (!this.travel(t.x, t.z, speed, dt)) this.idle();
+      if (this.clear && d < 8) return this.steer(t.x, t.z, speed * VEIL.pace, dt);
+      if (!this.travel(t.x, t.z, speed * VEIL.pace, dt)) this.idle();
       return;
     }
     if (now >= this.showUntil) return this.vanish();
     if (now >= this.coolUntil) {
+      // Hiện ra sát người thì thét trước rồi mới lo hồi máu, nên để nó lại gần là có giá.
+      if (now >= this.wailAt && this.sees && d < this.def.range && now >= front.nextAt && g.monsters.open(t, this)) return this.wail(t, front);
       if (now >= this.mendAt) {
         if (this.wounded().length) return this.mend(t, front);
         this.mendAt = now + 0.5; // chưa ai bị thương: lát nữa ngó lại, khỏi dò mỗi khung
       }
-      if (this.sees && d < this.def.range && now >= front.nextAt && g.monsters.open(t, this)) return this.wail(t, front);
     }
     turn(this, yawTo(this, t), 8, dt);
     this.idle();
@@ -718,6 +724,7 @@ class Monster extends Actor {
   wail(t, front) {
     const g = this.game, { windup, recover } = this.def, k = this.commit(t, front, windup, recover), { x, z, yaw } = this;
     front.ranged++;
+    this.wailAt = g.time + 4;
     g.combat.strike({ type: 'cone', x, z, yaw, radius: 5, arc: 1.3 }, windup * k, this.damage, this, () => {
       g.effects.slash(x, z, yaw, { radius: 5, arc: 1.3, color: 0x9ae8ff, duration: 0.35 });
       g.audio.play('spirit', { x, z, volume: 0.8 });

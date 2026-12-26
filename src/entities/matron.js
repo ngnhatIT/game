@@ -14,7 +14,7 @@ const PHASES = [
 ];
 
 export const MATRON = {
-  type: 'matron', name: 'Mẹ Đầm Lầy', radius: 1.25, tier: 1.6, rank: 1.6, hp: 7000, leash: 24, color: 0xd2c81e, dying: 4.2,
+  type: 'matron', name: 'Mẹ Đầm Lầy', radius: 1.25, tier: 1.6, rank: 1.6, hp: 6500, leash: 24, color: 0xd2c81e, dying: 4.2,
   phases: [0.66, 0.33], title: 'MẸ ĐẦM LẦY', sub: 'Đừng đứng yên một chỗ', hint: 'Mẹ Đầm Lầy kiệt sức! Dồn sát thương ngay!',
   aggro: 'Mẹ Đầm Lầy: Lại gần đây... bùn còn ấm lắm.', fall: 'Mẹ Đầm Lầy chìm xuống bùn. Mặt nước lặng trở lại.',
 };
@@ -194,7 +194,7 @@ export class Matron extends BossCore {
       this.last = g.rng.pick(fresh);
       this[this.last](t, k);
     }
-    this.next = Math.max(this.next, g.time + this.act.windup + this.act.recover + 0.9 * k);
+    this.next = Math.max(this.next, g.time + this.act.windup + this.act.recover + 0.9 * k * this.pause);
   }
 
   exhaust(seconds, vulnerable) {

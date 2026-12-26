@@ -6,6 +6,7 @@ import { loadModel } from './skinnedRig.js';
 import { BossFx } from '../fx/bossFx.js';
 import { matDrop } from '../loot/drops.js';
 import { generateItem, itemPower } from '../loot/items.js';
+import { rollUnique } from '../loot/uniques.js';
 
 // Thêm boss mới là thêm một dòng ở đây.
 const KINDS = {
@@ -19,7 +20,9 @@ export const BOSS_IDS = Object.keys(KINDS);
 export function rewardWorldBoss(g, b, { depth, tier }) {
   const { rng, drops } = g, power = itemPower(depth) + tier - 1;
   const item = (rarity) => drops.spawn(b.x, b.z, 0, generateItem(rng, power, rarity, { rarity }));
-  item(3);
+  const own = rollUnique(rng, b.type, power);
+  if (own) drops.spawn(b.x, b.z, 0, own);
+  else item(3);
   item(2);
   item(2);
   drops.spawn(b.x, b.z, 0, null, matDrop('soul', 5));

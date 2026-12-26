@@ -1,3 +1,4 @@
+import { menace } from './monsters.js';
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { activeBoss } from './boss.js';
 import { createRig } from './models.js';
@@ -33,7 +34,7 @@ export class Bot extends Actor {
   load({ start }) {
     // Bot lớn theo hầm để không tụt lại phía sau người chơi.
     const power = 1 + (this.game.zones.depth - 1) * 0.3;
-    this.maxHp = this.hp = Math.round(this.def.hp * power);
+    this.maxHp = this.hp = Math.round(this.def.hp * power * (1 + menace(this.game.zones.depth))); // quái dữ lên thì đồng đội cũng phải trụ được
     this.stats.damage = 8 * power;
     this.act = this.target = null;
     this.place(toWorld(start.cx + [-2, 2, 0][this.slot]), toWorld(start.cz + [1, 1, -2][this.slot]));

@@ -4,7 +4,7 @@ export const GATES = [0, 2, 5, 9, 13, 16]; // điểm đã cộng trong nhánh �
 export const START_POINTS = 2;
 const FREE = 'cleave';
 // Số vừa để đánh vừa để in mô tả. `SAC.rank`: mỗi bậc Lính Xương sau bậc 1, để điểm đã dồn vào lính không mất trắng khi hiến tế.
-const SAC = { might: 0.12, rank: 0.04, crit: 0.08, life: 0.15 };
+const SAC = { might: 0.12, rank: 0.04, crit: 0.08, life: 0.2 };
 export const QUAKE = { radius: 5, stun: 2 };
 const pct = (v) => `${Math.round(v * 100)}%`;
 
@@ -42,7 +42,7 @@ const LAYOUT = {
 };
 
 const UPGRADES = {
-  cleave: [['cleave_reap', 'Gặt Hồn', 'Mỗi quái trúng hồi 2 năng lượng, tối đa 12.'], ['cleave_wide', 'Vòng Gặt Rộng', 'Quét rộng hơn 25%.']],
+  cleave: [['cleave_reap', 'Gặt Hồn', 'Mỗi quái trúng hồi 2 năng lượng, tối đa 12.'], ['cleave_wide', 'Vòng Gặt Rộng', 'Quét rộng hơn 20%.']],
   spear: [['spear_split', 'Vỡ Mảnh', 'Quái đầu tiên trúng làm thương vỡ 3 mảnh, mỗi mảnh 40% của đòn gốc.'], ['spear_echo', 'Dội Lại', 'Thương bay ngược về, gây 60% của đòn gốc.']],
   nova: [['nova_brand', 'Gai Găm', 'Quái trúng chịu thêm 15% sát thương trong 3 giây.'], ['nova_tempo', 'Nhịp Tang', 'Mỗi quái trúng giảm 0,5 giây hồi chiêu, tối đa 3 giây.']],
   prison: [['prison_crush', 'Nghiền Nát', 'Ngục sụp xuống gây thêm 180% sát thương, tăng theo bậc chiêu.'], ['prison_frail', 'Ngục Mục Rữa', 'Quái bên trong chịu thêm 20% sát thương.']],

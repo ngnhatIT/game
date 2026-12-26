@@ -23,7 +23,7 @@ const play = (id, spots, learn = {}, { powers = null, aim, time = 3 } = {}) => {
 };
 
 test('giá, hồi chiêu và mô tả khớp bảng số', () => {
-  const table = { cleave: [18, 0.8, 1.9], spear: [14, 0.6, 2.1], nova: [32, 6, 2.4], prison: [24, 10, 1.2], spirit: [40, 9, 6], bonestorm: [50, 28, 1], dragon: [60, 45, 9] };
+  const table = { cleave: [18, 0.8, 1.9], spear: [14, 0.6, 2], nova: [32, 6, 2.4], prison: [24, 10, 1.2], spirit: [40, 9, 6], bonestorm: [50, 28, 1], dragon: [60, 45, 9] };
   assert.deepEqual(BONE_SKILLS.map((s) => s.id), Object.keys(table));
   for (const s of BONE_SKILLS) {
     const [cost, cooldown, mult] = table[s.id];
@@ -33,7 +33,7 @@ test('giá, hồi chiêu và mô tả khớp bảng số', () => {
 });
 
 test('bậc và Hài Cốt Cộng Hưởng nhân vào sát thương mọi chiêu mới', () => {
-  for (const [id, mult] of [['spear', 2.1], ['prison', 1.2], ['spirit', 6], ['bonestorm', 1]]) {
+  for (const [id, mult] of [['spear', 2], ['prison', 1.2], ['spirit', 6], ['bonestorm', 1]]) {
     const g = play(id, [[0, 1.5]], { [id]: 3, bone_key: 1 });
     near(mults(g, g.list[0])[0], mult * 1.3 * 1.3, 1e-9);
   }
@@ -69,8 +69,8 @@ test('mọi chiêu mới: bị ngắt trước nhịp tung thì không gây gì'
   }
 });
 
-test('cleave_wide: tầm quét 4,2 thành 5,25 mét, vòng hai cũng rộng theo', () => {
-  const spots = [[0, 5.5], [0, 8]];
+test('cleave_wide: tầm quét 4,2 thành 5,04 mét, vòng hai cũng rộng theo', () => {
+  const spots = [[0, 5.3], [0, 7.7]];
   assert.equal(play('cleave', spots).hits.length, 0);
   const g = play('cleave', spots, { cleave_wide: 1 }, { powers: ['cleave_double'] });
   same(mults(g, g.list[0]), [1.9, 1.3]);
@@ -91,9 +91,9 @@ test('cleave_reap: 2 năng lượng mỗi quái, tối đa 12, vòng hai không 
   assert.equal(full.player.energy, 100);
 });
 
-test('spear: xuyên mọi quái trên đường 13 mét rộng 3,2 mét, mỗi con một lần', () => {
-  const g = play('spear', [[0, 2], [1.9, 7], [0, 13], [2.2, 7], [0, 14], [0, -2]]);
-  assert.deepEqual(g.list.map((m) => mults(g, m)), [[2.1], [2.1], [2.1], [], [], []]);
+test('spear: xuyên mọi quái trên đường 13 mét rộng 3,8 mét, mỗi con một lần', () => {
+  const g = play('spear', [[0, 2], [2.2, 7], [0, 13], [2.5, 7], [0, 14], [0, -2]]);
+  assert.deepEqual(g.list.map((m) => mults(g, m)), [[2], [2], [2], [], [], []]);
 });
 
 test('spear: dừng ở tường', () => {
@@ -109,17 +109,17 @@ test('spear_split: vỡ 3 mảnh ở quái đầu tiên, mỗi mảnh 40%, khôn
   // Con thứ hai nằm trên đường thương lẫn mảnh giữa; hai con bên chỉ trúng mảnh.
   const g = play('spear', [[0, 7], [0, 3], [2.4, 6.9], [-2.4, 6.9], [6, 3]], { spear_split: 1 }, { time: 6 });
   const [behind, first, left, right, far] = g.list;
-  same(mults(g, first), [2.1]);
-  same(mults(g, behind), [2.1, 0.84]);
-  same(mults(g, left), [0.84]);
-  same(mults(g, right), [0.84]);
+  same(mults(g, first), [2]);
+  same(mults(g, behind), [2, 0.8]);
+  same(mults(g, left), [0.8]);
+  same(mults(g, right), [0.8]);
   assert.equal(mults(g, far).length, 0);
   assert.equal(play('spear', [[3, 0]], { spear_split: 1 }).hits.length, 0, 'không trúng ai thì không vỡ');
 });
 
 test('spear_echo: bay ngược về một lần, 60%', () => {
   const g = play('spear', [[0, 3], [0, 11]], { spear_echo: 1 }, { time: 6 });
-  for (const m of g.list) same(mults(g, m), [2.1, 1.26]);
+  for (const m of g.list) same(mults(g, m), [2, 1.2]);
 });
 
 test('nova_brand: quái trúng chịu thêm 15% trong 3 giây, không tự khuếch đại đòn đầu', () => {

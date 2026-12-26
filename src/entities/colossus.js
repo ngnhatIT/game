@@ -178,7 +178,7 @@ export class Colossus extends BossCore {
       this[this.last](t, k);
       if (this.phase === 3) this.embers();
     }
-    this.next = g.time + this.act.windup + this.act.recover + (this.phase === 3 ? 0.5 : 0.9);
+    this.next = g.time + this.act.windup + this.act.recover + (this.phase === 3 ? 0.5 : 0.9) * this.pause;
   }
 
   // Ném đá than: nổ xong thì dựng thành cột.

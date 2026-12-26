@@ -1,0 +1,25 @@
+import { generateItem } from './items.js';
+
+// Đồ riêng của từng boss: chỉ rơi từ chính nó, khả năng cố định. Khóa là `type` của boss.
+export const UNIQUE_CHANCE = 0.35;
+export const UNIQUES = {
+  boss: [
+    { slot: 'helm', name: 'Vương Miện Chúa Tể Hài Cốt', flavor: 'Người chết vẫn đứng dậy khi thấy nó.', power: 'army_crypt' },
+    { slot: 'weapon', name: 'Cột Sống Malgrath', flavor: 'Bẻ từ lưng hắn. Vẫn còn cựa quậy.', power: 'bonestorm_eye' },
+  ],
+  matron: [
+    { slot: 'amulet', name: 'Dây Rốn Đầm Lầy', flavor: 'Đầu kia vẫn buộc vào thứ gì dưới bùn.', power: 'tendrils_self' },
+    { slot: 'offhand', name: 'Bọc Trứng Chưa Nở', flavor: 'Ấm tay. Đừng lắc.', power: 'amplify_spread' },
+  ],
+  colossus: [
+    { slot: 'gloves', name: 'Nắm Đấm Than Hồng', flavor: 'Đấm một lần, đất nhớ mãi.', power: 'golem_leap' },
+    { slot: 'armor', name: 'Lõi Lò Nung', flavor: 'Lửa đã tắt từ lâu, hơi nóng thì chưa.', power: 'meteor_burn' },
+  ],
+};
+
+/** Đồ riêng của boss `type` thay cho món Huyền Thoại thường, hoặc null khi không trúng. */
+export function rollUnique(rng, type, power) {
+  if (!rng.chance(UNIQUE_CHANCE)) return null;
+  const { slot, ...own } = rng.pick(UNIQUES[type]);
+  return Object.assign(generateItem(rng, power, 0, { slot, rarity: 3 }), own);
+}

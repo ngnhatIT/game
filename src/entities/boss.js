@@ -1,11 +1,13 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
-import { roomLevel } from './monsters.js';
+import { menace, roomLevel } from './monsters.js';
 import { moveCircle, nearestFree } from '../world/pathfinding.js';
 import { CELL } from '../core/config.js';
 import { toWorld } from '../world/dungeon.js';
 
 const SPEED = 3.6;
+// Phần cộng vào boss khi vòng dữ hết mức; `call` là số quân kéo tới mỗi `every` giây: thêm sức ép, và nuôi các lối chơi cần xác.
+const DIRE = { hp: 0.8, power: 0.55, haste: 0.35, call: 6, every: 12 };
 const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
 const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
 
@@ -36,14 +38,16 @@ export class BossCore extends Actor {
 
   // `onDeath`: người thả boss tự lo phần thưởng, thay cho cái kết của cốt truyện.
   load(map, depth, { room = map.boss, tier = this.def.tier, onDeath = null } = {}) {
-    const k = tier / this.def.tier;
+    const k = tier / this.def.tier, dire = menace(depth);
     this.map = map;
     this.room = room;
     this.onDeath = onDeath;
     this.level = roomLevel(0, depth) * this.def.rank * k;
     this.alive = true;
-    this.maxHp = Math.round(this.def.hp * k * (1 + (depth - 1) * 0.35));
-    this.power = (1 + (depth - 1) * 0.15) * (0.64 + 0.36 * k);
+    this.maxHp = Math.round(this.def.hp * k * (1 + (depth - 1) * 0.35) * (1 + DIRE.hp * dire));
+    this.power = (1 + (depth - 1) * 0.15) * (0.64 + 0.36 * k) * (1 + DIRE.power * dire);
+    this.pause = 1 - DIRE.haste * Math.min(1, dire); // quãng nghỉ giữa hai đòn
+    this.escort = Math.round(DIRE.call * Math.min(1, dire));
     this.packLevel = (1.6 + (depth - 1) * 0.45) * k;
     this.reset();
   }
@@ -85,6 +89,7 @@ export class BossCore extends Actor {
     const g = this.game, { title, sub, aggro, color } = this.def;
     this.engaged = true;
     this.next = g.time + 1.6;
+    this.callAt = g.time + DIRE.every;
     this.perform('cast', 0.7, 0.8, () => {
       g.audio.play('roar', this);
       g.camera.shake(0.8);
@@ -201,6 +206,10 @@ export class BossCore extends Actor {
   // Nhịp chung: thở, lao, diễn nốt đòn, rồi chọn đòn mới hoặc áp sát.
   fight(dt) {
     const g = this.game;
+    if (g.time >= this.callAt) {
+      this.callAt = g.time + DIRE.every;
+      this.summonPack(this.escort);
+    }
     if (this.resting()) return;
     this.dashOn(dt);
     if (this.stepAct(dt)) return;
@@ -211,6 +220,13 @@ export class BossCore extends Actor {
     else {
       turn(this, yawTo(this, t), 5, dt);
       this.idle();
+    }
+  }
+
+  summonPack(n) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      this.game.monsters.summon(this.x + Math.sin(a) * 6, this.z + Math.cos(a) * 6, this.packLevel);
     }
   }
 
@@ -305,7 +321,7 @@ export class Boss extends BossCore {
     this.last = g.rng.pick(fresh.length ? fresh : options);
     this.yaw = yawTo(this, t);
     this[this.last](t, p2 ? 0.8 : 1);
-    this.next = g.time + this.act.windup + this.act.recover + (p2 ? 0.45 : 0.9);
+    this.next = g.time + this.act.windup + this.act.recover + (p2 ? 0.45 : 0.9) * this.pause;
     this.target = null; // chọn lại mục tiêu cho đòn sau
   }
 
@@ -422,12 +438,5 @@ export class Boss extends BossCore {
     g.audio.play('explosion', { x: this.x, z: this.z, volume: 0.45 });
     g.lighting.flash(this.x, 2, this.z, 0xff6a1a, 80, 0.3);
     g.camera.shake(0.3);
-  }
-
-  summonPack(n) {
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      this.game.monsters.summon(this.x + Math.sin(a) * 6, this.z + Math.cos(a) * 6, this.packLevel);
-    }
   }
 }

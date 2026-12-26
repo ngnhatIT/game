@@ -268,3 +268,24 @@ test('tải model hỏng thì game chạy tiếp, lần sau vào vùng thử l�
   await g.go('town');
   assert.equal((await g.go('ash')).type, 'colossus');
 });
+
+test('từ vòng 4 boss vùng gọi quân tới chỗ đứng được; thua hay chạy xa thì quân tan theo', async () => {
+  for (const region of ['swamp', 'ash']) {
+    const g = makeGame();
+    g.zones.depth = 4;
+    const b = await g.go(region);
+    const called = (list) => list.filter((m) => !m.room && m.alive);
+    for (const leave of [() => { g.player.alive = false; }, () => g.player.place(b.homeX + b.def.leash + 5, b.homeZ)]) {
+      stepIn(g);
+      g.run(14);
+      const { monsters } = g, pack = called(monsters.active);
+      assert.ok(pack.length >= 3 && pack.length <= 12, `${region}: ${pack.length} quân`);
+      for (const m of pack) assert.ok(canStand(g.dungeon, m.x, m.z, 0.3));
+      leave();
+      g.run(0.1);
+      assert.equal(called(monsters.active).length, 0, region);
+      assert.ok(monsters.active.some((m) => m.room && m.alive), 'bầy có sẵn của vùng phải còn');
+      g.player.alive = true;
+    }
+  }
+});

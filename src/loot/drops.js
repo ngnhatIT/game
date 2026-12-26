@@ -3,6 +3,7 @@ import { createDropVisual } from '../fx/visuals.js';
 import { GEMS, rollGem } from './gems.js';
 import { generateItem, itemPower, MYTHIC, MYTHIC_CHANCE, MYTHIC_DEPTH, RARITIES, rollRarity } from './items.js';
 import { MATERIALS, rollMaterials } from '../rpg/materials.js';
+import { rollUnique } from './uniques.js';
 import { TYPES } from '../entities/types.js';
 import { canStand } from '../world/pathfinding.js';
 
@@ -88,7 +89,7 @@ export class Drops {
   fromBoss(b) {
     const { rng } = this.game;
     const power = itemPower(this.game.zones.depth) + 1.1;
-    this.spawn(b.x, b.z, 0, this.loot(power, 3));
+    this.spawn(b.x, b.z, 0, rollUnique(rng, b.type, power) ?? this.loot(power, 3));
     for (let i = 0; i < 4; i++) this.spawn(b.x, b.z, 0, this.loot(power, 1));
     for (let i = 0; i < 2; i++) this.spawn(b.x, b.z, 0, null, matDrop(rollGem(rng), 1));
     for (let i = 0; i < 6; i++) this.spawn(b.x, b.z, rng.int(40, 90), null);
