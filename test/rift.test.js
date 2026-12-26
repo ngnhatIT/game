@@ -82,6 +82,7 @@ test('bản đồ khe: vẻ nào cũng có đúng một lối về, không trụ
   for (const look of ['crypt', 'wild', 'swamp', 'ash', 'abbey']) for (const seed of [11, 502]) {
     const map = riftMap({ seed, look, tier: 1.3, depth: 1 }), at = landing(map, map.exits[0]);
     assert.deepEqual(map.exits.map((e) => e.to), ['town'], look);
+    assert.equal(map.region, 'rift', look); // độ khó của bầy hỏi đúng trường này
     assert.ok(!map.waypoint && !map.chest && !map.boss && !map.arena, look);
     assert.ok(canStand(map, at.x, at.z, 0.5), look);
     assert.ok(map.rooms.filter((r) => r.kind === 'normal' && findPath(map, at.x, at.z, toWorld(r.cx), toWorld(r.cz))?.length).length >= 6, `${look} ${seed}`);
