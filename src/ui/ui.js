@@ -1,4 +1,4 @@
-import { el, Tooltip } from './dom.js';
+import { el, rewardList, Tooltip } from './dom.js';
 import { TOLL } from '../rpg/rift.js';
 import { ICONS } from './icons.js';
 import { Hud } from './hud.js';
@@ -121,7 +121,7 @@ export class UI {
   }
 
   questDone(quest) {
-    this.feat('deed', quest.title, 'Đã trả việc và nhận thưởng');
+    this.feat('deed', quest.title, `Nhận ${rewardList(quest.reward).map((r) => r.text).join(', ')}`);
   }
 
   banner(title, sub) {
