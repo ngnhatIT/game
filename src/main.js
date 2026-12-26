@@ -78,7 +78,6 @@ const game = {
   time: saved?.time ?? 0,
   running: false,
   paused: false,
-  controlMode: 'click',
   hovered: null,
   rng: makeRng(saved ? chance() : seed + 1),
   dungeon: null, // bản đồ của vùng đang đứng, do Zones đặt
@@ -88,6 +87,7 @@ const game = {
   enemyList: [],
   settings: new Settings(browserStore()),
 };
+game.controlMode = game.settings.mode;
 // Combat gọi game.camera.shake(); UI cần camera Three.js để chiếu tọa độ.
 game.camera.shake = (amount) => rig.shake(amount * game.settings.shake);
 
@@ -379,7 +379,9 @@ function handleGlobalKeys() {
   if (pressed.has('Tab')) {
     game.controlMode = game.controlMode === 'click' ? 'wasd' : 'click';
     game.player.dest = game.player.target = null;
+    game.settings.set('mode', game.controlMode);
     game.ui.modeChanged(game.controlMode);
+    game.ui.toast(game.controlMode === 'wasd' ? 'Đi bằng W A S D, tung chiêu bằng 1 2 3 4' : 'Đi bằng chuột, tung chiêu bằng Q W E R', '#c9a86a');
   }
   if (wheel) rig.zoom(wheel);
 }

@@ -12,8 +12,9 @@ test('cài đặt nhớ được; hỏng, thiếu trường, sai kiểu hay bị
   const store = box(), a = new Settings(store);
   a.set('music', 0.3);
   a.set('quality', 'low');
+  a.set('mode', 'wasd');
   const b = new Settings(store);
-  assert.deepEqual([b.music, b.quality, b.sfx], [0.3, 'low', 1]);
+  assert.deepEqual([b.music, b.quality, b.sfx, b.mode], [0.3, 'low', 1, 'wasd']);
   const odd = new Settings(box(JSON.stringify({ master: 'to', sfx: 7, shake: null, quality: 'siêu', labels: 'rare', seen: [1] })));
   assert.deepEqual([odd.master, odd.sfx, odd.shake, odd.quality, odd.labels, odd.seen], [1, 1, 1, 'high', 'rare', []]);
   for (const s of [box('{hỏng'), box('null'), null, { getItem() { throw new Error('chặn'); }, setItem() { throw new Error('chặn'); } }]) {
