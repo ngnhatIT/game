@@ -13,7 +13,7 @@ export const SLOTS = { weapon: 'Vũ Khí', offhand: 'Tay Trái', helm: 'Mũ', ar
 export const GROUPS = { weapon: 'weapon', offhand: 'weapon', helm: 'armor', armor: 'armor', gloves: 'armor', boots: 'armor', amulet: 'jewel', ring: 'jewel' };
 export const STAT_LABELS = {
   damage: 'Sát thương', armor: 'Giáp', crit: 'Tỷ lệ chí mạng', critDamage: 'Sát thương chí mạng', maxHp: 'Máu tối đa',
-  cdr: 'Giảm hồi chiêu', speed: 'Tốc chạy', minion: 'Sát thương lính', elite: 'Sát thương lên tinh anh', luck: 'May mắn', energy: 'Năng lượng tối đa', regen: 'Hồi năng lượng mỗi giây',
+  cdr: 'Giảm hồi chiêu', speed: 'Tốc chạy', minion: 'Sát thương lính', elite: 'Sát thương tinh anh', luck: 'May mắn', energy: 'Năng lượng tối đa', regen: 'Hồi năng lượng',
 };
 const PERCENT = new Set(['crit', 'critDamage', 'cdr', 'speed', 'minion', 'elite', 'luck']);
 // Bước nhỏ nhất hiện ra được của một chỉ số.
