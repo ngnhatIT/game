@@ -232,10 +232,11 @@ export class Rift {
     const { run, game: g } = this;
     if (!this.inside || run.done) return;
     if (run.slain) return this.win();
+    // Boss bỏ trận là đầy máu; trong khe, gục hay chạy xa chỉ mất thời gian nên trả lại số máu đã mất.
+    if (run.foe) run.foe.engaged ? (run.hp = run.foe.hp) : (run.foe.hp = run.hp);
     if (!g.player.alive) return; // đang ở màn gục: đồng hồ chờ, cái giá đã tính một lần lúc đứng dậy
     this.clock(dt);
     this.mod.step?.(this, dt);
-    if (run.foe?.engaged) run.hp = run.foe.hp;
     if (!run.called && run.points >= run.goal) this.herald();
     if (run.seat && g.time > run.called) this.call();
   }
@@ -361,7 +362,6 @@ export class Rift {
     g.combat.clear();
     g.projectiles.clear();
     run.fires.length = 0;
-    if (run.foe?.alive) run.foe.hp = run.hp; // boss bỏ trận là đầy máu, nhưng gục trong khe chỉ mất thời gian
     p.mistUntil = g.time + 2.5;
     g.effects.shockwave(p.x, p.z, { radius: 7, color: 0x9affe0, duration: 0.7 });
   }

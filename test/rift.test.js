@@ -10,6 +10,7 @@ import { BOSS_IDS, Bosses } from '../src/entities/worldBoss.js';
 import { generateItem, Inventory } from '../src/loot/items.js';
 import { LIMIT, MODS, Rift, TOLL, leap, spoils, toll } from '../src/rpg/rift.js';
 import { toWorld } from '../src/world/dungeon.js';
+import { REGIONS } from '../src/world/regions.js';
 import { landing, riftMap, Zones } from '../src/world/zones.js';
 import { canStand, findPath } from '../src/world/pathfinding.js';
 
@@ -184,7 +185,6 @@ test('gục: đồng hồ chờ, đứng dậy tại chỗ, mất đúng số gi
   foe.update(0.1);
   run(g, 20);
   assert.equal(r.time, time);
-  assert.equal(foe.hp, foe.maxHp);
   g.player.alive = true;
   g.rift.revive();
   assert.equal(r.time, time - TOLL);
@@ -231,6 +231,14 @@ test('từng biến số chạy một phút: làm đúng điều đã hứa, d�
     g.actions.travel('town');
     assert.equal(g.rift.luck + g.rift.xp, 1, id);
   }
+});
+
+test('bậc 1 vừa sức người vừa hạ Malgrath vòng 1: quái không vượt tầng cuối, boss không trâu hơn bản cốt truyện', async () => {
+  const g = makeGame();
+  start(g, 1, 'oath');
+  assert.ok(toll(1).level <= REGIONS.crypt3.tier && toll(1).crowd === 1);
+  const foe = await summon(g);
+  assert.ok(foe.maxHp <= g.boss.maxHp && foe.power <= 1.05, `${foe.maxHp} máu, sức ${foe.power}`);
 });
 
 test('bản lưu: giữ tiến trình và đồ hiếm dưới đất, bỏ lượt đang chơi; bản cũ thiếu trường vẫn mở', () => {
