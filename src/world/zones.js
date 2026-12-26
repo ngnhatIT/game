@@ -21,6 +21,7 @@ export class Zones {
     this.packs = {};
     this.records = {};
     this.trash = [];
+    this.riftPlan = { seed, look: 'crypt', tier: 1, depth: 1 };
     this.depth = depth; // Vòng: số lần đã xuống Hầm Mộ, dùng để tăng độ khó
     for (const id of ['town', 'crypt1', 'wild']) this.#mount(id);
     this.use('dungeon');
@@ -34,6 +35,7 @@ export class Zones {
   }
 
   #generate(id) {
+    if (id === 'rift') return riftMap(this.riftPlan);
     const def = REGIONS[id], opts = { ...def, region: id };
     if (def.gen === 'town') return generateTown();
     return def.gen === 'wild' ? generateWild(this.#seedOf(id), opts) : generateDungeon(this.#seedOf(id), opts);
@@ -42,6 +44,7 @@ export class Zones {
   // Tầng hầm đổi theo vòng, vùng ngoài trời và hang giữ nguyên cả ván.
   #seedOf(id) {
     if (id === 'town') return 1;
+    if (id === 'rift') return this.riftPlan.seed;
     return REGIONS[id].slot === 'dungeon' ? this.seed + CRYPTS.indexOf(id) * 101 : this.wildSeed + 5 + (ORDER.indexOf(id) - 1) * 101;
   }
 
@@ -56,8 +59,16 @@ export class Zones {
     this.game.scene.add(group);
     Object.assign(r, { group, level: buildLevel(group, r.map, makeRng(this.#seedOf(id) + (slot === 'dungeon' ? 2 : 1))), monsters: this.packs[slot] ?? null });
     this[slot] = r;
-    r.monsters?.load(r.map, this.depth);
+    r.monsters?.load(r.map, r.map.depth ?? this.depth);
     this.game.onMount?.(r);
+  }
+
+  /** Định bản đồ cho lượt Khe Nứt kế tiếp: `{seed, look, tier, depth}`. Bản ghi mới nên lần `enter` tới chắc chắn dựng lại. */
+  openRift(plan) {
+    const drops = this.records.rift?.drops ?? new Drops(this.game);
+    drops.clear();
+    this.riftPlan = plan;
+    this.records.rift = { id: 'rift', back: null, memo: {}, drops };
   }
 
   // Hủy cảnh cũ sau khi cảnh mới đã lên hình một lần: three.js bỏ shader không còn ai dùng, hủy sớm thì phải biên dịch lại.
@@ -75,10 +86,12 @@ export class Zones {
   get current() { return this[this.name]; }
   get id() { return this.current.id; }
   get inTown() { return this.name === 'town'; }
-  /** Đang ở ngoài trời; Hang Quỷ Đói nằm chung ô cảnh nhưng không tính. */
-  get inWild() { return Boolean(this.current.map.wild); }
+  /** Đang ở ngoài trời; Hang Quỷ Đói và Khe Nứt nằm chung ô cảnh nhưng không tính. */
+  get inWild() { return Boolean(this.current.map.wild) && this.id !== 'rift'; }
+  /** Vùng cho màu, tiếng, thời tiết: Khe Nứt mượn vẻ của vùng khác. */
+  get look() { return this.current.map.look ?? this.id; }
   /** Vùng ngoài trời ghé gần nhất, nơi cổng ở thành dẫn ra. */
-  get outside() { return this.wild.id === 'den' ? 'wild' : this.wild.id; }
+  get outside() { return REGIONS[this.wild.id].gen === 'wild' ? this.wild.id : 'wild'; }
   get bossHere() { return Boolean(this.current.map.boss); }
 
   use(slot) {
@@ -102,7 +115,7 @@ export class Zones {
   get settling() { return this.game.time - this.arrivedAt < SETTLE; }
 
   /** Vùng này đã có cảnh sẵn, vào là tới ngay. */
-  mounted(id) { return this[REGIONS[id].slot].id === id; }
+  mounted(id) { return this[REGIONS[id].slot] === this.records[id]; }
 
   // `arrive`: 'start' điểm xuất phát, 'back' đúng chỗ đã rời, 'gate' lối nối với vùng vừa rời, 'waypoint' cạnh trụ.
   enter(id, arrive = 'start') {
@@ -194,6 +207,13 @@ export class Zones {
       }
     });
   }
+}
+
+/** Bản đồ một lượt Khe Nứt: hầm, hoặc đất ngoài trời mặc chủ đề của vùng `look`. Chỉ có một lối về thành, không trụ, không rương. */
+export function riftMap({ seed, look, tier, depth }) {
+  const { rooms, size, links, respawn } = REGIONS.rift, opts = { region: 'rift', tier, links };
+  const map = REGIONS[look]?.gen === 'wild' ? generateWild(seed, { ...opts, theme: REGIONS[look].theme }) : generateDungeon(seed, { ...opts, rooms, size });
+  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: look === 'crypt' ? 'crypt2' : look });
 }
 
 /** Chỗ đặt chân cách cổng hoặc trụ vài bước, về phía trong vùng. */

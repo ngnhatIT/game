@@ -1,4 +1,5 @@
 import { RARITIES, STAT_LABELS, formatStat, itemStats } from '../loot/items.js';
+import { GEMS } from '../loot/gems.js';
 import { MATERIALS } from '../rpg/materials.js';
 import { SETS } from '../rpg/sets.js';
 import { REGIONS } from '../world/regions.js';
@@ -39,7 +40,7 @@ export function rewardList(reward = {}) {
   const out = [];
   if (reward.gold) out.push({ text: `${num(reward.gold)} vàng`, color: '#dcb75a' });
   if (reward.xp) out.push({ text: `${num(reward.xp)} kinh nghiệm`, color: XP });
-  for (const id in reward.mats) if (reward.mats[id]) out.push({ text: `${reward.mats[id]} ${MATERIALS[id].name}`, color: MATERIALS[id].color });
+  for (const id in reward.mats) if (reward.mats[id]) { const { name, color } = MATERIALS[id] ?? GEMS[id]; out.push({ text: `${reward.mats[id]} ${name}`, color }); }
   if (reward.item) out.push({ text: '1 món Hiếm', color: RARITIES[2].color });
   return out;
 }

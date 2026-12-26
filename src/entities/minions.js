@@ -64,7 +64,7 @@ class Minion extends Actor {
     stats.armor = p.stats.armor;
     stats.crit = p.stats.crit;
     stats.critDamage = p.stats.critDamage;
-    this.maxHp = Math.round(p.maxHp * def.life * k * (1 + 0.15 * tree.rank('minion_vigor')));
+    this.maxHp = Math.round(p.maxHp * def.life * k * (1 + 0.15 * tree.rank('minion_vigor') + (p.stats.minionLife ?? 0)));
     this.hp = Math.min(this.hp, this.maxHp);
   }
 
@@ -196,10 +196,10 @@ export class Minions {
   }
 
   cap(type) {
-    const { tree } = this.game.player, { skill } = TYPES[type], rank = tree.rank(skill), key = tree.has('summon_key');
+    const { tree, paragon } = this.game.player, more = paragon?.has('legion'), { skill } = TYPES[type], rank = tree.rank(skill), key = tree.has('summon_key');
     if (!rank || tree.has(`${skill}_sac`)) return 0;
-    if (type === 'skeleton') return 4 + (rank >= 3) + (rank >= 5) + (key ? 2 : 0);
-    if (type === 'skelmage') return 2 + (rank >= 4) + (key ? 1 : 0);
+    if (type === 'skeleton') return 4 + (rank >= 3) + (rank >= 5) + (key ? 2 : 0) + (more ? 2 : 0);
+    if (type === 'skelmage') return 2 + (rank >= 4) + (key ? 1 : 0) + (more ? 1 : 0);
     return 1;
   }
 

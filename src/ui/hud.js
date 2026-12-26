@@ -1,4 +1,5 @@
 import { el, put, flag, cssVar, xpShare } from './dom.js';
+import { MAX_LEVEL } from '../rpg/level.js';
 import { ICONS } from './icons.js';
 import { Globe } from './globe.js';
 
@@ -10,7 +11,7 @@ const STREAK_TIERS = ['#e6d7b0', '#ffd84a', '#ffab3d', '#ff7a36', '#ff4a3a']; //
 
 // Boss đang giao chiến. Vạch pha là các tỉ lệ máu ở `boss.phases`; Malgrath đổi pha ở nửa máu.
 export const bossOf = (g) => {
-  const foe = g.events?.current?.foe;
+  const foe = g.events?.current?.foe ?? g.rift?.foe;
   return ('activeBoss' in g ? g.activeBoss : g.boss?.engaged && g.boss.alive ? g.boss : null) ?? (foe?.hp > 0 ? foe : null);
 };
 export const phasesOf = (g, b) => b.phases ?? (b === g.boss ? HALF : NONE);
@@ -43,6 +44,8 @@ export class Hud {
     const hints = el('div', 'hints', root);
     const hint = (key, text) => { const n = el('span', '', hints); el('kbd', '', n, key); el('span', '', n, text); return n; };
     this.treeHint = hint('K', '');
+    this.essenceHint = hint('P', '');
+    this.featHint = hint('B', '');
     this.muteHint = hint('N', 'đang tắt tiếng');
     hint('Esc', 'phím tắt, cài đặt');
 
@@ -109,10 +112,10 @@ export class Hud {
   }
 
   xpTip() {
-    const { level, xp, xpNext } = this.game.player;
+    const p = this.game.player, { level } = p, { xp, xpNext } = level >= MAX_LEVEL ? p.paragon : p;
     this.tip.show(this.xp, (n) => {
       el('h3', '', n, `Cấp ${level}`);
-      el('p', '', n, xpNext > 0 && xpNext < Infinity ? `Kinh nghiệm: ${num(xp)} / ${num(xpNext)}` : 'Đã đạt cấp tối đa.');
+      el('p', '', n, `${level >= MAX_LEVEL ? `Đã đạt cấp tối đa. Điểm Tinh Hoa kế tiếp` : 'Kinh nghiệm'}: ${num(xp)} / ${num(xpNext)}`);
     });
   }
 
@@ -139,11 +142,17 @@ export class Hud {
     cssVar(this.boon, 'color', blessed?.color ?? '');
     flag(this.xp, 'on', Boolean(p.level));
     if (p.level) {
-      put(this.level, `Cấp ${p.level}`);
-      cssVar(this.xpFill, '--v', xpShare(p).toFixed(3));
+      const peak = p.level >= MAX_LEVEL, title = g.feats?.title;
+      put(this.level, `${title ? `${title}, cấp` : 'Cấp'} ${p.level}${peak && p.paragon.level ? `, Tinh Hoa ${p.paragon.level}` : ''}`);
+      cssVar(this.xpFill, '--v', xpShare(peak ? p.paragon : p).toFixed(3));
+      flag(this.xp, 'essence', peak);
     }
     put(this.treeHint.lastChild, `${p.tree.points} điểm kỹ năng chưa cộng`);
     flag(this.treeHint, 'fresh', p.tree.points > 0);
+    put(this.essenceHint.lastChild, `${p.paragon.points} điểm Tinh Hoa chưa cộng`);
+    flag(this.essenceHint, 'fresh', p.paragon.points > 0);
+    put(this.featHint.lastChild, `${g.feats?.ready ?? 0} phần thưởng thử thách`);
+    flag(this.featHint, 'fresh', g.feats?.ready > 0);
     flag(this.muteHint, 'on', Boolean(g.audio?.muted));
 
     const { skills } = p;

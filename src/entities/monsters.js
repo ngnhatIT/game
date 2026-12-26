@@ -144,6 +144,7 @@ class Monster extends Actor {
     this.dress();
     this.place(x, z);
     Object.assign(this.anim, { state: 'idle', clip: null, t: 0, speed: 1 });
+    this.game.rift?.temper(this);
   }
 
   has(id) {

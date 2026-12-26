@@ -15,7 +15,7 @@ const DAMAGE = new Set(['normal', 'crit', 'hurt', 'ally']);
 const SELF = new Set(['hurt', 'heal', 'gold', 'xp']);
 const JOIN = 0.3, JOIN_MAX = 1.2; // giây: hai số cách nhau chừng này thì gộp; một số nhận thêm tối đa chừng này
 const MAX = 90, LABEL_RANGE = 30, NAME_RANGE = 28;
-const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', stairs: 'Đi cầu thang', cave: 'Vào hang', chest: 'Mở rương', waypoint: 'Chạm vào trụ', shrine: 'Cầu nguyện', coffer: 'Mở rương lớn' };
+const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', stairs: 'Đi cầu thang', cave: 'Vào hang', chest: 'Mở rương', waypoint: 'Chạm vào trụ', shrine: 'Cầu nguyện', coffer: 'Mở rương lớn', rift: 'Chạm vào vết nứt' };
 const v = new Vector3();
 
 export class Overlay {
@@ -218,6 +218,7 @@ export class Overlay {
     }
     this.place(town.portal, '#9fbcff');
     this.place(town.exit, '#b9d79a');
+    this.place(town.tear, '#d3a2ff');
     this.place(town.stone.targets[0], '#8fe4ff');
   }
 

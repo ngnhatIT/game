@@ -8,7 +8,7 @@ const outdoor = (name, sub, tier, theme, links) => ({ name, sub, gen: 'wild', sl
 const crypt = (n, size, tier, links, more) => ({ name: `Hầm Mộ Malgrath, tầng ${n}`, gen: 'dungeon', slot: 'dungeon', size, tier, links, waypoint: false, ...more });
 
 export const REGIONS = {
-  town: { name: 'Thành Valdrak', sub: 'Nơi trú ẩn cuối cùng trên miệng hầm mộ', gen: 'town', slot: 'town', size: 72, tier: 1, links: ['crypt1', 'wild'], waypoint: true },
+  town: { name: 'Thành Valdrak', sub: 'Nơi trú ẩn cuối cùng trên miệng hầm mộ', gen: 'town', slot: 'town', size: 72, tier: 1, links: ['crypt1', 'wild', 'rift'], waypoint: true },
   wild: outdoor('Hoang Dã Valdrak', 'Quái vật kéo về không dứt. Săn, nhặt, và giữ mạng.', 1, wild, ['town', 'swamp', 'den']),
   swamp: outdoor('Đầm Lầy Sương Độc', 'Nước đen nuốt tiếng chân. Đừng rời đường mòn quá lâu.', 1.6, swamp, ['wild', 'ash']),
   ash: outdoor('Cao Nguyên Tro Tàn', 'Đất còn ấm từ trận thiêu cuối cùng.', 2.2, ash, ['swamp', 'abbey']),
@@ -17,6 +17,8 @@ export const REGIONS = {
   crypt2: crypt(2, 48, 1.4, ['crypt1', 'crypt3'], { rooms: 6, waypoint: true, sub: 'Tiếng xiềng vọng lên từ dưới chân' }),
   crypt3: crypt(3, 56, 1.8, ['crypt2'], { rooms: 6, boss: true, sub: 'Tìm và hạ Chúa Tể Hài Cốt' }),
   den: { name: 'Hang Quỷ Đói', sub: 'Diệt sạch lũ quỷ bên trong', gen: 'dungeon', slot: 'wild', size: 40, tier: 1.4, links: ['wild'], rooms: 5, waypoint: false, respawn: Infinity },
+  // Luôn đứng cuối: hạt giống của vùng khác tính theo thứ tự trong bảng. Bản đồ thật do zones.openRift định mỗi lượt.
+  rift: { name: 'Khe Nứt Hư Vô', sub: 'Lấp đầy hư không trước khi vết nứt khép lại', gen: 'dungeon', slot: 'wild', size: 56, tier: 1, links: ['town'], rooms: 8, waypoint: false, respawn: 30 },
 };
 for (const id in REGIONS) REGIONS[id].id = id;
 export const CRYPTS = Object.keys(REGIONS).filter((id) => REGIONS[id].slot === 'dungeon');

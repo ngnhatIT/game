@@ -1,4 +1,5 @@
 import { el, Tooltip } from './dom.js';
+import { TOLL } from '../rpg/rift.js';
 import { ICONS } from './icons.js';
 import { Hud } from './hud.js';
 import { Minimap } from './minimap.js';
@@ -10,6 +11,9 @@ import { WaypointPanel } from './waypoints.js';
 import { TreePanel } from './tree.js';
 import { Overlay } from './overlay.js';
 import { Hints, deathReport } from './hints.js';
+import { RiftHud, RiftPanel } from './rift.js';
+import { ParagonPanel } from './paragon.js';
+import { FeatBook } from './feats.js';
 import { keyTable, settingRows } from './settings.js';
 
 export class UI {
@@ -28,7 +32,11 @@ export class UI {
     this.quests = new QuestBook(game, root);
     this.tree = new TreePanel(game, root, this.tip);
     this.waypoints = new WaypointPanel(game, root);
-    this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
+    this.rift = new RiftPanel(game, root);
+    this.riftHud = new RiftHud(game, root);
+    this.paragon = new ParagonPanel(game, root);
+    this.featBook = new FeatBook(game, root);
+    this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
     this.hints = new Hints(game.settings, root);
     this.feats = el('div', 'feats', root);
     this.feats.setAttribute('role', 'status');
@@ -63,6 +71,7 @@ export class UI {
     this.overlay.update(dt);
     this.shop.update();
     this.waypoints.update(dt);
+    for (const p of [this.rift, this.riftHud, this.paragon, this.featBook]) p.update(dt);
     if (this.game.running && !this.game.paused && !this.hasModal) this.hints.update(dt, this.game);
   }
 
@@ -70,6 +79,7 @@ export class UI {
   zoneChanged() {
     this.shop.close();
     this.waypoints.close();
+    this.rift.close();
     this.tree.refresh(); // tẩy điểm chỉ mở trong thành
     this.restart?.remove();
     this.restart = null;
@@ -217,7 +227,7 @@ export class UI {
 
   showDeath(onRevive) {
     const { cause, tip } = deathReport(this.game, this.game.lastFoe);
-    this.modal('death', 'Bạn Đã Gục Ngã', cause, { body: (box) => el('p', 'advice', box, tip), buttons: [{ label: 'Hồi sinh ở thành', run: onRevive }] });
+    this.modal('death', 'Bạn Đã Gục Ngã', cause, { body: (box) => el('p', 'advice', box, tip), buttons: [{ label: this.game.rift?.inside ? `Đứng dậy, mất ${TOLL} giây` : 'Hồi sinh ở thành', run: onRevive }] });
   }
 
   showVictory(onRestart) {
