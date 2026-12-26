@@ -16,6 +16,8 @@ import { Particles } from './fx/particles.js';
 import { Effects } from './fx/effects.js';
 import { Decals } from './fx/decals.js';
 import { Debris } from './fx/debris.js';
+import { Weather } from './fx/weather.js';
+import { FootShadows } from './fx/footShadows.js';
 import { Combat } from './combat/combat.js';
 import { Projectiles } from './combat/projectiles.js';
 import { Corpses } from './combat/corpses.js';
@@ -99,6 +101,8 @@ game.bloodFx = new BloodFx(scene, game.particles);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
+game.weather = new Weather(scene, game.postfx);
+game.footShadows = new FootShadows(scene);
 game.combat = new Combat(game);
 // Nhớ ai đánh đòn cuối để màn chết nói được; ghi trước vì die() chạy ngay bên trong.
 game.combat.hurtHero = (h, raw, source) => {
@@ -331,6 +335,8 @@ game.ui = new UI(game);
 game.onZone = () => {
   game.rift.moved();
   game.bosses.settle(game.zones.current);
+  game.weather.set(game.zones.id);
+  game.postfx.setRegion(game.zones.id, !game.running);
   game.ui.zoneChanged();
   game.audio.setRegion(game.zones.look);
   if (!game.running) return;
@@ -462,6 +468,8 @@ function frame(now) {
   if (!game.running) drift(now / 1000);
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
+  game.weather.update(real, focus);
+  game.footShadows.update(game);
   game.effects.update(dt, visualTime);
   game.boneFx.update(dt, visualTime);
   game.bloodFx.update(dt, visualTime);
@@ -469,7 +477,7 @@ function frame(now) {
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
   game.particles.update(visualTime);
-  rig.update(real, focus.x, focus.z);
+  rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
   if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
   game.postfx.render(real);

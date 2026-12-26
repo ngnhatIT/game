@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import { lookOf } from './looks.js';
+
+// Mỗi lớp là một InstancedBufferGeometry vẽ một lần. Hạt nằm trong hộp lặp quanh người chơi, vị trí tính trọn trong vertex shader.
+// shape: 0 đốm mềm, 1 vệt kéo theo hướng rơi, 2 vòng nước nằm trên đất. cover 0 là cộng sáng, 1 là che nền.
+export const LAYERS = {
+  rain: { count: 900, box: [30, 15, 30], vel: [-2.6, -21, 1.2], size: [0.011, 0.42], shape: 1, color: [0.5, 0.62, 0.62], alpha: 0.3 },
+  splash: { count: 260, box: [26, 1, 26], vel: [0, 0, 0], size: [0.17, 0.17], shape: 2, color: [0.5, 0.62, 0.58], alpha: 0.34 },
+  firefly: { count: 46, box: [28, 2.4, 28], vel: [0.1, 0, 0.05], size: [0.075, 0.075], sway: 1.3, blink: 1, color: [1.5, 2.6, 0.55], alpha: 1, base: 0.35 },
+  ash: { count: 620, box: [30, 13, 30], vel: [-0.9, -0.85, 0.5], size: [0.062, 0.044], sway: 0.55, color: [0.34, 0.32, 0.32], alpha: 0.75, cover: 1 },
+  ember: { count: 110, box: [30, 8, 30], vel: [-0.7, 0.8, 0.3], size: [0.045, 0.045], sway: 0.8, blink: 0.6, color: [3.4, 1.15, 0.2], alpha: 1 },
+  snow: { count: 640, box: [30, 14, 30], vel: [-0.7, -1.5, 0.35], size: [0.042, 0.042], sway: 0.5, color: [0.72, 0.84, 1.05], alpha: 0.7, cover: 0.4 },
+  dust: { count: 120, box: [18, 5, 18], vel: [0.07, 0.05, 0.04], size: [0.022, 0.022], sway: 0.7, blink: 0.4, color: [0.95, 0.85, 0.7], alpha: 0.55 },
+  motes: { count: 110, box: [26, 6, 26], vel: [0.1, 0.09, 0.05], size: [0.026, 0.026], sway: 0.8, blink: 0.5, color: [1.4, 0.95, 0.5], alpha: 0.6 },
+};
+const SHARE = { low: 0.4, medium: 0.7, high: 1 };
+
+const VERT = /* glsl */`
+attribute vec4 aSeed; uniform float uTime, uShape, uSway, uBase, uBlink; uniform vec3 uBox, uVel, uFocus; uniform vec2 uSize;
+varying vec2 vUv; varying float vA, vAge;
+void main() {
+  vUv = position.xy; vA = 1.0; vAge = 0.0;
+  float s = aSeed.w * 6.283, k = 0.75 + 0.5 * aSeed.w;
+  vec3 p = aSeed.xyz * uBox + uVel * k * uTime;
+  if (uShape > 1.5) {
+    float cycle = uTime * 1.9 + aSeed.w, n = floor(cycle);
+    vAge = fract(cycle);
+    p = fract(aSeed.xyz + n * vec3(0.618, 0.0, 0.7549)) * uBox * vec3(1.0, 0.0, 1.0); // vòng nước nằm sát đất
+  }
+  p.xz = mod(p.xz - uFocus.xz + uBox.xz * 0.5, uBox.xz) - uBox.xz * 0.5;
+  vec2 q = abs(p.xz) / (uBox.xz * 0.5);
+  vA *= 1.0 - smoothstep(0.75, 1.0, max(q.x, q.y));
+  p.y = mod(p.y, uBox.y);
+  // Tan dần ở trần và sát đất để hạt không hiện ra đột ngột.
+  if (uShape < 0.5) vA *= smoothstep(0.0, 0.12, p.y / uBox.y) * smoothstep(1.0, 0.85, p.y / uBox.y);
+  p.xz += uFocus.xz;
+  p += uSway * vec3(sin(uTime * 0.9 * k + s), 0.4 * sin(uTime * 1.3 + s * 2.0), cos(uTime * 0.7 * k + s * 1.7));
+  p.y = max(p.y + uBase, 0.05);
+  vA *= mix(1.0, pow(0.5 + 0.5 * sin(uTime * (0.8 + aSeed.w) + s * 3.0), 2.0), uBlink);
+  vec2 size = uSize * (0.7 + 0.6 * fract(aSeed.w * 7.13));
+  vec4 mv;
+  if (uShape > 1.5) mv = viewMatrix * vec4(p + vec3(position.x, 0.0, position.y) * size.x * (0.2 + vAge), 1.0);
+  else {
+    mv = viewMatrix * vec4(p, 1.0);
+    vec2 up = uShape > 0.5 ? normalize((viewMatrix * vec4(uVel, 0.0)).xy) : vec2(0.0, 1.0);
+    mv.xy += vec2(up.y, -up.x) * position.x * size.x + up * position.y * size.y;
+  }
+  vA *= smoothstep(5.0, 13.0, -mv.z); // hạt sát ống kính thành thanh trắng to
+  gl_Position = projectionMatrix * mv;
+}`;
+const FRAG = /* glsl */`
+uniform vec3 uColor; uniform float uAlpha, uCover, uShape; varying vec2 vUv; varying float vA, vAge;
+void main() {
+  float r = length(vUv), a;
+  if (uShape > 1.5) a = smoothstep(0.35, 0.0, abs(r - 0.62)) * (1.0 - vAge) * (1.0 - vAge);
+  else if (uShape > 0.5) a = (1.0 - vUv.x * vUv.x) * smoothstep(-1.0, 0.2, vUv.y) * smoothstep(1.0, 0.6, vUv.y);
+  else { a = max(1.0 - r * r, 0.0); a *= a; }
+  a *= vA * uAlpha;
+  gl_FragColor = vec4(uColor * a, a * uCover);
+}`;
+
+export class Weather {
+  constructor(scene, postfx) {
+    this.postfx = postfx;
+    this.time = { value: 0 };
+    this.focus = { value: new THREE.Vector3() };
+    const quad = new THREE.PlaneGeometry(2, 2), most = Math.max(...Object.values(LAYERS).map((l) => l.count));
+    const seeds = new THREE.InstancedBufferAttribute(Float32Array.from({ length: most * 4 }, Math.random), 4);
+    this.layers = Object.entries(LAYERS).map(([name, l]) => {
+      const g = new THREE.InstancedBufferGeometry();
+      g.index = quad.index;
+      g.setAttribute('position', quad.attributes.position);
+      g.setAttribute('aSeed', seeds);
+      const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+        vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+        uniforms: {
+          uTime: this.time, uFocus: this.focus, uShape: { value: l.shape ?? 0 }, uSway: { value: l.sway ?? 0 }, uBase: { value: l.base ?? 0 },
+          uBlink: { value: l.blink ?? 0 }, uCover: { value: l.cover ?? 0 }, uAlpha: { value: 0 },
+          uBox: { value: new THREE.Vector3(...l.box) }, uVel: { value: new THREE.Vector3(...l.vel) }, uSize: { value: new THREE.Vector2(...l.size) }, uColor: { value: new THREE.Vector3(...l.color) },
+        },
+      }));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 17;
+      mesh.visible = false;
+      scene.add(mesh);
+      return { name, mesh, count: l.count, alpha: l.alpha, level: 0, on: false };
+    });
+  }
+
+  set(regionId) {
+    const { weather } = lookOf(regionId);
+    // Đổi vùng là dịch chuyển: mưa vùng cũ không được rơi tiếp trong hầm; lớp mới hiện dần.
+    for (const l of this.layers) { l.on = weather.includes(l.name); if (!l.on) l.level = 0; }
+  }
+
+  update(dt, focus) {
+    this.time.value += dt;
+    this.focus.value.copy(focus);
+    const share = SHARE[this.postfx.quality];
+    for (const l of this.layers) {
+      l.level = Math.min(1, l.level + (l.on ? dt * 0.8 : 0));
+      l.mesh.visible = l.level > 0;
+      l.mesh.geometry.instanceCount = Math.round(l.count * share);
+      l.mesh.material.uniforms.uAlpha.value = l.alpha * l.level;
+    }
+  }
+}

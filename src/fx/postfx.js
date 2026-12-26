@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { lookOf } from './looks.js';
 
 const LEVELS = 5;
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -26,8 +27,47 @@ void main() {
   gl_FragColor = vec4(c * 0.058, 1.0);
 }`;
 
+const LINEAR = 'float eye(float d) { return uNear * uFar / (uFar - d * (uFar - uNear)); }';
+
+// Che khuất môi trường ở nửa độ phân giải: r = độ hở, g = khoảng cách tới mắt để lượt lọc giữ cạnh.
+const AO = /* glsl */`
+#define TAPS 11
+uniform sampler2D tDepth; uniform vec2 uTexel, uTan; uniform float uNear, uFar; varying vec2 vUv;
+${LINEAR}
+// Tâm điểm ảnh nửa cỡ rơi đúng ranh giữa hai điểm của ảnh độ sâu: phải bắt về tâm, nếu không mặt phẳng hiện sọc.
+vec3 at(vec2 uv) { uv = (floor(uv / uTexel) + 0.5) * uTexel; float z = eye(texture2D(tDepth, uv).r); return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
+void main() {
+  vec2 o = vUv + uTexel * 0.25;
+  vec3 p = at(o), l = p - at(o - vec2(uTexel.x, 0.0)), r = at(o + vec2(uTexel.x, 0.0)) - p;
+  vec3 b = p - at(o - vec2(0.0, uTexel.y)), t = at(o + vec2(0.0, uTexel.y)) - p;
+  vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(b.z) < abs(t.z) ? b : t));
+  const float R = 1.15;
+  vec2 reach = R * 0.5 / (uTan * -p.z);
+  float spin = 6.2832 * fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711, 0.00584)))), sum = 0.0;
+  for (int i = 0; i < TAPS; i++) {
+    float k = (float(i) + 0.5) / float(TAPS), a = spin + float(i) * 2.4;
+    vec3 v = at(o + vec2(cos(a), sin(a)) * k * reach) - p;
+    float d2 = dot(v, v), f = max(1.0 - d2 / (R * R), 0.0);
+    sum += f * max(dot(v, n) / sqrt(d2 + 1e-4) - 0.12, 0.0);
+  }
+  gl_FragColor = vec4(max(1.0 - sum * 3.7 / float(TAPS), 0.0), -p.z, 0.0, 1.0);
+}`;
+
+const BLUR = /* glsl */`
+uniform sampler2D tSrc; uniform vec2 uTexel, uAxis; varying vec2 vUv;
+void main() {
+  vec2 c = texture2D(tSrc, vUv).rg; float sum = c.r, w = 1.0;
+  for (int i = -2; i <= 2; i++) {
+    if (i == 0) continue;
+    vec2 s = texture2D(tSrc, vUv + uAxis * uTexel * float(i)).rg;
+    float k = max(1.0 - abs(s.g - c.g) * 2.5, 0.0);
+    sum += s.r * k; w += k;
+  }
+  gl_FragColor = vec4(sum / w, c.g, 0.0, 1.0);
+}`;
+
 const GRADE = /* glsl */`
-uniform sampler2D tScene, tBloom; uniform float uTime, uHurt, uPulse, uAspect; varying vec2 vUv;
+uniform sampler2D tScene, tBloom, tAo; uniform float uTime, uHurt, uPulse, uAspect, uAo, uBloom; uniform vec3 uShadow, uLight; uniform vec4 uTone; varying vec2 vUv;
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
@@ -35,18 +75,25 @@ void main() {
   float r2 = dot(d * vec2(mix(1.0, uAspect, 0.35), 1.0), d * vec2(mix(1.0, uAspect, 0.35), 1.0));
   vec2 ab = d * r2 * (0.002 + uPulse * 0.05);
   vec3 c = vec3(texture2D(tScene, vUv - ab).r, texture2D(tScene, vUv).g, texture2D(tScene, vUv + ab).b);
-  c += texture2D(tBloom, vUv).rgb * 0.55;
-  c = aces(c * (1.15 + uPulse * 0.25));
+  if (uAo > 0.0) {
+    // Chỗ tự sáng (lửa, phép, vùng cảnh báo) không bị bẩn vì vật bên dưới.
+    float open = texture2D(tAo, vUv).r;
+    c *= mix(1.0, open, uAo * (1.0 - smoothstep(0.35, 1.3, max(c.r, max(c.g, c.b)))));
+  }
+  c += texture2D(tBloom, vUv).rgb * uBloom;
+  c *= uTone.x * (1.0 + uPulse * 0.22);
+  // Nén theo kênh sáng nhất cho phần cháy: lửa giữ màu cam và đá giữ vân thay vì ngả vàng trắng.
+  float peak = max(c.r, max(c.g, c.b));
+  c = mix(aces(c), c / max(peak, 1e-4) * aces(vec3(peak)).r, 0.62 * smoothstep(0.35, 1.6, peak) * (1.0 - 0.45 * smoothstep(2.0, 6.0, peak)));
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  // Bóng ngả lam, vùng sáng ngả hổ phách.
-  c *= mix(vec3(0.96, 0.99, 1.07), vec3(1.05, 1.0, 0.93), smoothstep(0.0, 0.5, l));
-  c = mix(vec3(l), c, 1.1);
-  float vig = smoothstep(0.12, 0.62, r2);
-  c *= 1.0 - vig * 0.72;
+  c *= mix(uShadow, uLight, smoothstep(0.0, 0.45, l));
+  c = 0.2 * pow(max(c, vec3(0.0)) * 5.0, vec3(uTone.y));
+  c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uTone.z), 0.0);
+  c *= 1.0 - smoothstep(0.1, 0.62, r2) * uTone.w;
   float beat = 0.75 + 0.25 * sin(uTime * 6.0);
   c = mix(c, vec3(0.30, 0.0, 0.0) * (0.3 + l), smoothstep(0.05, 0.42, r2) * uHurt * beat * 0.85);
-  c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-  c += (hash(gl_FragCoord.xy + fract(uTime) * 971.0) - 0.5) * 0.028;
+  c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  c += (hash(gl_FragCoord.xy + fract(uTime) * 971.0) - 0.5) * 0.022;
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -55,6 +102,12 @@ const pass = (fragmentShader, uniforms, extra) => new THREE.ShaderMaterial({
 });
 
 const MIN_RATIO = 0.7;
+/** Mức chất lượng: `ratio` trần độ phân giải, `samples` khử răng cưa, `ao` độ đậm bóng khuất, `shadow` cỡ bản đồ bóng trăng. */
+export const QUALITY = {
+  low: { ratio: 0.72, samples: 0, ao: 0, shadow: 1024 },
+  medium: { ratio: 1.5, samples: 2, ao: 0, shadow: 2048 },
+  high: { ratio: 1.5, samples: 4, ao: 0.9, shadow: 2048 },
+};
 
 export class PostFX {
   constructor(renderer, scene, camera) {
@@ -62,17 +115,24 @@ export class PostFX {
     renderer.shadowMap.enabled = true;
     const rt = (samples) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: samples > 0, samples });
     this.sceneRT = rt(4);
+    this.sceneRT.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+    this.aoRT = [rt(0), rt(0)];
     this.mips = Array.from({ length: LEVELS }, () => rt(0));
     this.down = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 0 } });
     this.up = pass(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true });
+    this.ao = pass(AO, {
+      tDepth: { value: this.sceneRT.depthTexture }, uTexel: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() },
+      uNear: { value: camera.near }, uFar: { value: camera.far },
+    });
+    this.blur = pass(BLUR, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uAxis: { value: new THREE.Vector2() } });
     this.grade = pass(GRADE, {
+      tAo: { value: this.aoRT[0].texture }, uAo: { value: 0 }, uBloom: { value: 0 },
+      uShadow: { value: new THREE.Vector3() }, uLight: { value: new THREE.Vector3() }, uTone: { value: new THREE.Vector4() },
       tScene: { value: this.sceneRT.texture }, tBloom: { value: this.mips[0].texture },
       uTime: { value: 0 }, uHurt: { value: 0 }, uPulse: { value: 0 }, uAspect: { value: 1 },
     });
     this.quad = new FullScreenQuad(this.down);
     this.hurt = 0;
-    this.maxRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.ratio = this.maxRatio;
     this.last = 0;
     this.skip = 60;
     this.sum = this.frames = this.calm = 0;
@@ -81,7 +141,44 @@ export class PostFX {
     this.holdUntil = 0;
     this.sinceRaise = Infinity;
     const size = renderer.getSize(new THREE.Vector2());
-    this.setSize(size.x, size.y);
+    this.width = size.x; this.height = size.y;
+    this.tint = { shadow: new THREE.Vector3(), light: new THREE.Vector3(), tone: new THREE.Vector4(), bloom: 0 };
+    this.setRegion('town', true);
+    this.setQuality('high');
+  }
+
+  /** Đổi được lúc đang chơi: chỉ thay cỡ và số mẫu của bộ đệm, không đụng tới shader của cảnh. */
+  setQuality(level) {
+    if (!(level in QUALITY) || level === this.quality) return;
+    const q = QUALITY[this.quality = level], { sceneRT } = this;
+    if (sceneRT.samples !== q.samples) { sceneRT.samples = q.samples; sceneRT.dispose(); }
+    sceneRT.resolveDepthBuffer = q.ao > 0;
+    if (!q.ao) for (const t of this.aoRT) t.dispose();
+    this.grade.uniforms.uAo.value = q.ao;
+    this.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(q.shadow, q.shadow); });
+    this.maxRatio = this.ratio = Math.min(window.devicePixelRatio || 1, q.ratio);
+    this.skip = 60;
+    this.sum = this.frames = this.calm = this.holdUntil = 0;
+    this.raiseAfter = 8;
+    this.setSize(this.width, this.height);
+  }
+
+  /** Màu của vùng; chuyển dần trong khoảng một giây, `now` thì đổi ngay. */
+  setRegion(id, now = false) {
+    const { grade: g } = lookOf(id), t = this.tint;
+    t.shadow.set(...g.shadow);
+    t.light.set(...g.light);
+    t.tone.set(g.exposure, g.contrast, g.sat, g.vig);
+    t.bloom = g.bloom;
+    if (now) this.#tint(1);
+  }
+
+  #tint(k) {
+    const u = this.grade.uniforms, t = this.tint;
+    u.uShadow.value.lerp(t.shadow, k);
+    u.uLight.value.lerp(t.light, k);
+    u.uTone.value.lerp(t.tone, k);
+    u.uBloom.value += (t.bloom - u.uBloom.value) * k;
   }
 
   /** w, h theo CSS pixel; tự đặt luôn kích thước và pixelRatio của renderer. */
@@ -91,6 +188,7 @@ export class PostFX {
     this.renderer.setSize(w, h);
     let x = Math.max(1, Math.floor(w * this.ratio)), y = Math.max(1, Math.floor(h * this.ratio));
     this.sceneRT.setSize(x, y);
+    for (const t of this.aoRT) t.setSize(Math.max(1, x >> 1), Math.max(1, y >> 1));
     for (const m of this.mips) m.setSize(x = Math.max(1, x >> 1), y = Math.max(1, y >> 1));
     this.grade.uniforms.uAspect.value = w / Math.max(1, h);
   }
@@ -145,18 +243,33 @@ export class PostFX {
     this.quad.render(this.renderer);
   }
 
+  #occlusion() {
+    const { ao, blur, aoRT: [a, b], camera, sceneRT } = this, u = ao.uniforms, tan = 1 / camera.projectionMatrix.elements[5];
+    u.uTexel.value.set(1 / sceneRT.width, 1 / sceneRT.height);
+    u.uTan.value.set(1 / camera.projectionMatrix.elements[0], tan);
+    this.quad.material = ao;
+    this.renderer.setRenderTarget(a);
+    this.quad.render(this.renderer);
+    blur.uniforms.uAxis.value.set(1, 0);
+    this.#draw(blur, a, b);
+    blur.uniforms.uAxis.value.set(0, 1);
+    this.#draw(blur, b, a);
+  }
+
   render(dt) {
     this.#adapt();
     const { renderer, mips, grade } = this, u = grade.uniforms;
     u.uTime.value = (u.uTime.value + dt) % 1000;
     u.uHurt.value += (this.hurt - u.uHurt.value) * Math.min(1, dt * 5);
     u.uPulse.value *= Math.exp(-dt * 7);
+    this.#tint(1 - Math.exp(-dt * 3));
 
     renderer.setRenderTarget(this.sceneRT);
     renderer.render(this.scene, this.camera);
 
     const auto = renderer.autoClear;
     renderer.autoClear = false;
+    if (u.uAo.value) this.#occlusion();
     for (let i = 0; i < LEVELS; i++) {
       this.down.uniforms.uThreshold.value = i ? 0 : 1.1;
       this.#draw(this.down, i ? mips[i - 1] : this.sceneRT, mips[i]);

@@ -263,7 +263,7 @@ const rim = (tree) => (b, rng) => tree(b, rng, null, { size: rng.range(0.9, 1.35
 export default {
   ground: 'soil',
   path: [1.62, 1.26, 0.74],
-  mist: [0.09, 0.13, 0.095, 0.95],
+  mist: [0.07, 0.105, 0.085, 0.7],
   sea: [[0.006, 0.018, 0.012], [0.045, 0.085, 0.05]],
   shaft: [0.6, 0.72, 0.4],
   mood: { fog: 0x0a140f, density: 0.0125, sky: 0xa2bfa6, ground: 0x363e2e, ambient: 1.1, moon: 0xd4e2c2, moonPower: 2.1, lamp: 200 },
