@@ -116,8 +116,13 @@ export class Player extends Actor {
       s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1)) + this.tree.extras(def.id);
       s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1);
     }
-    const { armor, weapon } = this.inventory.equipment;
-    this.rig.setOutfit({ armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0 });
+    this.rig.setOutfit(this.outfit);
+  }
+
+  // Độ hiếm từng món đang mặc; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
+  get outfit() {
+    const { armor, weapon, ring } = this.inventory.equipment;
+    return { armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0, ring: ring?.rarity ?? null };
   }
 
   deny(text) {
