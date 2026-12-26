@@ -152,7 +152,7 @@ export class Matron extends BossCore {
     if (this.tide?.until <= time) this.tide = null;
     if (time < this.burnAt) return;
     this.burnAt = time + POOL.tick;
-    for (const h of g.heroes) if (h.alive) {
+    for (const h of g.heroes) if (h.alive && !h.invulnerable) { // lướt qua vũng không phải là né sát nút
       const hurt = this.peril(h);
       if (hurt) g.combat.hurtHero(h, hurt * this.power * (h.owner ? 0.5 : 1), this);
     }
