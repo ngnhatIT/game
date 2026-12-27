@@ -7,7 +7,7 @@ export const OUTFITS = {
   king: { name: 'Tấm Liệm Vua Chết', tier: 3, from: 'Mặc một vũ khí hoặc giáp Huyền Thoại' },
   grave: { name: 'Canh Mộ', file: true, glow: 0x9dff6a, blades: [[0, 1.02, 0.1], [0, 0.61, 1.15]], from: 'Mặc món đầu tiên của bộ Canh Mộ' },
   blood: { name: 'Huyết Nguyệt', file: true, glow: 0xff2a48, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Huyết Nguyệt' },
-  legion: { name: 'Quân Đoàn Câm', file: true, glow: 0x3fe6e0, blades: [[0, 0.97, 0.1], [0, 1.57, 0.07]], from: 'Mặc món đầu tiên của bộ Quân Đoàn Câm' },
+  legion: { name: 'Quân Đoàn Câm', file: true, glow: 0x3fe6e0, blades: [[0, 0.97, 0.1], [0, 1.52, 0.07]], from: 'Mặc món đầu tiên của bộ Quân Đoàn Câm' },
   marrow: { name: 'Tủy Lạnh', file: true, glow: 0x9fd0ff, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Tủy Lạnh' },
   myth: { name: 'Da Của Thần Đã Chết', file: true, glow: 0xc46aff, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc một món Thần Thoại' },
   plague: { name: 'Thầy Thuốc Dịch Hạch', file: true, glow: 0xffc23a, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Hạ Mẹ Đầm Lầy' },
