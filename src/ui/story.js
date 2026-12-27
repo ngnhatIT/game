@@ -141,7 +141,7 @@ export class Tale {
   }
 
   /** Nói chuyện với `npc`; false nếu người này chưa có gì để kể (mở cửa hàng như thường). */
-  talk(npc) {
+  talk(npc, then) {
     const { game: g } = this, { story, ui } = g;
     if (!story.waits(npc)) return false;
     if (story.blocked) { ui.toast(story.blocked, '#ff8a6a'); return false; }
@@ -149,13 +149,13 @@ export class Tale {
       this.play(story.before(), () => this.#choose(npc, (id) => {
         const v = story.choose(id);
         g.audio.play(id === 'bell' ? 'bell' : 'reveal', g.player);
-        this.talk(npc);
-        ui.feat('tale', `Danh hiệu: ${v.title}`, `${v.told} Nhận ${rewardList(v).map((r) => r.text).join(', ')}`);
+        this.talk(npc, () => ui.feat('tale', `Danh hiệu: ${v.title}`, `${v.told} Nhận ${rewardList(v).map((r) => r.text).join(', ')}`));
       }));
       return true;
     }
     this.play([...story.scene(), ...((story.done && story.chapter.coda) || [])], () => {
       const over = story.hear();
+      then?.();
       if (!over) return void ui.feat('tale', `${ROMAN[story.at]}: ${story.chapter.name}`, story.chapter.aim.text);
       g.player.refreshStats();
       ui.inventory.refresh();

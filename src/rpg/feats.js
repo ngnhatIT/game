@@ -30,7 +30,7 @@ export const FEATS = [
   { id: 'codex', span: 'mid', name: 'Kho Lời Nguyền', text: 'Cất 6 quyền năng vào Kho', goal: 6, have: (g) => g.player.aspects.length, reward: { gold: 1200 } },
   { id: 'rift1', span: 'mid', name: 'Bước Qua Vết Nứt', text: 'Khép một Khe Nứt kịp giờ', goal: 1, have: (g) => g.rift?.best ?? 0, reward: { mats: { sapphire2: 1 } } },
   { id: 'rift5', span: 'mid', name: 'Quen Với Hư Vô', text: 'Khép Khe Nứt bậc 5 kịp giờ', goal: 5, have: (g) => g.rift?.best ?? 0, reward: { mats: { soul: 5 }, title: 'Lữ Khách Hư Vô' } },
-  { id: 'looks4', span: 'mid', name: 'Áo Mới Cho Kẻ Gọi Hồn', text: 'Mở 4 bộ trang phục', goal: 4, have: looks, reward: { mats: { cloth: 14 } } },
+  { id: 'looks4', span: 'mid', name: 'Áo Mới Cho Người Cũ', text: 'Mở 4 bộ trang phục', goal: 4, have: looks, reward: { mats: { cloth: 14 } } },
 
   { id: 'reaper', span: 'long', name: 'Mùa Gặt', text: 'Hạ 10.000 quái', goal: 10000, have: 'kills', reward: { gold: 5000, title: 'Người Gặt' } },
   { id: 'peak', span: 'long', name: 'Đỉnh Cao', text: 'Đạt cấp 30', goal: 30, have: (g) => g.player.level, reward: { mats: { ruby2: 1, onyx2: 1 }, get title() { return CLASSES[hero.id].peak; } } },

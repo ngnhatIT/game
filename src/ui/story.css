@@ -66,7 +66,7 @@ body:has(.modal.tale) #overlay { visibility: hidden; }
 .letter-paper.kiln { --paper: #a88a66; }
 .letter-paper.psalm { --paper: #d5d2c6; }
 .letter-paper small { font-size: .9rem; color: #5c4527; }
-#ui .letter-paper h3 { margin: .1rem 0 .7rem; font-size: 1.6rem; line-height: 1.2; color: #2a1608; }
+#ui .letter-paper.letter-paper h3 { margin: .1rem 0 .7rem; font-size: 1.6rem; line-height: 1.2; color: #2a1608; }
 #ui .letter-paper p { max-width: none; margin: 0 0 .6rem; font-size: 1.12rem; line-height: 1.5; color: #2a1c10; text-shadow: none; text-wrap: pretty; }
 .letter-paper em { font-size: .9rem; color: #5c4527; }
 .modal.letter .letter-paper { z-index: 2; width: min(34rem, 88vw); padding: 2.4rem 2.8rem 1.9rem; animation: unfold .45s cubic-bezier(.2, .8, .2, 1) both; }

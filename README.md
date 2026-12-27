@@ -27,7 +27,7 @@ Mỗi boss có hai món Huyền Thoại riêng, 35% rơi thay cho món thường
 
 Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: cấp, đồ, vàng, cây kỹ năng, nhiệm vụ, trụ đã mở, vòng. Mở lại thì bắt đầu ở thành; quái, lính triệu hồi và đồ còn dưới đất không được giữ (riêng đồ hiếm trong Khe Nứt được gửi lại ở vết nứt). Địa chỉ có `?seed` hoặc `?zone` là để thử nên không đọc, không ghi bản lưu.
 
-Cốt truyện có sáu chương và một vĩ thanh, do Gorrim, Selvane và Morwen kể. Người có dấu sao trắng đang chờ nói chuyện, việc chính nằm đầu khung theo dõi và có mốc trắng trên bản đồ; mỗi chương xong trả lại một ký ức, đọc lại trong Sổ Truyện (`H`). Bản lưu có trước cốt truyện vào từ chương đầu tiên chưa làm, việc đã làm rồi thì chỉ nghe kể, không thưởng lại.
+Cốt truyện có tám chương và một vĩ thanh, do Gorrim, Selvane và Morwen kể; mỗi lớp có gốc gác riêng nên lời mở đầu, một ký ức và vài lời thoại khác nhau. Cuối Món Nợ phải chọn một trong hai ngả, thành và lời kết đổi theo. Mười sáu mảnh thư nằm rải ở các vùng, đủ bộ có thưởng. Người có dấu sao trắng đang chờ nói chuyện, việc chính nằm đầu khung theo dõi và có mốc trắng trên bản đồ; mỗi chương xong trả lại một ký ức, đọc lại trong Sổ Truyện (`H`). Bản lưu có trước cốt truyện vào từ chương đầu tiên chưa làm, việc đã làm rồi thì chỉ nghe kể, không thưởng lại.
 
 | Phím | Tác dụng |
 |---|---|

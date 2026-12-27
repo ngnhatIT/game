@@ -75,7 +75,7 @@ export class Town {
     this.tear = Object.assign(new Portal(game, group, { ...gate(map.rift), yaw: 0, kind: 'rift', color: 0xb060ff, deep: 0x3a0a6a }), { use: () => game.ui.rift.open() });
     Object.defineProperty(this.tear, 'name', { get: () => (game.rift?.open ? 'Vết Nứt Hư Vô' : 'Vết Nứt đang ngủ') });
     this.stone = new WaypointStone(game, game.zones.town);
-    this.verdict = new VerdictMark(game, group, { grave: { x: start.x - 12, z: start.z + 1 }, well: { x: start.x - 3, z: start.z - 4 } });
+    this.verdict = new VerdictMark(game, group, { grave: { x: start.x - 10.8, z: start.z - 0.4 }, well: { x: start.x - 1.6, z: start.z - 1.4 } });
     this.targets = [...this.npcs, this.portal, this.exit, this.tear, ...this.stone.targets];
     this.update(0); // đặt mọi thứ vào chỗ trước khi màn hình bắt đầu được vẽ
   }

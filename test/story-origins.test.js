@@ -6,6 +6,7 @@ import { ORIGINS } from '../src/rpg/origins.js';
 import { PAGES, pagesOf, SETS_OF_PAGES, spotsOf } from '../src/rpg/pages.js';
 import { artOf, CHAPTERS, FOLK, intro, Story, VERDICTS } from '../src/rpg/story.js';
 import { linesFor, Voice, VOICES } from '../src/rpg/voices.js';
+import { plate, PLATE_IDS } from '../src/ui/plates.js';
 import { findPath } from '../src/world/pathfinding.js';
 import { generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { generateWild } from '../src/world/wild.js';
@@ -35,7 +36,7 @@ test('lớp nào cũng có gốc gác riêng, chữ vừa khung, không lời n�
       for (const c of CHAPTERS) {
         const { open, memory, close } = story.telling(c);
         for (const [who, text] of [...open, ...close]) { assert.ok(FOLK[who] && text.length < 170, text); all.push(text); }
-        for (const text of [...memory, ...(c.coda ?? [])]) { assert.ok(typeof text === 'string' && text.length < 190, text); assert.ok(artOf(text), `thiếu tranh: ${text}`); all.push(text); }
+        for (const text of [...memory, ...(c.coda ?? [])]) { assert.ok(typeof text === 'string' && text.length < 190, text); assert.ok(PLATE_IDS.includes(artOf(text)?.id), `thiếu tranh: ${text}`); all.push(text); }
       }
     }
     for (const text of intro()) assert.equal(artOf(text).id, 'intro');
@@ -135,4 +136,8 @@ test('boss nói khi vào trận, đổi pha, gục và khi giết người chơi
   g.activeBoss = foe;
   assert.deepEqual(step(), []);
   for (const type in VOICES) for (const cue of ['engage', 'phase2', 'fall', 'slay']) for (const story of [{ at: 0 }, { at: 6 }, { at: 7, met: true, choice: 'bell' }, { at: 9 }]) assert.ok(linesFor(type, cue, story).length, `${type} ${cue}`);
+});
+
+test('tranh nào cũng dựng được và không lọt số hỏng vào nét vẽ', () => {
+  for (const id of PLATE_IDS) assert.doesNotMatch(plate(id), /NaN|undefined|\[object/, id);
 });

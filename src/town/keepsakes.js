@@ -6,8 +6,21 @@ import { Relic } from './shrines.js';
 
 // Vật kể chuyện đặt trong cảnh: mảnh thư ghim trên cọc, cái huyệt nhỏ ngoài tường thành, dấu của lựa chọn trong thành.
 const WOOD = mat(0x4a3420, 0, 0.95), DARK = mat(0x241910, 0, 0.95), IRON = mat(0x6d7078, 0.9, 0.45), WAX = mat(0xd8c89c), FLAME = mat(0x3a1c06, 0, 0.5, 1);
-const EARTH = mat(0x2f2318, 0, 1), LOAM = mat(0x46341f, 0, 1), PIT = mat(0x030202, 0, 1), STONE = mat(0x7c7f88, 0, 0.9), BRONZE = mat(0xb07a34, 0.85, 0.35);
+const EARTH = mat(0x2f2318, 0, 1), LOAM = mat(0x33261a, 0, 1), STONE = mat(0x7c7f88, 0, 0.9), BRONZE = mat(0xb07a34, 0.85, 0.35);
 const CANDLE = 0xffb45a;
+
+// Đất vừa xới: lồi lõm từng cục, không tròn như quả bóng.
+function clods(geo, amount = 0.09) {
+  const p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    v.multiplyScalar(1 + amount * (Math.sin(v.x * 9 + v.z * 5) * Math.sin(v.y * 8 + v.x * 4) + 0.6 * Math.sin(v.z * 17 + v.y * 13)));
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const heap = () => clods(ball(1, 30, 16));
 
 function candle(k, x, z, h) {
   k.add(cyl(0.05, 0.06, h, 8), WAX, [x, h / 2, z]);
@@ -72,14 +85,16 @@ class Grave extends Relic {
       for (let i = 0; i < 9; i++) k.add(rock(0.12 + (i % 3) * 0.05), EARTH, [Math.sin(i * 2.1) * 0.85, 0.03, Math.cos(i * 1.7) * 1.1], [i, i * 2, 0], 1, true);
     });
     this.pit = part((k) => {
-      k.add(box(0.86, 0.02, 1.6), PIT, [0, 0.03, 0.02]);
-      for (const s of [-1, 1]) k.add(box(0.14, 0.1, 1.76), EARTH, [s * 0.5, 0.05, 0.02], [0, 0, s * 0.25], 1, true);
-      for (const s of [-1, 1]) k.add(box(1.1, 0.1, 0.14), EARTH, [0, 0.05, 0.02 + s * 0.86], [s * 0.25, 0, 0], 1, true);
-      k.add(ball(1, 12, 6), LOAM, [1.12, -0.06, 0.1], [0, 0.2, 0], [0.5, 0.42, 0.85], true);
+      k.add(clods(new THREE.TorusGeometry(1, 0.17, 10, 48), 0.06), LOAM, [0, 0, 0.02], [Math.PI / 2, 0, 0], [0.56, 0.92, 0.9], true);
+      k.add(heap(), LOAM, [1.12, -0.06, 0.1], [0, 0.2, 0], [0.5, 0.42, 0.85], true);
       shovel(k, [1.12, 0.42, 0.25], [0.18, 0.5, -0.16]);
     });
+    // Đáy huyệt đen hẳn: vật liệu có bóng thì hắt trời, nhìn thành tấm lưới sắt.
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2).scale(0.53, 1, 0.88), new THREE.MeshBasicMaterial({ color: 0x020202 }));
+    hole.position.set(0, 0.04, 0.02);
+    this.pit.add(hole);
     this.mound = part((k) => {
-      k.add(ball(1, 14, 7), LOAM, [0, -0.08, 0.05], [0, 0, 0], [0.62, 0.36, 1.02], true);
+      k.add(heap(), LOAM, [0, -0.08, 0.05], [0, 0, 0], [0.62, 0.36, 1.02], true);
       candle(k, 0, 0.3, 0.52); candle(k, 0.24, 0.62, 0.36);
       for (let i = 0; i < 7; i++) k.add(ball(0.05, 7, 5), mat(0xe8e2f2, 0, 0.6, 0.1), [Math.sin(i * 1.9) * 0.42, 0.2 + (i % 2) * 0.04, 0.05 + Math.cos(i * 2.3) * 0.6], [0, 0, 0], [1, 0.6, 1]);
     });
@@ -92,6 +107,7 @@ class Grave extends Relic {
     this.pit.visible = !filled;
     this.mound.visible = filled;
     this.glow(dt, this.ready, near === this.target);
+    this.aura.scale.setScalar(1.5);
     if (filled) this.u.uGlow.value = 1; // nến trên mộ cháy mãi
   }
 }
@@ -119,7 +135,7 @@ export class VerdictMark {
     const root = (at) => { const o = new THREE.Group(); o.position.set(at.x, 0, at.z); o.rotation.y = Math.PI / 4; o.visible = false; group.add(o); return o; };
     this.marks = { keeper: root(grave), bell: root(well) };
     solid(build((k) => {
-      k.add(ball(1, 14, 7), LOAM, [0, -0.1, 0], [0, 0, 0], [0.6, 0.36, 1], true);
+      k.add(heap(), LOAM, [0, -0.1, 0], [0, 0, 0], [0.6, 0.36, 1], true);
       shovel(k, [0, 0.42, -0.5], [-0.08, 0.2, 0.06]);
       for (const [x, z, h] of [[0.42, 0.5, 0.3], [0.26, 0.86, 0.2], [-0.4, 0.62, 0.24]]) candle(k, x, z, h);
       k.add(cyl(0.12, 0.09, 0.09, 12), WOOD, [0, 0.27, 0.42]); // một cái bát
