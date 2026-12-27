@@ -580,6 +580,7 @@ export class Player extends Actor {
     this.alive = false;
     this.dest = this.target = this.loot = null;
     this.calm();
+    this.aura = null; // hào quang Thánh Kỵ: đổi vùng thì tự bật lại, chết thì tắt hẳn
     Object.assign(this.streak, newStreak());
     this.boon = null;
     this.refreshStats();
