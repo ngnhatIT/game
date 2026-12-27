@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const OFFSET = new THREE.Vector3(13, 18.5, 13);
+const OFFSET = new THREE.Vector3(13, 18.5, 13), CLOSE = new THREE.Vector3();
 
 export class CameraRig {
   constructor(aspect) {
@@ -11,13 +11,17 @@ export class CameraRig {
     this.x = this.z = NaN;
     this.time = this.trauma = this.tired = 0;
     this.wide = 1;
+    this.shot = null; // góc cận của cảnh thoại {x, z, turn}, null là theo nhân vật
+    this.near = 0;
     this.scale = this.goalScale = 0.72; // gần hơn bản đầu để thấy rõ trang phục và động tác
   }
 
   /** `wide`: lùi ra bấy nhiêu lần, để boss to không bị thanh chiêu che. */
   update(dt, x, z, wide = 1) {
+    const { shot } = this, close = (this.near += ((shot ? 1 : 0) - this.near) * (1 - Math.exp(-dt * 2.6)));
+    if (shot) ({ x, z } = shot);
     // Lần đầu hoặc dịch chuyển xa thì nhảy thẳng, tránh lia qua nửa bản đồ.
-    if (!(Math.hypot(x - this.x, z - this.z) < 16)) { this.x = x; this.z = z; }
+    if (!(Math.hypot(x - this.x, z - this.z) < (shot ? 6 : 16))) { this.x = x; this.z = z; }
     const k = 1 - Math.exp(-dt * 9);
     this.x += (x - this.x) * k;
     this.z += (z - this.z) * k;
@@ -35,6 +39,12 @@ export class CameraRig {
     );
     c.quaternion.copy(this.base);
     c.rotateZ(s * 0.03 * Math.sin(t * 41.7 + 3));
+    if (close > 0.002) { // hạ máy xuống ngang vai, tiến sát
+      if (shot) this.turn = shot.turn;
+      const a = Math.PI / 4 + this.turn, k = close * close * (3 - 2 * close);
+      c.position.lerp(CLOSE.set(this.x + Math.sin(a) * 7.4, 3.5, this.z + Math.cos(a) * 7.4), k);
+      c.lookAt(this.x, 0.95 * k, this.z);
+    }
     c.updateMatrixWorld();
   }
 

@@ -56,7 +56,7 @@ const halo = (u) => billboard(u, 2.3, 0.7, /* glsl */`
   }`);
 
 // Phần chung của bàn thờ và rương: đứng yên một chỗ, sáng khi còn dùng được, tắt khi đã dùng.
-class Relic {
+export class Relic {
   constructor(game, group, { x, z }, color, target) {
     Object.assign(this, { game, color, time: 0, motes: 0 });
     this.target = { x: toWorld(x), z: toWorld(z), r: 1.2, ...target };
