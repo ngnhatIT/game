@@ -52,7 +52,7 @@ for (const id of READY.filter((c) => c !== 'necromancer')) {
     for (const boss in UNIQUES) assert.ok(cls.uniques[boss].length === UNIQUES[boss].length && cls.uniques[boss].every((x) => own.some((p) => p.id === x)), boss);
     playing.id = id;
     const rng = makeRng(3);
-    for (let i = 0; i < 200; i++) assert.equal(POWERS.find((p) => p.id === rollPower(rng)).cls, id);
+    for (let i = 0; i < 200; i++) assert.ok(own.map((p) => p.id).includes(rollPower(rng))); // gieo một lần mỗi vòng
     playing.id = 'necromancer';
   });
 

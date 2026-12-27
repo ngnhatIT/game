@@ -287,7 +287,7 @@ def axe_pt(k, s, side, k0=1):
     return wp((side * t * 0.5, k0 * (f - c * s * s), HEAD_U + s * h))
 
 
-def axe_blade(k0, n=8):
+def axe_blade(k0, n=8, IRON=IRON, STEEL=STEEL):
     m = len(KS)
     loop = [(i / (m - 1), 1) for i in range(m)] + [(i / (m - 1), -1) for i in range(m - 2, -1, -1)]
     chip = [0 if i in (0, n) else R(0, 0.035) for i in range(n + 1)]  # mép sứt mẻ
@@ -320,6 +320,132 @@ weapon0 += [tuft(wp((math.sin(a) * 0.03, math.cos(a) * 0.03, 0.5)), V((0, 0, -1)
 
 
 
+# ========== bậc quý: Chiến Vương Bắc Địa ==========
+SNOW = material('fur_snow', (0.46, 0.43, 0.39), (0.27, 0.245, 0.22), 0.95, bump='crack', scale=50, strength=0.7, edge=(0.78, 0.74, 0.68), edge_amt=0.8)
+SNOW_D = material('fur_ash', (0.24, 0.22, 0.2), (0.13, 0.115, 0.105), 0.95, bump='crack', scale=50, strength=0.7, edge=(0.55, 0.5, 0.45), edge_amt=0.8)
+BLACK = material('black_iron', (0.105, 0.1, 0.115), (0.05, 0.048, 0.056), 0.42, 0.5, bump='hammer', scale=40, strength=0.35, edge=(0.5, 0.47, 0.45), edge_amt=0.9, rough2=0.3)
+BRASS = material('war_gold', (0.66, 0.38, 0.11), (0.4, 0.2, 0.055), 0.36, 0.6, bump='hammer', scale=50, strength=0.25, edge=(1, 0.78, 0.4), edge_amt=0.8)
+TUSK = material('tusk', (0.5, 0.4, 0.26), (0.2, 0.14, 0.09), 0.45, bump='crack', scale=26, strength=0.45, edge=(0.85, 0.76, 0.58), edge_amt=0.8)
+
+
+def beast(c, s, w, yaw=0, pitch=0, tris=760):
+    """Sọ thú nanh kiếm: mõm dài, hốc mắt khoét thật, hai nanh lớn, hàng răng. s là cỡ, mõm hướng trước rồi xoay yaw sang phải."""
+    m = rot('Z', -yaw) @ rot('X', pitch)
+    at = lambda p: C(c) + m @ (C(p) * s)
+    e = lambda p, r, mat=BONE, **k: ellipsoid(at(p), tuple(x * s for x in r), mat, w, rot=m, **k)
+    lump = [e((0, -0.1, 0.12), (0.6, 0.72, 0.5)), e((0, 0.55, -0.06), (0.36, 0.55, 0.3)), e((0, 0.95, -0.12), (0.3, 0.24, 0.24)), e((0, 0.2, 0.42), (0.12, 0.6, 0.2))]
+    for k in (1, -1):
+        lump += [e((k * 0.36, 0.42, 0.24), (0.24, 0.26, 0.15)), e((k * 0.5, 0.16, -0.2), (0.17, 0.45, 0.17))]
+    cut = [e((k * 0.4, 0.62, 0.06), (0.17, 0.26, 0.15)) for k in (1, -1)] + [e((k * 0.1, 1.18, 0.06), (0.075, 0.2, 0.09)) for k in (1, -1)]
+    out = [blob(lump, BONE, w, voxel=0.06 * s, smooth=3, tris=tris, cut=cut)]
+    for k in (1, -1):
+        out.append(e((k * 0.36, 0.46, 0.06), (0.13, 0.1, 0.1), GLOW, seg=7, rings=5))
+        out.append(tube([at((k * 0.22, 0.98, -0.2)), at((k * 0.27, 1.1, -0.68)), at((k * 0.25, 0.9, -1.12))], [0.12 * s, 0.09 * s, 0.004], TUSK, w, seg=6, n=5))
+        out += [tube([at((k * (0.28 + i * 0.035), 0.78 - i * 0.17, -0.2)), at((k * (0.29 + i * 0.035), 0.78 - i * 0.17, -0.46))], [0.055 * s, 0.004], BONE, w, seg=4, n=2) for i in range(4)]
+    return out
+
+
+# ---------- mũ sắt sừng cừu ----------
+helm = [blob([ball((0, 0.012, 1.812), (0.122, 0.142, 0.108), BLACK, 'head'), ball((0, 0.13, 1.838), (0.104, 0.05, 0.03), BLACK, 'head')]
+             + both([ball((0.098, 0.05, 1.735), (0.028, 0.082, 0.075), BLACK, 'head'), curve([(0.02, 0.158, 1.835), (0.012, 0.172, 1.775), (0.008, 0.168, 1.715)], [0.024, 0.02, 0.012], BLACK, 'head')]),
+             BLACK, 'head', voxel=0.01, smooth=2, tris=620, cut=both([ball((0.056, 0.16, 1.787), (0.034, 0.06, 0.021), BLACK, 'head', rot=rot('Y', 14))]))]
+helm += [tube([C((math.sin(a) * 0.128, 0.012 + math.cos(a) * 0.15, 1.822 + 0.018 * math.cos(a))) for a in [i / 14 * 6.2832 for i in range(15)]], [0.013, 0.013], BRASS, 'head', seg=5, n=20)]
+helm += [curve([(0, 0.172, 1.84), (0, 0.13, 1.905), (0, 0.02, 1.935), (0, -0.1, 1.89), (0, -0.14, 1.8)], [0.016, 0.02, 0.022, 0.02, 0.014], BRASS, 'head', seg=5, n=10)]
+helm += both([ball((0.055, 0.12, 1.787), (0.03, 0.02, 0.018), GLOW, 'head', seg=8, rings=6)])
+ram = [(0.1, -0.005, 1.86), (0.21, -0.05, 1.96), (0.335, -0.07, 1.955), (0.4, -0.01, 1.85), (0.385, 0.095, 1.765), (0.33, 0.185, 1.8), (0.325, 0.215, 1.89)]
+rib = lambda th: 1 + 0.07 * math.cos(th * 3)
+side = [curve(ram, [0.062, 0.068, 0.062, 0.052, 0.038, 0.022, 0.003], HORN, 'head', seg=9, n=26, section=rib)]
+path = lib.bezier([C(p) for p in ram], 26)
+for i, r in ((2, 0.076), (6, 0.081), (11, 0.074), (16, 0.057)):  # khoen vàng dọc sừng
+    side.append(tube([path[i].lerp(path[i + 1], 0.1), path[i].lerp(path[i + 1], 0.75)], [r, r * 0.98], BRASS, 'head', seg=9, n=1))
+helm += both(side)
+for i in range(9):  # mào lông đỏ dựng dọc sống mũ
+    t = i / 8
+    b = C((0, 0.1 - t * 0.25, 1.92 + 0.03 * math.sin(t * math.pi) - 0.09 * t * t))
+    for k in (-1, 1):
+        helm.append(tuft(b, C((k * 0.12, -0.75 - t * 0.5, 1 - t * 0.9)), C((k, -0.2, 0.2)), 0.032, 0.2 * R(0.9, 1.2), HAIR, 'head'))
+
+# ---------- áo lông trắng, áo choàng đỏ ----------
+royal = [Part(mantle.verts, mantle.faces, SNOW_D, mantle.weights)]
+for row, (v, n, l) in enumerate([(0.2, 15, 0.13), (0.55, 22, 0.16), (0.92, 27, 0.18)]):
+    for i in range(n):
+        u = (i + 0.5 * (row % 2) + R(-0.2, 0.2)) / n
+        front = max(0, math.cos(u * 2 * math.pi)) ** 3
+        if front > 0.4 and row:
+            continue
+        p = mantle_pt(u, v)
+        d = mantle_pt(u, min(1, v + 0.06)) - mantle_pt(u, v - 0.06)
+        n_ = d.cross(mantle_pt(u + 0.01, v) - mantle_pt(u - 0.01, v)).normalized()
+        n_ = n_ if n_.dot(p - V((0, 0, 1.4))) > 0 else -n_
+        d = d.normalized() + n_ * 0.45 + V((R(-0.2, 0.2), R(-0.2, 0.2), -0.12))
+        royal.append(tuft(p - n_ * 0.012, d, n_, 0.046, l * R(0.85, 1.25) * (1 - 0.55 * front), SNOW if rnd.random() < 0.7 else SNOW_D, W_FUR(p)))
+drape = cape(RED, 0.16, 0.2, 1.35, nu=12, nv=9, trim=BRASS)
+royal += drape
+for i in range(9):  # viền lông dưới gấu áo choàng
+    a, b = drape[0].verts[9 * 13 + i], drape[0].verts[9 * 13 + i + 1]
+    p = a.lerp(b, 0.5)
+    royal.append(tuft(p + V((0, 0, 0.03)), C((0, -0.25, -1)), C((0, -1, 0.2)), 0.05, 0.13 * R(0.9, 1.2), SNOW, near(drape[0])(p)))
+
+# ---------- vai sọ nanh kiếm trên giáp phiến ----------
+pad = []
+for i in range(3):
+    c, tilt, k = V((0.29 + i * 0.05, -0.015, 1.5 - i * 0.062)), math.radians(20 + i * 24), 1.12 - i * 0.07
+
+    def dome(u, v, c=c, tilt=tilt, k=k):
+        a, b = u * 2 * math.pi, v * 1.25
+        x, y, z = math.sin(b) * math.cos(a) * 0.125 * k, math.sin(b) * math.sin(a) * 0.15 * k, math.cos(b) * 0.1 * k
+        return C((c.x + x * math.cos(tilt) + z * math.sin(tilt), c.y + y, c.z + z * math.cos(tilt) - x * math.sin(tilt)))
+    bone_of = 'clav_R' if i == 0 else 'arm_R'
+    pad += [grid(14, 4, dome, BLACK, bone_of, closed=True), tube([dome(x / 14, 1.0) for x in range(15)], [0.011, 0.011], BRASS, bone_of, seg=4, n=16)]
+pad += beast((0.335, 0.045, 1.6), 0.172, 'clav_R', yaw=42, pitch=6)
+for b, t, r in (((0.3, -0.06, 1.64), (0.36, -0.17, 1.93), 0.034), ((0.37, -0.05, 1.62), (0.52, -0.13, 1.84), 0.032), ((0.41, -0.03, 1.56), (0.62, -0.06, 1.68), 0.028)):
+    pad.append(spike(b, t, r, TUSK, 'clav_R', bend=(0.05, 0, -0.02), seg=6, n=5))
+
+# ---------- ngực để trần, vòng vuốt thú, đai vô địch ----------
+trunk = both([curve([(0.2, 0.125, 1.49), (0.12, 0.172, 1.4), (0.045, 0.172, 1.31)], [0.02, 0.018], LEATHER, 'chest', seg=5, n=6, flat=0.6)])
+trunk += [ball((0, 0.172, 1.285), (0.062, 0.022, 0.062), BRASS, 'chest', seg=10, rings=6), ball((0, 0.186, 1.285), (0.034, 0.02, 0.034), GLOW, 'chest', seg=8, rings=5)]
+for i in range(9):  # vòng cổ vuốt thú
+    a = math.radians(-64 + i * 16)
+    x, y = math.sin(a) * 0.17, 0.02 + math.cos(a) * 0.145
+    trunk.append(spike((x, y, 1.515 - 0.045 * math.cos(a)), (x * 1.05, y + 0.03, 1.43 - 0.055 * math.cos(a)), 0.013, TUSK, 'chest', seg=5, n=2))
+trunk += [grid(24, 3, lambda u, v: C((math.sin(u * 6.2832) * (0.158 + 0.03 * v + 0.016 * math.sin(v * math.pi)), math.cos(u * 6.2832) * (0.118 + 0.034 * v + 0.016 * math.sin(v * math.pi)), 1.135 - v * 0.145)), BLACK, 'hips', closed=True)]
+trunk += [tube([C((math.sin(a) * rx, math.cos(a) * ry, z)) for a in [i / 12 * 6.2832 for i in range(13)]], [0.014, 0.014], BRASS, 'hips', seg=5, n=20) for z, rx, ry in ((1.132, 0.164, 0.124), (0.994, 0.194, 0.157))]
+trunk += beast((0, 0.165, 1.075), 0.088, 'hips', pitch=10, tris=420)
+trunk += coat(RED, -20, 20, 0.26, 0.08, 0.036, nu=6, nv=9, top=1.03, trim=BRASS) + coat(LEATHER, 24, 156, 0.6, 0.05, 0.02, nu=9, nv=5, top=1.05) + coat(LEATHER, 204, 336, 0.6, 0.05, 0.02, nu=9, nv=5, top=1.05)
+for deg0, hem in ((38, 0.62), (74, 0.58), (110, 0.62)):  # phiến giáp hông viền vàng
+    for s in (1, -1):
+        d0, d1 = sorted((s * (deg0 - 15), s * (deg0 + 15)))
+        trunk += coat(BLACK, d0 % 360, d1 % 360, hem, 0.0, 0.05, nu=3, nv=4, top=1.02, trim=BRASS)
+arm_gear = [tube([on(0.22), on(0.5), on(0.97)], [0.088, 0.082, 0.058], BLACK, 'fore_R', seg=10, n=4)]
+arm_gear += [tube([on(t - 0.03), on(t + 0.03)], [r, r * 0.97], BRASS, 'fore_R', seg=10, n=1) for t, r in ((0.24, 0.096), (0.94, 0.066))]
+for i in range(3):
+    b = on(0.34 + i * 0.2)
+    arm_gear.append(tube([b + V((0, 0.05, 0.03)), b + V((-0.02, 0.1, 0.085)), b + V((-0.045, 0.11, 0.15))], [0.022, 0.015, 0.002], TUSK, 'fore_R', seg=5, n=3))
+arm_gear += [tube([a0.lerp(a1, 0.76), a0.lerp(a1, 0.92)], [0.084, 0.078], BRASS, 'arm_R', seg=10, n=1)]
+shin = [grid(8, 5, lambda u, v: C((0.12 + math.sin((u - 0.5) * 2.8) * (0.1 - v * 0.012), 0.012 + math.cos((u - 0.5) * 2.8) * (0.108 - v * 0.02), 0.49 - v * 0.33 - abs(u - 0.5) * 0.1 * (1 - v))), BLACK, 'shin_R')]
+shin += [curve([(0.045, 0.06, 0.45), (0.12, 0.13, 0.5), (0.195, 0.06, 0.45)], [0.013, 0.015, 0.013], BRASS, 'shin_R', seg=5, n=8), spike((0.12, 0.115, 0.47), (0.12, 0.215, 0.56), 0.03, TUSK, 'shin_R', bend=(0, 0.02, -0.01), seg=6, n=4)]
+armor3 = helm + royal + both(pad) + trunk + both(arm_gear + shin)
+
+# ---------- Đại phủ: hai lưỡi trăng khuyết quanh sọ thú ----------
+KS, HEAD_U = [(0.0, 0.085, 0.09, 0.0), (0.13, 0.072, 0.07, 0.0), (0.26, 0.21, 0.052, 0.05), (0.4, 0.4, 0.04, 0.15), (0.5, 0.52, 0.0, 0.26)], 0.88
+weapon3 = [shaft([(0, 0, -0.78), (0, 0, 0.1), (0, 0, 1.1)], [0.027, 0.029, 0.033], WOOD, seg=8, n=6)]
+weapon3 += axe_blade(1, 12, BLACK, STEEL) + axe_blade(-1, 12, BLACK, STEEL)
+for k0 in (1, -1):  # rãnh lửa chạy sát mép lưỡi
+    for sd in (1, -1):
+        e = [axe_pt(k, i / 12 * 1.8 - 0.9, sd, k0) + C((sd * 0.004, 0, 0)) for i in range(13) for k in (0.79, 0.86)]
+        weapon3.append(Part(e, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(12)], GLOW, 'weapon'))
+weapon3 += [bevel_box(wp((0, 0, HEAD_U)), (0.105, 0.13, 0.25), BRASS, 'weapon'), shaft([(0, 0, 1.08), (0, 0, 1.18), (0, 0, 1.5)], [0.05, 0.046, 0.002], BLACK, seg=6, n=3)]
+for s in (1, -1):  # sọ nhìn ra hai mặt bên của lưỡi
+    k = beast((0, 0, 0), 0.115, 'weapon', tris=420)
+    turn = rot('Z', 90 * s) @ rot('X', -90)
+    weapon3 += [p.moved(Matrix.Translation(wp((0, 0, HEAD_U - 0.02)) + C((s * 0.05, 0, 0))) @ turn.to_4x4()) for p in k]
+weapon3 += [shaft([(0, 0, z - 0.022), (0, 0, z + 0.022)], [0.042, 0.042], BRASS, seg=8, n=1) for z in (0.42, 0.14, -0.66)]
+weapon3 += [shaft([(math.sin(k) * 0.031, math.cos(k) * 0.031, z + 0.04 * k / 6.283) for k in [x / 6 * 6.283 for x in range(7)]], [0.009, 0.009], LEATHER, seg=4, n=7) for z in [-0.56 + i * 0.04 for i in range(4)] + [0.2 + i * 0.04 for i in range(4)]]
+weapon3 += [shaft([(0, 0, -0.76), (0, 0, -0.84), (0, 0, -1.05)], [0.042, 0.038, 0.002], TUSK, seg=6, n=3)]
+weapon3 += [tuft(wp((math.sin(a) * 0.036, math.cos(a) * 0.036, 0.4)), V((0, 0, -1)) + C((math.sin(a), math.cos(a), 0)) * 0.4, C((math.sin(a), math.cos(a), 0)), 0.03, 0.18, HAIR, 'weapon') for a in [i / 7 * 6.283 for i in range(7)]]
+
+
+
 def export(path):
     """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên (xương vải, tỉ lệ), ảnh nhám/kim loại còn nửa cỡ, nén mạnh hơn."""
     orm = bpy.data.images.get('orm')
@@ -343,11 +469,11 @@ def outward(part):
 
 
 FLIPS = {}
-for p in body + armor0 + weapon0:
-    if p is not pelt:
+for p in body + armor0 + weapon0 + armor3 + weapon3:
+    if p is not pelt and p not in drape:
         outward(p)
 pelt.faces = [tuple(reversed(f)) for f in pelt.faces]  # tấm phẳng không có thể tích: mặt lông phải quay ra sau
 print('TRIS lật mặt', FLIPS)
 
 lib.export = export
-finish({'body': body, 'armor0': armor0, 'weapon0': weapon0}, make_clips)
+finish({'body': body, 'armor0': armor0, 'armor3': armor3, 'weapon0': weapon0, 'weapon3': weapon3}, make_clips)
