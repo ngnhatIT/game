@@ -75,7 +75,7 @@ const stepIn = (g, off = 5) => { const b = g.bosses.here; g.player.place(b.homeX
 const slay = (g) => g.run(12, () => { const b = g.bosses.here; if (b.alive && !b.invulnerable) g.combat.hitEnemy(b, g.player, b.maxHp / 60); });
 
 test('bãi boss: tới được, trống, không đè lối đi, trụ, bàn thờ, rương; cùng seed thì cùng chỗ', () => {
-  for (const id of ['swamp', 'ash']) for (const seed of [1, 26, 99991]) {
+  for (const id of ['swamp', 'ash', 'frost']) for (const seed of [1, 26, 99991]) {
     const make = () => generateWild(seed, { ...REGIONS[id], region: id }), d = make(), a = d.arena;
     assert.deepEqual(a, make().arena);
     assert.equal(a.boss, REGIONS[id].lair.boss);
@@ -270,7 +270,7 @@ test('tải model hỏng thì game chạy tiếp, lần sau vào vùng thử l�
 });
 
 test('từ vòng 4 boss vùng gọi quân tới chỗ đứng được; thua hay chạy xa thì quân tan theo', async () => {
-  for (const region of ['swamp', 'ash']) {
+  for (const region of ['swamp', 'ash', 'frost']) {
     const g = makeGame();
     g.zones.depth = 4;
     const b = await g.go(region);

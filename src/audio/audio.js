@@ -347,6 +347,19 @@ export const SOUNDS = {
     debris(v, 9, 0.07, 0.5, 0.35);
     body(v, 0.6);
   }],
+  // Chuông tu viện nứt: quãng ba thứ và một tiếng thở băng giá.
+  toll: [1, 0.85, 0.2, (v) => {
+    v.metal(196, 3, 0.3, 0, [1, 1.19, 2.02, 2.76, 4.1]);
+    v.metal(98, 2.6, 0.24, 0.01, [1, 2, 3.02]);
+    thump(v, 120, 48, 0.5, 0.6);
+    v.noise({ at: 0.05, f: 2400, to: 700, dur: 0.9, q: 2, gain: 0.12, attack: 0.2 });
+  }],
+  // Tiếng than của Isolde: giọng nữ cao trượt xuống trên một bè trầm.
+  dirge: [0.9, 0.85, 0.4, (v) => {
+    v.formant({ f: 587, to: 392, dur: 2.4, gain: 0.4, attack: 0.3, hold: 0.7, vowels: [800, 1250, 2900], q: 7, detunes: [-11, 12], vibrato: 6 });
+    v.formant({ at: 0.12, f: 466, to: 294, dur: 2.3, gain: 0.26, attack: 0.5, hold: 0.5, vowels: [420, 1900, 2700], detunes: [-9, 9], vibrato: 5 });
+    v.noise({ f: 3200, mid: 1500, to: 500, dur: 2, q: 1.6, gain: 0.2, attack: 0.4 });
+  }],
   telegraph: [0.65, 0.4, 0.12, (v) => {
     v.tone({ type: 'sawtooth', f: 73.4, to: 98, dur: 0.75, gain: 0.35, attack: 0.5, lowpass: 600 });
     v.tone({ type: 'sawtooth', f: 103.8, to: 139, dur: 0.75, gain: 0.3, attack: 0.5, lowpass: 700 });

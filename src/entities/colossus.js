@@ -1,6 +1,6 @@
 import { BossCore } from './boss.js';
 import { dist, turn, yawTo } from './actor.js';
-import { canStand, moveCircle } from '../world/pathfinding.js';
+import { canStand } from '../world/pathfinding.js';
 
 export const SHELL = { cold: 0.3, hot: 0.65, cool: 11 }; // phần sát thương lọt qua giáp: vừa đúc xong còn mềm, nguội dần thì cứng
 export const PILLAR = { max: 5, life: 26, r: 1.15 };
@@ -132,14 +132,6 @@ export class Colossus extends BossCore {
       for (const h of g.heroes) if (h.alive) this.nudge(h, p, PILLAR.r + h.r * 0.6);
       if (!this.rush) this.nudge(this, p, PILLAR.r + this.r);
     }
-  }
-
-  nudge(e, p, min) {
-    const dx = e.x - p.x, dz = e.z - p.z, l = Math.hypot(dx, dz);
-    if (l >= min) return;
-    // Lệch thêm một chút theo phương ngang: đi thẳng vào giữa cột vẫn trượt vòng qua được.
-    const nx = l > 0.01 ? dx / l : 1, nz = l > 0.01 ? dz / l : 0, k = Math.min(0.3, min - l);
-    moveCircle(this.game.dungeon, e, (nx + nz * 0.35) * k, (nz - nx * 0.35) * k);
   }
 
   raise(x, z) {

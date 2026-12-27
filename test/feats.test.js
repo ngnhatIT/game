@@ -14,9 +14,9 @@ function makeGame() {
 const kill = (g, m = {}, n = 1) => { for (let i = 0; i < n; i++) g.feats.kill(m); };
 const feat = (id) => FEATS.find((f) => f.id === id);
 
-test('26 thử thách chia ba độ dài, thưởng toàn thứ có thật', () => {
-  assert.equal(new Set(FEATS.map((f) => f.id)).size, 26);
-  assert.deepEqual(Object.keys(SPANS).map((span) => FEATS.filter((f) => f.span === span).length), [8, 9, 9]);
+test('27 thử thách chia ba độ dài, thưởng toàn thứ có thật', () => {
+  assert.equal(new Set(FEATS.map((f) => f.id)).size, 27);
+  assert.deepEqual(Object.keys(SPANS).map((span) => FEATS.filter((f) => f.span === span).length), [8, 9, 10]);
   for (const { id, reward } of FEATS) {
     assert.ok(reward.gold || reward.mats, id);
     for (const m in reward.mats) assert.ok(MATERIALS[m] ?? GEMS[m], `${id}: ${m}`);

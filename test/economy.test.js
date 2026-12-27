@@ -47,8 +47,8 @@ test('vàng và nguyên liệu: mỗi vòng đủ đổi vài món ở Bà Đồ
 
 test('đồ riêng của boss: hai món mỗi boss, tên không trùng, khả năng có thật', () => {
   const all = Object.values(UNIQUES).flat(), known = new Set(POWERS.map((p) => p.id));
-  assert.deepEqual(Object.values(UNIQUES).map((l) => l.length), [2, 2, 2]);
-  assert.equal(new Set(all.map((u) => u.name)).size, 6);
+  assert.deepEqual(Object.values(UNIQUES).map((l) => l.length), [2, 2, 2, 2]);
+  assert.equal(new Set(all.map((u) => u.name)).size, 8);
   for (const u of all) assert.ok(SLOTS[u.slot] && known.has(u.power) && u.flavor, u.name);
 });
 
@@ -60,6 +60,7 @@ test('đồ riêng rơi khoảng 35% từ đúng con boss đó, thay chứ khôn
     boss: () => g.drops.fromBoss({ type: 'boss', x: 0, z: 0 }),
     matron: () => rewardWorldBoss(g, { type: 'matron', x: 0, z: 0, level: 2 }, { depth: 1, tier: 1.6 }),
     colossus: () => rewardWorldBoss(g, { type: 'colossus', x: 0, z: 0, level: 2 }, { depth: 1, tier: 2.2 }),
+    abbess: () => rewardWorldBoss(g, { type: 'abbess', x: 0, z: 0, level: 2 }, { depth: 1, tier: 3.4 }),
   };
   for (const type in kill) {
     const names = UNIQUES[type].map((u) => u.name), others = Object.values(UNIQUES).flat().map((u) => u.name).filter((x) => !names.includes(x));

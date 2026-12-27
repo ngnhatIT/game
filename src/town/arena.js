@@ -24,20 +24,18 @@ const LOOK = {
     k.add(box(0.1, h * 0.6, 0.06), lit, [0.12, h * 0.45, -0.47], [0, 0, 0.12]);
     rune(k, lit, [-0.1, h * 0.72, -0.5], 0.4, i % 6);
   } },
+  abbess: { color: 0x6fd8ff, stones: 9, stone(k, lit, i) { // tinh thể băng
+    const ICE = mat(0x9cc8e6, 0.1, 0.25), h = 2 + ((i * 5) % 4) * 0.5;
+    for (const [x, z, s, r] of [[0, 0, 1, 0.42], [0.55, 0.2, 0.6, 0.3], [-0.5, 0.25, 0.45, 0.32]]) k.add(cyl(0.04, r, h * s, 6), ICE, [x, h * s / 2, z], [x * 0.3, i, -x * 0.4], 1, true);
+    rune(k, lit, [-0.05, h * 0.42, -0.4], 0.36, i % 6);
+  } },
 };
-
-// Bãi của boss chưa có đá riêng: tinh thể băng.
-const FROST = { color: 0x6fd8ff, stones: 9, stone(k, lit, i) {
-  const ICE = mat(0x9cc8e6, 0.1, 0.25), h = 2 + ((i * 5) % 4) * 0.5;
-  for (const [x, z, s, r] of [[0, 0, 1, 0.42], [0.55, 0.2, 0.6, 0.3], [-0.5, 0.25, 0.45, 0.32]]) k.add(cyl(0.04, r, h * s, 6), ICE, [x, h * s / 2, z], [x * 0.3, i, -x * 0.4], 1, true);
-  rune(k, lit, [-0.05, h * 0.42, -0.4], 0.36, i % 6);
-} };
 
 // Vòng đá quanh bãi boss, và vạch ranh giới trên đất. Boss đã hạ thì tắt hết, chỉ còn đá.
 export class ArenaRing {
   constructor(game, { group, map: { arena } }) {
     Object.assign(this, { game, arena, targets: [], time: 0, power: 0 });
-    const look = LOOK[arena.boss] ?? FROST, R = arena.radius;
+    const look = LOOK[arena.boss], R = arena.radius;
     this.root = new THREE.Group();
     this.root.position.set(arena.x, 0, arena.z);
     group.add(this.root);

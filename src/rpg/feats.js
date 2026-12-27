@@ -35,6 +35,7 @@ export const FEATS = [
   { id: 'peak', span: 'long', name: 'Đỉnh Cao', text: 'Đạt cấp 30', goal: 30, have: (g) => g.player.level, reward: { mats: { ruby2: 1, onyx2: 1 }, title: 'Đại Tử Linh Sư' } },
   { id: 'essence', span: 'long', name: 'Vượt Lên Xác Phàm', text: 'Nhận 50 điểm Tinh Hoa', goal: 50, have: (g) => g.player.paragon?.level ?? 0, reward: { mats: { emerald3: 1 }, title: 'Tinh Hoa Bất Tử' } },
   { id: 'bosses', span: 'long', name: 'Ba Ngai Vàng', text: 'Hạ 3 loại boss khác nhau', goal: 3, have: (g, n) => Object.keys(n).filter((k) => k.startsWith('boss:')).length, reward: { mats: { soul: 8 }, title: 'Kẻ Diệt Chúa Tể' } },
+  { id: 'thrones', span: 'long', name: 'Bốn Ngai Đổ', text: 'Hạ đủ 4 loại boss, kể cả Nữ Tu Viện Trưởng', goal: 4, have: (g, n) => Object.keys(n).filter((k) => k.startsWith('boss:')).length, reward: { mats: { soul: 12, sapphire2: 1 }, title: 'Kẻ Lật Ngai' } },
   { id: 'flawless', span: 'long', name: 'Không Tì Vết', text: 'Ghép được một viên ngọc Hoàn Mỹ', goal: 1, have: (g) => Number(gemLevel(g) >= 3), reward: { mats: { topaz2: 2 } } },
   { id: 'mythic', span: 'long', name: 'Chạm Vào Thần Thoại', text: 'Mặc một món Thần Thoại', goal: 1, have: (g) => worn(g).filter((i) => i.rarity >= 4).length, reward: { gold: 4000, title: 'Kẻ Mang Thần Thoại' } },
   { id: 'rift15', span: 'long', name: 'Đáy Của Hư Vô', text: 'Khép Khe Nứt bậc 15 kịp giờ', goal: 15, have: (g) => g.rift?.best ?? 0, reward: { mats: { sapphire3: 1, soul: 10 }, title: 'Chúa Tể Khe Nứt' } },

@@ -139,7 +139,8 @@ const TRAIL = 0.7; // từ mức này thì chỉ đường tới quái còn lạ
 /** Chỗ nối boss, nơi duy nhất gọi `game.bosses`. Trả về Promise của boss đã chỉnh theo bậc và thẻ, hoặc null nếu vừa có lệnh khác chen vào. */
 export async function guardian(g, run, room, onDeath) {
   const opts = { map: g.dungeon, room, depth: 1, tier: BOSS.tier, onDeath };
-  const b = await g.bosses.summon(run.boss, opts).catch((error) => { // mất mạng: Malgrath có sẵn model
+  // Bậc gốc của Isolde cao hơn hẳn ba boss kia: theo bậc chung thì nàng chỉ còn nửa máu.
+  const b = await g.bosses.summon(run.boss, run.boss === 'abbess' ? { ...opts, tier: 3.4 } : opts).catch((error) => { // mất mạng: Malgrath có sẵn model
     console.error(error);
     return g.bosses.summon('malgrath', opts);
   });
