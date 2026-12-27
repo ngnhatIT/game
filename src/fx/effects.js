@@ -31,7 +31,7 @@ const FS_TELEGRAPH = /* glsl */`
     float front=in1*exp(-max(0.,uK-f)*unit*2.6)*step(f,uK);
     float I=edge*2.3+glow+in1*.1+filled*(.22+.3*n+.7*smoothstep(.86,1.,veins))+front*1.5+in1*uFlash*2.5;
     float beat=.88+.12*sin(uTime*14.);
-    gl_FragColor=vec4((uColor*I*beat+(edge*.12+front*front*.25)*uColor.r)*uFade, (in1*.3+filled*.15)*uFade);
+    gl_FragColor=vec4((uColor*I*beat+(edge*.12+front*front*.25)*uColor.r)*uFade, (in1*.66+filled*.1+edge*.2)*uFade); // che vòng của người chơi và tinh anh nằm dưới
   }`;
 
 const FS_SHOCK = /* glsl */`
@@ -108,7 +108,7 @@ const FS_GROUNDFIRE = /* glsl */`
       float ringO=exp(-pow((r-.92)*38.,2.)), ringC=exp(-pow((r-mix(1.,.06,uK))*26.,2.));
       float tick=step(.55,fract(a*12./6.2832+uTime*.15))*smoothstep(.03,.0,abs(r-.82));
       float heat=pow(uK,3.)*smoothstep(.9,0.,r)*(.4+fbm(vP*3.-uTime));
-      gl_FragColor=vec4(uColor*(ringO*.42+ringC*.45*uK+tick*.3+heat*.9), smoothstep(1.,.2,r)*.45*uK);
+      gl_FragColor=vec4(uColor*(ringO*.26+ringC*.3*uK+tick*.18+heat*.55), smoothstep(1.,.2,r)*.45*uK);
       return;
     }
     float n=fbm(vP*4.+7.), edge=smoothstep(1.,.45,r+(n-.5)*.55);
@@ -128,7 +128,7 @@ const FS_FIRE = /* glsl */`
   uniform vec3 uColor; uniform float uT, uTime; varying vec3 vN; varying vec3 vQ;
   void main(){
     float n=fbm(vQ.xy*3.5+vQ.z*3.+vec2(0.,-uT*2.5)), f=abs(vN.z);
-    float heat=(1.-uT)*.75+(n-.5)*2.1+(f-.6)*.35, a=smoothstep(uT*1.2-.15,uT*1.2+.1,n+f*.3)*smoothstep(0.,.35,f);
+    float heat=(1.-uT)*.75+(n-.5)*2.1+(f-.6)*.35, a=smoothstep(uT*1.5-.15,uT*1.5+.1,n+f*.3)*smoothstep(0.,.35,f);
     vec3 col=mix(vec3(.03,.024,.024),uColor*1.2,smoothstep(.05,.95,heat));
     col+=uColor*vec3(.35,1.6,.9)*smoothstep(.75,1.3,heat);
     gl_FragColor=vec4(col*a,a*smoothstep(1.,.6,uT));
@@ -373,7 +373,7 @@ export class Effects {
     return { obj, u, from: null, to: null, drip: 0, color: 0, color2: 0 };
   }
 
-  // Mặc định mảnh: tia của quái giăng cả chục sợi một lúc. Chiêu của người chơi truyền `width` 1.
+  // Mặc định mảnh: tia của quái giăng cả chục sợi một lúc. Hút Máu truyền `width` 1 để vẫn dày.
   beam(from, to, { color = 0xff1a30, color2 = 0x500008, duration = 0.6, width = 0.45 } = {}) {
     const o = this.spawn(this.beams, duration);
     o.from = from; o.to = to; o.drip = 0; o.color = color; o.color2 = color2;

@@ -243,6 +243,10 @@ function sickle(g, p, aim) {
         onHit?.(m);
       }
     };
+    const hook = (m) => {
+      if (rend && m.alive) g.combat.expose(m, 'sickle', 0.15, 4);
+      if (sip && back.size <= SICKLE.sips) g.combat.heal(p, p.maxHp * SICKLE.sip);
+    };
     g.audio.play('slash3', p);
     g.camera.shake(0.18);
     const flow = g.combat.during(whole, (t, dt) => {
@@ -259,10 +263,7 @@ function sickle(g, p, aim) {
       // Bay về chỗ bạn ĐANG đứng: chạy ngang trong lúc chờ là bẻ được đường gặt.
       const d = dist(at, p), step = Math.min(d, SICKLE.pace * dt), dx = d ? ((p.x - at.x) / d) * step : 0, dz = d ? ((p.z - at.z) / d) * step : 0;
       at.x += dx; at.z += dz;
-      cut(back, (m) => {
-        if (rend && m.alive) g.combat.expose(m, 'sickle', 0.15, 4);
-        if (sip && back.size <= SICKLE.sips) g.combat.heal(p, p.maxHp * SICKLE.sip);
-      });
+      cut(back, hook);
       for (const m of back) if (m.alive && !m.heavy && !m.invulnerable && dist(m, p) > 1.8 + m.r) moveCircle(g.dungeon, m, dx, dz);
       if (d - step > 0.8) return;
       held = true;
