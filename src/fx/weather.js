@@ -94,6 +94,12 @@ export class Weather {
     for (const l of this.layers) { l.on = weather.includes(l.name); if (!l.on) l.level = 0; }
   }
 
+  /** Đêm Huyết Nguyệt, 0 tới 1: mượn lớp tro cho vùng không có sẵn tro. Không dùng hạt đỏ, đỏ là màu cảnh báo. */
+  stain(k) {
+    const ash = this.layers.find((l) => l.name === 'ash');
+    if (!ash.on) ash.level = k;
+  }
+
   update(dt, focus) {
     this.time.value += dt;
     this.focus.value.copy(focus);

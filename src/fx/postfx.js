@@ -101,6 +101,7 @@ const pass = (fragmentShader, uniforms, extra) => new THREE.ShaderMaterial({
   vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...extra,
 });
 
+const BLOOD = { shadow: new THREE.Vector3(1.24, 0.8, 0.9), light: new THREE.Vector3(1.05, 0.97, 0.95) }; // màu của Đêm Huyết Nguyệt
 const MIN_RATIO = 0.7;
 /** Mức chất lượng: `ratio` trần độ phân giải, `samples` khử răng cưa, `ao` độ đậm bóng khuất, `shadow` cỡ bản đồ bóng trăng. */
 export const QUALITY = {
@@ -143,6 +144,7 @@ export class PostFX {
     const size = renderer.getSize(new THREE.Vector2());
     this.width = size.x; this.height = size.y;
     this.tint = { shadow: new THREE.Vector3(), light: new THREE.Vector3(), tone: new THREE.Vector4(), bloom: 0 };
+    this.blood = 0;
     this.setRegion('town', true);
     this.setQuality('high');
   }
@@ -166,12 +168,16 @@ export class PostFX {
   /** Màu của vùng; chuyển dần trong khoảng một giây, `now` thì đổi ngay. */
   setRegion(id, now = false) {
     const { grade: g } = lookOf(id), t = this.tint;
-    t.shadow.set(...g.shadow);
-    t.light.set(...g.light);
+    this.region = id;
+    t.shadow.set(...g.shadow).lerp(BLOOD.shadow, this.blood);
+    t.light.set(...g.light).lerp(BLOOD.light, this.blood);
     t.tone.set(g.exposure, g.contrast, g.sat, g.vig);
     t.bloom = g.bloom;
     if (now) this.#tint(1);
   }
+
+  /** Trăng đỏ tới đâu, 0 tới 1. */
+  stain(k) { this.blood = k; this.setRegion(this.region); }
 
   #tint(k) {
     const u = this.grade.uniforms, t = this.tint;
