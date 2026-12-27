@@ -1,6 +1,7 @@
 import { inShape } from '../shapes.js';
 import { lineClear, nearestFree } from '../../world/pathfinding.js';
 import { NODES } from '../../rpg/tree.js';
+import { resonate } from '../resonance.js';
 
 // Màu năng lượng để tối và đậm: nhiều lớp cộng sáng chồng nhau vẫn còn sắc, không cháy trắng.
 export const SOUL = 0x2ff0a4, SOUL_DEEP = 0x12a070, BONE = 0xd9ceb0, BLOOD = 0xe00812, FIRE = 0xff6a1a;
@@ -15,7 +16,7 @@ export function later(g, p, delay, fn) {
 
 // Diễn chiêu kèm hiệu ứng lấy đà; bị ngắt trước nhịp tung thì hiệu ứng tự tắt.
 export function windUp(g, p, [state, windup, recover, clip], charge, release) {
-  p.perform(state, windup, recover, release, clip);
+  p.perform(state, windup, recover, () => { release(); resonate(g, p); }, clip);
   const { act } = p, winding = () => p.act === act && !act.fired;
   g.effects.charge(p, { ...charge, duration: windup, valid: winding });
   return winding;

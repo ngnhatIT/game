@@ -457,7 +457,7 @@ class Monster extends Actor {
     this.chainAt = g.time + 0.4;
     for (const m of g.monsters.active) {
       if (m === this || !m.alive || m.room !== this.room || dist(m, this) > BOND.range) continue;
-      if (++n <= 3) g.effects.beam(m, this, { color: AFFIXES.bond.color, duration: 0.5 });
+      if (++n <= 3) g.effects.beam(m, this, { color: AFFIXES.bond.color, duration: 0.28 });
     }
     this.bonded = n > 0;
   }

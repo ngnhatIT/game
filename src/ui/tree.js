@@ -1,3 +1,4 @@
+import { HINT, PAIRS, WINDOW, partners, waiting } from '../combat/resonance.js';
 import { SKILLS } from '../combat/skills.js';
 import { BRANCHES, GATES, NODES } from '../rpg/tree.js';
 import { cssVar, el, flag, num, put, shortBy } from './dom.js';
@@ -82,6 +83,25 @@ export const tipSpot = (node, box, floor) => ({
   y: Math.max(8, Math.min(box.top, floor - 8 - box.height)),
 });
 
+// Dấu trên thanh chiêu: Cộng Hưởng đang chờ chiêu của nhánh nào, vạch dưới cạn dần theo giờ còn lại.
+export class EchoMark {
+  constructor(parent) {
+    this.node = el('div', 'echo', parent);
+    el('span', '', this.node, 'Cộng Hưởng');
+    this.names = Object.keys(BRANCHES).map((b) => [b, el('b', b, this.node, BRANCHES[b])]);
+    el('i', '', this.node);
+  }
+
+  update({ echo }, now) {
+    const from = waiting(echo, now);
+    flag(this.node, 'on', Boolean(from));
+    if (!from) return;
+    const open = partners(from);
+    for (const [b, n] of this.names) flag(n, 'next', open.includes(b));
+    cssVar(this.node, '--v', ((echo.until - now) / WINDOW).toFixed(2));
+  }
+}
+
 export class TreePanel {
   constructor(game, root, tip) {
     this.game = game;
@@ -112,6 +132,16 @@ export class TreePanel {
     const close = el('button', 'close', head, '×');
     close.setAttribute('aria-label', 'Đóng cây kỹ năng');
     close.addEventListener('click', () => this.close());
+
+    const echo = el('section', 't-echo', panel);
+    el('h3', '', echo, 'Cộng Hưởng');
+    el('p', '', echo, HINT);
+    for (const { of, name, desc } of PAIRS) {
+      const box = el('div', '', echo), title = el('b', '', box);
+      for (const b of of) el('i', b, title).title = BRANCHES[b];
+      title.append(name);
+      el('span', '', box, desc);
+    }
 
     const body = el('div', 't-body', panel);
     for (const branch in BRANCHES) this.addBranch(body, branch);

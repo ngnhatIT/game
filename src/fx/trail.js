@@ -3,7 +3,7 @@ import { fxMaterial } from './particles.js';
 
 const SAMPLES = 20;
 const SUB = 4; // chia nhỏ giữa 2 mẫu để vung nhanh vẫn cong mượt
-const LIFE = 0.2;
+const LIFE = 0.16;
 const ROWS = (SAMPLES - 1) * SUB + 1;
 const V = new THREE.Vector3();
 
@@ -28,7 +28,7 @@ export class WeaponTrail {
         float streak = vn(vec2(age*3., v*22.))*.6+vn(vec2(age*7.,v*55.))*.4;
         float body = smoothstep(0.,.75,v)*pow(max(1.-age,0.),1.6)*smoothstep(.15,.75,streak+(1.-age)*.35);
         float edge = smoothstep(.8,.96,v)*smoothstep(1.,.975,v)*pow(max(1.-age,0.),1.1);
-        gl_FragColor = vec4(uColor*(body*1.2+edge*2.4)+edge*edge*(1.-age)*.3, body*.12);
+        gl_FragColor = vec4(uColor*(body*.95+edge*1.8), body*.16);
       }`));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;

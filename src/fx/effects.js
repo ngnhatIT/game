@@ -31,7 +31,7 @@ const FS_TELEGRAPH = /* glsl */`
     float front=in1*exp(-max(0.,uK-f)*unit*2.6)*step(f,uK);
     float I=edge*2.3+glow+in1*.1+filled*(.22+.3*n+.7*smoothstep(.86,1.,veins))+front*1.5+in1*uFlash*2.5;
     float beat=.88+.12*sin(uTime*14.);
-    gl_FragColor=vec4((uColor*I*beat+(edge*.12+front*front*.25)*uColor.r)*uFade, (in1*.3+filled*.15)*uFade);
+    gl_FragColor=vec4((uColor*I*beat+(edge*.12+front*front*.25)*uColor.r)*uFade, (in1*.66+filled*.1+edge*.2)*uFade); // che vòng của người chơi và tinh anh nằm dưới
   }`;
 
 const FS_SHOCK = /* glsl */`
@@ -45,7 +45,7 @@ const FS_SHOCK = /* glsl */`
     vec2 q=vP*4.5+uSeed; float cr=1.-abs(fbm(q)*2.-1.);
     float cracks=smoothstep(.93,1.,cr)*step(r,k)*smoothstep(1.,.2,r)*2.;
     float m=smoothstep(1.,.94,r);
-    gl_FragColor=vec4((uColor*(rim*1.7+wake+cracks)+rim*rim*.12)*fade*m, wake*.25*fade*m);
+    gl_FragColor=vec4((uColor*(rim*1.25+wake+cracks))*fade*m, wake*.25*fade*m);
   }`;
 
 const FS_WALL = /* glsl */`
@@ -72,23 +72,23 @@ const FS_SLASH = /* glsl */`
     float body=smoothstep(.05,.85,v)*smoothstep(1.,.93,v)*smoothstep(.25,.8,s+v*.28);
     float edge=exp(-pow((v-.92)*26.,2.));
     float fade=smoothstep(1.,.55,uK);
-    gl_FragColor=vec4((uColor*(body*1.1+edge*2.1)+edge*edge*.3)*tail*fade, body*tail*fade*.18);
+    gl_FragColor=vec4((uColor*(body*.9+edge*1.7))*tail*fade, body*tail*fade*.18);
   }`;
 
 const VS_BEAM = /* glsl */`
-  uniform vec3 uFrom, uTo; uniform float uTime, uFade; varying vec2 vUv; varying float vS, vPulse;
+  uniform vec3 uFrom, uTo; uniform float uTime, uFade, uWide; varying vec2 vUv; varying float vS, vPulse;
   vec3 path(float t, float s){
     vec3 d=uTo-uFrom; float L=length(d)+.001; vec3 side=normalize(cross(d,vec3(0.,1.,0.))+vec3(.0001,0.,0.));
     float env=sin(t*3.14159), ph=t*L*1.5-uTime*7.+s*1.571;
     return uFrom+d*t+vec3(0.,1.,0.)*env*(.35+L*.07)+side*env*sin(uTime*2.3+s*2.)*.3
-      +(side*cos(ph)+vec3(0.,1.,0.)*sin(ph))*(.2+.08*sin(uTime*5.+s*3.))*env*(s<.5?.2:1.);
+      +(side*cos(ph)+vec3(0.,1.,0.)*sin(ph))*(.2+.08*sin(uTime*5.+s*3.))*uWide*env*(s<.5?.2:1.);
   }
   void main(){
     float t=uv.x, s=floor(position.z+.5); vUv=uv; vS=s;
     vec3 p=path(t,s), q=path(t+.02,s);
     vec3 w=normalize(cross(q-p, cameraPosition-p));
     vPulse=pow(.5+.5*sin(t*11.-uTime*14.+s*1.7),4.); // cục máu phình lên, chạy về phía người hút
-    float width=(s<.5?.3+.34*vPulse:.12+.1*vPulse)*uFade*(.3+.7*smoothstep(0.,.08,t)*(1.-smoothstep(.92,1.,t)));
+    float width=(s<.5?.24+.3*vPulse:.09+.08*vPulse)*uWide*uFade*(.3+.7*smoothstep(0.,.08,t)*(1.-smoothstep(.92,1.,t)));
     gl_Position=projectionMatrix*viewMatrix*vec4(p+w*(uv.y-.5)*2.*width,1.);
   }`;
 const FS_BEAM = /* glsl */`
@@ -97,7 +97,7 @@ const FS_BEAM = /* glsl */`
     float v=abs(vUv.y-.5)*2., n=fbm(vec2(vUv.x*9.-uTime*4.5+vS*7.,vUv.y*3.));
     float core=exp(-v*v*20.), body=smoothstep(1.,0.,v)*smoothstep(.2,.7,n+.2);
     float clot=vPulse*exp(-v*v*6.);
-    gl_FragColor=vec4((uColor*(body*.9+core*1.5+clot*2.2)+core*clot*.1)*uFade, body*.65*uFade);
+    gl_FragColor=vec4(uColor*(body*.4+core*.75+clot*.8)*uFade, (body*.6+core*.3)*uFade);
   }`;
 
 const FS_GROUNDFIRE = /* glsl */`
@@ -108,13 +108,13 @@ const FS_GROUNDFIRE = /* glsl */`
       float ringO=exp(-pow((r-.92)*38.,2.)), ringC=exp(-pow((r-mix(1.,.06,uK))*26.,2.));
       float tick=step(.55,fract(a*12./6.2832+uTime*.15))*smoothstep(.03,.0,abs(r-.82));
       float heat=pow(uK,3.)*smoothstep(.9,0.,r)*(.4+fbm(vP*3.-uTime));
-      gl_FragColor=vec4(uColor*(ringO*1.6+ringC*1.1*uK+tick+heat*1.3), smoothstep(1.,.2,r)*.45*uK);
+      gl_FragColor=vec4(uColor*(ringO*.26+ringC*.3*uK+tick*.18+heat*.55), smoothstep(1.,.2,r)*.45*uK);
       return;
     }
     float n=fbm(vP*4.+7.), edge=smoothstep(1.,.45,r+(n-.5)*.55);
     float cr=1.-abs(fbm(vP*5.+3.)*2.-1.), cool=exp(-uT*1.7);
     float lava=smoothstep(.8,1.,cr)*edge*cool*3.2+edge*exp(-uT*9.)*1.5*(.4+n);
-    gl_FragColor=vec4(uColor*lava+vec3(.4)*pow(lava,2.)*.08, edge*.72*smoothstep(2.4,1.3,uT));
+    gl_FragColor=vec4(uColor*lava+uColor*pow(lava,2.)*.05, edge*.72*smoothstep(2.4,1.3,uT));
   }`;
 
 const VS_FIRE = /* glsl */`${NOISE}
@@ -128,9 +128,9 @@ const FS_FIRE = /* glsl */`
   uniform vec3 uColor; uniform float uT, uTime; varying vec3 vN; varying vec3 vQ;
   void main(){
     float n=fbm(vQ.xy*3.5+vQ.z*3.+vec2(0.,-uT*2.5)), f=abs(vN.z);
-    float heat=(1.-uT)*.75+(n-.5)*2.1+(f-.6)*.35, a=smoothstep(uT*1.2-.15,uT*1.2+.1,n+f*.3)*smoothstep(0.,.35,f);
-    vec3 col=mix(vec3(.03,.024,.024),uColor*1.5,smoothstep(-.05,.6,heat));
-    col+=vec3(1.3,.75,.3)*smoothstep(.6,1.15,heat);
+    float heat=(1.-uT)*.75+(n-.5)*2.1+(f-.6)*.35, a=smoothstep(uT*1.5-.15,uT*1.5+.1,n+f*.3)*smoothstep(0.,.35,f);
+    vec3 col=mix(vec3(.03,.024,.024),uColor*1.2,smoothstep(.05,.95,heat));
+    col+=uColor*vec3(.35,1.6,.9)*smoothstep(.75,1.3,heat);
     gl_FragColor=vec4(col*a,a*smoothstep(1.,.6,uT));
   }`;
 
@@ -153,7 +153,7 @@ const FS_AURA = /* glsl */`
     float mist=fbm(vP*3.+vec2(uTime*.3,-uTime*.2));
     I=I*(.75+.45*mist)+smoothstep(1.,.3,r)*mist*.28+exp(-pow((r-.95)*14.,2.))*.25;
     I*=smoothstep(1.,.975,r)*(.85+.15*sin(uTime*2.2));
-    gl_FragColor=vec4(uColor*I*1.7, smoothstep(1.,.5,r)*.22);
+    gl_FragColor=vec4(uColor*I*.85, smoothstep(1.,.5,r)*.22);
   }`;
 
 // Phần cố định của các hạt nhả liên tục; mỗi khung hình chỉ ghi đè số đổi, không tạo object mới.
@@ -366,17 +366,19 @@ export class Effects {
       this.beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       this.beamGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     }
-    const u = { uTime: this.uTime, uFade: { value: 0 }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color() } };
+    const u = { uTime: this.uTime, uFade: { value: 0 }, uWide: { value: 1 }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color() } };
     const obj = new THREE.Mesh(this.beamGeo, fxMaterial(u, VS_BEAM, FS_BEAM));
     obj.frustumCulled = false;
     obj.renderOrder = 4;
     return { obj, u, from: null, to: null, drip: 0, color: 0, color2: 0 };
   }
 
-  beam(from, to, { color = 0xff1a30, color2 = 0x500008, duration = 0.6 } = {}) {
+  // Mặc định mảnh: tia của quái giăng cả chục sợi một lúc. Hút Máu truyền `width` 1 để vẫn dày.
+  beam(from, to, { color = 0xff1a30, color2 = 0x500008, duration = 0.6, width = 0.45 } = {}) {
     const o = this.spawn(this.beams, duration);
     o.from = from; o.to = to; o.drip = 0; o.color = color; o.color2 = color2;
     o.u.uColor.value.set(color);
+    o.u.uWide.value = width;
     this.stepBeam(o, 0);
   }
 
@@ -387,7 +389,7 @@ export class Effects {
     u.uFrom.value.set(from.x, y, from.z);
     u.uTo.value.set(to.x, 1.25, to.z);
     u.uFade.value = clamp01(o.t / 0.08) * clamp01((o.dur - o.t) / 0.15);
-    o.drip += dt * 60;
+    o.drip += dt * 60 * u.uWide.value;
     const n = Math.floor(o.drip);
     if (n > 0) {
       o.drip -= n;
@@ -472,13 +474,13 @@ export class Effects {
       o.fire.visible = true;
       this.shockwave(x, z, { radius: r * 1.35, color: o.color, duration: 0.6 });
       const P = this.particles;
-      P.emit({ x, y: 0.4, z, count: 110, color: 0xffc070, color2: o.color, speed: r * 4.2, spread: 0.85, up: 4.5, gravity: 14, drag: 1.3, size: 0.2, life: 1.2, radius: r * 0.3 });
+      P.emit({ x, y: 0.4, z, count: 70, color: 0xff9038, color2: o.color, speed: r * 4.2, spread: 0.85, up: 4.5, gravity: 14, drag: 1.3, size: 0.16, life: 0.9, radius: r * 0.3 });
       P.emit({ x, y: 0.3, z, count: 34, color: 0x3a2c26, color2: 0x1a1412, speed: r * 2.6, spread: 0.7, up: 5.5, gravity: 17, drag: 0.4, size: 0.24, life: 1.2, radius: r * 0.3, blend: 'normal' });
     }
     u.uT.value = t;
-    const b = clamp01(t / 0.62), g = 1 - (1 - b) ** 3;
+    const b = clamp01(t / 0.5), g = 1 - (1 - b) ** 3;
     o.fu.uT.value = b;
-    o.fire.scale.setScalar(r * (0.25 + 0.68 * g));
+    o.fire.scale.setScalar(r * (0.25 + 0.55 * g));
     o.fire.position.y = r * 0.22 + b * r * 0.35;
     o.fire.visible = b < 1;
     if (!o.smoked && b > 0.4) { // khói đến sau để không che quả cầu lửa

@@ -48,7 +48,7 @@ function drain(g, p, aim) {
       }
     }
     for (const { m, to } of links) {
-      g.effects.beam(m, to, { color: BLOOD, duration: DRAIN_TIME });
+      g.effects.beam(m, to, { color: BLOOD, duration: DRAIN_TIME, width: 1 });
       g.particles.emit({ x: m.x, y: 1.1, z: m.z, count: 12, color: 0x9a0a0a, color2: 0x200202, spread: 1, speed: 4, gravity: 12, size: 0.17, life: 0.6, blend: 'normal' });
     }
     const popDead = () => {
@@ -108,7 +108,7 @@ function burst(g, p, aim) {
     const bodies = g.corpses.take(at.x, at.z, range, chain ? 5 : 2);
     if (own && !bodies.length && p.hp > toll + 1) {
       p.hp -= toll;
-      g.effects.beam(p, at, { color: BLOOD, duration: 0.3 });
+      g.effects.beam(p, at, { color: BLOOD, duration: 0.3, width: 0.8 });
       bodies.push(at);
     }
     bodies.forEach((c, i) => later(g, p, i * 0.07, () => blast(g, p, c, BURST_RADIUS, BURST_HIT * k)));
@@ -224,6 +224,55 @@ function mist(g, p) {
   });
 }
 
+// ---- Lưỡi Hái Máu
+const SICKLE = { hit: 1.3, length: 11, radius: 1.9, out: 0.45, pace: 20, home: 1.2, hang: 2, step: 0.5, spin: 0.5, wide: 3, sip: 0.015, sips: 8 };
+
+function sickle(g, p, aim) {
+  const { k } = numsOf(p, SCYTHE), yaw = yawTo(p, aim); // chốt hướng ngay: `aim` là object sống
+  windUp(g, p, ['attack', 0.2, 0.3, 'attack2'], { radius: 2.4, color: BLOOD, color2: 0x300004 }, () => {
+    const from = { x: p.x, z: p.z }, length = reach(g, from.x, from.z, yaw, SICKLE.length), at = { type: 'circle', ...from, radius: SICKLE.radius };
+    const hang = has(p, 'sickle_hang') ? SICKLE.hang : 0, turn = SICKLE.out + hang, whole = turn + SICKLE.home;
+    const rend = up(p, 'sickle_rend'), sip = up(p, 'sickle_sip'), away = new Set(), back = new Set();
+    let beats = 0, homing = false, held = false;
+    const cut = (seen, onHit) => {
+      for (const m of g.enemies()) {
+        if (!m.alive || seen.has(m) || !inShape(at, m.x, m.z, m.r)) continue;
+        seen.add(m);
+        if (!smite(g, p, m, SICKLE.hit * k)) continue;
+        gore(g, m.x, m.z, 8, 0.3, 5);
+        onHit?.(m);
+      }
+    };
+    const hook = (m) => {
+      if (rend && m.alive) g.combat.expose(m, 'sickle', 0.15, 4);
+      if (sip && back.size <= SICKLE.sips) g.combat.heal(p, p.maxHp * SICKLE.sip);
+    };
+    g.audio.play('slash3', p);
+    g.camera.shake(0.18);
+    const flow = g.combat.during(whole, (t, dt) => {
+      const now = t * whole;
+      if (held) return;
+      if (now < turn) {
+        const d = length * (1 - (1 - Math.min(1, now / SICKLE.out)) ** 2);
+        at.x = from.x + Math.sin(yaw) * d; at.z = from.z + Math.cos(yaw) * d;
+        cut(away);
+        for (; beats < hang / SICKLE.step && now >= SICKLE.out + beats * SICKLE.step; beats++) smiteArea(g, p, at.x, at.z, SICKLE.wide, SICKLE.spin * k, { slow: 0.6 });
+        return;
+      }
+      if (!homing) { homing = true; g.audio.play('slash2', at); }
+      // Bay về chỗ bạn ĐANG đứng: chạy ngang trong lúc chờ là bẻ được đường gặt.
+      const d = dist(at, p), step = Math.min(d, SICKLE.pace * dt), dx = d ? ((p.x - at.x) / d) * step : 0, dz = d ? ((p.z - at.z) / d) * step : 0;
+      at.x += dx; at.z += dz;
+      cut(back, hook);
+      for (const m of back) if (m.alive && !m.heavy && !m.invulnerable && dist(m, p) > 1.8 + m.r) moveCircle(g.dungeon, m, dx, dz);
+      if (d - step > 0.8) return;
+      held = true;
+      g.effects.shockwave(p.x, p.z, { radius: 2, color: BLOOD, duration: 0.3 });
+    });
+    g.bloodFx.sickle(at, { radius: SICKLE.radius, valid: () => flow.on && !held });
+  });
+}
+
 // ---- Sóng Máu
 const WAVE_HIT = 6.5, WAVE_WIDTH = 8, WAVE_LENGTH = 14, WAVE_TIME = 0.8, WAVE_STEPS = 10;
 
@@ -291,7 +340,7 @@ function impact(g, p, x, z, radius, mult) {
   g.debris?.burst(x, 0.4, z, { kind: 'stone', count: main ? 20 : 5, speed: radius * 1.7, up: main ? 8 : 5, color: 0x54463e });
   if (!main) return;
   glint(g, x, 1.4, z, FIRE, radius);
-  g.lighting.flash(x, 2.5, z, FIRE, 45 * radius, 0.7);
+  g.lighting.flash(x, 2.5, z, FIRE, 26 * radius, 0.5);
   g.combat.hitStop(0.06);
   g.postfx.pulse(0.35);
   g.decals?.add(x, z, { kind: 'crack', radius: radius * 1.45, color: FIRE, life: 7, yaw: z });
@@ -323,7 +372,7 @@ function meteor(g, p, aim) {
     later(g, p, delay, () => impact(g, p, x, z, radius, (mult + devour(x, z, radius)) * k));
   };
   windUp(g, p, ['cast', 0.5, 0.55, 'meteor'], { radius: 4.2, color: FIRE, color2: 0x3a0a04 }, () => {
-    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 5.4, color: FIRE, life: 1.4, yaw: p.yaw });
+    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 5.4, color: 0x7a2c08, life: 1.4, yaw: p.yaw }); // sẫm: vòng của mình không được sáng hơn vùng báo đòn của địch
     if (has(p, 'meteor_split')) {
       const turn = g.rng.next() * Math.PI * 2;
       for (let i = 0; i < 3; i++) {
@@ -420,10 +469,12 @@ const TENDRILS = { id: 'tendrils', name: 'Tua Tử Thi', cost: 18, cooldown: 9, 
   desc: ({ k }) => `Dùng 1 xác gần con trỏ: tua máu kéo quái trong 7 mét về xác, gây ${pct(TENDRIL_HIT * k)} sát thương và choáng 1,5 giây. Tinh anh và boss chỉ bị chậm.` };
 const MIST = { id: 'mist', name: 'Sương Máu', cost: 0, cooldown: 16, nums: (r) => ({ k: growth(r) }), cast: mist,
   desc: ({ k }) => `Tan thành sương 2,5 giây: bất khả xâm phạm, vẫn đi được, gây ${pct(MIST_HIT * k)} sát thương mỗi nửa giây trong 3 mét, mỗi nhịp có trúng hồi 1% máu.` };
+const SCYTHE = { id: 'sickle', name: 'Lưỡi Hái Máu', cost: 24, cooldown: 7, nums: (r) => ({ k: growth(r) }), cast: sickle,
+  desc: ({ k }) => `Ném lưỡi hái xa ${SICKLE.length} mét rồi giật về chỗ bạn đang đứng, mỗi lượt gây ${pct(SICKLE.hit * k)} sát thương. Lượt về lôi theo mọi quái thường nó móc trúng. Đổi chỗ đứng để bẻ đường về.` };
 const WAVE = { id: 'wave', name: 'Sóng Máu', cost: 50, cooldown: 24, nums: (r) => ({ k: growth(r) }), cast: wave,
   desc: ({ k }) => `Chiêu cuối. Sóng máu rộng 8 mét lao tới 14 mét, gây ${pct(WAVE_HIT * k)} sát thương và đẩy lùi. Mỗi quái trúng hồi 2% máu, tối đa 20%.` };
 
 const DEMON = { id: 'demon', name: 'Huyết Quỷ', cost: 50, cooldown: 60, nums: (r) => ({ k: growth(r) }), cast: demon, onSlay: feast,
   desc: ({ k }) => `Tuyệt kỹ. Hóa Huyết Quỷ ${FIEND_TIME} giây: nổ ${pct(FIEND_BLAST * k)} sát thương trong ${FIEND_RADIUS} mét, đòn thường thành vuốt máu tầm rộng gây ${pct(CLAWS[0].mult * k)}, ${pct(CLAWS[1].mult * k)} rồi ${pct(CLAWS[2].mult * k)}, mỗi nhát trúng hồi ${pct(FIEND_SIP)} máu.` };
 
-export const BLOOD_SKILLS = [DRAIN, BURST, TENDRILS, MIST, WAVE, METEOR, DEMON];
+export const BLOOD_SKILLS = [DRAIN, BURST, TENDRILS, MIST, SCYTHE, WAVE, METEOR, DEMON];

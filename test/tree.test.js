@@ -7,10 +7,10 @@ import { C, world } from './world.js';
 
 const grow = (t, ...ids) => ids.forEach((id) => assert.deepEqual(t.add(id), { ok: true }, id));
 
-test('cây khớp danh sách chiêu: 21 chiêu, mỗi chiêu hai nâng cấp, mỗi nhánh 4 nội tại và 1 chủ chốt', () => {
+test('cây khớp danh sách chiêu: 24 chiêu, mỗi chiêu hai nâng cấp, mỗi nhánh 4 nội tại và 1 chủ chốt', () => {
   const of = (kind) => Object.values(NODES).filter((n) => n.kind === kind);
   assert.deepEqual(of('skill').map((n) => n.id).sort(), SKILLS.map((s) => s.id).sort());
-  assert.equal(SKILLS.length, 21);
+  assert.equal(SKILLS.length, 24);
   for (const s of SKILLS) assert.equal(of('upgrade').filter((n) => n.of === s.id).length, 2, s.id);
   for (const b in BRANCHES) assert.deepEqual([of('passive'), of('key')].map((l) => l.filter((n) => n.branch === b).length), [4, 1]);
 });

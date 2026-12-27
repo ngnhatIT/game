@@ -1,5 +1,5 @@
 import { dist } from '../../entities/actor.js';
-import { moveCircle, nearestFree } from '../../world/pathfinding.js';
+import { lineClear, moveCircle, nearestFree } from '../../world/pathfinding.js';
 import { inShape } from '../shapes.js';
 import { BONE, SOUL, SOUL_DEEP, ash, clampAim, glint, growth, has, later, numsOf, pct, reach, smite, smoke, tug, up, ward, windUp } from './shared.js';
 
@@ -239,6 +239,57 @@ function prison(g, p, aim) {
   windUp(g, p, ['cast', 0.26, 0.34, 'attack3'], { radius: 2.6, color: SOUL, color2: 0x06382c }, () => entomb(g, p, x, z, k, has(p, 'prison_tomb') ? { left: 2, k } : null));
 }
 
+// ---- Ngai Xương
+const THRONE = { range: 11, time: 8, step: 0.6, mult: 0.7, reach: 10, guard: 4, twin: 0.6, slow: 1.5 };
+
+// Gai nhắm con gần ngai nhất, tường chặn được; `spared` là con đã lãnh gai trong nhịp này.
+function thorn(g, p, seat, mult, spared) {
+  let foe = null, best = THRONE.reach;
+  for (const m of g.enemies()) {
+    const d = dist(m, seat) - m.r;
+    if (m.alive && !m.invulnerable && m !== spared && d < best && lineClear(g.dungeon, seat.x, seat.z, m.x, m.z, 0.1)) { foe = m; best = d; }
+  }
+  if (!foe) return null;
+  const length = Math.max(1, dist(foe, seat));
+  g.boneFx.spear(seat.x, seat.z, Math.atan2(foe.x - seat.x, foe.z - seat.z), { length, width: 0.7, duration: length / 60 });
+  smite(g, p, foe, mult, { knock: 0.15, color: 0xcfd8c8, slow: up(p, 'throne_pin') ? THRONE.slow : 0 });
+  return foe;
+}
+
+function throne(g, p, aim) {
+  const march = has(p, 'throne_march'), seat = march ? { x: p.x, z: p.z } : clampAim(g, p, aim, THRONE.range), mult = THRONE.mult * numsOf(p, SEAT).k;
+  g.audio.play('charge', { x: p.x, z: p.z, volume: 0.6 });
+  windUp(g, p, ['cast', 0.32, 0.36, 'attack3'], { radius: 2.8, color: SOUL, color2: 0x06382c }, () => {
+    const { x, z } = seat;
+    g.audio.play('boneCage', seat);
+    g.effects.shockwave(x, z, { radius: 3, color: SOUL_DEEP, duration: 0.45 });
+    g.decals?.add(x, z, { kind: 'crack', radius: 2.6, color: SOUL_DEEP, life: march ? 3 : THRONE.time, yaw: p.yaw });
+    g.debris?.burst(x, 0.3, z, { kind: 'bone', count: 12, speed: 4, up: 5, color: BONE });
+    g.camera.shake(0.3);
+    let beats = 0;
+    const flow = g.combat.during(THRONE.time, (k, dt) => {
+      if (march) { // trôi trễ sau lưng, không dính cứng vào người
+        const pull = Math.min(1, dt * 4);
+        seat.x += (p.x - Math.sin(p.yaw) * 1.7 - seat.x) * pull;
+        seat.z += (p.z - Math.cos(p.yaw) * 1.7 - seat.z) * pull;
+      }
+      // Gia hạn từng khung: rời ngai là hết giáp. Không rút ngắn giáp của Bão Xương.
+      if (dist(p, seat) <= THRONE.guard) p.guardUntil = Math.max(p.guardUntil ?? 0, g.time + 0.1);
+      if (k * THRONE.time < (beats + 1) * THRONE.step) return;
+      beats++;
+      const first = thorn(g, p, seat, mult);
+      if (!first) return;
+      g.audio.play('boneSpear', { x: seat.x, z: seat.z, volume: 0.35 });
+      if (up(p, 'throne_twin')) thorn(g, p, seat, mult * THRONE.twin, first);
+    }, () => {
+      g.debris?.burst(seat.x, 1, seat.z, { kind: 'bone', count: 18, speed: 5, up: 3, color: BONE });
+      g.audio.play('bone', { x: seat.x, z: seat.z, volume: 0.5 });
+      ash(g, seat.x, seat.z, 1.6, SOUL_DEEP, 16);
+    });
+    g.boneFx.throne(seat, { radius: THRONE.guard, duration: THRONE.time, valid: () => flow.on });
+  });
+}
+
 // ---- Hồn Xương
 const SPIRIT_RANGE = 14, SPIRIT_RADIUS = 3, SPIRIT_MULT = 6, SPIRIT_FLIGHT = 0.6, ROAM = { hops: 3, range: 8, share: 0.7 };
 
@@ -430,6 +481,8 @@ const SPEAR = { id: 'spear', name: 'Thương Xương', cost: 14, cooldown: 0.6, 
   desc: ({ k }) => `Phóng ngọn thương xuyên mọi kẻ địch trên đường dài ${SPEAR_LENGTH} mét, gây ${pct(SPEAR_MULT * k)} sát thương. Tường chặn được thương. Quái đang Suy Kiệt bị ghim choáng 0,6 giây.` };
 const PRISON = { id: 'prison', name: 'Ngục Xương', cost: 24, cooldown: 10, nums: (r) => ({ k: growth(r) }), cast: prison, onSlay: spreadTomb,
   desc: ({ k }) => `Dựng ngục xương tại con trỏ, gây ${pct(PRISON_MULT * k)} sát thương và giữ chân 2,5 giây. Tinh anh và boss chỉ bị chậm. Thiên Thạch rơi trúng quái trong ngục thì đau hơn hẳn.` };
+const SEAT = { id: 'throne', name: 'Ngai Xương', cost: 35, cooldown: 16, nums: (r) => ({ k: growth(r) }), cast: throne,
+  desc: ({ k }) => `Dựng Ngai Xương tại con trỏ ${THRONE.time} giây. Cứ 0,6 giây ngai bắn một gai vào kẻ địch gần nó nhất trong ${THRONE.reach} mét, gây ${pct(THRONE.mult * k)} sát thương. Đứng cách ngai không quá ${THRONE.guard} mét thì bạn chịu ít hơn 25% sát thương.` };
 const SPIRIT = { id: 'spirit', name: 'Hồn Xương', cost: 40, cooldown: 9, nums: (r) => ({ k: growth(r) }), cast: spirit,
   desc: ({ k }) => `Thả hồn đuổi kẻ địch gần con trỏ nhất trong ${SPIRIT_RANGE} mét, nổ ${pct(SPIRIT_MULT * k)} sát thương trong ${SPIRIT_RADIUS} mét.` };
 const BONESTORM = { id: 'bonestorm', name: 'Bão Xương', cost: 50, cooldown: 28, nums: (r) => ({ k: growth(r) }), cast: bonestorm,
@@ -438,4 +491,4 @@ const BONESTORM = { id: 'bonestorm', name: 'Bão Xương', cost: 50, cooldown: 2
 const WYRM = { id: 'dragon', name: 'Rồng Xương', cost: 60, cooldown: 45, nums: (r) => ({ k: growth(r) }), cast: dragon,
   desc: ({ k }) => `Tuyệt kỹ. Rồng Xương bay sát đất một đường dài ${DRAGON.length} mét, rộng ${DRAGON.width} mét, gây ${pct(DRAGON.mult * k)} sát thương, hất tung và làm chậm ${DRAGON.slow} giây. Tường chặn được rồng.` };
 
-export const BONE_SKILLS = [CLEAVE, SPEAR, NOVA, PRISON, SPIRIT, BONESTORM, WYRM];
+export const BONE_SKILLS = [CLEAVE, SPEAR, NOVA, PRISON, SEAT, SPIRIT, BONESTORM, WYRM];

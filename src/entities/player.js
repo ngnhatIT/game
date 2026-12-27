@@ -183,7 +183,7 @@ export class Player extends Actor {
   // Dứt mọi trạng thái tạm: đổi vùng, chết, tẩy điểm.
   calm() {
     this.chillUntil = this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
-    this.demon = this.queued = this.act = null;
+    this.demon = this.queued = this.act = this.echo = null;
   }
 
   refreshStats() {

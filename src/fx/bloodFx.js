@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
 import { skinMaterial, wingBones, wingSkin } from './wings.js';
-import { Kit, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
+import { Kit, blade, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
 
 const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const TAU = Math.PI * 2;
@@ -251,6 +251,27 @@ const FS_POOL = /* glsl */`
   }`;
 
 // Phần cố định của hạt nhả liên tục; mỗi khung chỉ ghi đè số đổi.
+// ---- Lưỡi hái ném: vệt xoáy bám sau lưỡi, sẫm như máu đặc, chỉ mép ngoài sáng
+const FS_WHIRL = /* glsl */`
+  uniform float uTime, uSpin, uFade, uSeed; varying vec2 vP;
+  void main(){
+    float r=length(vP), lag=fract((atan(vP.x,vP.y)-uSpin)/-6.28318);
+    float n=vn(vec2(lag*9.,r*16.)+uSeed)*.6+vn(vec2(lag*21.,r*40.)+uSeed)*.4;
+    float body=smoothstep(.3,.8,r)*smoothstep(1.,.94,r)*pow(max(1.-lag,0.),1.5)*smoothstep(.25,.7,n+(1.-lag)*.3);
+    float edge=exp(-pow((r-.93)*30.,2.))*pow(max(1.-lag,0.),2.2);
+    gl_FragColor=vec4((vec3(.75,.015,.025)*body+vec3(2.1,.07,.06)*edge)*uFade, body*.6*uFade);
+  }`;
+
+// Hái nằm ngang, quay quanh giữa cán: cán xương dọc Z, lưỡi cong sang +X.
+function sickleGeometry() {
+  const k = new Kit(), shaft = mat(0xc9b48c, 0, 0.6), clot = mat(0x7a0c12, 0.1, 0.25), edge = mat(0xa01018, 0.2, 0.2, 0.9);
+  k.add(tube([[0, 0, -1.15], [0.07, 0, -0.3], [-0.05, 0, 0.45], [0, 0, 1.05]], [0.05, 0.075, 0.07, 0.09], 7, 16), shaft);
+  k.add(blade([[-0.35, 1.0], [0.3, 1.32], [1.05, 1.1], [1.75, 0.2]], [[-0.2, 0.82], [0.35, 0.9], [0.95, 0.68], [1.75, 0.2]], 0.07, 18), edge, [0, 0, 0], [0, 0, -Math.PI / 2]);
+  k.add(tube([[-0.1, 0, 0.72], [0.12, 0.05, 0.95], [-0.12, 0, 1.12]], [0.05, 0.15, 0.04], 6, 8), clot);
+  k.add(tube([[0, 0, -1.1], [0.12, 0, -1.35], [0.02, 0, -1.6]], [0.07, 0.05, 0.003], 5, 6), clot);
+  return k.build();
+}
+
 const FUME = { y: 0.15, color: 0x3a3812, color2: 0x12100a, speed: 0.3, spread: 1, up: 0.9, gravity: -0.3, drag: 0.8, size: 0.6, life: 1.1, blend: 'normal' };
 const SPIT = { y: 0.08, color: 0x7a6a1a, color2: 0x241a08, speed: 0.5, spread: 0.7, up: 2.3, gravity: 9, drag: 0.4, size: 0.09, life: 0.6, blend: 'normal' };
 const GORE = { color: 0x5a0506, color2: 0x1c0203, spread: 0.6, gravity: 12, drag: 0.5, size: 0.13, life: 0.6, blend: 'normal' };
@@ -277,6 +298,7 @@ export class BloodFx {
     this.mists = kind(1, () => this.makeMist(), this.stepMist);
     this.waves = kind(2, () => this.makeWave(), this.stepWave);
     this.fiends = kind(1, () => this.makeFiend(), this.stepFiend);
+    this.sickles = kind(1, () => this.makeSickle(), this.stepSickle);
   }
 
   spawn(pool, x, z, duration) {
@@ -573,6 +595,47 @@ export class BloodFx {
       }
     }
     return over >= 0.9;
+  }
+
+  // ---- Lưỡi hái ném: chạy theo `target` do chiêu lái, tan khi `valid()` thôi đúng
+  makeSickle() {
+    const obj = new THREE.Group(), u = this.uniforms('uSpin', 'uFade', 'uSeed'), m = makeMaterial(0xff1a24);
+    m.userData.u.uTime = this.uTime;
+    m.userData.u.uGlow.value = 1.2;
+    const whirl = this.flat(u, FS_WHIRL), body = new THREE.Mesh(this.sickleGeo ??= sickleGeometry(), m);
+    whirl.position.y = 0.95;
+    whirl.renderOrder = 3;
+    body.position.y = 1;
+    body.castShadow = true;
+    obj.add(whirl, body);
+    return { obj, u, whirl, body, mu: m.userData.u, target: null, valid: null, out: 0 };
+  }
+
+  sickle(target, { radius = 1.9, valid = null } = {}) {
+    const o = this.spawn(this.sickles, target.x, target.z, Infinity);
+    Object.assign(o, { target, valid, out: 0 });
+    o.whirl.scale.setScalar(radius);
+    o.body.scale.setScalar(radius / 1.85);
+    this.stepSickle(o, 0);
+  }
+
+  stepSickle(o, dt) {
+    const { obj, target: a, u, body } = o, { x, z } = obj.position;
+    if (o.out > 0 || (o.valid && !o.valid())) o.out += dt;
+    const out = clamp01(o.out / 0.16), spin = o.t * 17;
+    obj.position.set(a.x, 0, a.z);
+    body.rotation.y = spin;
+    u.uSpin.value = spin + 1.3; // vệt bắt đầu từ mũi lưỡi
+    u.uFade.value = clamp01(o.t / 0.08) * (1 - out);
+    o.mu.uDissolve.value = out;
+    if (out >= 1) { o.target = o.valid = null; return true; }
+    for (let n = this.drops(o, dt, 70); n > 0; n--) {
+      const p = this.grain(Math.random() < 0.25 ? HAZE : GORE), back = Math.random(), t = Math.random() * TAU;
+      p.x = a.x + (x - a.x) * back + Math.sin(t) * 1.3; p.z = a.z + (z - a.z) * back + Math.cos(t) * 1.3; p.y = 0.9;
+      p.dir[0] = Math.cos(t); p.dir[2] = -Math.sin(t); p.count = 1; p.speed = 4; p.up = 0.8; p.radius = 0.1;
+      this.particles.emit(p);
+    }
+    return false;
   }
 
   update(dt, time) {

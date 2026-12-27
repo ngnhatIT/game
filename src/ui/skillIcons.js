@@ -71,6 +71,13 @@ export const SKILL_ICONS = {
     <path d="M12 14C20 8 44 8 52 14L45 43H19Z" fill="#9c9078" stroke="${DARK}" stroke-width="1.5"/><path d="M32 22V41M23 26C27 24 30 25 32 28 34 25 37 24 41 26M24 34C27 32 30 33 32 36 34 33 37 32 40 34" fill="none" stroke="${DARK}" stroke-width="2.5"/>
     <path d="M16 10C5 9 1 18 3 27L2 38C1 50 17 50 16 39L15 28C21 23 22 14 16 10ZM48 10C59 9 63 18 61 27L62 38C63 50 47 50 48 39L49 28C43 23 42 14 48 10Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/>
     <path d="M6 45V39M11 46V39M53 46V39M58 45V39" stroke="${DARK}" stroke-width="2"/>${skull(32, 12, 0.68, BONE, '#d1432f')}`),
+  throne: svg(`<path d="M20 34 9 9 19 21 22 1 28 19 32-4 36 19 42 1 45 21 55 9 44 34Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/><path d="M32 0V22M22 6 26 24M42 6 38 24" stroke="#8d8069" stroke-width="2"/>
+    <path d="M17 32H47L50 47H14Z" fill="#8d8069" stroke="${DARK}" stroke-width="1.5"/><path d="M10 35C10 29 19 29 19 35V60H11ZM54 35C54 29 45 29 45 35V60H53Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/>
+    <path d="M18 46H46V53H18Z" fill="${BONE}" stroke="${DARK}" stroke-width="1.5"/>${skull(32, 33, 0.78, BONE, '#2ff0a4')}`),
+  sickle: svg(`<path d="M52 60C62 44 60 24 46 13" fill="none" stroke="#7a0c12" stroke-width="4" stroke-linecap="round" stroke-dasharray="9 6"/><path d="M12 62 34 22" stroke="${DARK}" stroke-width="8" stroke-linecap="round"/><path d="M12 62 34 22" stroke="${BONE}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M40 24C30 14 15 13 1 25 9 4 34-3 44 14Z" fill="#c4281e" stroke="${DARK}" stroke-width="1.5"/><path d="M39 21C29 11 15 12 4 21" fill="none" stroke="#f0b8a0" stroke-width="2"/>
+    <path d="M13 27C16 32 17 34 17 36A4 4 0 0 1 9 36C9 34 10 32 13 27Z" fill="#d1432f" stroke="${DARK}"/>`),
+  swap: svg(`<path d="M7 27C12 6 38 0 52 14L58 8 59 28 40 25 46 19C35 10 19 14 15 28Z" fill="#2fb98a" stroke="${DARK}" stroke-width="1.5"/><path d="M57 37C52 58 26 64 12 50L6 56 5 36 24 39 18 45C29 54 45 50 49 36Z" fill="#7fa3ab" stroke="${DARK}" stroke-width="1.5"/>${skull(32, 32, 0.95, BONE, '#2ff0a4')}`),
   army: svg(`<path d="M8 6V40M56 6V40M32 2V30" stroke="#6b5139" stroke-width="3"/><path d="M8 1 12 11H4ZM56 1 60 11H52Z" fill="#8d8674" stroke="${DARK}"/><path d="M33 3H50L45 9 50 15H33Z" fill="#a32419" stroke="${DARK}" stroke-width="1.5"/>
     ${skull(20, 29, 0.68, '#8d8069')}${skull(44, 29, 0.68, '#8d8069')}${skull(12, 45, 0.82, '#b9a27a')}${skull(52, 45, 0.82, '#b9a27a')}${skull(32, 46, 1.1)}`),
   gate: svg(`<ellipse cx="32" cy="56" rx="29" ry="7" fill="#12382c" stroke="#2ff0a4" stroke-width="1.5"/><path d="M15 56V30C15 14 49 14 49 30V56Z" fill="#0b1f1a"/>
