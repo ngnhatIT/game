@@ -4,6 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
+import { DYES, OUTFITS } from '../loot/outfits.js';
 
 const models = {}, loader = new GLTFLoader();
 
@@ -16,17 +17,35 @@ export async function loadModel(type) {
   models[type] ??= await loader.loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
 }
 
+// Trang phục rời: nạp khi có người mặc, giữ lại cho lần sau; nạp hỏng thì lần mặc kế tiếp thử lại.
+const outfits = {}, coming = {};
+export function loadOutfit(id) {
+  return (coming[id] ??= loader.loadAsync(`${import.meta.env.BASE_URL}models/outfits/${id}.glb`).then(({ scene }) => {
+    const armor = scene.getObjectByName('armorX'), weapon = scene.getObjectByName('weaponX');
+    if (!armor || !weapon) throw new Error(`outfits/${id}.glb thiếu lưới`);
+    outfits[id] = { armor, weapon };
+  }).catch((error) => {
+    delete coming[id];
+    throw error;
+  }));
+}
+
 export const hasModel = (type) => type in DEFS;
 
-function makeMaterial(source, uFlash, rim = 1) {
+const NO_DYE = { value: new THREE.Vector4() }; // xyz màu nhuộm, w độ ăn màu
+function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
   const m = source.clone();
   m.side = THREE.DoubleSide;
   m.color.setScalar(SKIN);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uFlash = uFlash;
     shader.uniforms.uRim = { value: rim };
+    shader.uniforms.uDye = uDye;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim;')
+      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim;\nuniform vec4 uDye;')
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không`)
       .replace('#include <opaque_fragment>', `float rim = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
         outgoingLight += (diffuseColor.rgb * 0.6 + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)
         outgoingLight = mix(outgoingLight, vec3(0.85, 0.1, 0.07), uFlash);
@@ -61,13 +80,17 @@ export class SkinnedRig {
     root.scale.setScalar(def.scale);
     this.group.add(root);
     this.uFlash = { value: 0 };
+    this.uDye = { value: new THREE.Vector4() };
+    this.cloths = [];
     this.parts = {};
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       this.material ??= makeMaterial(o.material, this.uFlash, def.shade && 0.25);
       if (def.ghost) this.material.transparent = true; // bật một lần: đổi lúc chạy là biên dịch lại shader
       if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
-      o.material = this.material;
+      // Giáp và vũ khí của người chơi có vật liệu riêng để nhuộm và đổi màu sáng; cùng shader nên không phải biên dịch thêm.
+      const apart = def.wardrobe && o.name.match(/^(armor|weapon)/)?.[1];
+      o.material = apart ? this.#cloth(apart, this.material, def.glow) : this.material;
       o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // khung bao tính ở tư thế nghỉ, vung tay ra ngoài sẽ bị cắt oan
@@ -106,14 +129,50 @@ export class SkinnedRig {
     this.reset();
   }
 
-  // Bản mẫu có hai bậc: Huyền Thoại trở lên (3) và còn lại (0).
-  setOutfit({ armor, weapon, ring }) {
-    const tier = (rarity) => (rarity >= 3 && this.def.blades[3] ? 3 : 0);
-    for (const name in this.parts) {
-      const [, slot, n] = name.match(/^(armor|weapon)(\d)$/) ?? [];
-      if (slot) this.parts[name].visible = Number(n) === tier(slot === 'armor' ? armor : weapon);
+  #cloth(slot, source, glow) {
+    const m = makeMaterial(source, this.uFlash, 1, slot === 'armor' ? this.uDye : NO_DYE);
+    m.color.setScalar(SKIN);
+    m.userData.glow = new THREE.Color(glow);
+    m.emissive.copy(m.userData.glow);
+    this.cloths.push(m);
+    return m;
+  }
+
+  // Gắn lưới của trang phục rời vào bộ xương đang có; chưa nạp thì nạp rồi mặc lại, trong lúc chờ vẫn giữ hình cũ.
+  #fit(id, slot) {
+    const name = `${slot}:${id}`;
+    if (this.parts[name]) return true;
+    const source = outfits[id]?.[slot];
+    if (!source) {
+      loadOutfit(id).then(() => this.setOutfit(this.wanted), (error) => console.warn(`Chưa tải được trang phục ${id}`, error));
+      return false;
     }
-    const [base, tip] = this.def.blades[tier(weapon)];
+    const o = new THREE.SkinnedMesh(source.geometry, this.#cloth(slot, source.material, OUTFITS[id].glow));
+    o.name = name;
+    o.castShadow = o.receiveShadow = true;
+    o.frustumCulled = o.visible = false;
+    o.bind(this.skeleton, source.bindMatrix); // cùng script dựng xương nên thứ tự và tư thế nghỉ trùng khớp
+    this.parts.body.parent.add(o);
+    this.parts[name] = o;
+    return true;
+  }
+
+  // `armor`, `weapon`: độ hiếm (đồng đội, hai bậc: Huyền Thoại trở lên và còn lại) hoặc id trong OUTFITS (người chơi).
+  setOutfit(want) {
+    this.wanted = want;
+    const { armor, weapon, ring, dye } = want;
+    const suit = (slot, v) => {
+      const def = OUTFITS[v];
+      if (def?.file) return this.#fit(v, slot) ? v : this.worn?.[slot] ?? 0;
+      return (def?.tier ?? v) >= 3 && this.def.blades[3] ? 3 : 0;
+    };
+    const worn = (this.worn = { armor: suit('armor', armor), weapon: suit('weapon', weapon) });
+    for (const name in this.parts) {
+      const [, slot, id] = name.match(/^(armor|weapon):?(.+)$/) ?? [];
+      if (slot) this.parts[name].visible = id === String(worn[slot]);
+    }
+    if (this.uDye) this.uDye.value.set(...(dye ? new THREE.Color(DYES[dye].color).toArray() : [0, 0, 0]), dye ? 1 : 0);
+    const [base, tip] = OUTFITS[worn.weapon]?.blades ?? this.def.blades[worn.weapon];
     this.weaponBase.position.set(...base);
     this.weaponTip.position.set(...tip);
     if (!this.ring) return;
@@ -153,6 +212,7 @@ export class SkinnedRig {
     if (this.def.ghost) this.material.opacity += (this.fadeTo - this.material.opacity) * Math.min(1, dt * 9);
     this.uFlash.value = this.uFlash.value > 0.01 ? this.uFlash.value * Math.exp(-dt * 11) : 0;
     this.material.emissiveIntensity = this.glow * (2.4 + 0.6 * Math.sin(this.time * 2.6));
+    for (const m of this.cloths) m.emissiveIntensity = this.material.emissiveIntensity;
   }
 
   flash(amount = 1) {
@@ -168,7 +228,11 @@ export class SkinnedRig {
   // Lớp giáp rời của Khổng Lồ Tro: vỡ ra rồi đúc lại.
   setShell(on) { this.parts.armor0.visible = on; }
 
-  setTint(hex) { this.material.emissive.copy(this.glowColor); if (hex != null) this.material.emissive.set(hex); }
+  setTint(hex) {
+    this.material.emissive.copy(this.glowColor);
+    if (hex != null) this.material.emissive.set(hex);
+    for (const m of this.cloths) hex == null ? m.emissive.copy(m.userData.glow) : m.emissive.set(hex);
+  }
 
   // Nhuộm cả da lẫn áo; null là trả màu gốc.
   dye(hex) { this.material.color.set(hex ?? 0xffffff).multiplyScalar((this.def.shade ?? SKIN) * (hex == null ? 1 : 1.6)); }

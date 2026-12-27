@@ -1,3 +1,5 @@
+import { OUTFITS } from '../loot/outfits.js';
+import { Wardrobe } from '../rpg/wardrobe.js';
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { WeaponTrail } from '../fx/trail.js';
@@ -54,6 +56,7 @@ export class Player extends Actor {
     this.xpNext = xpNeed(1);
     this.mats = noMaterials();
     this.aspects = []; // Kho Quyền Năng: id trong POWERS, có một lần là dùng mãi
+    this.wardrobe = new Wardrobe();
     this.boon = null; // phúc lành bàn thờ {id, until}
     this.leechAt = 0;
     this.potion = { cooldown: 6, cd: 0 };
@@ -183,15 +186,16 @@ export class Player extends Actor {
       s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1)) + this.tree.extras(def.id);
       s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1) * (1 - this.stats.cdr);
     }
+    for (const id of this.wardrobe.learn(this.inventory.equipment)) this.game.ui?.toast(`Mở trang phục: ${OUTFITS[id].name}`, '#d9b8ff');
     this.rig.setOutfit(this.outfit);
   }
 
   get pace() { return SPEED * (1 + this.stats.speed); }
 
-  // Độ hiếm từng món đang mặc; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
+  // Hình đang mang; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
   get outfit() {
-    const { armor, weapon, ring } = this.inventory.equipment;
-    return { armor: armor?.rarity ?? 0, weapon: weapon?.rarity ?? 0, ring: ring?.rarity ?? null };
+    const { equipment } = this.inventory;
+    return { ...this.wardrobe.look(equipment, this.sets), ring: equipment.ring?.rarity ?? null };
   }
 
   deny(text) {

@@ -43,6 +43,7 @@ import { craft } from './rpg/sets.js';
 import { LOOK_NAMES, Rift } from './rpg/rift.js';
 import { Feats } from './rpg/feats.js';
 import { gearActions } from './rpg/gearActions.js';
+import { OUTFITS } from './loot/outfits.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
@@ -190,6 +191,8 @@ game.onKill = (m) => {
   const { player, quests } = game;
   if (m.room) player.earn(xpOf(m) * game.rift.xp); // quái boss gọi ra không cho kinh nghiệm
   player.slew(m);
+  const look = m.boss && player.wardrobe.slew(m);
+  if (look) game.ui.toast(`Mở trang phục: ${OUTFITS[look].name}`, '#d9b8ff');
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
   if (player.sets.legion >= 4) game.minions.conscript(m);
   game.events.kill(m);

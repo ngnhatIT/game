@@ -326,3 +326,17 @@ def finish(meshes, clips):
     clips(arm)
     lib.export(OUT)
     print('XONG', OUT, os.path.getsize(OUT) // 1024, 'KB')
+
+
+def finish_outfit(armor, weapon):
+    """Trang phục rời của Tử Linh Sư: chỉ xuất `armorX` và `weaponX` trên đúng bộ xương gốc; thân chỉ có mặt để đổ bóng lúc nướng."""
+    objs = [new_obj(n, p, arm) for n, p in (('armorX', armor), ('weaponX', weapon))]  # có chữ X vì xương đã tên là weapon
+    body = new_obj('body', legs() + arms() + skull((0, 0.045, 1.725), 0.128, 'head', tris=900), arm)
+    for o in objs:
+        sharpen(o)
+    print('TRIS', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs})
+    if SIZE:
+        lib.pack_atlas(objs, lib.bake(objs, SIZE, {}))
+    bpy.data.objects.remove(body)
+    lib.export(OUT)
+    print('XONG', OUT, os.path.getsize(OUT) // 1024, 'KB')

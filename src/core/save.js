@@ -22,7 +22,7 @@ export function snapshot({ time, player: p, zones, boss, den, waypoints, quests,
       regions: [...new Set(quests.camps.map((c) => c.region))],
     },
     shop: { stock: shop.stock, pity: shop.pity },
-    paragon: p.paragon?.save(), rift: rift?.save(), feats: feats?.save(),
+    paragon: p.paragon?.save(), rift: rift?.save(), feats: feats?.save(), wardrobe: p.wardrobe?.save(),
   };
 }
 
@@ -39,6 +39,7 @@ export function restore({ player: p, zones, den, waypoints, quests, shop, rift, 
   p.paragon?.load(s.paragon);
   rift?.load(s.rift);
   feats?.load(s.feats);
+  p.wardrobe?.load(s.wardrobe);
   p.refreshStats();
   p.hp = p.maxHp;
   p.energy = p.maxEnergy;
