@@ -6,7 +6,8 @@ import { Inventory } from '../src/loot/items.js';
 import { noMaterials } from '../src/rpg/materials.js';
 import { CHAPTERS, FOLK, INTRO, ROMAN, Story } from '../src/rpg/story.js';
 import { Wardrobe } from '../src/rpg/wardrobe.js';
-import { REGIONS } from '../src/world/regions.js';
+import { Feats } from '../src/rpg/feats.js';
+import { nextRegion, REGIONS } from '../src/world/regions.js';
 import { goalsOf } from '../src/ui/minimap.js';
 
 function makeGame({ level = 1 } = {}) {
@@ -141,6 +142,38 @@ test('mốc bản đồ: người kể khi cần gặp, cổng đúng hướng k
   assert.equal(at().to, 'crypt1');
   story.at = 6;
   assert.equal(at(), g.town.tear);
+});
+
+test('đứng ở vùng nào, chương nào cũng không lỗi và luôn có đường tới chỗ cần tới', () => {
+  const g = makeGame(), { frost } = REGIONS;
+  const sweep = () => {
+    for (const id of Object.keys(REGIONS)) for (let at = 0; at < CHAPTERS.length; at++) for (const met of [false, true]) {
+      g.zones = { id, inTown: id === 'town', depth: 1 };
+      Object.assign(g.story, { at, met, done: false });
+      const to = met ? CHAPTERS[at].aim.region : 'town', way = nextRegion(id, to);
+      if (id !== to && id !== 'rift' && to !== 'rift') assert.ok(way, `${id} tới ${to}`);
+      assert.doesNotThrow(() => g.story.mark([{ to: way }]));
+    }
+  };
+  sweep();
+  try {
+    if (!frost) { REGIONS.frost = { ...REGIONS.abbey, links: ['abbey'] }; REGIONS.abbey.links.push('frost'); }
+    sweep();
+  } finally {
+    if (!frost) { delete REGIONS.frost; REGIONS.abbey.links.pop(); }
+  }
+});
+
+test('sổ đếm thật ghi đúng thứ cốt truyện đọc; bản lưu cũ hơn sổ đếm dựa vào dấu của vùng', () => {
+  const g = makeGame(), feats = (g.feats = new Feats(g));
+  Object.assign(g.player, { hp: 1, maxHp: 1 });
+  g.time = 0;
+  for (let i = 0; i < 20; i++) feats.kill({ type: 'skeleton' });
+  feats.kill({ boss: true, type: 'matron' });
+  const done = (id) => CHAPTERS.find((c) => c.id === id).aim.have(g, g.story);
+  assert.deepEqual([done('knock') >= 20, done('mire'), done('kiln')], [true, 1, 0]);
+  g.zones.records = { ash: { memo: { boss: true } } };
+  assert.equal(done('kiln'), 1);
 });
 
 test('Tu Viện: có Đèo Băng Khóc thì tìm Isolde, chưa có thì tới Tu Viện là đủ', () => {

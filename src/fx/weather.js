@@ -86,6 +86,7 @@ export class Weather {
       scene.add(mesh);
       return { name, mesh, count: l.count, alpha: l.alpha, level: 0, on: false };
     });
+    this.ash = this.layers.find((l) => l.name === 'ash');
   }
 
   set(regionId) {
@@ -96,8 +97,7 @@ export class Weather {
 
   /** Đêm Huyết Nguyệt, 0 tới 1: mượn lớp tro cho vùng không có sẵn tro. Không dùng hạt đỏ, đỏ là màu cảnh báo. */
   stain(k) {
-    const ash = this.layers.find((l) => l.name === 'ash');
-    if (!ash.on) ash.level = k;
+    if (!this.ash.on) this.ash.level = k;
   }
 
   update(dt, focus) {

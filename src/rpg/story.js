@@ -16,11 +16,12 @@ export const INTRO = [
   'Ngón trỏ trái của ngươi có một vết hằn, như từng buộc dây rất chặt. Ngươi chưa bao giờ nhớ ra vì sao.',
 ];
 
-const slain = (id) => (g) => Number((g.feats?.n[`boss:${id}`] ?? 0) > 0);
+// Bộ đếm có sau; bản lưu cũ hơn chỉ còn dấu "đã hạ trong vòng này" của vùng.
+const slain = (id, region) => (g) => Number((g.feats?.n[`boss:${id}`] ?? 0) > 0 || Boolean(g.zones.records?.[region]?.memo?.boss));
 const been = (g, id) => Number(Boolean(g.quests?.camps.some((c) => c.region === id)));
 /** Số lần Malgrath đã ngã trong Hầm Mộ; bóng của hắn trong Khe Nứt không tính. */
 const fallen = (g) => g.zones.depth - 1 + Number(!g.boss.alive);
-const ISOLDE = { text: 'Hạ Nữ Tu Viện Trưởng Isolde ở Đèo Băng Khóc', goal: 1, region: 'frost', have: slain('abbess') };
+const ISOLDE = { text: 'Hạ Nữ Tu Viện Trưởng Isolde ở Đèo Băng Khóc', goal: 1, region: 'frost', have: slain('abbess', 'frost') };
 const RUINS = { text: 'Tới Tu Viện Đổ Nát', goal: 1, region: 'abbey', have: (g) => been(g, 'abbey') };
 
 /**
@@ -73,7 +74,7 @@ export const CHAPTERS = [
   },
   {
     id: 'mire', name: 'Bà Đỡ Của Đầm Lầy', giver: 'seer',
-    aim: { text: 'Hạ Mẹ Đầm Lầy ở Đầm Lầy Sương Độc', goal: 1, region: 'swamp', have: slain('matron') },
+    aim: { text: 'Hạ Mẹ Đầm Lầy ở Đầm Lầy Sương Độc', goal: 1, region: 'swamp', have: slain('matron', 'swamp') },
     open: [
       M('Ngồi đi. Trước khi xem bài, ta khâm liệm cho thành này bốn mươi năm.'),
       M('Mùa dịch, hết ván đóng hòm. Trẻ con thì thả xuống đầm. Bà đỡ của thành đứng trên bờ, nhận ra từng đứa mình đã đón.'),
@@ -95,7 +96,7 @@ export const CHAPTERS = [
   },
   {
     id: 'kiln', name: 'Lò Không Tắt', giver: 'smith',
-    aim: { text: 'Hạ Khổng Lồ Tro ở Cao Nguyên Tro Tàn', goal: 1, region: 'ash', have: slain('colossus') },
+    aim: { text: 'Hạ Khổng Lồ Tro ở Cao Nguyên Tro Tàn', goal: 1, region: 'ash', have: slain('colossus', 'ash') },
     open: [
       G('Phải, ta đúc nó. Một người sắt cao bằng tháp chuông, để bế xác vào lò cho người sống khỏi lây.'),
       G('Hết xác thì nó phải dừng. Nó không dừng. Nó ra đường, bế những người còn đi được.'),

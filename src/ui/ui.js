@@ -73,7 +73,9 @@ export class UI {
     this.minimap.update(dt);
     this.chat.update(dt);
     this.quests.update(dt);
-    for (const p of [this.storyTrack, this.storyBook, this.moonBar]) p.update(dt);
+    this.storyTrack.update();
+    this.storyBook.update(dt);
+    this.moonBar.update();
     this.tree.update(dt);
     this.overlay.update(dt);
     this.shop.update();
