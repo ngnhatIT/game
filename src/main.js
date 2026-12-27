@@ -498,6 +498,7 @@ function frame(now) {
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
   game.particles.update(visualTime);
+  rig.shot = game.ui.tale.shot;
   rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
   // Mỗi khung vẽ nhiều nhất một chân dung: hai bảng mượn cùng một góc khung hình.

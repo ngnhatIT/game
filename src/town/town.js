@@ -4,6 +4,7 @@ import { Kit, makeMaterial, mat, ball, box, cyl, rock, ring, tube } from '../ent
 import { makeRng } from '../core/rng.js';
 import { toWorld } from '../world/dungeon.js';
 import { Portal, billboard, build, solid } from './portal.js';
+import { VerdictMark } from './keepsakes.js';
 import { WaypointStone } from './waypoint.js';
 import { REGIONS } from '../world/regions.js';
 import { NPCS, Person, TALKERS, WALKERS, nearestTarget, walkSpots } from './folk.js';
@@ -74,6 +75,7 @@ export class Town {
     this.tear = Object.assign(new Portal(game, group, { ...gate(map.rift), yaw: 0, kind: 'rift', color: 0xb060ff, deep: 0x3a0a6a }), { use: () => game.ui.rift.open() });
     Object.defineProperty(this.tear, 'name', { get: () => (game.rift?.open ? 'Vết Nứt Hư Vô' : 'Vết Nứt đang ngủ') });
     this.stone = new WaypointStone(game, game.zones.town);
+    this.verdict = new VerdictMark(game, group, { grave: { x: start.x - 12, z: start.z + 1 }, well: { x: start.x - 3, z: start.z - 4 } });
     this.targets = [...this.npcs, this.portal, this.exit, this.tear, ...this.stone.targets];
     this.update(0); // đặt mọi thứ vào chỗ trước khi màn hình bắt đầu được vẽ
   }
@@ -147,10 +149,12 @@ export class Town {
     const time = (this.time += dt), { nearest } = this;
     for (const p of this.people) p.update(dt, time, this);
     this.uMark.value = this.iconMat.userData.u.uTime.value = time;
-    this.ring.visible = nearest?.kind === 'npc';
+    const filming = Boolean(this.game.ui?.tale.shot); // máy quay đang cận mặt: dấu hiệu nghề và vòng sáng dưới chân nhường chỗ
+    this.ring.visible = nearest?.kind === 'npc' && !filming;
     if (this.ring.visible) this.ring.position.set(nearest.x, 0.05, nearest.z);
     for (const { group, icon, uHot, npc } of this.markers) {
       uHot.value += ((npc === nearest ? 1 : 0) - uHot.value) * (1 - Math.exp(-dt * 8));
+      group.visible = !filming;
       group.position.set(npc.x, npc.rig.height + (npc.def.mark ?? 0.85) + Math.sin(time * 1.8 + npc.x) * 0.07, npc.z);
       group.scale.setScalar(1 + uHot.value * 0.22);
       // Ngửa về phía camera cố định 45 độ, chỉ đung đưa nhẹ để luôn đọc được hình.
@@ -167,5 +171,6 @@ export class Town {
     this.tear.update(dt, nearest);
     if (!this.game.rift?.open) this.tear.uGate.uPower.value = 0.18;
     this.stone.update(dt, nearest);
+    this.verdict.update(dt);
   }
 }
