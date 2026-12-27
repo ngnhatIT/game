@@ -30,4 +30,4 @@ Không làm: lớp nhân vật mới, chơi mạng.
 - Boss mới `type: 'abbess'`, tên `Nữ Tu Viện Trưởng Isolde`. Quái mới `type: 'revenant'` và `'shard'`.
 
 ## Chưa giao (2026-12-27)
-Cổng và vật mốc riêng cho các vùng cũ nằm ở nhánh `tcm/do-hoa`, chưa kiểm bằng hình nên chưa gộp. Ánh sáng thành và hầm mộ: chưa làm.
+Cổng và vật mốc riêng cho các vùng cũ nằm ở nhánh `tcm/do-hoa`, chưa kiểm bằng hình nên chưa gộp.

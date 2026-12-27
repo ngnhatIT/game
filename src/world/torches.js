@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { toWorld } from './dungeon.js';
 
 /** Mọi nguồn lửa lớn (đuốc tường, lò than, `lights` của thành); Lighting và Level dùng chung danh sách này. */
+// Càng xuống sâu lửa càng lạ: tầng 2 lửa lạnh, tầng của Malgrath lửa tà. Tầng 1 và hang giữ lửa cam.
+const FIRES = { crypt2: { witch: 2, color: 0x3f9cff }, crypt3: { witch: true, color: 0xa050ff } };
+
 export function flameSources(dungeon) {
   return [
     ...dungeon.torches.map((t) => ({ ...t, scale: 1 })),
     ...dungeon.obstacles.filter((o) => o.kind === 'brazier')
       .map((o) => ({ x: toWorld(o.x), y: 1.15, z: toWorld(o.z), nx: 0, nz: 0, scale: 1.55 })),
     ...(dungeon.lights ?? []),
-  ].map((s, i) => ({ ...s, phase: (i * 2.399) % 6.283 }));
+  ].map((s, i) => ({ ...FIRES[dungeon.region], ...s, phase: (i * 2.399) % 6.283 }));
 }
 
 // Phải khớp hàm GLSL bên dưới để ánh sáng và quầng nhấp nháy cùng nhịp.
