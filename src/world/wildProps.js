@@ -327,11 +327,29 @@ export function buildBorder(chunkAt, d, seed) {
 }
 
 const BLADE = flat(new THREE.ConeGeometry(1, 1, 3, 1, true));
+export const LEAF = flat(new THREE.CircleGeometry(1, 5).rotateX(-Math.PI / 2)); // năm tam giác, rải dày được
 /** Bụi cỏ khô: lá chỉ ba mặt nên rải dày được. */
 export function grass(b, rng, straw) {
   for (let i = rng.int(16, 30); i > 0; i--) {
     const h = rng.range(0.16, 0.52), a = rng.range(0, 6.28), r = 0.85 * Math.sqrt(rng.next());
     b.add(BLADE, [Math.cos(a) * r, h * 0.42, Math.sin(a) * r], [0.03, h, 0.03], tone(straw, rng.range(0.6, 1.3)), [rng.range(-0.5, 0.5), 0, rng.range(-0.5, 0.5)], false);
+  }
+}
+
+/** Bụi cỏ bông: lá cao hơn, ngọn nhạt bắt ánh trăng nên đọc được trên nền đất tối. */
+export function plume(b, rng, straw, tip) {
+  for (let i = rng.int(12, 20); i > 0; i--) {
+    const h = rng.range(0.35, 0.8), a = rng.range(0, 6.28), r = 0.55 * Math.sqrt(rng.next()), x = Math.cos(a) * r, z = Math.sin(a) * r, lx = Math.cos(a) * h * 0.3, lz = Math.sin(a) * h * 0.3;
+    b.add(BLADE, [x + lx / 2, h / 2, z + lz / 2], [0.028, h * 1.05, 0.028], tone(straw, rng.range(0.7, 1.3)), [lz / h, 0, -lx / h], false);
+    if (i % 2) b.add(BLADE, [x + lx * 1.12, h + 0.06, z + lz * 1.12], [0.04, 0.2, 0.04], tone(tip, rng.range(0.7, 1.1)), [lz * 0.8, 0, -lx * 0.8], false);
+  }
+}
+
+/** Mảnh dẹt rải sát đất (lá rụng, phiến đá nứt): không che vùng cảnh báo. */
+export function flakes(b, rng, n, reach, [min, max], colors) {
+  for (; n > 0; n--) {
+    const a = rng.range(0, 6.28), r = reach * Math.sqrt(rng.next()), k = rng.range(min, max);
+    b.add(LEAF, [Math.cos(a) * r, 0.02 + (n % 4) * 0.006, Math.sin(a) * r], [k, 1, k * rng.range(0.5, 0.9)], tone(rng.pick(colors), rng.range(0.7, 1.25)), [rng.range(-0.06, 0.06), a * 3, 0], false);
   }
 }
 

@@ -4,10 +4,10 @@ import { canStand, nearestFree } from '../world/pathfinding.js';
 
 const TAU = Math.PI * 2, CHAIN = 4;
 const GOLD = 0xffc860, SNOW = 0xd8f0ff, DEEP = 0x1c4a78;
-export const HYMN = { speed: 6, gap: 1.35, every: 1.3, thick: 0.45, damage: 38 }; // `gap`: góc của khe hở, rad
+export const HYMN = { speed: 6, gap: 1.35, every: 1.3, thick: 0.45, damage: 62 }; // `gap`: góc của khe hở, rad
 export const AISLE = { side: 2.9, step: 1.7, count: 8, first: 1.6, r: 0.62, hold: 1.55 };
 export const MIRROR = { life: 8.4, crack: 0.02, frail: 0.012, blast: 4, reward: 5.5, gaze: 1.7 }; // `crack`: phần máu phải đánh vào người thật thì gương vỡ
-export const VIGIL = { warn: 2.4, first: 1.3, faster: 0.87, last: 0.6, r: 3, turn: 0.5, damage: 32 };
+export const VIGIL = { warn: 2.4, first: 1.3, faster: 0.87, last: 0.6, r: 3, turn: 0.5, damage: 52 };
 const PHASES = [
   null, null,
   { title: 'GIAI ĐOẠN II', sub: 'Ba tấm gương, một linh hồn. Ai đang rơi lệ vàng?', text: 'Isolde: Ngươi có nhận ra ta không... khi ta còn không nhận ra chính mình?', tint: null },
@@ -15,7 +15,7 @@ const PHASES = [
 ];
 
 export const ABBESS = {
-  type: 'abbess', name: 'Nữ Tu Viện Trưởng Isolde', radius: 1.2, tier: 3.4, rank: 3.4, hp: 6600, leash: 25, color: 0x8fd0ff, dying: 4.6,
+  type: 'abbess', name: 'Nữ Tu Viện Trưởng Isolde', radius: 1.2, tier: 3.4, rank: 3.4, hp: 7900, leash: 25, color: 0x8fd0ff, dying: 4.6,
   phases: [0.68, 0.34], title: 'NỮ TU VIỆN TRƯỞNG ISOLDE', sub: 'Ánh vàng là đường sống', hint: 'Isolde rơi khỏi không trung! Dồn sát thương ngay!',
   aggro: 'Isolde: Quỳ xuống, con ta. Kinh chiều sắp bắt đầu.', fall: 'Chuông tu viện ngừng ngân. Giọt lệ cuối cùng của Isolde không kịp đóng băng.',
 };
