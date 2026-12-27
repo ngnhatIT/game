@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DARK, IRON, SHAPE, flat } from '../props.js';
 import { GOLD, OAK, SPIRE, sub, tone } from '../townProps.js';
-import { grass, limb, pose } from '../wildProps.js';
+import { baked, grass, limb, meadow, pose } from '../wildProps.js';
 
 // Tu Viện Đổ Nát: phế tích lộ thiên dưới trăng lạnh. Vật trong bãi xây thấp và thẳng hàng; phần cao vút chỉ đứng trên vách xa camera để không che người.
 const LIME = [1.2, 1.24, 1.32], VERDIGRIS = [0.5, 0.86, 0.72], WAX = [2.6, 2.3, 1.8], EARTH = [0.24, 0.29, 0.2];
@@ -292,6 +292,8 @@ function belfry(b, rng, extra) {
 }
 
 const along = (draw) => (b, rng, extra, o) => (o.h > 1 ? sub(b, extra, 0, 0, Math.PI / 2, () => draw(b, rng, extra)) : draw(b, rng, extra));
+const arcades = along(baked(arcade, ['abbey_arcade0', 'abbey_arcade1'], { spin: 0, k: [1, 1] })), walls = along(baked(wall, ['abbey_wall0', 'abbey_wall1'], { spin: 0, k: [1, 1] })), drums = along(baked(fallen, ['abbey_fallen0', 'abbey_fallen1'], { spin: 0.04, k: [0.96, 1] }));
+const LAWN = [0.3, 0.42, 0.22], IVY = [0.17, 0.29, 0.15], HAY = [0.46, 0.48, 0.32];
 const long = (top) => [{ w: 3, top }, { h: 3, top }]; // cùng vật, nằm theo hai trục
 const [arcadeX, arcadeZ] = long(2.5), [wallX, wallZ] = long(2.5), [fallenX, fallenZ] = long(0.95);
 
@@ -312,7 +314,15 @@ export default {
   },
   gate: { post: archGate, ring: archRing, light: { color: GHOST, flame: false } },
   landmark: { r: 4.8, high: 6, draw: belfry, lights: [[0.4, 0.4, 0.8, 1.1, { color: GHOST, flame: false }], [-1.0, 0.5, 2.9, 0.7, { flame: false, halo: false }]] },
-  make: { arcadeX: along(arcade), arcadeZ: along(arcade), wallX: along(wall), wallZ: along(wall), fallenX: along(fallen), fallenZ: along(fallen), column, angel, pew, bell, apse, altar, candelabra, candlebank, relic },
+  make: {
+    arcadeX: arcades, arcadeZ: arcades, wallX: walls, wallZ: walls, fallenX: drums, fallenZ: drums, candelabra, candlebank, relic,
+    column: baked(column, ['abbey_column0', 'abbey_column1', 'abbey_column2'], { spin: 0.1 }), angel: baked(angel, ['abbey_angel0', 'abbey_angel1', 'abbey_angel2'], { k: [0.98, 1] }),
+    pew: baked(pew, ['abbey_pew0', 'abbey_pew1'], { spin: 0.06 }), bell: baked(bell, ['abbey_bell0'], { spin: 0, k: [1, 1] }),
+    apse: baked(apse, ['abbey_apse0'], { spin: 0, k: [1, 1], plus: (b, rng, extra) => raise(b, rng, extra, -0.6, 0.14, -0.6, () => { for (let i = 0; i < 6; i++) candle(b, rng, extra, Math.cos(i * 2.4) * 0.12 * i ** 0.6, 0, Math.sin(i * 2.4) * 0.12 * i ** 0.6, rng.range(0.15, 0.45)); }) }),
+    altar: baked(altar, ['abbey_altar0'], { spin: 0, k: [1, 1], plus: (b, rng, extra) => raise(b, rng, extra, 0, 1.36, -0.2, () => { for (const x of [-0.8, -0.6, 0.55, 0.78]) candle(b, rng, extra, x, 0, rng.range(-0.2, 0.2), rng.range(0.15, 0.45)); }) }),
+  },
+  pebble: 'abbey_pebble',
+  dress: meadow,
   scatter: {
     patch,
     slab: (b, rng) => slabs(b, rng, rng.int(3, 6), 0.8),
@@ -323,18 +333,21 @@ export default {
       names: ['Sân Chuông Câm', 'Vườn Hồi Lang', 'Hiên Khổ Tu', 'Lối Rêu Phong'], label: '#a8c9b4',
       big: ['bell'], fire: 'candelabra', edge: ['arcadeX', 'arcadeZ', 'column', 'column', 'fallenX'], stray: ['arcadeX', 'arcadeZ', 'column', 'column', 'wallX', 'wallZ', 'fallenZ'], density: 0.1,
       soil: [0.62, 0.8, 0.64], cliff: [0.72, 0.8, 0.82], straw: [0.6, 0.86, 0.46],
-      litter: 0.5, small: ['tuft', 'patch', 'patch', 'patch', 'slab'], rimChance: 0.12, rim: skyline,
+      lush: 0.5, plants: [['mat', IVY, 1.3], ['tuft', LAWN], ['tall', HAY], ['bush', IVY]],
+      litter: 0.44, small: ['patch', 'patch', 'patch', 'slab'], rimChance: 0.12, rim: skyline,
     },
     nave: {
       names: ['Nhà Nguyện Sập', 'Hàng Ghế Vắng', 'Gác Kính Vỡ', 'Bục Giảng Câm'], label: '#c9cfe6',
       big: ['apse'], fire: 'candlebank', edge: ['pew', 'pew', 'column', 'column', 'fallenX', 'fallenZ'], stray: ['column', 'column', 'wallX', 'wallZ', 'fallenX', 'pew', 'angel'], density: 0.1,
       soil: [0.68, 0.74, 0.88], cliff: [0.78, 0.84, 0.96], straw: [0.5, 0.54, 0.5],
+      lush: 0.36, plants: [['tuft', LAWN], ['mat', IVY, 1.2], ['tall', HAY]],
       litter: 0.46, small: ['slab', 'slab', 'patch', 'patch', 'patch', 'glass', 'candles'], rimChance: 0.16, rim: skyline,
     },
     sanctum: {
       names: ['Điện Thánh Lạnh', 'Bàn Thờ Cuối', 'Sân Thiên Thần Gục', 'Kho Thánh Tích'], label: '#8fb8ff',
       big: ['altar', 'apse'], fire: 'relic', edge: ['angel', 'angel', 'column', 'column', 'wallX'], stray: ['angel', 'column', 'column', 'wallX', 'wallZ', 'arcadeX', 'fallenZ'], density: 0.1,
       soil: [0.47, 0.52, 0.69], cliff: [0.62, 0.7, 0.92], straw: [0.4, 0.46, 0.52],
+      lush: 0.3, plants: [['mat', [0.18, 0.27, 0.24], 1.2], ['tuft', [0.32, 0.4, 0.36]], ['thorn', [0.2, 0.2, 0.22]]],
       litter: 0.36, small: ['slab', 'slab', 'patch', 'patch', 'glass', 'candles', 'bones'], rimChance: 0.2, rim: skyline,
     },
   },

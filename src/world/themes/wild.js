@@ -1,6 +1,6 @@
-import { DECOR, EMBER, IRON, SHAPE, SOCKET } from '../props.js';
+import { DECOR, sarcophagus, EMBER, IRON, SHAPE, SOCKET } from '../props.js';
 import { ROPE, SPIRE, sheet, sub, tone } from '../townProps.js';
-import { LEAF, braid, branch, deadTree, flakes, fungus, headstone, limb, plume, pose, roots, skullOn } from '../wildProps.js';
+import { LEAF, WILD, baked, meadow, braid, branch, flakes, fungus, headstone, limb, plume, pose, roots, skullOn } from '../wildProps.js';
 
 const VIOLET = 0x9a48ff;
 const LEAVES = [[0.62, 0.3, 0.1], [0.5, 0.36, 0.14], [0.36, 0.2, 0.12]];
@@ -95,6 +95,9 @@ function hangingTree(b, rng, extra) {
 }
 
 // Chủ đề gốc: rừng chết, nghĩa địa, trại tà giáo. Các chủ đề khác theo đúng khuôn này (hợp đồng ở docs/superpowers/plans/2026-12-24-the-gioi-ban-do.md).
+const deadTree = baked(WILD.deadTree, ['wild_tree0', 'wild_tree1', 'wild_tree2'], { spin: 3.14, k: [0.88, 1.06] });
+const STRAW = [0.55, 0.5, 0.3], GREEN = [0.26, 0.36, 0.16], RUST = [0.42, 0.22, 0.11];
+
 export default {
   ground: 'soil', // 'soil' đất nện, 'stone' nền đá lát
   path: [1.5, 1.24, 0.92], // màu đường mòn
@@ -115,8 +118,17 @@ export default {
   gate: { post: rootGate, ring: rootRing },
   // Vật mốc lớn ngoài mép đất: bán kính hõm vách, chiều cao, đèn [phải, cao, trước, cỡ, thêm]; draw theo hệ trục z về phía camera, x sang phải màn hình.
   landmark: { r: 4.4, high: 7, draw: (b, rng, extra) => pose(b, extra, [0, 0, 1.1], [0, 0, 0], 0.82, () => hangingTree(b, rng, extra)), lights: [[0.2, 0.7, 2.9, 1.1, { flame: false }]] },
-  make: {}, // hàm vẽ vật cản riêng của chủ đề: kind -> (b, rng, extra, o)
+  make: {
+    deadTree, stump: baked(WILD.stump, ['wild_stump0'], { spin: 3.14 }), log: baked(WILD.log, ['wild_log0']),
+    boulder: baked(WILD.boulder, ['wild_rock0', 'wild_rock1', 'wild_rock2'], { spin: 3.14 }), crag: baked(WILD.crag, ['wild_crag0', 'wild_crag1']),
+    tomb: baked(WILD.tomb, ['wild_grave0', 'wild_grave1', 'wild_grave2', 'wild_grave3', 'wild_grave0'], { spin: 0.3, plus: (b, rng, extra) => { if (rng.chance(0.4)) sub(b, extra, rng.range(-0.5, 0.5), 0.95, 0, () => DECOR.candles(b, rng, extra.flames)); } }),
+    fence: baked(WILD.fence, ['wild_fence0', 'wild_fence1'], { spin: 0.06 }), ruin: baked(WILD.ruin, ['wild_ruin0'], { spin: 0.05 }), sarcophagus: baked(sarcophagus, ['wild_coffin0'], { spin: 0.3 }),
+    mausoleum: baked(WILD.mausoleum, ['wild_tomb0'], { spin: 0, k: [1, 1], plus: (b, rng, extra) => { for (const s of [-1, 1]) sub(b, extra, s * 1.62, 1.72, 0, () => DECOR.candles(b, rng, extra.flames)); } }),
+    redTent: baked(WILD.redTent, ['wild_tent0'], { spin: 0.15, k: [1, 1] }), stake: baked(WILD.stake, ['wild_scare0', 'wild_scare1', 'wild_scare1'], { spin: 0.5, plus: (b, rng, extra) => sub(b, extra, 0.2, 0.7, 0, () => DECOR.bones(b, rng)) }),
+  }, // hàm vẽ vật cản riêng của chủ đề: kind -> (b, rng, extra, o)
   scatter: { leaves, fern, plume: (b, rng) => plume(b, rng, [0.6, 0.62, 0.42], [1.05, 1, 0.8]) }, // hàm vẽ vật nhỏ riêng: kind -> (b, rng, extra)
+  pebble: 'wild_pebble', // đá vụn men mép vách: tên đạo cụ, chưa có số
+  dress: meadow,
   // Đúng ba miền, xếp từ gần cổng ra xa.
   biomes: {
     forest: {
@@ -124,21 +136,24 @@ export default {
       // vật mốc ở góc xa camera, lửa, vật nhỏ quanh mép bãi, vật rải ngoài bãi
       big: ['crag'], fire: 'campfire', edge: ['deadTree', 'stump', 'deadTree', 'log', 'deadTree'], stray: ['deadTree', 'deadTree', 'deadTree', 'stump', 'log', 'boulder', 'crag'], density: 0.2,
       soil: [0.5, 0.56, 0.36], cliff: [0.62, 0.68, 0.56], straw: [0.5, 0.62, 0.26],
-      litter: 0.5, small: ['tuft', 'tuft', 'fern', 'fern', 'plume', 'leaves', 'leaves', 'leaves', 'fungus', 'roots', 'rubble'],
+      lush: 0.62, plants: [['fern', GREEN], ['tuft', [0.34, 0.4, 0.19]], ['bush', RUST], ['tall', STRAW]],
+      litter: 0.36, small: ['leaves', 'leaves', 'leaves', 'leaves', 'fungus', 'roots', 'rubble'],
       rimChance: 0.5, rim: (b, rng) => deadTree(b, rng, null, { size: rng.range(0.8, 1.35) }),
     },
     graves: {
       names: ['Gò Vô Danh', 'Lăng Tử Tước', 'Dốc Nến Tàn', 'Mộ Mười Ba'], label: '#b9bccb',
       big: ['mausoleum'], fire: 'brazier', edge: ['tomb', 'tomb', 'tomb', 'fence', 'sarcophagus'], stray: ['tomb', 'tomb', 'tomb', 'fence', 'deadTree', 'boulder', 'ruin'], density: 0.13,
       soil: [0.66, 0.68, 0.74], cliff: [0.82, 0.86, 0.95], straw: [0.62, 0.66, 0.6],
-      litter: 0.41, small: ['tuft', 'plume', 'plume', 'plume', 'leaves', 'leaves', 'rubble', 'bones', 'stone', 'candles'],
+      lush: 0.5, plants: [['tall', STRAW], ['tuft', [0.42, 0.43, 0.3]], ['thorn', [0.24, 0.19, 0.17]], ['tuft', STRAW]],
+      litter: 0.32, small: ['leaves', 'leaves', 'rubble', 'bones', 'stone', 'candles'],
       rimChance: 0.3, rim: (b, rng) => { if (rng.chance(0.5)) headstone(b, rng, 0, 0, 1.5); else deadTree(b, rng, null, { size: rng.range(0.8, 1.35) }); },
     },
     cult: {
       names: ['Trại Cờ Máu', 'Vòng Tế Tro', 'Giàn Thiêu Tím', 'Đàn Khải Huyết'], label: '#d79a8a',
       big: ['redTent', 'redTent'], fire: 'witchfire', edge: ['stake', 'stake', 'boulder'], stray: ['stake', 'stake', 'boulder', 'deadTree', 'ruin', 'redTent'], density: 0.08,
       soil: [0.74, 0.4, 0.33], cliff: [0.78, 0.6, 0.58], straw: [0.5, 0.36, 0.24], sigil: true,
-      litter: 0.29, small: ['rubble', 'bones', 'bones', 'skeleton', 'tuft', 'tuft', 'leaves', 'leaves', 'ash', 'ash'],
+      lush: 0.34, plants: [['thorn', [0.22, 0.12, 0.1]], ['tuft', [0.42, 0.3, 0.19]], ['tall', [0.46, 0.33, 0.2]]],
+      litter: 0.24, small: ['rubble', 'bones', 'bones', 'skeleton', 'leaves', 'leaves', 'ash', 'ash'],
       rimChance: 0.3, rim: (b, rng) => deadTree(b, rng, null, { size: rng.range(0.8, 1.35) }),
     },
   },
