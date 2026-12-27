@@ -286,7 +286,7 @@ export class Abbess extends BossCore {
         g.effects.shockwave(x, z, { radius: 3.5, color: this.def.color, duration: 0.5 });
       }
       this.brood.push(...this.shades);
-      this.mirror = { hp: this.hp, until: g.time + MIRROR.life - 0.2, gazeAt: g.time + 1.1, weepAt: 0, turn: 0 };
+      this.mirror = { hp: this.hp, until: g.time + MIRROR.life - 0.2, gazeAt: g.time + 1.1, weepAt: 0, poolAt: 0, turn: 0 };
       if (!this.warned) g.ui.toast('Chỉ người thật mới rơi lệ vàng. Đánh nhầm bóng thì bóng nổ!', '#ffd980');
       this.warned = true;
     }, 'pray');
@@ -307,6 +307,11 @@ export class Abbess extends BossCore {
       const ahead = 0.55, x = this.x + Math.sin(this.yaw) * ahead, z = this.z + Math.cos(this.yaw) * ahead;
       g.particles.emit({ x, y: 3.7, z, count: 2, color: 0xffd060, color2: 0xff9a20, radius: 0.16, spread: 0.2, speed: 0.5, gravity: 5, size: 0.24, life: 1.25 });
       g.particles.emit({ x: this.x, y: 0.15, z: this.z, count: 1, color: 0xffc850, color2: 0x6a3a00, radius: 1.3, spread: 0.3, dir: [0, 1, 0], speed: 0.8, gravity: -0.4, size: 0.16, life: 1.2 });
+    }
+    // Vũng lệ dưới chân: máy quay nhìn từ sau lưng thì không thấy mặt nàng.
+    if (g.time >= m.poolAt) {
+      m.poolAt = g.time + 1;
+      this.fx.light(this.x, this.z, 3, 1.3);
     }
     if (g.time >= m.gazeAt && g.time < m.until - 1) {
       m.gazeAt = g.time + MIRROR.gaze;

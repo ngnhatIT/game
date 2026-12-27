@@ -25,14 +25,14 @@ giant.body(SHAPE, EXTRA)
 import abbess_clips
 from kit import *
 
-HABIT = material('habit', (0.018, 0.026, 0.055), (0.032, 0.045, 0.09), 0.86, bump='weave', scale=48, strength=0.35, edge=(0.2, 0.3, 0.44), edge_amt=0.7)
+HABIT = material('habit', (0.018, 0.026, 0.055), (0.032, 0.045, 0.09), 0.86, bump='weave', scale=48, strength=0.35, edge=(0.12, 0.19, 0.3), edge_amt=0.4)
 FROST = material('frost', (0.4, 0.5, 0.6), (0.26, 0.35, 0.47), 0.8, bump='weave', scale=40, strength=0.35, edge=(0.8, 0.9, 1.0), edge_amt=0.7)
 PORCELAIN = material('porcelain', (0.74, 0.72, 0.68), (0.6, 0.6, 0.6), 0.3, bump='crack', scale=8, strength=0.35, edge=(0.95, 0.95, 0.95), edge_amt=0.5)
 SILVER = material('silver', (0.5, 0.55, 0.62), (0.28, 0.32, 0.4), 0.28, 1.0, bump='hammer', scale=50, strength=0.25, edge=(0.9, 0.95, 1.0), edge_amt=0.8)
-ICE = material('ice', (0.26, 0.48, 0.64), (0.13, 0.29, 0.46), 0.14, bump='crack', scale=9, strength=0.4, edge=(0.85, 0.96, 1.0), edge_amt=0.95, glow=0.05, rough2=0.08)
+ICE = material('ice', (0.16, 0.38, 0.56), (0.07, 0.2, 0.37), 0.14, bump='crack', scale=9, strength=0.4, edge=(0.42, 0.72, 0.92), edge_amt=0.6, glow=0.06, rough2=0.08)
 CORE = material('core', (0.45, 0.75, 0.95), (0.3, 0.6, 0.85), 0.2, strength=0.1, glow=0.34)
 FLAME = material('flame', (0.8, 0.95, 1.0), (0.7, 0.9, 1.0), 0.4, strength=0.0, glow=1.0)
-FLESH = material('dead_flesh', (0.4, 0.48, 0.55), (0.24, 0.31, 0.4), 0.6, bump='crack', scale=18, strength=0.5, edge=(0.66, 0.76, 0.84), edge_amt=0.7)
+FLESH = material('dead_flesh', (0.3, 0.37, 0.43), (0.17, 0.23, 0.3), 0.6, bump='crack', scale=18, strength=0.5, edge=(0.46, 0.55, 0.62), edge_amt=0.5)
 CRACK = material('crack', (0.01, 0.012, 0.02), (0.01, 0.012, 0.02), 1.0, strength=0.0)
 
 rnd = random.Random(11)
@@ -74,12 +74,12 @@ def robe(nu, nv, mat, a0=0, a1=360, v0=0.0, v1=1.0, grow=0.0):
     return grid(nu, nv, lambda u, v: C(robe_at(deg(u), v0 + (v1 - v0) * v, grow)), mat, lambda u, v, p: hem_weights(deg(u), p.z) or W_UP(p), closed=a1 - a0 == 360)
 
 
-body = [robe(60, 20, HABIT)]
+body = [robe(52, 18, HABIT)]
 # Dải yếm trắng dài trước và sau, viền bạc.
 for mid in (0, 180):
-    body.append(robe(6, 16, FROST, mid - 17, mid + 17, 0.26, 0.97, 0.016))
+    body.append(robe(6, 16, FROST, mid - 17, mid + 17, 0.26, 0.97, 0.024))
     for e in (-17, 17):
-        body.append(curve([robe_at(mid + e, v, 0.02) for v in (0.27, 0.4, 0.52, 0.64, 0.76, 0.88, 0.97)], [0.009, 0.012], SILVER, lambda u, v, p: hem_weights(math.degrees(math.atan2(-p.x, -p.y)), p.z) or W_UP(p), seg=4, n=14))
+        body.append(curve([robe_at(mid + e, v, 0.028) for v in (0.27, 0.4, 0.52, 0.64, 0.76, 0.88, 0.97)], [0.009, 0.012], SILVER, lambda u, v, p: hem_weights(math.degrees(math.atan2(-p.x, -p.y)), p.z) or W_UP(p), seg=4, n=14))
 for z in (0.62, 0.78):  # dấu mặt trời gãy trên yếm
     p = V(robe_at(0, z, 0.035))
     body.append(ball(tuple(p), (0.032, 0.012, 0.032), CORE, hem_weights(0, p.z), seg=8, rings=5))
@@ -89,8 +89,8 @@ for z in (0.62, 0.78):  # dấu mặt trời gãy trên yếm
         body.append(curve([tuple(p.lerp(q, 0.55)), tuple(q)], [0.008, 0.003], SILVER, hem_weights(0, p.z), seg=4, n=1))
 
 # Gấu áo đóng băng: lớp trong rủ nhọn xuống, lớp ngoài hất ra như sóng đông cứng.
-for i in range(34):
-    deg = i / 34 * 360 + rnd.uniform(-3, 3)
+for i in range(30):
+    deg = i / 30 * 360 + rnd.uniform(-3, 3)
     x, y, z = robe_at(deg, 0.95, -0.01)
     a, l, w = math.radians(deg), rnd.uniform(0.13, 0.26), hem_weights(deg, 0.2)
     body.append(crystal((x, y, z + 0.08), (x + math.sin(a) * 0.03, y + math.cos(a) * 0.03, max(0.02, z - l)), rnd.uniform(0.024, 0.04), w))
@@ -160,7 +160,7 @@ def veil_w(u, v, p):
     return {'veil0': k, 'veil1': 1 - k}
 
 
-body.append(grid(22, 18, veil, FROST, veil_w))
+body.append(grid(18, 15, veil, FROST, veil_w))
 for i in range(13):  # mép khăn đóng băng
     u = i / 12
     p = veil(u, 1.0)
@@ -174,7 +174,7 @@ for i in range(9):
 # ---------- hào quang: dựng thẳng đứng, động tác tự ngả ra sau ----------
 HC = V((0, -0.2, 1.84))
 on = lambda a, r, y=0.0: tuple(HC + V((math.sin(a) * r, y, math.cos(a) * r)))
-circle = lambda r, t, mat, seg=6, n=48, flat=1.0: curve([on(i / 24 * 2 * math.pi, r) for i in range(25)], [t, t], mat, 'halo', seg=seg, n=n, flat=flat)
+circle = lambda r, t, mat, seg=6, n=40, flat=1.0: curve([on(i / 24 * 2 * math.pi, r) for i in range(25)], [t, t], mat, 'halo', seg=seg, n=n, flat=flat)
 body += [circle(0.4, 0.024, ICE, seg=7), circle(0.355, 0.011, CORE, seg=5), circle(0.27, 0.009, SILVER, seg=4, n=36)]
 for i in range(24):
     a = i / 24 * 2 * math.pi
@@ -305,8 +305,10 @@ for i in range(6):
 
 
 def outward(p):
-    """Mảnh đơn có mặt quay vào trong thì lật lại kẻo AO nướng ra đen."""
+    """Mảnh đơn có mặt quay vào trong thì lật lại kẻo AO nướng ra đen. Vải bọc quanh người thì so với trục thân."""
     c = sum(p.verts, V()) / len(p.verts)
+    if p.mat in (FROST, HABIT) and len(p.verts) > 110:
+        c.x = c.y = 0
     if sum((p.verts[f[0]] - c).dot((p.verts[f[i]] - c).cross(p.verts[f[i + 1]] - c)) for f in p.faces for i in range(1, len(f) - 1)) < 0:
         p.faces = [tuple(reversed(f)) for f in p.faces]
     return p

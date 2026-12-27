@@ -62,7 +62,7 @@ const FS_LIGHT = /* glsl */`
     float r=length(vP), f=.85+.15*vn(vec2(uTime*7.,1.));
     gl_FragColor=vec4(vec3(1.,.68,.24)*(smoothstep(1.,.0,r)*.4+exp(-abs(r-.86)*22.)*.8)*f*uFade, 0.);
   }`;
-// Im Lặng: tuyết trắng nuốt cả bãi, chừa một vệt nến. Vòng trắng co lại, chạm mép vệt nến đúng lúc chuông điểm.
+// Im Lặng: tuyết đêm nuốt cả bãi, chừa một vệt nến. Vòng trắng co lại, chạm mép vệt nến đúng lúc chuông điểm.
 const FS_VEIL = /* glsl */`
   uniform vec2 uSpot; uniform float uTime, uR, uSafe, uBeat, uRise; varying vec2 vP;
   void main(){
@@ -70,7 +70,7 @@ const FS_VEIL = /* glsl */`
     float s=length(vP-uSpot), n=fbm(vP*.5+vec2(uTime*.5,-uTime*.3)), m=fbm(vP*1.7-vec2(uTime*.9,uTime*.4));
     float hole=smoothstep(uSafe-.25,uSafe+.35,s), cover=smoothstep(uR*(1.-uRise)-2.,uR*(1.-uRise)+1.,r+(n-.5)*4.)*smoothstep(uR,uR-2.5,r);
     float rim=exp(-abs(s-uSafe)*6.), k=uBeat*uBeat, call=exp(-abs(s-uSafe-(1.-k)*9.)*(1.6+k*3.))*uBeat, hit=exp(-uBeat*9.);
-    vec3 snow=(vec3(.3,.38,.5)+vec3(.3,.34,.38)*m*m)*(.75+.5*n)+hit*vec3(.35,.4,.5);
+    vec3 snow=(vec3(.035,.06,.115)+vec3(.13,.18,.25)*m*m)*(.6+.8*n)+hit*vec3(.2,.26,.36);
     vec3 col=snow*cover*hole+vec3(.8,.9,1.)*call*hole*.55*uRise+vec3(1.,.66,.24)*(rim*(.7+.5*k)+(1.-hole)*(.16+.12*hit))*uRise;
     gl_FragColor=vec4(col, cover*hole*.86);
   }`;

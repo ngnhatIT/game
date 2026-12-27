@@ -162,8 +162,8 @@ def dead(t):
     return {**P, 'spine': (p, y + 5 * k * math.sin(t * 310), z + 4 * k * math.sin(t * 270))}
 
 
-CLIPS = {'idle': (50, idle), 'run': (24, run), 'hurt': (8, hurt), 'censer': (28, censer), 'hymn': (28, hymn), 'candles': (24, candles), 'tears': (24, tears),
-         'pray': (70, pray), 'roar': (28, wail), 'exhaust': (32, exhaust), 'dead': (52, dead)}
+CLIPS = {'idle': (40, idle), 'run': (24, run), 'hurt': (8, hurt), 'censer': (28, censer), 'hymn': (28, hymn), 'candles': (24, candles), 'tears': (24, tears),
+         'pray': (50, pray), 'roar': (28, wail), 'exhaust': (28, exhaust), 'dead': (44, dead)}
 
 
 def make_clips(arm):
