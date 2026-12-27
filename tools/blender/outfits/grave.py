@@ -4,10 +4,12 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from _a import *
 
+GREEN = (0.045, 0.09, 0.016)
 LODEN = material('loden', (0.085, 0.115, 0.04), (0.045, 0.066, 0.028), 0.93, bump='weave', scale=40, strength=0.45, edge=(0.24, 0.24, 0.12), edge_amt=0.7)
 EARTH = material('earth', (0.075, 0.05, 0.03), (0.042, 0.03, 0.02), 0.94, bump='weave', scale=48, strength=0.4, edge=(0.22, 0.16, 0.09), edge_amt=0.6)
-MOSS = material('moss', (0.1, 0.19, 0.03), (0.055, 0.115, 0.02), 0.98, scale=70, strength=0.6, edge=(0.2, 0.32, 0.07), edge_amt=0.7)
-TOMB = material('tomb', (0.2, 0.215, 0.19), (0.11, 0.13, 0.1), 0.88, bump='crack', scale=12, strength=0.8, edge=(0.42, 0.45, 0.38), edge_amt=0.8)
+MOSS = material('moss', GREEN, (0.022, 0.046, 0.01), 0.98, scale=70, strength=0.6, edge=(0.085, 0.15, 0.035), edge_amt=0.7)
+TOMB = patches(material('tomb', (0.17, 0.18, 0.165), (0.09, 0.105, 0.09), 0.88, bump='crack', scale=12, strength=0.8, edge=(0.36, 0.38, 0.33), edge_amt=0.8), 9, 0.54, 0.62, GREEN)
+FELT = patches(material('felt', (0.06, 0.042, 0.028), (0.035, 0.026, 0.019), 0.95, bump='weave', scale=48, strength=0.4, edge=(0.17, 0.13, 0.08), edge_amt=0.6), 7, 0.53, 0.6, GREEN)
 RUST = material('rust', (0.17, 0.13, 0.1), (0.13, 0.065, 0.03), 0.6, 0.75, bump='hammer', scale=40, strength=0.4, edge=(0.5, 0.42, 0.34), edge_amt=0.8)
 SPADE = material('spade', (0.36, 0.37, 0.36), (0.2, 0.19, 0.17), 0.36, 0.95, bump='crack', scale=18, strength=0.25, edge=(0.8, 0.82, 0.78), edge_amt=0.8)
 ASHWOOD = material('ashwood', (0.2, 0.14, 0.085), (0.1, 0.068, 0.04), 0.8, bump='crack', scale=20, strength=0.5)
@@ -32,12 +34,9 @@ def hat():
         else:
             r *= 1 + 0.05 * math.sin(a * 3 + i)
         return C((s * r, c * r * 1.08 + back + 0.025, z + (0.012 * math.sin(a * 2 + i * 2) if i in (2, 3) else 0)))
-    out = [grid(28, len(prof) - 1, fn, EARTH, 'head', closed=True)]
+    out = [grid(28, len(prof) - 1, fn, FELT, 'head', closed=True)]
     band = [C((math.sin(a) * 0.142, math.cos(a) * 0.153 + 0.026, 1.862)) for a in [i / 14 * 2 * math.pi for i in range(15)]]
     out.append(tube(band, [0.017, 0.017], RUST, 'head', seg=6, n=20, flat=0.5))
-    for deg, k, s in ((70, 0.6, 1.9), (100, 0.8, 1.2), (165, 0.62, 2.2), (190, 0.75, 1.4), (262, 0.6, 1.9), (300, 0.7, 1.1)):  # rêu đọng trên vành
-        p = fn(deg / 360, (5 + 3 * k) / 8)
-        out.append(lump(pt(p + V((0, 0, 0.008))), (0.052 * s, 0.032 * s, 0.018), MOSS, 'head', turn=-deg))
     out.append(lump((0.05, -0.1, 2.0), (0.055, 0.055, 0.035), MOSS, 'head'))
     for i, deg in enumerate((68, 84, 104, 128, 160, 182, 206, 232, 262, 280, 296)):  # rêu rủ dưới mép
         p, l = fn(deg / 360, 1), 0.07 + 0.075 * abs(math.sin(i * 2.1))

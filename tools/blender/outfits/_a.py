@@ -238,6 +238,15 @@ def cracks(m, scale, width, color, glow, wobble=0.12, bare=0.0):
     return paint(m, mask, color, glow)
 
 
+def patches(m, scale, lo, hi, color):
+    """Loang từng mảng `color` (rêu bám) theo nhiễu."""
+    nt, co = _nodes(m)
+    n = nt.nodes.new('ShaderNodeTexNoise')
+    n.inputs['Scale'].default_value, n.inputs['Detail'].default_value = scale, 7
+    nt.links.new(co, n.inputs['Vector'])
+    return paint(m, ramp(m, n.outputs[0], lo, hi), color, 0.0)
+
+
 def fade(m, axis, a, b, color, glow):
     """Chuyển dần sang `color` khi tọa độ Blender theo trục ('X', 'Y', 'Z') đi từ a tới b."""
     nt, co = _nodes(m)

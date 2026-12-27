@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from _a import *
 
 PLATE = material('plate', (0.17, 0.22, 0.29), (0.09, 0.12, 0.17), 0.42, 0.85, bump='hammer', scale=34, strength=0.22, edge=(0.62, 0.72, 0.8), edge_amt=0.9, rough2=0.3)
-JADE = material('jade', (0.05, 0.36, 0.36), (0.03, 0.22, 0.24), 0.35, 0.6, bump='hammer', scale=50, strength=0.2, edge=(0.4, 0.85, 0.8), edge_amt=0.8)
+JADE = material('jade', (0.05, 0.36, 0.36), (0.03, 0.22, 0.24), 0.5, 0.6, bump='hammer', scale=50, strength=0.2, edge=(0.22, 0.6, 0.57), edge_amt=0.8)
 NAVY = material('navy', (0.012, 0.075, 0.1), (0.008, 0.045, 0.065), 0.9, bump='weave', scale=45, strength=0.4, edge=(0.08, 0.24, 0.28), edge_amt=0.6)
 PLUME = material('plume', (0.02, 0.2, 0.22), (0.01, 0.1, 0.13), 0.9, scale=60, strength=0.8, edge=(0.12, 0.5, 0.5), edge_amt=0.7)
 MAIL = material('mail', (0.09, 0.1, 0.12), (0.05, 0.055, 0.07), 0.5, 0.8, bump='hammer', scale=95, strength=0.9)

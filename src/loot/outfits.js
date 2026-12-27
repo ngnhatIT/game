@@ -5,14 +5,14 @@ import { SETS } from '../rpg/sets.js';
 export const OUTFITS = {
   tang: { name: 'Áo Choàng Tang', tier: 0, from: 'Có sẵn từ đầu' },
   king: { name: 'Tấm Liệm Vua Chết', tier: 3, from: 'Mặc một vũ khí hoặc giáp Huyền Thoại' },
-  grave: { name: 'Canh Mộ', file: true, glow: 0x9dff6a, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Canh Mộ' },
+  grave: { name: 'Canh Mộ', file: true, glow: 0x9dff6a, blades: [[0, 1.02, 0.1], [0, 0.61, 1.15]], from: 'Mặc món đầu tiên của bộ Canh Mộ' },
   blood: { name: 'Huyết Nguyệt', file: true, glow: 0xff2a48, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Huyết Nguyệt' },
-  legion: { name: 'Quân Đoàn Câm', file: true, glow: 0x3fe6e0, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Quân Đoàn Câm' },
+  legion: { name: 'Quân Đoàn Câm', file: true, glow: 0x3fe6e0, blades: [[0, 0.97, 0.1], [0, 1.57, 0.07]], from: 'Mặc món đầu tiên của bộ Quân Đoàn Câm' },
   marrow: { name: 'Tủy Lạnh', file: true, glow: 0x9fd0ff, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Tủy Lạnh' },
   myth: { name: 'Da Của Thần Đã Chết', file: true, glow: 0xc46aff, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc một món Thần Thoại' },
   plague: { name: 'Thầy Thuốc Dịch Hạch', file: true, glow: 0xffc23a, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Hạ Mẹ Đầm Lầy' },
-  ember: { name: 'Vua Lò Nung', file: true, glow: 0xff6a1a, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Hạ Khổng Lồ Tro' },
-  frost: { name: 'Nữ Tu Băng Giá', file: true, glow: 0x7fe8ff, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Hạ chúa tể Đèo Băng Khóc' },
+  ember: { name: 'Vua Lò Nung', file: true, glow: 0xff6a1a, blades: [[0, 0.72, 0.3], [0, 1.5, 0.32]], from: 'Hạ Khổng Lồ Tro' },
+  frost: { name: 'Nữ Tu Băng Giá', file: true, glow: 0x7fe8ff, blades: [[0, 1.03, 0.08], [0, 0.85, 1.25]], from: 'Hạ chúa tể Đèo Băng Khóc' },
 };
 for (const id in OUTFITS) OUTFITS[id].id = id;
 
