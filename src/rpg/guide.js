@@ -118,7 +118,7 @@ export function stopText(game, stop) {
   return stop.kind === 'gate' ? `${stop.at.name}, ${steps}` : `Cách ${steps}`;
 }
 
-const REACH = 2.4, SEE = 12, NEAR = 10; // chạm được cổng hay người; thấy quái cần diệt; quái đã để ý mình
+const REACH = 2.4, SEE = 10, NEAR = 10; // chạm được cổng hay người; thấy quái cần diệt; quái đã để ý mình
 const THINK = 0.25, CALM = 1.5, STALL = 4, RETRY = 1.2;
 const AGAIN = 'V để đi tiếp', SOFT = '#c9a86a', WARN = '#ffb04a';
 
