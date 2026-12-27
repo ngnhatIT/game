@@ -60,9 +60,9 @@ export function createVeil() {
 }
 
 // ---- Cảnh lửa trại
-const FIRE = { x: 0, z: 1.75 }, RADIUS = 4.5, STEP = 0.37, DEPTH = 2.75; // cung đứng quanh lửa
+const FIRE = { x: 0, z: 1.75 }, RADIUS = 4.5, STEP = 0.355, DEPTH = 2.75; // cung đứng quanh lửa
 const EYE = new THREE.Vector3(0, 2.05, 10.6), LOOK = new THREE.Vector3(0, 1.62, 0), TALL = 5.9, WIDE = 11.6; // khung nhìn ở chỗ lửa: cao, rộng tối thiểu
-const ASIDE = 0.138; // phần bề ngang nhường cho bảng bên phải
+const ASIDE = 0.155; // phần bề ngang nhường cho bảng bên phải
 const HORIZON = 0x101a29, STRIDE = 2.1;
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
