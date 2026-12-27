@@ -1,20 +1,19 @@
 import { REGIONS, nextRegion } from '../world/regions.js';
 import { generateItem, itemPower } from '../loot/items.js';
+import { origin, ORIGINS, weave } from './origins.js';
+import { PAGES, pagesOf, SETS_OF_PAGES, spotsOf } from './pages.js';
+import { Voice } from './voices.js';
 
 export const FOLK = { smith: 'Gorrim', merchant: 'Selvane', seer: 'Morwen' };
-export const ROMAN = ['Chương I', 'Chương II', 'Chương III', 'Chương IV', 'Chương V', 'Chương VI', 'Vĩ thanh'];
+export const ROMAN = ['Chương I', 'Chương II', 'Chương III', 'Chương IV', 'Chương V', 'Chương VI', 'Chương VII', 'Chương VIII', 'Vĩ thanh'];
 
 // Lời kể là chuỗi trần; lời thoại là [ai, câu].
 const G = (text) => ['smith', text], S = (text) => ['merchant', text], M = (text) => ['seer', text];
 
-// Màn mở đầu của ván mới.
-export const INTRO = [
-  'Cổng bắc sập đã chín đêm. Valdrak còn bốn mươi ngọn đèn.',
-  'Người chết tự bước ra khỏi mộ. Chúng không đốt nhà, không cướp. Chúng về gõ cửa, và gọi đúng tên người bên trong.',
-  'Ai cũng nói là tại Malgrath, kẻ nằm dưới hầm mộ.',
-  'Thành thuê ngươi, một tử linh sư, vì chẳng còn ai để thuê. Không ai bắt tay ngươi.',
-  'Ngón trỏ trái của ngươi có một vết hằn, như từng buộc dây rất chặt. Ngươi chưa bao giờ nhớ ra vì sao.',
-];
+/** Màn mở đầu của ván mới, theo lớp đang chơi. Lớp chỉ chốt sau khi mọi module đã nạp nên phải hỏi lúc cần. */
+export const intro = () => origin().intro;
+/** Giữ cho nơi gọi cũ: cảnh thoại nhận hằng này thì tự đổi sang `intro()`. */
+export const INTRO = ORIGINS.necromancer.intro;
 
 // Bộ đếm có sau; bản lưu cũ hơn chỉ còn dấu "đã hạ trong vòng này" của vùng.
 const slain = (id, region) => (g) => Number((g.feats?.n[`boss:${id}`] ?? 0) > 0 || Boolean(g.zones.records?.[region]?.memo?.boss));
@@ -185,13 +184,122 @@ export const CHAPTERS = [
     hush: { smith: 'Cán xẻng ta thay gỗ tần bì. Bền hơn một đời người.', merchant: 'Vết nứt ấy hút hết hơi ấm quầy của tôi. Khép nó hộ đi.', seer: 'Vết nứt biết tên ngươi. Nó gọi thì đừng thưa.' },
     reward: { gold: 1500, xp: 1200, mats: { soul: 8, topaz2: 1 }, item: 3 },
   },
+  // Từ đây trở xuống chỉ được nối thêm vào cuối: bản lưu nhớ chương bằng chỉ số.
+  {
+    id: 'winter', name: 'Mùa Đông Thứ Hai Mươi Lăm', giver: 'smith',
+    aim: { text: 'Chặn Malgrath trước khi ông đóng chiếc đinh cuối', goal: 1, region: 'crypt3', have: (g, story) => Math.max(0, fallen(g) - story.from) },
+    open: [
+      G('Tuyết đầu mùa rồi. Ta vừa đếm lại thùng đinh đóng hòm. Thiếu một.'),
+      G('Đêm qua có người vào đây lấy nó, để lại ba đồng trên đe. Lương một tuần của người gác mộ.'),
+      G('Mỗi năm một nấm mồ, mỗi năm một chiếc đinh. Năm nay nghĩa địa rỗng rồi. Ngươi thử nghĩ xem ông ta định lấy mộ của ai.'),
+      G('Xuống giằng nó lại. Ông ta khỏe tay lắm, nhất là lúc ông ta tưởng mình đúng.'),
+    ],
+    memory: [
+      'Ông ngã, mà tay vẫn nắm. Ngươi gỡ từng ngón một. Trong lòng bàn tay là chiếc đinh thứ hai mươi lăm.',
+      'Sau ngai có một cái huyệt, vách thẳng, góc vuông, dài bằng một người lớn. Ông đào nó cho mình từ mùa đông đầu tiên.',
+      'Hai mươi bốn năm, năm nào ông cũng ra đứng nhìn nó, rồi quay đi đào cái khác.',
+      'Ngươi bỏ chiếc đinh vào túi áo. Trong túi đã có sẵn một chiếc cúc gỗ.',
+    ],
+    close: [
+      G('Đinh của ta đây rồi. Ba đồng này, thêm ba đồng tiền xẻng năm ấy. Ta nợ ông ta hai tuần lương.'),
+      M('Tuyết rơi bảy ngày rồi. Năm thứ hai mươi lăm không ai trả cả. Vậy mà ngươi vẫn đứng đây.'),
+      M('Người chết mới phải ăn chỗ nằm của người khác. Ta liệm cho ngươi, ta biết ta đang nói gì.'),
+      M('Vừa rồi ngươi ngáp.'),
+    ],
+    hush: { smith: 'Một chiếc đinh, loại ba phân. Ta có đếm mà.', merchant: 'Có ai đi về phía hầm mộ lúc gần sáng. Tôi nghe tiếng bước, bước nặng, như vác theo cái gì.', seer: 'Lá bài cuối ta chưa lật. Ta sợ nó tốt.' },
+    reward: { gold: 2000, xp: 1500, mats: { soul: 9, ruby2: 1 }, item: 3 },
+  },
+  {
+    id: 'sleep', name: 'Hàng Cuối, Sát Tường', giver: 'merchant',
+    aim: { text: 'Lấp cái huyệt nhỏ sát tường thành, ngoài Hoang Dã', goal: 1, region: 'wild', have: (g, story) => Number(story.buried) },
+    open: [
+      S('Morwen gõ cửa từng nhà báo tin bạn ngáp. Bốn mươi năm khâm liệm, tôi chưa thấy bà ấy chạy bao giờ.'),
+      S('Cái huyệt nhỏ vẫn còn mở. Hai mươi lăm mùa đông, tuyết đầy rồi lại tan, không ai dám lấp.'),
+      S('Đi lấp nó đi. Không phải để trả nợ ai. Chỉ để đừng có ai ngã xuống đó nữa.'),
+    ],
+    memory: [
+      'Đất đông cứng. Mỗi xẻng đổ xuống nghe như một tiếng gõ cửa.',
+      'Lấp xong, ngươi ngồi xuống, tựa lưng vào bia. Mắt ngươi nặng trĩu. Ngươi không biết đó là bệnh gì.',
+      'Ngươi ngủ.',
+    ],
+    close: [
+      S('Dậy rồi à. Bạn ngủ ba ngày. Gorrim cấm cả phố đập búa, cấm cả ông ấy.'),
+      S('Có người đắp áo cho bạn. Áo cũ, thiếu một chiếc cúc. Dấu chân từ phía hầm mộ đi lên, rồi lại đi xuống.'),
+      S('Nào. Giờ thì hỏi đi.'),
+    ],
+    // Đoạn kết: lời kể sau câu thoại cuối cùng.
+    coda: [
+      'Ngươi hỏi tên mình.',
+      'Selvane nói. Hai tiếng, ngắn thôi. Nghe như có người gọi về ăn cơm.',
+      'Lần này ngươi thưa.',
+    ],
+    hush: { smith: 'Xẻng thì ngươi có rồi. Lần này đào ngược lại.', merchant: 'Ra khỏi cổng là thấy. Hàng cuối, sát tường.', seer: 'Buồn ngủ thì ngủ. Đừng hỏi ta xem có nên không.' },
+    reward: { gold: 2500, xp: 2000, mats: { soul: 10, emerald2: 1 }, item: 3 },
+  },
 ];
-const AFTER = { smith: 'Huyệt đào thẳng lắm. Ông ta mà thấy thì bằng lòng.', merchant: 'Tối qua có người gõ cửa. Tôi mời vào uống nước.', seer: 'Bài của ngươi trắng trơn. Ta thích thế.' };
+const DEBT = CHAPTERS.findIndex((c) => c.id === 'debt');
+
+// Mọi nơi đọc lời của chương đều nhận bản của lớp đang chơi.
+for (const c of CHAPTERS) for (const part of ['open', 'memory', 'close']) {
+  const base = c[part];
+  Object.defineProperty(c, part, { enumerable: true, get() {
+    const own = origin().weave[c.id], lines = weave(own?.greet && part === 'open' ? [own.greet, ...base.slice(1)] : base, own?.[part]);
+    return c.id === 'kiln' && part === 'memory' ? [...lines, ...origin().own] : lines;
+  } });
+}
+
+/** Lựa chọn cuối chương Món Nợ. `weave` như ở origins.js; `end` thay hẳn lời khép chương; `after` là câu bâng quơ khi truyện đã hết. */
+export const VERDICTS = {
+  keeper: {
+    name: 'Đừng nói với ai. Đưa ta cái xẻng.', sub: 'Gánh một mình, như ông đã gánh.', title: 'Người Gác Mộ', mats: { soul: 4, onyx2: 1 },
+    told: 'Ngươi giữ kín chuyện này. Có người đã dựng cây xẻng của ông cạnh mấy nấm mộ trong thành.',
+    weave: {
+      winter: { open: { 1: G('Đất hàng cuối mới xới, thẳng tắp. Ta biết là ngươi. Ta không nói với ai.') } },
+      sleep: { open: { 2: S('Tôi sẽ đứng trên tường cầm đèn. Bạn cứ làm như không thấy tôi.') }, memory: { 1: 'Trên tường thành có một ngọn đèn đứng yên. Nó đứng đó cho tới xẻng đất cuối cùng.' } },
+    },
+    after: { smith: 'Huyệt đào thẳng lắm. Ông ta mà thấy thì bằng lòng.', merchant: 'Tối qua có người gõ cửa. Tôi mời vào uống nước.', seer: 'Bài của ngươi trắng trơn. Ta thích thế.' },
+  },
+  bell: {
+    name: 'Treo cái chuông nhỏ lên giữa thành.', sub: 'Để ai cũng phải nghe cho hết.', title: 'Kẻ Rung Chuông', mats: { soul: 4, sapphire2: 1 },
+    told: 'Cái chuông nhỏ đã treo cạnh giếng. Đêm ấy cả thành thức để đếm.',
+    end: [
+      G('Xẻng của ông ta ngày đó, ta mài lại rồi. Cầm lấy. Lần này ta đi cùng.'),
+      S('Đêm nay chuông nhỏ đánh bảy mươi tư tiếng. Tôi vẫn đếm, nhưng đếm to. Tới tiếng thứ ba mươi thì cả phố đếm theo.'),
+      G('Ta có nghe. Ta để búa xuống.'),
+      M('Vậy là cả thành thức. Ngươi cũng về ngủ đi. À, mà ngươi có bao giờ ngủ đâu.'),
+    ],
+    weave: {
+      winter: { open: { 1: G('Từ hôm treo cái chuông nhỏ, trẻ con tranh nhau kéo. Lần nào ta cũng giật mình. Kệ.') } },
+      sleep: { open: { 2: S('Mấy nhà trong phố hỏi có phải mang xẻng theo không. Tôi bảo cứ mang.') }, memory: { 1: 'Rồi có đèn ra khỏi cổng. Một ngọn, ba ngọn, bốn mươi ngọn. Không ai nói gì. Họ cúi xuống, xúc đất bằng tay.' } },
+    },
+    after: { smith: 'Chiều nào lũ trẻ cũng kéo chuông. Ta đập búa theo nhịp của chúng nó.', merchant: 'Đêm qua tôi ngủ một mạch tới sáng. Bạn thì sao?', seer: 'Có người tới xin học buộc dây. Ta dạy họ cách cởi.' },
+  },
+};
+const ASK = [
+  M('Đủ hai mươi bốn, nằm xuống cả rồi. Nhưng thành này vẫn tưởng người chết tự nhiên mà về, rồi tự nhiên mà đi.'),
+  M('Cái chuông nhỏ trên mộ ngươi, ta vẫn giữ. Ngươi có muốn họ biết không?'),
+];
+// Bản lưu đã qua chương Món Nợ từ trước khi có lựa chọn: người kể kế tiếp hỏi thay Morwen.
+const ASK_LATE = [
+  G('Khoan. Morwen gửi ta một thứ cho ngươi. Cái chuông nhỏ trên mộ ngươi ngày ấy.'),
+  G('Thành này vẫn tưởng người chết tự nhiên mà về, rồi tự nhiên mà đi. Ngươi có muốn họ biết không?'),
+];
+
+/** Tranh của một câu kể: `{id, beat}`, beat là câu thứ mấy của tranh đó; null nếu câu này không có tranh. */
+export function artOf(text) {
+  const { intro: first, own } = origin();
+  for (const [id, lines] of [['intro', first], [`own-${origin().id}`, own], ...CHAPTERS.map((c) => [c.id, c.memory]), ['coda', CHAPTERS.at(-1).coda], ...Object.values(VERDICTS).map((v) => ['sleep', [v.weave.sleep.memory[1]]])]) {
+    const beat = lines.indexOf(text);
+    if (beat >= 0) return { id, beat };
+  }
+  return null;
+}
 
 /** Cốt truyện. `at` là chương đang dở; `met` đã nghe mở chuyện; `done` việc của chương đã xong, còn phải về gặp người kể. */
 export class Story {
   constructor(game) {
-    Object.assign(this, { game, at: 0, met: false, done: false, from: 0, known: [], acc: 0 });
+    Object.assign(this, { game, at: 0, met: false, done: false, from: 0, known: [], acc: 0, choice: null, pages: [], buried: false, heard: false });
+    this.voice = new Voice(game);
   }
 
   get chapter() { return CHAPTERS[this.at] ?? null; }
@@ -207,9 +315,10 @@ export class Story {
   }
 
   waits(npc) { return this.chapter?.giver === npc && this.phase !== 'quest'; }
-  hush(npc) { return (this.chapter?.hush ?? AFTER)[npc]; }
+  hush(npc) { return (this.chapter?.hush ?? VERDICTS[this.choice ?? 'keeper'].after)[npc]; }
 
   update(dt) {
+    this.voice.update();
     if ((this.acc += dt) < 0.5) return;
     this.acc = 0;
     const { chapter: c, game: g } = this;
@@ -221,9 +330,52 @@ export class Story {
 
   /** Những câu sẽ nói khi gặp người kể; làm xong trước khi nghe thì nghe luôn cả đầu lẫn cuối. */
   scene() {
-    const { open, memory, close } = this.chapter;
-    return [...(this.met ? [] : open), ...(this.done ? [...memory, ...close] : [])];
+    const { open, memory, close } = this.telling();
+    return [...(this.met ? [] : open), ...(this.done ? [...(this.heard ? [] : memory), ...close] : [])];
   }
+
+  /** Khi `asks`: những câu dẫn tới chỗ phải chọn. Chọn xong thì `scene()` chỉ còn phần chưa nghe. */
+  before() {
+    if (this.at !== DEBT) return ASK_LATE;
+    const { open, memory } = this.telling();
+    return [...(this.met ? [] : open), ...memory, ...ASK];
+  }
+
+  /** Lời của chương `c` sau khi tính cả lựa chọn đã đưa ra. */
+  telling(c = this.chapter) {
+    const v = VERDICTS[this.choice], own = v?.weave[c.id];
+    return { open: weave(c.open, own?.open), memory: weave(c.memory, own?.memory), close: (c.id === 'debt' && v?.end) || c.close };
+  }
+
+  /** Đã tới lúc phải chọn: nghe `before()`, `choose()`, rồi mới tới `scene()`. */
+  get asks() { return !this.choice && this.at < CHAPTERS.length && (this.at > DEBT || (this.at === DEBT && this.done)); }
+
+  /** Chọn một lần cho cả ván. Danh hiệu đeo luôn, sau này đeo lại trong Sổ Truyện. */
+  choose(id) {
+    const v = VERDICTS[id], { player: p, feats } = this.game;
+    if (!v || this.choice) return null;
+    this.choice = id;
+    if (this.at === DEBT) this.met = this.heard = true;
+    if (feats) feats.title = v.title;
+    for (const m in v.mats) p.mats[m] = (p.mats[m] ?? 0) + v.mats[m];
+    return v;
+  }
+
+  /** Nhặt một mảnh thư. Trả `{page, set, reward}`, `reward` chỉ có khi vừa đủ bộ; null nếu đã nhặt rồi. */
+  take(id) {
+    const page = PAGES.find((p) => p.id === id), { player: p } = this.game;
+    if (!page || this.pages.includes(id)) return null;
+    this.pages.push(id);
+    const set = SETS_OF_PAGES[page.set], reward = pagesOf(page.set).every((o) => this.pages.includes(o.id)) ? set.reward : null;
+    if (reward) {
+      p.gold += reward.gold;
+      for (const m in reward.mats) p.mats[m] = (p.mats[m] ?? 0) + reward.mats[m];
+    }
+    return { page, set, reward };
+  }
+
+  /** Cái huyệt nhỏ chỉ lấp được khi Selvane đã nhờ. */
+  get digging() { return this.chapter?.id === 'sleep' && this.met && !this.buried; }
 
   /** Lý do chưa trả được chương, chuỗi rỗng là được. */
   get blocked() { return this.done && this.pays && !this.game.player.inventory.bag.includes(null) ? 'Túi đồ đã đầy, hãy bán bớt rồi nói chuyện' : ''; }
@@ -240,7 +392,7 @@ export class Story {
       const { player: p, rng, zones } = g;
       p.gold += reward.gold;
       for (const id in reward.mats) p.mats[id] = (p.mats[id] ?? 0) + reward.mats[id];
-      p.inventory.add(generateItem(rng, itemPower(zones.depth) + 0.6 * this.at / CHAPTERS.length, reward.item, { rarity: reward.item }));
+      p.inventory.add(generateItem(rng, itemPower(zones.depth) + 0.6 * this.at / 7, reward.item, { rarity: reward.item }));
       if (reward.outfit && !p.wardrobe?.unlock(reward.outfit)) delete reward.outfit;
       p.earn(reward.xp);
     }
@@ -248,32 +400,33 @@ export class Story {
     return { chapter: c, reward };
   }
 
-  begin(at) { Object.assign(this, { at, met: false, done: false, from: fallen(this.game) }); }
+  begin(at) { Object.assign(this, { at, met: false, done: false, heard: false, from: fallen(this.game) }); }
 
   /** Chỗ bản đồ phải chỉ tới; `ways` là lối đi của vùng đang đứng. */
   mark(ways) {
     const { chapter: c, game: { zones, town } } = this;
     if (!c) return null;
     const talk = this.phase !== 'quest', to = talk ? 'town' : c.aim.region;
-    if (zones.id === to) return talk ? town.npcs.find((n) => n.id === c.giver) : null;
+    if (zones.id === to) return talk ? town.npcs.find((n) => n.id === c.giver) : this.digging && zones.current ? spotsOf(zones.current.map).grave : null;
     if (zones.inTown && to === 'rift') return town.tear;
     const next = nextRegion(zones.id, to);
     return ways.find((o) => o.to === next) ?? null;
   }
 
-  save() { const { at, met, done, from, known } = this; return { at, met, done, from, known }; }
+  save() { const { at, met, done, from, known, choice, pages, buried } = this; return { at, met, done, from, known, choice, pages, buried }; }
 
   /** `won`: Malgrath đã ngã mà chưa sang vòng; main.js sang vòng ngay sau khi nạp nên lần ngã đó phải tính là cũ. */
   load(s, won = false) {
     if (!s) { this.infer(); this.from += Number(won); return; }
     const at = Math.max(0, Math.min(CHAPTERS.length, Math.trunc(s.at) || 0));
-    Object.assign(this, { at, met: Boolean(s.met), done: Boolean(s.done), from: Number(s.from) || 0, known: Array.isArray(s.known) ? s.known : [] });
+    Object.assign(this, { at, met: Boolean(s.met), done: Boolean(s.done), from: Number(s.from) || 0, known: Array.isArray(s.known) ? s.known : [],
+      choice: Object.hasOwn(VERDICTS, s.choice) ? s.choice : null, pages: Array.isArray(s.pages) ? PAGES.map((p) => p.id).filter((id) => s.pages.includes(id)) : [], buried: Boolean(s.buried) });
   }
 
   // Bản lưu có trước cốt truyện: vào từ chương đầu tiên chưa làm; chương nào đã làm rồi thì sau này chỉ kể, không thưởng.
   // Riêng Malgrath luôn phải hạ thêm một lần, không ai bị nhảy qua chương lật bài.
   infer() {
-    this.known = CHAPTERS.filter((c) => c.id !== 'malgrath' && c.aim.have(this.game, this) >= c.aim.goal).map((c) => c.id);
+    this.known = CHAPTERS.filter((c) => !['malgrath', 'winter'].includes(c.id) && c.aim.have(this.game, this) >= c.aim.goal).map((c) => c.id);
     this.begin(CHAPTERS.findIndex((c) => !this.known.includes(c.id)));
   }
 }
