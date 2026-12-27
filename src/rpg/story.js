@@ -270,11 +270,9 @@ export class Story {
   }
 
   // Bản lưu có trước cốt truyện: vào từ chương đầu tiên chưa làm; chương nào đã làm rồi thì sau này chỉ kể, không thưởng.
+  // Riêng Malgrath luôn phải hạ thêm một lần, không ai bị nhảy qua chương lật bài.
   infer() {
-    this.from = 0;
-    const known = CHAPTERS.filter((c) => c.aim.have(this.game, this) >= c.aim.goal).map((c) => c.id);
-    const at = CHAPTERS.findIndex((c) => !known.includes(c.id));
-    this.begin(at < 0 ? CHAPTERS.length : at);
-    this.known = known.filter((id) => id !== 'malgrath'); // chương này bắt hạ hắn lần nữa nên vẫn đáng thưởng
+    this.known = CHAPTERS.filter((c) => c.id !== 'malgrath' && c.aim.have(this.game, this) >= c.aim.goal).map((c) => c.id);
+    this.begin(CHAPTERS.findIndex((c) => !this.known.includes(c.id)));
   }
 }
