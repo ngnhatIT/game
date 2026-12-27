@@ -163,10 +163,11 @@ export class Zones {
 
   // Hiệu ứng gắn thẳng vào scene mà các vùng chung hệ tọa độ: không dọn thì vết ở hầm hiện giữa thành.
   #sweep() {
-    const { effects, decals, debris, corpses, boneFx, bloodFx } = this.game;
+    const { effects, decals, debris, corpses, boneFx, bloodFx, huntFx } = this.game;
     corpses?.clear();
     boneFx?.clear();
     bloodFx?.clear();
+    huntFx?.clear();
     effects.clear();
     decals.clear();
     debris.clear();
@@ -188,6 +189,7 @@ export class Zones {
       r.map = r.back = null;
     }
     g.combat.clear();
+    g.projectiles.clear(); // trước #sweep: đạn còn giữ hình của huntFx
     this.#sweep();
     this.#mount('crypt1');
     if (this.name === 'dungeon') this.use('dungeon');

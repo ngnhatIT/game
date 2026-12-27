@@ -62,7 +62,11 @@ export class Feats {
     const { time, player: p } = this.game;
     this.bump('kills');
     if (m.elite) this.bump('elites');
-    if (m.boss) this.bump(`boss:${m.id ?? m.type ?? m.name}`);
+    if (m.boss) {
+      const id = m.id ?? m.type ?? m.name;
+      this.bump(`boss:${id}`);
+      if (this.game.rift?.inside) this.bump(`rift:${id}`); // phần cốt truyện trừ ra; không mang đầu `boss:` kẻo thử thách đếm thành loại boss mới
+    }
     if (p.hp < p.maxHp * GRIM) this.bump('grim');
     this.recent = [...this.recent.filter((t) => t > time - BURST.seconds), time].slice(-BURST.kills);
     this.n.burst = Math.max(this.n.burst ?? 0, this.recent.length);
