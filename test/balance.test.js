@@ -101,7 +101,7 @@ test('phòng đầu: 1 chiêu và 2 điểm không chậm quá 1,5 lần bản c
 
 // Đường cong khó. Vòng 1-2 để tập chơi; từ vòng 4 người mặc đồ Hiếm đi một mình hạ boss trong 45-75 giây.
 const EIGHT = [1, 2, 3, 4, 5, 6, 7, 8], NAMES = Object.keys(BUILDS);
-for (const boss of ['malgrath', 'matron', 'colossus']) {
+for (const boss of ['malgrath', 'matron', 'colossus', 'abbess']) {
   test(`đường cong: ${boss} ở vòng 4 và 12 tốn 45-75 giây, đòn nào cũng còn đường sống, thắng gần hết`, () => {
     for (const level of [12, 30]) {
       const fights = NAMES.map((b) => EIGHT.map((seed) => duel(BUILDS[b][level], level, seed, { boss }))), all = fights.flat();

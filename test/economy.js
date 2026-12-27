@@ -2,6 +2,7 @@
 import { Object3D, Scene } from 'three';
 import { makeRng } from '../src/core/rng.js';
 import { Monsters, roomLevel } from '../src/entities/monsters.js';
+import { ABBESS } from '../src/entities/abbess.js';
 import { COLOSSUS } from '../src/entities/colossus.js';
 import { MATRON } from '../src/entities/matron.js';
 import { rewardWorldBoss } from '../src/entities/worldBoss.js';
@@ -50,7 +51,7 @@ export function career(seed, loops, { regions = ORDER } = {}) {
       }
       if (map.arena) {
         clock += BOSS;
-        const { type, rank } = map.arena.boss === 'matron' ? MATRON : COLOSSUS, b = { type, x: 0, z: 0, level: roomLevel(0, depth) * rank };
+        const { type, rank } = { matron: MATRON, colossus: COLOSSUS, abbess: ABBESS }[map.arena.boss], b = { type, x: 0, z: 0, level: roomLevel(0, depth) * rank };
         slay(type, b.level);
         rewardWorldBoss(g, b, { depth, tier: map.tier });
       }

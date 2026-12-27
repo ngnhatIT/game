@@ -42,6 +42,39 @@ const FS_AIM = /* glsl */`
     gl_FragColor=vec4(uColor*(edge*1.5+arrow*.8+.06)*smoothstep(1.9,1.7,side), .22*step(side,1.7));
   }`;
 
+// Vòng Kinh Cầu: mào băng trắng kéo bóng xanh sẫm (nền tuyết vẫn thấy), khe hở là lối vàng chạy trước mặt sóng.
+const FS_HYMN = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uR, uYaw, uArc, uFade; varying vec2 vP;
+  void main(){
+    float r=length(vP), a=atan(vP.x,vP.y)-uYaw; a=abs(atan(sin(a),cos(a)));
+    float edge=(uArc*.5-a)*r, gap=smoothstep(-.12,.12,edge), d=r-uR;
+    float n=fbm(vec2(atan(vP.y,vP.x)*7.,r*1.6-uTime*2.)), teeth=.3*vn(vec2(atan(vP.y,vP.x)*26.,uTime*3.));
+    float crest=smoothstep(-.5,-.05,d)*smoothstep(.42+teeth,.1+teeth,d), wake=smoothstep(-3.2,-.3,d)*step(d,0.);
+    float ahead=smoothstep(-.6,0.,d)*smoothstep(5.,.4,d), rail=exp(-abs(edge)*7.);
+    vec3 gold=vec3(1.,.7,.26)*gap*(ahead*(.16+.1*sin(d*5.-uTime*9.))+exp(-abs(d)*5.)*.3)+vec3(1.,.72,.3)*rail*ahead*.75;
+    vec3 ice=(vec3(.8,.94,1.)*crest*(.42+.4*n)+uColor*wake*n*n*.55)*(1.-gap);
+    gl_FragColor=vec4(ice+gold, (crest*.85+wake*.55*n+smoothstep(1.4,0.,d)*step(0.,d)*.45)*(1.-gap))*uFade;
+  }`;
+// Vệt nến vàng: chỗ này an toàn.
+const FS_LIGHT = /* glsl */`
+  uniform float uTime, uFade; varying vec2 vP;
+  void main(){
+    float r=length(vP), f=.85+.15*vn(vec2(uTime*7.,1.));
+    gl_FragColor=vec4(vec3(1.,.68,.24)*(smoothstep(1.,.0,r)*.4+exp(-abs(r-.86)*22.)*.8)*f*uFade, 0.);
+  }`;
+// Im Lặng: tuyết trắng nuốt cả bãi, chừa một vệt nến. Vòng trắng co lại, chạm mép vệt nến đúng lúc chuông điểm.
+const FS_VEIL = /* glsl */`
+  uniform vec2 uSpot; uniform float uTime, uR, uSafe, uBeat, uRise; varying vec2 vP;
+  void main(){
+    float r=length(vP); if (r>uR) discard;
+    float s=length(vP-uSpot), n=fbm(vP*.5+vec2(uTime*.5,-uTime*.3)), m=fbm(vP*1.7-vec2(uTime*.9,uTime*.4));
+    float hole=smoothstep(uSafe-.25,uSafe+.35,s), cover=smoothstep(uR*(1.-uRise)-2.,uR*(1.-uRise)+1.,r+(n-.5)*4.)*smoothstep(uR,uR-2.5,r);
+    float rim=exp(-abs(s-uSafe)*6.), k=uBeat*uBeat, call=exp(-abs(s-uSafe-(1.-k)*9.)*(1.6+k*3.))*uBeat, hit=exp(-uBeat*9.);
+    vec3 snow=(vec3(.3,.38,.5)+vec3(.3,.34,.38)*m*m)*(.75+.5*n)+hit*vec3(.35,.4,.5);
+    vec3 col=snow*cover*hole+vec3(.8,.9,1.)*call*hole*.55*uRise+vec3(1.,.66,.24)*(rim*(.7+.5*k)+(1.-hole)*(.16+.12*hit))*uRise;
+    gl_FragColor=vec4(col, cover*hole*.86);
+  }`;
+
 const SEGS = 9, TENTACLES = 12;
 const build = (fn) => { const k = new Kit(); fn(k); return k.build(); };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3();
@@ -94,6 +127,26 @@ export class BossFx {
     this.blobs = kind(() => solid(blob, VENOM));
     this.aims = kind(() => flat(FS_AIM));
     this.floods = kind(() => flat(FS_FLOOD, { uRise: { value: 0 }, uR: { value: 10 }, uIsle: { value: [0, 1, 2].map(() => new THREE.Vector3()) } }));
+
+    // Isolde: nến băng, nhũ băng và ba lớp vẽ trên đất.
+    const RIME = mat(0xa9d2ea, 0, 0.16, 0.1), WAX = mat(0xc4d2de, 0, 0.5, 0.04), COLD = mat(0xe8f8ff, 0, 0.4, 1);
+    const taper = build((k) => {
+      k.add(cyl(0.36, 0.46, 2.2, 9), WAX, [0, 1.1, 0]);
+      for (let i = 0; i < 7; i++) { const a = i * 0.9, h = 0.5 + 0.45 * ((i * 3) % 4) / 3; k.add(tube([[Math.cos(a) * 0.36, 2.22, Math.sin(a) * 0.36], [Math.cos(a) * 0.43, 2 - h * 0.5, Math.sin(a) * 0.43], [Math.cos(a) * 0.44, 2 - h * 1.5, Math.sin(a) * 0.44]], [0.07, 0.1, 0.02], 5), WAX); }
+      for (let i = 0; i < 9; i++) { const a = i * 0.698, l = 0.8 + 0.5 * ((i * 5) % 3); k.add(cyl(0, 0.2, l, 5), RIME, [Math.cos(a) * 0.55, l * 0.36, Math.sin(a) * 0.55], [Math.sin(a) * 0.45, a, -Math.cos(a) * 0.45], 1, true); }
+      k.add(ball(0.13, 8), COLD, [0, 2.42, 0], [0, 0, 0], [1, 1.5, 1]);
+      k.add(cyl(0, 0.115, 0.42, 7), COLD, [0, 2.74, 0]);
+    });
+    const spear = build((k) => {
+      k.add(cyl(0.3, 0, 2.3, 6), RIME, [0, 1.15, 0], [0, 0, 0], 1, true);
+      for (let i = 0; i < 5; i++) { const a = i * 1.257; k.add(cyl(0.13, 0, 1.2, 5), RIME, [Math.cos(a) * 0.24, 1.75, Math.sin(a) * 0.24], [0, a, 0], 1, true); }
+      k.add(ball(0.16, 7), COLD, [0, 2.1, 0]);
+    });
+    this.hymns = kind(() => flat(FS_HYMN, { uR: { value: 1 }, uYaw: { value: 0 }, uArc: { value: 1 }, uFade: { value: 1 } }));
+    this.lights = kind(() => flat(FS_LIGHT, { uFade: { value: 0 } }));
+    this.veils = kind(() => flat(FS_VEIL, { uSpot: { value: new THREE.Vector2() }, uR: { value: 10 }, uSafe: { value: 3 }, uBeat: { value: 0 }, uRise: { value: 0 } }));
+    this.tapers = kind(() => solid(taper, 0xbfe6ff));
+    this.icicles = kind(() => solid(spear, 0x9fd8ff));
 
     const FLESH = mat(0x4a4436, 0, 0.32), PALE = mat(0x8f8260, 0, 0.4), HOOK = mat(0xb9ab86, 0, 0.5);
     const joint = build((k) => {
@@ -165,6 +218,47 @@ export class BossFx {
     return o;
   }
 
+  // Vòng kinh nở từ bán kính 1 với tốc độ `speed`, khe hở rộng `arc` quay về `yaw`.
+  hymn(x, z, max, speed, yaw, arc) {
+    const o = this.#take(this.hymns, x, z, { speed, until: this.time + max / speed }), R = max + 5;
+    o.obj.scale.set(R, 1, R);
+    o.u.uExt.value.set(R, R);
+    o.u.uColor.value.set(0x3f8fd0);
+    o.u.uYaw.value = yaw;
+    o.u.uArc.value = arc;
+    return o;
+  }
+
+  light(x, z, radius, life) {
+    const o = this.#take(this.lights, x, z, { until: this.time + life });
+    o.obj.scale.set(radius, 1, radius);
+    return o;
+  }
+
+  candle(x, z) {
+    const o = this.#take(this.tapers, x, z);
+    o.obj.rotation.y = Math.random() * 6;
+    return o;
+  }
+
+  // Nhũ băng cắm xuống đúng sau `seconds`.
+  icicle(x, z, seconds) { return this.#take(this.icicles, x, z, { seconds, until: this.time + seconds + 0.5 }); }
+
+  veil(x, z, radius, safe, life) {
+    const o = this.#take(this.veils, x, z, { until: this.time + life });
+    o.obj.scale.set(radius, 1, radius);
+    o.u.uExt.value.set(radius, radius);
+    o.u.uR.value = radius;
+    o.u.uSafe.value = safe;
+    return o;
+  }
+
+  // Vệt nến đang ở (x, z); `beat` 0..1 là quãng đường tới tiếng chuông kế.
+  hush(o, x, z, beat) {
+    o.u.uSpot.value.set(x - o.obj.position.x, z - o.obj.position.z);
+    o.u.uBeat.value = beat;
+  }
+
   tentacle(x, z, yaw, delay, hold, size = 1) {
     if (this.tentacles.length >= TENTACLES) this.tentacles.shift();
     this.tentacles.push({ x, z, yaw, size, from: this.time + delay - 0.12, until: this.time + delay + hold, seed: Math.random() * 6 });
@@ -201,6 +295,19 @@ export class BossFx {
         const k = 1 - (1 - Math.min(1, age / 0.25)) ** 3;
         o.obj.scale.set(1, k, 1);
         o.u.uGlow.value = 0.35 + 1.4 * Math.exp(-age * 0.7);
+      } else if (pool === this.hymns) {
+        o.u.uR.value = 1 + age * o.speed;
+        o.u.uFade.value = ease(left / 0.45);
+      } else if (pool === this.lights) o.u.uFade.value = ease(age / 0.2) * ease(left / 0.3);
+      else if (pool === this.veils) o.u.uRise.value = ease(age / 1.8) * ease(left / 0.6);
+      else if (pool === this.tapers) {
+        const k = 1 - (1 - Math.min(1, age / 0.22)) ** 3;
+        o.obj.scale.set(1, k, 1);
+        o.u.uGlow.value = 1 + 2 * Math.exp(-age * 5) + 0.12 * Math.sin(time * 11 + o.obj.rotation.y);
+      } else if (pool === this.icicles) {
+        const t = age / o.seconds;
+        o.obj.position.y = t < 1 ? 0.2 + 13 * (1 - t ** 3) : 0.2 - 2.4 * ease((t - 1) * o.seconds / 0.5);
+        o.obj.scale.setScalar(Math.min(1, t * 4));
       } else if (pool === this.rocks || pool === this.blobs) {
         const t = Math.min(1, age / o.seconds), { position: p } = o.obj;
         p.set(o.fx + (o.tx - o.fx) * t, o.fy * (1 - t) + Math.sin(t * Math.PI) * 4.5, o.fz + (o.tz - o.fz) * t);

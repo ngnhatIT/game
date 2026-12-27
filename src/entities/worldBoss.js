@@ -1,3 +1,4 @@
+import { Abbess } from './abbess.js';
 import { Boss } from './boss.js';
 import { Colossus } from './colossus.js';
 import { Matron } from './matron.js';
@@ -12,6 +13,7 @@ import { rollUnique } from '../loot/uniques.js';
 const KINDS = {
   matron: (g, rig, fx) => new Matron(g, rig('matron'), fx),
   colossus: (g, rig, fx) => new Colossus(g, rig('colossus'), fx),
+  abbess: (g, rig, fx) => new Abbess(g, rig('abbess'), fx, () => rig('abbess')),
   malgrath: (g, rig) => new Boss(g, rig, g.zones.record('crypt3').map),
 };
 export const BOSS_IDS = Object.keys(KINDS);

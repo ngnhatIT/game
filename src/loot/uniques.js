@@ -15,6 +15,10 @@ export const UNIQUES = {
     { slot: 'gloves', name: 'Nắm Đấm Than Hồng', flavor: 'Đấm một lần, đất nhớ mãi.', power: 'golem_leap' },
     { slot: 'armor', name: 'Lõi Lò Nung', flavor: 'Lửa đã tắt từ lâu, hơi nóng thì chưa.', power: 'meteor_burn' },
   ],
+  abbess: [
+    { slot: 'helm', name: 'Mặt Nạ Khóc Của Isolde', flavor: 'Đeo vào thì nước mắt không phải của mình.', power: 'decrepify_thorns' },
+    { slot: 'offhand', name: 'Chuông Nguyện Câm', flavor: 'Rung một lần, nghe hai tiếng.', power: 'nova_twice' },
+  ],
 };
 
 /** Đồ riêng của boss `type` thay cho món Huyền Thoại thường, hoặc null khi không trúng. */

@@ -182,6 +182,15 @@ export class BossCore extends Actor {
     if (near) this.rig.update(dt, this.anim);
   }
 
+  // Vật đặc do boss dựng (cột than, nến băng) đẩy `e` ra ngoài; không sửa bản đồ nên không ai bị nhốt.
+  nudge(e, p, min) {
+    const dx = e.x - p.x, dz = e.z - p.z, l = Math.hypot(dx, dz);
+    if (l >= min) return;
+    // Lệch thêm một chút theo phương ngang: đi thẳng vào giữa cột vẫn trượt vòng qua được.
+    const nx = l > 0.01 ? dx / l : 1, nz = l > 0.01 ? dz / l : 0, k = Math.min(0.3, min - l);
+    moveCircle(this.game.dungeon, e, (nx + nz * 0.35) * k, (nz - nx * 0.35) * k);
+  }
+
   // Đang thở dốc thì chưa làm gì khác.
   resting() {
     const { time } = this.game;
