@@ -374,6 +374,11 @@ export const SOUNDS = {
     thump(v, 92, 30, 0.7, 0.95, 1.12);
     v.noise({ at: 1.12, type: 'lowpass', f: 2200, to: 120, dur: 0.4, gain: 0.7 });
   }],
+  bell: [0.9, 0.9, 1, (v) => { // chuông Đêm Huyết Nguyệt: vọng từ dưới đất nên có thêm một tiếng trầm
+    v.metal(98, 5, 0.42, 0, [1, 1.19, 1.5, 2, 2.74, 4.1]);
+    v.tone({ f: 49, to: 46, dur: 3.2, gain: 0.5, attack: 0.02 });
+    thump(v, 120, 40, 0.4, 0.5);
+  }],
   // Tụ lực: dâng tới đỉnh rồi tắt ngay trước lúc chiêu tung.
   charge: [0.9, 0.35, 0.1, (v) => { // đỉnh ở 0,45 giây
     v.noise({ f: 240, to: 2600, dur: 0.56, q: 2.4, gain: 0.55, attack: 0.44 });

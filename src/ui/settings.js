@@ -41,7 +41,7 @@ export const KEYS = [
   ['G', 'uống bình máu'], ['F', 'nói chuyện, vào cổng, nhặt đồ'],
   ['Alt', 'giữ để hiện mọi nhãn đồ'], ['T', 'mở cổng về thành'],
   ['I', 'túi đồ'], ['K', 'cây kỹ năng'], ['U', 'tủ trang phục'],
-  ['J', 'sổ nhiệm vụ'], ['P', 'Tinh Hoa (từ cấp 30)'], ['B', 'sổ thử thách'], ['M', 'bản đồ lớn'],
+  ['J', 'sổ nhiệm vụ'], ['P', 'Tinh Hoa (từ cấp 30)'], ['B', 'sổ thử thách'], ['H', 'sổ truyện'], ['M', 'bản đồ lớn'],
   ['Tab', 'đổi giữa chuột và WASD'], ['Enter', 'chat'],
   ['N', 'tắt hoặc bật tiếng'], ['Esc', 'tạm dừng'],
 ];

@@ -15,7 +15,7 @@ const DAMAGE = new Set(['normal', 'crit', 'hurt', 'ally']);
 const SELF = new Set(['hurt', 'heal', 'gold', 'xp']);
 const JOIN = 0.3, JOIN_MAX = 1.2; // giây: hai số cách nhau chừng này thì gộp; một số nhận thêm tối đa chừng này
 const MAX = 90, LABEL_RANGE = 30, NAME_RANGE = 28;
-const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', stairs: 'Đi cầu thang', cave: 'Vào hang', chest: 'Mở rương', waypoint: 'Chạm vào trụ', shrine: 'Cầu nguyện', coffer: 'Mở rương lớn', rift: 'Chạm vào vết nứt' };
+const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', stairs: 'Đi cầu thang', cave: 'Vào hang', chest: 'Mở rương', waypoint: 'Chạm vào trụ', shrine: 'Cầu nguyện', coffer: 'Mở rương lớn', rift: 'Chạm vào vết nứt', moon: 'Mở Rương Máu' };
 const v = new Vector3();
 
 export class Overlay {
@@ -216,7 +216,8 @@ export class Overlay {
       if (!mark || !this.project(n.x, 1.9, n.z)) continue;
       const { font } = g;
       g.font = `bold ${34 * k}px ${FONT}`;
-      this.text(mark === 'ready' ? '?' : '!', v.x + 38 * k, Math.max(32 * k, v.y + 10 * k), mark === 'ready' ? '#ffd84a' : '#ffb04a', 5);
+      if (mark === 'tale') this.text('✦', v.x + 38 * k, Math.max(32 * k, v.y + 10 * k), '#f1e7cf', 5);
+      else this.text(mark === 'ready' ? '?' : '!', v.x + 38 * k, Math.max(32 * k, v.y + 10 * k), mark === 'ready' ? '#ffd84a' : '#ffb04a', 5);
       g.font = font;
     }
     this.place(town.portal, '#9fbcff');

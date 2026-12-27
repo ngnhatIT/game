@@ -11,6 +11,8 @@ export const MOODS = {
   // Đêm trăng ngoài trời: lạnh nhưng đủ sáng để thấy bầy quái từ xa.
   wild: { fog: 0x0c1420, density: 0.0085, sky: 0x9db4dc, ground: 0x3c4450, ambient: 0.92, moon: 0xb4ccff, moonPower: 2.6, lamp: 260 },
 };
+// Đêm Huyết Nguyệt: đỏ dồn vào trời, sương và bóng; mặt đất giữ xám để vùng cảnh báo đỏ vẫn đọc được.
+const BLOOD = { fog: new THREE.Color(0x26050b), sky: new THREE.Color(0xb86a78), ground: new THREE.Color(0x3a3036), moon: new THREE.Color(0xf2978a) };
 const FIRE = 0xff8a3c;
 const TORCH_SLOTS = 5, SHADOW_HALF = 23, SHADOW_MAP = 2048;
 
@@ -66,9 +68,22 @@ export class Lighting {
     moon.color.set(mood.moon);
     moon.intensity = mood.moonPower;
     lamp.intensity = mood.lamp;
+    this.mood = mood;
     this.sources = flameSources(map);
     for (const s of this.sources) s.slot = null;
     for (const s of this.slots) Object.assign(s, { source: null, level: 0, wanted: false });
+  }
+
+  /** Trăng đỏ tới đâu, 0 tới 1. Chỉ đổi màu và cường độ của đèn sẵn có. */
+  stain(k) {
+    const { scene, sky, moon, mood } = this;
+    scene.fog.color.set(mood.fog).lerp(BLOOD.fog, k);
+    scene.background.copy(scene.fog.color);
+    scene.fog.density = mood.density * (1 + 0.35 * k);
+    sky.color.set(mood.sky).lerp(BLOOD.sky, k);
+    sky.groundColor.set(mood.ground).lerp(BLOOD.ground, k);
+    moon.color.set(mood.moon).lerp(BLOOD.moon, k);
+    moon.intensity = mood.moonPower * (1 + 0.15 * k);
   }
 
   #assignTorches(focus) {

@@ -14,8 +14,8 @@ const TITAN = { warn: 7, time: 150, hp: 5, scale: 1.55 };
 const TITANS = ['Gorvak, Kẻ Gác Nghĩa Địa', 'Ulmar Nghìn Xiềng', 'Thống Soái Bất Tử Varn'];
 const FAR = 30; // ngoài khoảng này người chơi không thấy
 
-const newBand = (x, z, level) => ({ left: 0, casters: 0, rallyUntil: 0, hexAt: 0, pack: 'swarm', px: x, pz: z, level });
-const levelAt = (map, x, z, depth) => roomLevel(Math.hypot(toCell(x) - map.start.cx, toCell(z) - map.start.cz), depth, map.tier);
+export const newBand = (x, z, level) => ({ left: 0, casters: 0, rallyUntil: 0, hexAt: 0, pack: 'swarm', px: x, pz: z, level });
+export const levelAt = (map, x, z, depth) => roomLevel(Math.hypot(toCell(x) - map.start.cx, toCell(z) - map.start.cz), depth, map.tier);
 
 // Chuyện bất ngờ ngoài hoang dã. `current` là thứ duy nhất giao diện đọc.
 export class WildEvents {
@@ -83,7 +83,7 @@ export class WildEvents {
 
   kill(m) {
     const e = this.current;
-    if (!e || m.room !== e.band) return;
+    if (!e || e.kind === 'moon' || m.room !== e.band) return;
     e.have++;
     if (e.have >= e.goal) this.win();
   }
@@ -122,6 +122,7 @@ export class WildEvents {
       if ((this.clock -= dt) <= 0) this.start();
       return;
     }
+    if (e.kind === 'moon') return; // Đêm Huyết Nguyệt tự lo ở bloodMoon.js
     if ((e.left -= dt) <= 0) return this.lose();
     if (e.kind === 'chest') return;
     e.wait -= dt;

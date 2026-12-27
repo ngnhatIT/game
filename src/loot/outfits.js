@@ -4,9 +4,9 @@ import { SETS } from '../rpg/sets.js';
 // `glow`: màu phần phát sáng. `blades`: chân và mũi lưỡi để vẽ vệt chém, cùng hệ với defs/necromancer.js. `from`: cách mở, hiện cho người chơi.
 export const OUTFITS = {
   tang: { name: 'Áo Choàng Tang', tier: 0, from: 'Có sẵn từ đầu' },
-  king: { name: 'Tấm Liệm Vua Chết', tier: 3, from: 'Mặc một vũ khí hoặc giáp Huyền Thoại' },
+  king: { name: 'Tấm Liệm Vua Chết', tier: 3, from: 'Mặc một vũ khí hoặc giáp Huyền Thoại, hoặc xong Chương VI' },
   grave: { name: 'Canh Mộ', file: true, glow: 0x9dff6a, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Canh Mộ' },
-  blood: { name: 'Huyết Nguyệt', file: true, glow: 0xff2a48, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Huyết Nguyệt' },
+  blood: { name: 'Huyết Nguyệt', file: true, glow: 0xff2a48, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Huyết Nguyệt, hoặc hạ Sứ Giả trong Đêm Huyết Nguyệt' },
   legion: { name: 'Quân Đoàn Câm', file: true, glow: 0x3fe6e0, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Quân Đoàn Câm' },
   marrow: { name: 'Tủy Lạnh', file: true, glow: 0x9fd0ff, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc món đầu tiên của bộ Tủy Lạnh' },
   myth: { name: 'Da Của Thần Đã Chết', file: true, glow: 0xc46aff, blades: [[0, 1.02, 0.1], [0, 0.72, 1.12]], from: 'Mặc một món Thần Thoại' },

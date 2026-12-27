@@ -15,6 +15,8 @@ import { RiftHud, RiftPanel } from './rift.js';
 import { ParagonPanel } from './paragon.js';
 import { FeatBook } from './feats.js';
 import { WardrobePanel } from './wardrobe.js';
+import { StoryBook, StoryTrack, Tale } from './story.js';
+import { MoonBar } from './bloodMoon.js';
 import { keyTable, settingRows } from './settings.js';
 
 export class UI {
@@ -38,7 +40,11 @@ export class UI {
     this.paragon = new ParagonPanel(game, root);
     this.featBook = new FeatBook(game, root);
     this.wardrobe = new WardrobePanel(game, root);
-    this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.wardrobe, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
+    this.tale = new Tale(game, root);
+    this.storyTrack = new StoryTrack(game, this.quests);
+    this.storyBook = new StoryBook(game, root);
+    this.moonBar = new MoonBar(game, root);
+    this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.storyBook, this.wardrobe, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
     this.hints = new Hints(game.settings, root);
     this.feats = el('div', 'feats', root);
     this.feats.setAttribute('role', 'status');
@@ -69,6 +75,9 @@ export class UI {
     this.minimap.update(dt);
     this.chat.update(dt);
     this.quests.update(dt);
+    this.storyTrack.update();
+    this.storyBook.update(dt);
+    this.moonBar.update();
     this.tree.update(dt);
     this.overlay.update(dt);
     this.shop.update();

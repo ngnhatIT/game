@@ -42,6 +42,9 @@ import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
 import { LOOK_NAMES, Rift } from './rpg/rift.js';
 import { Feats } from './rpg/feats.js';
+import { BloodMoon } from './rpg/bloodMoon.js';
+import { INTRO, Story } from './rpg/story.js';
+import { BloodAltar } from './town/bloodAltar.js';
 import { gearActions } from './rpg/gearActions.js';
 import { Familiar } from './entities/familiar.js';
 import { xpOf } from './rpg/level.js';
@@ -135,6 +138,8 @@ for (const r of [dungeon, wild]) r.site = new Wild(game, r);
 Object.defineProperty(game, 'gates', { get: () => game.zones.current.site?.gates ?? [] });
 game.quests = new Quests(game.rng, wild.monsters.rooms, depth);
 game.events = new WildEvents(game);
+game.moon = new BloodMoon(game, new BloodAltar(game));
+game.story = new Story(game);
 game.patrol = new Patrol(game, wild.map);
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
@@ -197,13 +202,14 @@ game.onKill = (m) => {
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
   if (player.sets.legion >= 4) game.minions.conscript(m);
   game.events.kill(m);
+  game.moon.kill(m);
   game.den.kill(m);
   game.rift.kill(m);
   game.feats.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
   quests.kill(m).forEach(advanced);
 };
-game.onRelic = (id) => advanced(game.quests.collect(id));
+game.onRelic = (id) => (id === 'moon' ? game.moon.gather() : advanced(game.quests.collect(id)));
 // ShopPanel tự báo lỗi và phát tiếng nên ở đây chỉ trả nguyên kết quả.
 const traded = (result) => {
   if (result.ok) {
@@ -274,7 +280,7 @@ game.actions = {
     else if (target.to) actions.travel(target.to, 'gate');
     else if (target.use) target.use();
     else if (target.kind === 'chest') game.events.open();
-    else game.ui.shop.open(target.id);
+    else if (!game.ui.tale.talk(target.id)) game.ui.shop.open(target.id);
   },
   tree: {
     respecCost: () => 40 * game.player.level,
@@ -378,6 +384,7 @@ function handleGlobalKeys() {
   if (pressed.has('KeyP')) game.ui.paragon.toggle();
   if (pressed.has('KeyB')) game.ui.featBook.toggle();
   if (pressed.has('KeyU')) game.ui.wardrobe.toggle();
+  if (pressed.has('KeyH')) game.ui.storyBook.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyM')) game.ui.minimap.toggle();
   if (pressed.has('KeyN')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
@@ -424,6 +431,8 @@ function update(dt) {
     game.rift.update(dt);
     game.minions.update(dt);
   }
+  game.moon.update(dt);
+  game.story.update(dt);
   game.feats.update(dt);
   game.combat.update();
   game.corpses.update();
@@ -504,9 +513,13 @@ game.zones.enter(firstZone in REGIONS ? firstZone : 'town');
 game.ui.showStart(() => {
   game.audio.unlock();
   game.audio.setMusic(game.zones.inTown ? 'town' : 'explore');
-  game.input.reset();
-  game.running = true;
-  game.onZone();
+  const begin = () => {
+    game.input.reset();
+    game.running = true;
+    game.onZone();
+  };
+  if (saved || !storage()) begin(); // địa chỉ thử (?seed, ?zone) vào thẳng
+  else game.ui.tale.play(INTRO, begin, 'intro');
 }, saved && { level: game.player.level, depth: game.zones.depth }, () => {
   slot.clear();
   location.reload();
