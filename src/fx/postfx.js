@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { lookOf } from './looks.js';
+import { MOON_DIR } from '../world/lighting.js';
+import { GROUND } from '../world/textures.js';
 
 const LEVELS = 5;
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -67,20 +69,29 @@ void main() {
 }`;
 
 const GRADE = /* glsl */`
-uniform sampler2D tScene, tBloom, tAo; uniform float uTime, uHurt, uPulse, uAspect, uAo, uBloom; uniform vec3 uShadow, uLight; uniform vec4 uTone; varying vec2 vUv;
+uniform sampler2D tScene, tBloom, tAo, tGlare; uniform float uTime, uHurt, uPulse, uAspect, uAo, uBloom, uSharp; uniform vec2 uTexel; uniform vec3 uShadow, uLight; uniform vec4 uTone; varying vec2 vUv;
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec2 d = vUv - 0.5;
   float r2 = dot(d * vec2(mix(1.0, uAspect, 0.35), 1.0), d * vec2(mix(1.0, uAspect, 0.35), 1.0));
-  vec2 ab = d * r2 * (0.002 + uPulse * 0.05);
+  vec2 ab = d * r2 * (0.0009 + uPulse * 0.05);
   vec3 c = vec3(texture2D(tScene, vUv - ab).r, texture2D(tScene, vUv).g, texture2D(tScene, vUv + ab).b);
+  if (uSharp > 0.0) {
+    vec3 near = (texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tScene, vUv - vec2(0.0, uTexel.y)).rgb) * 0.25;
+    // Chênh nhiều là viền hình, chênh ít là vân: chỉ gọt vân, viền gọt thêm sẽ có quầng.
+    vec3 fine = (c - near) / (c + near + 0.02);
+    c = max(c * (1.0 + fine * uSharp / (1.0 + 14.0 * dot(fine, fine))), 0.0);
+  }
   if (uAo > 0.0) {
     // Chỗ tự sáng (lửa, phép, vùng cảnh báo) không bị bẩn vì vật bên dưới.
     float open = texture2D(tAo, vUv).r;
     c *= mix(1.0, open, uAo * (1.0 - smoothstep(0.35, 1.3, max(c.r, max(c.g, c.b)))));
   }
-  c += texture2D(tBloom, vUv).rgb * uBloom;
+  // Nhiều chiêu chồng một chỗ thì hạ phơi sáng riêng chỗ đó, quầng cũng bớt: vẫn thấy ai đang đứng trong lửa.
+  vec3 glare = texture2D(tGlare, vUv).rgb;
+  float heat = 1.0 / (1.0 + 1.1 * max(max(glare.r, max(glare.g, glare.b)) - 0.12, 0.0));
+  c = c * heat + texture2D(tBloom, vUv).rgb * uBloom * heat;
   c *= uTone.x * (1.0 + uPulse * 0.22);
   // Nén theo kênh sáng nhất cho phần cháy: lửa giữ màu cam và đá giữ vân thay vì ngả vàng trắng.
   float peak = max(c.r, max(c.g, c.b));
@@ -102,12 +113,12 @@ const pass = (fragmentShader, uniforms, extra) => new THREE.ShaderMaterial({
 });
 
 const BLOOD = { shadow: new THREE.Vector3(1.24, 0.8, 0.9), light: new THREE.Vector3(1.05, 0.97, 0.95) }; // màu của Đêm Huyết Nguyệt
-const MIN_RATIO = 0.7;
-/** Mức chất lượng: `ratio` trần độ phân giải, `samples` khử răng cưa, `ao` độ đậm bóng khuất, `shadow` cỡ bản đồ bóng trăng. */
+const MIN_RATIO = 0.7, ENV_W = 128;
+/** Mức chất lượng: `ratio` trần độ phân giải, `samples` khử răng cưa, `ao` độ đậm bóng khuất, `sharp` độ làm nét, `shadow` cỡ bản đồ bóng trăng. */
 export const QUALITY = {
-  low: { ratio: 0.72, samples: 0, ao: 0, shadow: 1024 },
-  medium: { ratio: 1.5, samples: 2, ao: 0, shadow: 2048 },
-  high: { ratio: 1.5, samples: 4, ao: 0.9, shadow: 2048 },
+  low: { ratio: 0.72, samples: 0, ao: 0, sharp: 0, shadow: 1024 },
+  medium: { ratio: 1.5, samples: 2, ao: 0, sharp: 0.5, shadow: 2048 },
+  high: { ratio: 1.5, samples: 4, ao: 1, sharp: 0.7, shadow: 2048 },
 };
 
 export class PostFX {
@@ -129,6 +140,7 @@ export class PostFX {
     this.grade = pass(GRADE, {
       tAo: { value: this.aoRT[0].texture }, uAo: { value: 0 }, uBloom: { value: 0 },
       uShadow: { value: new THREE.Vector3() }, uLight: { value: new THREE.Vector3() }, uTone: { value: new THREE.Vector4() },
+      tGlare: { value: this.mips[LEVELS - 1].texture }, uSharp: { value: 0 }, uTexel: { value: new THREE.Vector2() },
       tScene: { value: this.sceneRT.texture }, tBloom: { value: this.mips[0].texture },
       uTime: { value: 0 }, uHurt: { value: 0 }, uPulse: { value: 0 }, uAspect: { value: 1 },
     });
@@ -145,6 +157,12 @@ export class PostFX {
     this.width = size.x; this.height = size.y;
     this.tint = { shadow: new THREE.Vector3(), light: new THREE.Vector3(), tone: new THREE.Vector4(), bloom: 0 };
     this.blood = 0;
+    this.sky = scene.children.find((o) => o.isHemisphereLight);
+    this.moon = scene.children.find((o) => o.isDirectionalLight);
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.dome = new THREE.DataTexture(new Float32Array(ENV_W * ENV_W * 2), ENV_W, ENV_W / 2, THREE.RGBAFormat, THREE.FloatType);
+    this.dome.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environmentIntensity = 0.55;
     this.setRegion('town', true);
     this.setQuality('high');
   }
@@ -157,6 +175,7 @@ export class PostFX {
     sceneRT.resolveDepthBuffer = q.ao > 0;
     if (!q.ao) for (const t of this.aoRT) t.dispose();
     this.grade.uniforms.uAo.value = q.ao;
+    this.grade.uniforms.uSharp.value = q.sharp;
     this.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(q.shadow, q.shadow); });
     this.maxRatio = this.ratio = Math.min(window.devicePixelRatio || 1, q.ratio);
     this.skip = 60;
@@ -165,9 +184,26 @@ export class PostFX {
     this.setSize(this.width, this.height);
   }
 
+  /** Trời đêm nhỏ của vùng cho kim loại soi: vòm trời, vầng trăng nhòe, ánh lửa thấp hai bên. Vẽ đè lên một texture duy nhất nên shader không đổi. */
+  #reflect() {
+    const { dome, sky, moon } = this, { data } = dome.image, a = sky.color, b = sky.groundColor, m = moon.color;
+    for (let y = 0, k = 0; y < ENV_W / 2; y++) for (let x = 0; x < ENV_W; x++, k += 4) {
+      const lat = ((y + 0.5) / (ENV_W / 2) - 0.5) * Math.PI, lon = ((x + 0.5) / ENV_W - 0.5) * 2 * Math.PI, up = Math.sin(lat), flat = Math.cos(lat);
+      const dx = Math.cos(lon) * flat, dz = Math.sin(lon) * flat, near = Math.max(0, dx * MOON_DIR.x + up * MOON_DIR.y + dz * MOON_DIR.z);
+      const dome01 = Math.min(1, Math.max(0, up * 4 + 0.5)), glow = 5 * near ** 24 + 0.5 * near ** 4, fire = 1.6 * Math.exp(-((up - 0.12) ** 2) * 30) * (0.5 + 0.5 * Math.sin(lon * 2 + 0.8)) ** 4;
+      data[k] = b.r * 0.35 * (1 - dome01) + a.r * dome01 * (0.22 + 0.2 * up) + m.r * glow + fire;
+      data[k + 1] = b.g * 0.35 * (1 - dome01) + a.g * dome01 * (0.22 + 0.2 * up) + m.g * glow + fire * 0.5;
+      data[k + 2] = b.b * 0.35 * (1 - dome01) + a.b * dome01 * (0.22 + 0.2 * up) + m.b * glow + fire * 0.2;
+    }
+    dome.needsUpdate = true;
+    this.env = this.pmrem.fromEquirectangular(dome, this.env);
+    this.scene.environment = this.env.texture;
+  }
+
   /** Màu của vùng; chuyển dần trong khoảng một giây, `now` thì đổi ngay. */
   setRegion(id, now = false) {
     const { grade: g } = lookOf(id), t = this.tint;
+    if (this.region !== id) this.#reflect();
     this.region = id;
     t.shadow.set(...g.shadow).lerp(BLOOD.shadow, this.blood);
     t.light.set(...g.light).lerp(BLOOD.light, this.blood);
@@ -178,7 +214,9 @@ export class PostFX {
 
   /** Vẽ thử một lượt mọi thứ còn ẩn (hiệu ứng, quái chờ sẵn), để lần tung chiêu đầu không khựng. Chỉ dịch shader thì chưa đủ: card đồ họa còn dựng đường vẽ ở lần vẽ đầu tiên. */
   warm() {
-    const { renderer: r, scene } = this, undo = [], set = (o, key, v) => { if (o[key] !== v) { undo.push([o, key, o[key]]); o[key] = v; } };
+    const { renderer: r, scene } = this;
+    for (const { map, detail } of Object.values(GROUND)) { r.initTexture(map); r.initTexture(detail); } // vùng chưa tới cũng nạp sẵn lên card
+    const undo = [], set = (o, key, v) => { if (o[key] !== v) { undo.push([o, key, o[key]]); o[key] = v; } };
     const show = (o, seen) => {
       seen &&= o.visible;
       if (o.isLight) return void (seen || set(o, 'visible', false)); // thêm bớt đèn là đổi shader của cả cảnh
@@ -212,6 +250,7 @@ export class PostFX {
     this.renderer.setSize(w, h);
     let x = Math.max(1, Math.floor(w * this.ratio)), y = Math.max(1, Math.floor(h * this.ratio));
     this.sceneRT.setSize(x, y);
+    this.grade.uniforms.uTexel.value.set(1 / x, 1 / y);
     for (const t of this.aoRT) t.setSize(Math.max(1, x >> 1), Math.max(1, y >> 1));
     for (const m of this.mips) m.setSize(x = Math.max(1, x >> 1), y = Math.max(1, y >> 1));
     this.grade.uniforms.uAspect.value = w / Math.max(1, h);

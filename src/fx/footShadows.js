@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const MAX = 96, REACH = 20;
 const M = new THREE.Matrix4();
 
-/** Bóng mềm dưới chân mọi nhân vật gần người chơi, một lần vẽ. */
+/** Bóng mềm dưới chân mọi nhân vật gần người chơi, lõi đậm ngay chỗ chạm đất, một lần vẽ. */
 export class FootShadows {
   constructor(scene) {
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -12,7 +12,7 @@ export class FootShadows {
       vertexShader: `varying vec2 vP; void main() {
         vP = position.xz; vec4 w = instanceMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * w;
         w.xyz += normalize(cameraPosition - w.xyz) * 0.16; vec4 near = projectionMatrix * viewMatrix * w; gl_Position.z = near.z / near.w * gl_Position.w; }`,
-      fragmentShader: 'varying vec2 vP; void main() { float a = max(1.0 - dot(vP, vP), 0.0); gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * 0.62); }',
+      fragmentShader: 'varying vec2 vP; void main() { float a = max(1.0 - dot(vP, vP), 0.0); gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * 0.5 + pow(a, 9.0) * 0.34); }',
     }), MAX);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1; // dưới vết máu, vòng rune và vùng cảnh báo
