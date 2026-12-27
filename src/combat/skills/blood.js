@@ -371,7 +371,7 @@ function meteor(g, p, aim) {
     later(g, p, delay, () => impact(g, p, x, z, radius, (mult + devour(x, z, radius)) * k));
   };
   windUp(g, p, ['cast', 0.5, 0.55, 'meteor'], { radius: 4.2, color: FIRE, color2: 0x3a0a04 }, () => {
-    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 5.4, color: FIRE, life: 1.4, yaw: p.yaw });
+    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 5.4, color: 0x7a2c08, life: 1.4, yaw: p.yaw }); // sẫm: vòng của mình không được sáng hơn vùng báo đòn của địch
     if (has(p, 'meteor_split')) {
       const turn = g.rng.next() * Math.PI * 2;
       for (let i = 0; i < 3; i++) {
