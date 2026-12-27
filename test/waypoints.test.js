@@ -7,7 +7,7 @@ import { rowOf } from '../src/ui/waypoints.js';
 import { REGIONS } from '../src/world/regions.js';
 import { toWorld } from '../src/world/dungeon.js';
 
-const PLACES = ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt2'];
+const PLACES = ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt2', 'frost'];
 
 function makeGame(at = 'town') {
   const log = [], g = {
@@ -22,7 +22,7 @@ function makeGame(at = 'town') {
 }
 const record = (id, waypoint = { x: 5, z: 6 }) => ({ id, map: { waypoint }, group: new THREE.Group() });
 
-test('danh sách: đủ sáu nơi có trụ, chỉ thành mở sẵn', () => {
+test('danh sách: đủ bảy nơi có trụ, chỉ thành mở sẵn', () => {
   const g = makeGame('wild'), list = g.waypoints.list();
   assert.deepEqual(list.map((w) => w.id), PLACES);
   assert.deepEqual(list.filter((w) => w.open).map((w) => w.id), ['town']);

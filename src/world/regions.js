@@ -1,9 +1,11 @@
 import abbey from './themes/abbey.js';
 import ash from './themes/ash.js';
+import frost from './themes/frost.js';
 import swamp from './themes/swamp.js';
 import wild from './themes/wild.js';
 
 // Bảng vùng. `links[0]` là lối về. `slot` là ô cảnh: mỗi ô chỉ dựng một vùng một lúc để bộ nhớ không tăng theo số vùng.
+// `late`: số lối ở cuối `links` được mở thêm sau này, đặt sau cùng để địa hình cũ của vùng giữ nguyên.
 // `lair`: bãi đấu của boss vùng, bán kính tính bằng đơn vị world.
 const outdoor = (name, sub, tier, theme, links, lair) => ({ name, sub, gen: 'wild', slot: 'wild', size: 72, tier, theme, links, waypoint: true, lair });
 const crypt = (n, size, tier, links, more) => ({ name: `Hầm Mộ Malgrath, tầng ${n}`, gen: 'dungeon', slot: 'dungeon', size, tier, links, waypoint: false, ...more });
@@ -13,11 +15,12 @@ export const REGIONS = {
   wild: outdoor('Hoang Dã Valdrak', 'Quái vật kéo về không dứt. Săn, nhặt, và giữ mạng.', 1, wild, ['town', 'swamp', 'den']),
   swamp: outdoor('Đầm Lầy Sương Độc', 'Nước đen nuốt tiếng chân. Đừng rời đường mòn quá lâu.', 1.6, swamp, ['wild', 'ash'], { boss: 'matron', name: 'Ổ Mẹ Đầm Lầy', radius: 12 }),
   ash: outdoor('Cao Nguyên Tro Tàn', 'Đất còn ấm từ trận thiêu cuối cùng.', 2.2, ash, ['swamp', 'abbey'], { boss: 'colossus', name: 'Lò Nung Khổng Lồ', radius: 13 }),
-  abbey: outdoor('Tu Viện Đổ Nát', 'Chuông đã rơi, lời cầu nguyện thì chưa dứt.', 2.8, abbey, ['ash']),
+  abbey: { ...outdoor('Tu Viện Đổ Nát', 'Chuông đã rơi, lời cầu nguyện thì chưa dứt.', 2.8, abbey, ['ash', 'frost']), late: 1 },
   crypt1: crypt(1, 48, 1, ['town', 'crypt2'], { rooms: 6, sub: 'Tìm cầu thang xuống tầng sâu hơn' }),
   crypt2: crypt(2, 48, 1.4, ['crypt1', 'crypt3'], { rooms: 6, waypoint: true, sub: 'Tiếng xiềng vọng lên từ dưới chân' }),
   crypt3: crypt(3, 56, 1.8, ['crypt2'], { rooms: 6, boss: true, sub: 'Tìm và hạ Chúa Tể Hài Cốt' }),
   den: { name: 'Hang Quỷ Đói', sub: 'Diệt sạch lũ quỷ bên trong', gen: 'dungeon', slot: 'wild', size: 40, tier: 1.4, links: ['wild'], rooms: 5, waypoint: false, respawn: Infinity },
+  frost: outdoor('Đèo Băng Khóc', 'Gió mang tiếng ai khóc. Trên mặt băng, bạn chạy nhanh hơn và lướt xa hơn.', 3.4, frost, ['abbey'], { boss: 'abbess', name: 'Nhà Nguyện Băng Khóc', radius: 13 }),
   // Luôn đứng cuối: hạt giống của vùng khác tính theo thứ tự trong bảng. Bản đồ thật do zones.openRift định mỗi lượt.
   rift: { name: 'Khe Nứt Hư Vô', sub: 'Lấp đầy hư không trước khi vết nứt khép lại', gen: 'dungeon', slot: 'wild', size: 56, tier: 1, links: ['town'], rooms: 8, waypoint: false, respawn: 30 },
 };

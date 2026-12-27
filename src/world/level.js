@@ -476,6 +476,7 @@ export function buildLevel(scene, dungeon, rng) {
     }
     scene.add(cloth, glow, ...(extra.smokes.length ? [createSmoke(extra.smokes, uniforms)] : []), createEmbers(sources.filter((s) => s.scale > 1.2 && !s.witch), uniforms));
   }
+  d.theme?.dress?.(scene, d, uniforms, extra);
   return {
     update(dt, time, focus) {
       uniforms.uTime.value = time;

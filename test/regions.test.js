@@ -70,12 +70,12 @@ test('ngoài trời: lối ra chính ở xa cổng vào, khác cạnh, có đư�
 test('cấp quái: tier 1 cho đúng số cũ, vùng sau khởi đầu cao hơn vùng trước', () => {
   assert.equal(roomLevel(30, 2), 1.5 * 1.3);
   assert.equal(roomLevel(30, 2, 1), roomLevel(30, 2));
-  const tiers = ['wild', 'swamp', 'ash', 'abbey'].map((id) => REGIONS[id].tier);
+  const tiers = ['wild', 'swamp', 'ash', 'abbey', 'frost'].map((id) => REGIONS[id].tier);
   assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b));
 });
 
 test('chủ đề: đủ ba miền, đủ tên cho 11 bãi, vật nào cũng khai báo, dưới 850 nghìn tam giác', () => {
-  for (const id of ['wild', 'swamp', 'ash', 'abbey']) {
+  for (const id of ['wild', 'swamp', 'ash', 'abbey', 'frost']) {
     const { theme } = REGIONS[id], kinds = Object.values(theme.biomes);
     assert.equal(kinds.length, 3, id);
     if (theme.mood) assert.deepEqual(Object.keys(theme.mood).sort(), Object.keys(MOODS.wild).sort(), id);

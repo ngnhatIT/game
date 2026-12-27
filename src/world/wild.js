@@ -35,7 +35,7 @@ function placeRooms(rng) {
 }
 
 /** Vùng ngoài trời: cùng cấu trúc với generateTown, một vùng đất liền mạch không tường không hành lang. `links[0]` là lối về, `links[1]` lối ra chính. */
-export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, links = ['town', 'swamp', 'den'], lair = null } = {}) {
+export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, links = ['town', 'swamp', 'den'], lair = null, late = 0 } = {}) {
   // Lối ra, trụ, bàn thờ gieo bằng chuỗi riêng để địa hình và vật cản của cùng seed giữ như trước.
   const rng = makeRng(seed), extra = makeRng(seed + 77), size = GRID, cells = new Uint8Array(size * size);
   const { biomes } = theme, kinds = Object.keys(biomes);
@@ -68,15 +68,19 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
   }
 
   // Lối ra nằm ở bờ, không cùng cạnh với cổng vào; lối chính ở xa nhất, lối phụ lưng chừng và tựa vách.
-  function placeExits() {
-    d.exits = [{ x: gate.x, z: gate.z, to: links[0], kind: 'gate' }];
+  function shoreline() {
     const at = (x, z) => cells[z * size + x] === 1, shore = [];
     for (let z = 20; z < size - 3; z++) for (let x = 3; x < size - 3; x++) {
       if (!at(x, z) || (at(x + 1, z) && at(x - 1, z) && at(x, z + 1) && at(x, z - 1))) continue;
       if (rooms.some((r) => roomGap(r, { x, z, w: 1, h: 1 }) < 3)) continue;
       shore.push({ x, z, cx: x, cz: z, wall: !at(x - 1, z) || !at(x, z - 1) });
     }
-    links.slice(1).forEach((to, i) => {
+    return shore;
+  }
+  function placeExits() {
+    d.exits = [{ x: gate.x, z: gate.z, to: links[0], kind: 'gate' }];
+    const shore = shoreline();
+    links.slice(1, links.length - late).forEach((to, i) => {
       const free = shore.filter((c) => d.exits.every((e) => Math.hypot(e.x - c.x, e.z - c.z) > 16));
       const picks = i ? free.filter((c) => c.wall && far(c, start) < 48) : [free.reduce((a, b) => (far(b, start) > far(a, start) ? b : a))];
       const exit = extra.pick(picks.length ? picks : free);
@@ -193,7 +197,29 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
     place(rng.pick(b.stray), x, z);
   }
 
+  if (late) placeLate();
   if (lair) clearLair();
+
+  // Lối thêm sau: gieo chuỗi riêng, chọn chỗ bờ xa cổng mà sát một bãi nhất nên chỉ vài ô đất và vật cản quanh đó đổi.
+  function placeLate() {
+    const own = makeRng(seed + 303);
+    for (const to of links.slice(-late)) {
+      const near = (c) => Math.min(...rooms.map((r) => far(r, c)));
+      const free = shoreline().filter((c) => c.z > gate.z + 10 && Math.hypot(c.x - gate.x, c.z - gate.z) > 36 && keep.every((k) => Math.hypot(k.x - c.x, k.z - c.z) > 7));
+      const exit = free.reduce((a, b) => (near(b) < near(a) ? b : a));
+      d.exits.push({ x: exit.x, z: exit.z, to, kind: 'gate' });
+      keep.push(exit);
+      walk(rooms.reduce((a, b) => (far(b, exit) < far(a, exit) ? b : a)), exit, own);
+    }
+    const gone = new Set();
+    for (const o of d.obstacles) if (o.kind !== 'gatePost') for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) if (trailCell(o.x + i, o.z + j) < 1.9 || keep.some((k) => Math.max(Math.abs(k.x - o.x - i), Math.abs(k.z - o.z - j)) < 2)) gone.add(o);
+    for (const o of gone) {
+      for (let j = 0; j < o.h; j++) cells.fill(1, (o.z + j) * size + o.x, (o.z + j) * size + o.x + o.w);
+      d.lights = d.lights.filter((l) => l.x < o.x * CELL || l.z < o.z * CELL || l.x > (o.x + o.w) * CELL || l.z > (o.z + o.h) * CELL);
+    }
+    d.obstacles = d.obstacles.filter((o) => !gone.has(o));
+    for (let z = 1; z < size - 1; z++) for (let x = 1; x < size - 1; x++) if (!cells[z * size + x] && trailCell(x, z) < 3.4 && (z >= start.z || Math.abs(x - start.cx) > 7)) cells[z * size + x] = 1;
+  }
 
   // Bãi của boss: lấy một bãi quái có sẵn, dọn trống vòng đấu. Làm sau cùng để địa hình của cùng seed giữ như trước, bản lưu cũ không lệch.
   function clearLair() {
@@ -229,5 +255,6 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
     const path = clamp01((1.9 + ragged - t) / 1.1), lush = 0.9 + 0.14 * Math.sin(px * 0.31 + 2 * Math.sin(pz * 0.17)) * Math.sin(pz * 0.37);
     return c.map((q, n) => (q / sum) * lush * (1 - path) + theme.path[n] * path);
   };
+  theme.finish?.(d, makeRng(seed + 505));
   return d;
 }

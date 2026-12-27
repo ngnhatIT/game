@@ -24,7 +24,7 @@ test('vùng lạ mượn sắc thái có sẵn, không ném lỗi', () => {
 });
 
 test('Khe Nứt: mỗi chủ đề một sắc thái, giữ thời tiết và mặt đất của chủ đề đó', () => {
-  for (const id of ['crypt2', 'wild', 'swamp', 'ash', 'abbey']) {
+  for (const id of ['crypt2', 'wild', 'swamp', 'ash', 'abbey', 'frost']) {
     const look = lookOf(`rift:${id}`);
     assert.deepEqual([look.weather, look.ground.dirt], [LOOKS[id].weather, LOOKS[id].ground.dirt], id);
     assert.ok(look.grade.shadow[2] > LOOKS[id].grade.shadow[2] && look.grade.shadow.every(Number.isFinite) && unit(look.ground.sky), id);
