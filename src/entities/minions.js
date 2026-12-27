@@ -14,6 +14,9 @@ const TYPES = {
   // Quái đã chết do Cổng Mộ dựng dậy, luôn có hạn giờ.
   thrall: { name: 'Quái Đánh Thuê', skill: 'gate', rig: 'ghoul', tint: SOUL, damage: 0.5, life: 0.5, speed: 6.6, r: 0.42, range: 1.2, windup: 0.4, recover: 0.5 },
   golem: { name: 'Golem Xương', skill: 'golem', damage: 0.9, life: 2, speed: 4.4, r: 0.8, range: 1.7, windup: 0.6, recover: 0.8 },
+  // Của Nữ Chiến Binh, luôn có hạn giờ. `still`: đứng yên làm mồi; `clip`: đòn riêng; `dust`: tan thành bụi sáng màu này thay vì rã xương.
+  decoy: { name: 'Hình Nhân', skill: 'ama_decoy', rig: 'amazon', tint: 0x3f9a78, damage: 0.01, life: 1, speed: 0, r: 0.42, range: 0, windup: 0.3, recover: 0.3, still: true, dust: 0x7fe0b0 },
+  valkyrie: { name: 'Nữ Thần Chiến Tranh', skill: 'ama_valk', rig: 'amazon', damage: 1.5, life: 2.2, speed: 8.4, r: 0.45, range: 2, windup: 0.26, recover: 0.42, clip: 'fend', dust: 0xffd88a },
 };
 export const VS_BOSS = 0.4; // cả đội dồn được vào một mục tiêu nên không giảm thì hạ boss nhanh gấp 2,5 lần nhánh khác
 const CATCH_UP = 10; // nhanh hơn người chơi để không bị bỏ lại
@@ -155,6 +158,7 @@ class Minion extends Actor {
       this.think = 0.35 + Math.random() * 0.2;
       this.target = this.chooseTarget();
     }
+    if (def.still) return this.idle();
     const t = this.target;
     if (!t) return this.follow(i, dt);
     if (dist(this, t) > def.range + t.r + this.r || (def.ranged && !lineClear(g.dungeon, this.x, this.z, t.x, t.z, 0.25))) return this.go(t.x, t.z, def.speed, dt);
@@ -184,7 +188,7 @@ class Minion extends Actor {
     const k = this.type === 'skeleton' && tree.has('warriors_fury') ? 1.3 : 1;
     this.perform('attack', def.windup / k, def.recover / k, () => {
       if (t.alive && dist(this, t) < def.range + t.r + this.r + 0.7) g.combat.hitEnemy(t, this, 1);
-    });
+    }, def.clip);
   }
 }
 
@@ -271,7 +275,8 @@ export class Minions {
     m.act = m.target = null;
     this.show(m, false);
     this.pools[m.type].release(m);
-    if (!quiet && !g.zones?.inTown) {
+    if (!quiet && !g.zones?.inTown && m.def.dust) g.particles.emit({ x: m.x, y: 1, z: m.z, count: 40, color: m.def.dust, radius: 0.6, spread: 0.6, speed: 2, up: 2, drag: 1.5, size: 0.17, life: 0.9 });
+    else if (!quiet && !g.zones?.inTown) {
       g.debris?.burst(m.x, 0.8, m.z, { kind: 'bone', count: m.type === 'golem' ? 22 : 8, speed: 3.5, up: 3.5, color: BONE });
       g.audio.play('shatter', { x: m.x, z: m.z, volume: 0.35 });
     }

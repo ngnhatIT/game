@@ -38,10 +38,10 @@ const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matro
 // `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả tám món, null là tay không.
 export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
 
-function makeGame(seed, map, { level, depth, gear, worn }, { cls = 'necromancer', learn = [], ranks, slots, alert = 0.8 }, bots) {
+function makeGame(seed, map, { level, depth, gear, worn }, { cls = 'necromancer', learn = [], ranks, slots, alert = 0.8, hold = 0 }, bots) {
   const rng = makeRng(seed);
   const g = {
-    alert, time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
+    alert, hold, time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
     camera: { shake() {} }, audio: quiet(), particles: quiet(), lighting: quiet(), postfx: quiet(), debris: quiet(), decals: quiet(), boneFx: quiet(), bloodFx: quiet(),
     ui: { damageNumber() {}, toast() {}, banner() {}, showDeath() {}, showVictory() {}, levelUp() {}, dropAt: () => null, chat: { event() {} } },
     drops: { fromMonster() {}, fromBoss() {} }, interactAt: () => null,
@@ -189,7 +189,7 @@ function pilot(g, order) {
   const t = foes.reduce((a, b) => (dist(b, p) - b.r < dist(a, p) - a.r ? b : a));
   aim(t);
   mouse.down = true;
-  if (dist(t, p) < 2.9 + t.r) { g.hovered = t; held.add('ShiftLeft'); }
+  if (dist(t, p) < (g.hold || Math.max(2.9, p.cls.reach - 4)) + t.r) { g.hovered = t; held.add('ShiftLeft'); }
 }
 
 function step(g, order) {
