@@ -9,7 +9,7 @@ const LETTERS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', null, 'KeyA'], wasd: [
 const RIGHT = 4, LABELS = { click: ['Q', 'W', 'E', 'R', 'Chuột phải', 'A'], wasd: ['1', '2', '3', '4', 'Chuột phải', 'E'] };
 const KINDS = { skill: 'Chiêu', passive: 'Nội tại', key: 'Chủ chốt' };
 const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-const PASS = /^(Key[KIJMGNPB]|F\d+)$/; // mở bảng khác, tắt tiếng, uống máu vẫn dùng được khi bảng mở
+const PASS = /^(Key[KIJMGNPBUH]|F\d+)$/; // mở bảng khác, tắt tiếng, uống máu vẫn dùng được khi bảng mở
 const TICK = 0.2, DRAG_FROM = 6;
 const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 

@@ -1,5 +1,5 @@
 // Hiệu ứng của Nữ Chiến Binh: tên và lao bay, tia sét, vệt độc, vòng báo, cánh Nữ Thần. Chỉ hình ảnh, có pool.
-// Mọi thứ sống theo `flow.on` của phép sinh ra nó (combat.during) nên đổi vùng hay chết là tự tắt.
+// Mọi thứ sống theo `flow.on` của phép sinh ra nó (combat.during) nên chết là tự tắt; đổi vùng thì phải clear(), kẻo vệt đang tàn hiện ở vùng mới.
 import * as THREE from 'three';
 import { Pool } from '../../core/pool.js';
 import { Effects } from '../../fx/effects.js';
@@ -216,6 +216,19 @@ export class HuntFx {
     if (arrows) this.bodies.arrow.instanceMatrix.needsUpdate = true;
     if (lances) this.bodies.lance.instanceMatrix.needsUpdate = true;
     if (n) for (const a of this.attrs) a.needsUpdate = true;
+  }
+
+  clear() {
+    for (const pool of this.kinds) {
+      while (pool.active.length) {
+        const o = pool.active[pool.active.length - 1];
+        o.obj.visible = false;
+        o.target = o.flow = null;
+        pool.release(o);
+      }
+    }
+    for (const b of this.bolts) { b.on = false; b.flow = b.keep = null; }
+    for (const s of this.streaks) s.until = -1;
   }
 
   // ---- Độc

@@ -15,8 +15,8 @@ export const intro = () => origin().intro;
 /** Giữ cho nơi gọi cũ: cảnh thoại nhận hằng này thì tự đổi sang `intro()`. */
 export const INTRO = ORIGINS.necromancer.intro;
 
-// Bộ đếm có sau; bản lưu cũ hơn chỉ còn dấu "đã hạ trong vòng này" của vùng.
-const slain = (id, region) => (g) => Number((g.feats?.n[`boss:${id}`] ?? 0) > 0 || Boolean(g.zones.records?.[region]?.memo?.boss));
+// Bộ đếm có sau; bản lưu cũ hơn chỉ còn dấu "đã hạ trong vòng này" của vùng. Boss trong Khe Nứt chỉ là bóng nên trừ ra.
+const slain = (id, region) => (g) => Number((g.feats?.n[`boss:${id}`] ?? 0) - (g.feats?.n[`rift:${id}`] ?? 0) > 0 || Boolean(g.zones.records?.[region]?.memo?.boss));
 const been = (g, id) => Number(Boolean(g.quests?.camps.some((c) => c.region === id)));
 /** Số lần Malgrath đã ngã trong Hầm Mộ; bóng của hắn trong Khe Nứt không tính. */
 const fallen = (g) => g.zones.depth - 1 + Number(!g.boss.alive);
