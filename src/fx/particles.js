@@ -11,7 +11,7 @@ float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+1
 export function fxMaterial(uniforms, vertexShader, fragmentShader, side = THREE.DoubleSide) {
   return new THREE.ShaderMaterial({
     uniforms, vertexShader, side,
-    fragmentShader: `${NOISE}\n${fragmentShader.replace(/}\s*$/, '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}')}`,
+    fragmentShader: `${NOISE}\n${fragmentShader.replace(/}\s*$/, '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}')}`,
     transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
