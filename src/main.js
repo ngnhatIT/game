@@ -24,6 +24,7 @@ import { Projectiles } from './combat/projectiles.js';
 import { Corpses } from './combat/corpses.js';
 import { BoneFx } from './fx/boneFx.js';
 import { BloodFx } from './fx/bloodFx.js';
+import { HuntFx } from './classes/amazon/fx.js';
 import { Minions } from './entities/minions.js';
 import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
@@ -106,6 +107,7 @@ game.particles = new Particles(scene);
 game.effects = new Effects(scene, game.particles);
 game.boneFx = new BoneFx(scene, game.particles);
 game.bloodFx = new BloodFx(scene, game.particles);
+game.huntFx = new HuntFx(scene, game.particles);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
@@ -494,6 +496,7 @@ function frame(now) {
   game.effects.update(dt, visualTime);
   game.boneFx.update(dt, visualTime);
   game.bloodFx.update(dt, visualTime);
+  game.huntFx.update(dt, visualTime);
   game.decals.update(visualTime);
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy

@@ -189,7 +189,7 @@ function pilot(g, order) {
   const t = foes.reduce((a, b) => (dist(b, p) - b.r < dist(a, p) - a.r ? b : a));
   aim(t);
   mouse.down = true;
-  if (dist(t, p) < 2.9 + t.r) { g.hovered = t; held.add('ShiftLeft'); }
+  if (dist(t, p) < Math.max(2.9, p.cls.reach - 4) + t.r) { g.hovered = t; held.add('ShiftLeft'); }
 }
 
 function step(g, order) {
