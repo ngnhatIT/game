@@ -42,6 +42,7 @@ test('đèo băng: vật nào cũng khai báo và có hàm vẽ, bãi boss đủ
   for (const k of biomes.flatMap((b) => b.small)) assert.ok(theme.scatter[k] || DECOR[k], k);
   for (const [name, d] of maps) {
     assert.deepEqual([d.arena.boss, d.arena.radius], ['abbess', 13], name);
+    // Bãi rơi sát mép bản đồ (seed 12) thì vòng 13 bị cắt một góc, như Đầm Lầy và Cao Nguyên Tro ở seed 1.
     for (let a = 0; a < 6.28; a += 0.3) assert.ok(canStand(d, d.arena.x + Math.cos(a) * 9, d.arena.z + Math.sin(a) * 9, 0.8), name);
   }
 });

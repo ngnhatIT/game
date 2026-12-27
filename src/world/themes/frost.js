@@ -329,13 +329,16 @@ function clear(builder, uniforms) {
     uniforms: { ...uniforms, uMoon: { value: MOON_DIR } }, transparent: true,
     vertexShader: 'attribute vec3 color; varying vec3 vWorld, vN, vC; void main() { vWorld = position; vN = normal; vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise, uBake; uniform float uTime, uSpan; uniform vec3 uMoon; varying vec3 vWorld, vN, vC;
+      uniform sampler2D uNoise, uBake; uniform float uTime, uSpan; uniform vec3 uMoon, uFocus; varying vec3 vWorld, vN, vC;
       ${SKY}
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); float rim = pow(1.0 - abs(dot(n, v)), 2.2), lit = max(dot(n, uMoon), 0.0), spark = pow(max(dot(reflect(-uMoon, n), v), 0.0), 24.0);
         float vein = texture2D(uNoise, vec2((vWorld.x - vWorld.z) * 0.22, vWorld.y * 0.09 + (vWorld.x + vWorld.z) * 0.05)).g;
         vec3 c = vC * (0.32 + 0.75 * lit + 0.55 * smoothstep(0.45, 0.7, vein)) + vec3(0.3, 0.6, 0.8) * (rim * 0.55 + spark * 0.9) + aurora(vWorld.xz) * 0.09 + texture2D(uBake, vWorld.xz / uSpan).rgb * vC * 1.4;
-        gl_FragColor = vec4(c, clamp(0.62 + rim * 0.35 + smoothstep(0.6, 0.0, vWorld.y) * 0.2, 0.0, 0.97));
+        // Trụ băng chắn giữa camera và người chơi thì gần như trong suốt.
+        vec3 toCam = normalize(cameraPosition - uFocus), off = vWorld - uFocus; float ahead = dot(off, toCam);
+        float clear = ahead > 0.9 && vWorld.y > 0.55 ? 0.2 + 0.8 * smoothstep(0.55, 1.2, length(off - toCam * ahead)) : 1.0;
+        gl_FragColor = vec4(c, clamp(0.62 + rim * 0.35 + smoothstep(0.6, 0.0, vWorld.y) * 0.2, 0.0, 0.97) * clear);
       }`,
   }));
   m.castShadow = true;
