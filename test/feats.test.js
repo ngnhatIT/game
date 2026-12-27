@@ -14,9 +14,9 @@ function makeGame() {
 const kill = (g, m = {}, n = 1) => { for (let i = 0; i < n; i++) g.feats.kill(m); };
 const feat = (id) => FEATS.find((f) => f.id === id);
 
-test('24 thử thách chia đều ba độ dài, thưởng toàn thứ có thật', () => {
-  assert.equal(new Set(FEATS.map((f) => f.id)).size, 24);
-  for (const span in SPANS) assert.equal(FEATS.filter((f) => f.span === span).length, 8);
+test('26 thử thách chia ba độ dài, thưởng toàn thứ có thật', () => {
+  assert.equal(new Set(FEATS.map((f) => f.id)).size, 26);
+  assert.deepEqual(Object.keys(SPANS).map((span) => FEATS.filter((f) => f.span === span).length), [8, 9, 9]);
   for (const { id, reward } of FEATS) {
     assert.ok(reward.gold || reward.mats, id);
     for (const m in reward.mats) assert.ok(MATERIALS[m] ?? GEMS[m], `${id}: ${m}`);
@@ -64,6 +64,12 @@ test('báo một lần, gộp khi đạt nhiều; thưởng nhận đúng một 
   kill(g, { elite: true }, 100);
   feats.update(2);
   assert.match(g.said.at(-1), /^\d+ thử thách/);
+});
+
+test('sưu tầm trang phục: đếm số bộ đã mở trong tủ', () => {
+  const g = makeGame();
+  g.player.wardrobe = { owned: new Set(['tang', 'king', 'grave', 'myth']) };
+  assert.deepEqual([g.feats.have(feat('looks4')), g.feats.have(feat('looksAll')), feat('looksAll').goal], [4, 4, 10]);
 });
 
 test('bản lưu đi về nguyên vẹn; bản cũ và mã lạ không làm hỏng', () => {

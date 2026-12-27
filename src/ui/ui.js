@@ -14,6 +14,7 @@ import { Hints, deathReport } from './hints.js';
 import { RiftHud, RiftPanel } from './rift.js';
 import { ParagonPanel } from './paragon.js';
 import { FeatBook } from './feats.js';
+import { WardrobePanel } from './wardrobe.js';
 import { keyTable, settingRows } from './settings.js';
 
 export class UI {
@@ -36,7 +37,8 @@ export class UI {
     this.riftHud = new RiftHud(game, root);
     this.paragon = new ParagonPanel(game, root);
     this.featBook = new FeatBook(game, root);
-    this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
+    this.wardrobe = new WardrobePanel(game, root);
+    this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.wardrobe, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
     this.hints = new Hints(game.settings, root);
     this.feats = el('div', 'feats', root);
     this.feats.setAttribute('role', 'status');
@@ -71,7 +73,7 @@ export class UI {
     this.overlay.update(dt);
     this.shop.update();
     this.waypoints.update(dt);
-    for (const p of [this.rift, this.riftHud, this.paragon, this.featBook]) p.update(dt);
+    for (const p of [this.rift, this.riftHud, this.paragon, this.featBook, this.wardrobe]) p.update(dt);
     if (this.game.running && !this.game.paused && !this.hasModal) this.hints.update(dt, this.game);
   }
 

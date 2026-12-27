@@ -1,0 +1,38 @@
+/* Tủ Trang Phục: phòng thử đồ bên trái, danh sách bộ bên phải; thuốc nhuộm nằm ngay dưới chân dung. */
+.shop.wardrobe { width: min(62rem, 100vw - 2rem); height: 46rem; }
+.fitting { flex: 1; min-height: 0; display: grid; grid-template-columns: 24rem 1fr; gap: 1.2rem; padding-top: .7rem; }
+.stage { min-height: 0; display: flex; flex-direction: column; }
+.stage .portrait { flex: 1; min-height: 0; height: 0; }
+#ui .stage .caption { padding: .35rem 0; text-align: center; font-size: .95rem; line-height: 1.3; color: #e6d7b0; }
+.wardrobe .shop-body { padding-top: 0; }
+
+.garbs { display: grid; gap: .25rem; }
+.garb-row { display: grid; grid-template-columns: 1fr 4.6rem 5.4rem; gap: .25rem; border-left: 3px solid var(--g, #8d8069); }
+.garb-row button { cursor: pointer; border: 1px solid #000; background: linear-gradient(#2a241e, #171310); box-shadow: 0 0 0 1px #453d32; }
+#ui .garb-row button { color: #cbbd9c; }
+.garb-name { display: grid; padding: .16rem .7rem .22rem; text-align: left; }
+#ui .garb-name { line-height: 1.22; }
+.garb-name small { font-size: .82rem; color: var(--bone-dim); }
+#ui .garb-piece { font-size: .92rem; }
+.garb-row button:hover { filter: brightness(1.35); }
+#ui .garb-row button[aria-pressed="true"] { color: #f3e4bd; background: linear-gradient(color-mix(in srgb, var(--g, #c9a86a) 38%, #2a231d), #1d1712); box-shadow: inset 0 0 0 1px var(--g, #c9a86a), 0 0 0 1px #050403; }
+.garb-row.shut { border-left-color: color-mix(in srgb, var(--g, #8d8069) 40%, #14110e); }
+.garb-row.shut button { background: #100d0b; }
+#ui .garb-row.shut :is(b, .garb-piece) { color: #8f8570; }
+#ui .garb-row.shut button[aria-pressed="true"] { background: #100d0b; box-shadow: none; outline: 1px dashed var(--g, #c9a86a); outline-offset: -2px; }
+#ui .garb-row.shut button:focus-visible { outline: 2px solid #e6d7b0; outline-offset: 0; }
+
+.pot-line { display: flex; justify-content: space-between; padding: .2rem .15rem; }
+.pot { position: relative; width: 2.2rem; height: 2.2rem; padding: 0; cursor: pointer; border: 1px solid #000; border-radius: 50%; background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--d) 65%, #fff), var(--d) 45%, color-mix(in srgb, var(--d) 45%, #000)); box-shadow: 0 0 0 2px #453d32; }
+.pot.bare { background: linear-gradient(135deg, transparent 46%, #b5402f 47% 53%, transparent 54%), #14110e; }
+.pot:hover { filter: brightness(1.25); }
+.pot[aria-pressed="true"] { box-shadow: 0 0 0 2px #f3e4bd, 0 0 .7rem var(--d, #f3e4bd80); }
+/* Màu chưa mở: ổ khóa nhỏ ở góc, vẫn thấy rõ màu để chọn. */
+.pot.shut::after { content: ''; position: absolute; right: -.15rem; bottom: -.1rem; width: .75rem; height: .6rem; border-radius: 1px; background: #cbbd9c; box-shadow: 0 0 0 1px #000; }
+.pot.shut::before { content: ''; position: absolute; right: 0; bottom: .45rem; width: .45rem; height: .4rem; border: .12rem solid #cbbd9c; border-bottom: 0; border-radius: .3rem .3rem 0 0; }
+.pot-foot { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3rem; padding-top: .3rem; font-size: .95rem; }
+
+.to-wardrobe { margin: 0 .8rem 0 auto; padding: 0; }
+.feat.garb b { color: #d9b8ff; }
+#ui:has(.inventory.on):not(:has(.boss.on)) .feats { top: .3rem; } /* mặc món mới ngay trong túi: tin báo không được che tiêu đề túi */
+@media (max-height: 760px) { .garbs { gap: .15rem; } .garb-name { padding-block: .05rem .1rem; } #ui .garb-name { line-height: 1.17; } }

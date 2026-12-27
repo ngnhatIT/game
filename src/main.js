@@ -43,7 +43,7 @@ import { craft } from './rpg/sets.js';
 import { LOOK_NAMES, Rift } from './rpg/rift.js';
 import { Feats } from './rpg/feats.js';
 import { gearActions } from './rpg/gearActions.js';
-import { OUTFITS } from './loot/outfits.js';
+import { Familiar } from './entities/familiar.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
@@ -114,6 +114,7 @@ game.projectiles = new Projectiles(game);
 game.corpses = new Corpses(game);
 game.player = new Player(game);
 game.minions = new Minions(game);
+game.familiar = new Familiar(game);
 const { dungeon, wild } = game.zones;
 game.zones.arm({ dungeon: new Monsters(game, undefined, { depth }), wild: new Monsters(game, undefined, { map: wild.map, depth, respawn: 15, apart: 26 }) });
 Object.assign(game, { monsters: dungeon.monsters, drops: dungeon.drops });
@@ -192,7 +193,7 @@ game.onKill = (m) => {
   if (m.room) player.earn(xpOf(m) * game.rift.xp); // quái boss gọi ra không cho kinh nghiệm
   player.slew(m);
   const look = m.boss && player.wardrobe.slew(m);
-  if (look) game.ui.toast(`Mở trang phục: ${OUTFITS[look].name}`, '#d9b8ff');
+  if (look) player.unveil([look]);
   if (player.sets.grave >= 3) game.combat.corpseBurst(m);
   if (player.sets.legion >= 4) game.minions.conscript(m);
   game.events.kill(m);
@@ -376,6 +377,7 @@ function handleGlobalKeys() {
   if (pressed.has('KeyJ')) game.ui.quests.toggle();
   if (pressed.has('KeyP')) game.ui.paragon.toggle();
   if (pressed.has('KeyB')) game.ui.featBook.toggle();
+  if (pressed.has('KeyU')) game.ui.wardrobe.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyM')) game.ui.minimap.toggle();
   if (pressed.has('KeyN')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
@@ -403,6 +405,7 @@ function update(dt) {
   game.hovered = findHovered();
   handleGlobalKeys();
   game.player.update(dt);
+  game.familiar.update(dt);
   if (game.zones.name === 'dungeon') {
     for (const b of game.bots) b.update(dt);
     game.monsters.update(dt);
@@ -484,7 +487,9 @@ function frame(now) {
   game.particles.update(visualTime);
   rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
+  // Mỗi khung vẽ nhiều nhất một chân dung: hai bảng mượn cùng một góc khung hình.
   if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
+  else if (game.ui.wardrobe.isOpen) game.ui.wardrobe.portrait.draw(renderer, real);
   game.postfx.render(real);
   game.zones.flush();
   game.ui.update(game.paused ? 0 : real);

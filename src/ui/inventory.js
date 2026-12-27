@@ -62,6 +62,7 @@ export class Inventory {
     panel.setAttribute('aria-label', 'Túi đồ');
     const head = el('header', '', panel);
     el('h2', '', head, 'Túi Đồ');
+    el('button', '', el('div', 'bag-tools to-wardrobe', head), 'Trang phục (U)').addEventListener('click', () => game.ui.wardrobe.open());
     const close = el('button', 'close', head, '×');
     close.setAttribute('aria-label', 'Đóng túi đồ');
     close.addEventListener('click', () => this.toggle());

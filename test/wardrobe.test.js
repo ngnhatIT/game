@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { DYES, lookOf, OUTFITS } from '../src/loot/outfits.js';
-import { Wardrobe } from '../src/rpg/wardrobe.js';
+import { MATERIALS } from '../src/rpg/materials.js';
+import { DYE_COST, Wardrobe } from '../src/rpg/wardrobe.js';
 
 const glb = (path) => {
   const file = readFileSync(new URL(`../public/models/${path}.glb`, import.meta.url));
@@ -51,15 +52,38 @@ test('mở, chọn, nhuộm; chưa mở thì không mặc được; mặc lại 
   assert.equal(w.slew({ type: 'boss' }), null);
 });
 
+test('thuốc nhuộm: màu nào cũng có giá; trả một lần rồi dùng mãi; thiếu thì không mất gì', () => {
+  assert.deepEqual(Object.keys(DYE_COST).sort(), Object.keys(DYES).sort());
+  for (const { gold, mats } of Object.values(DYE_COST)) {
+    assert.ok(gold > 0 || Object.keys(mats).length);
+    for (const m in mats) assert.ok(MATERIALS[m], m);
+  }
+  const w = new Wardrobe(), p = { gold: 500, mats: { soul: 1 } };
+  assert.equal(w.paint('crimson'), false);
+  assert.equal(w.dye, null);
+  assert.ok(w.buyDye(p, 'crimson').ok && w.paint('crimson'));
+  assert.equal(p.gold, 100);
+  assert.equal(w.buyDye(p, 'crimson').ok, false);
+  assert.match(w.buyDye(p, 'teal').reason, /Hồn Thạch/);
+  assert.equal(w.buyDye(p, 'xyz').ok, false);
+  assert.deepEqual(p, { gold: 100, mats: { soul: 1 } });
+  assert.equal(w.dye, 'crimson');
+  assert.equal(w.paint(null), true);
+  assert.equal(w.dye, null);
+});
+
 test('lưu rồi mở lại; bản lưu cũ hoặc có id lạ vẫn mặc được', () => {
   const w = new Wardrobe(), again = new Wardrobe();
   w.unlock('myth');
   w.wear('weapon', 'myth');
-  w.paint(Object.keys(DYES)[0]);
+  w.buyDye({ gold: 999, mats: {} }, 'crimson');
+  assert.equal(w.paint('crimson'), true);
   again.load(JSON.parse(JSON.stringify(w.save())));
   assert.deepEqual(again.save(), w.save());
   again.load(undefined);
-  assert.deepEqual(again.save(), { owned: ['tang'], armor: null, weapon: null, dye: null });
+  assert.deepEqual(again.save(), { owned: ['tang'], dyes: [], armor: null, weapon: null, dye: null });
   again.load({ owned: ['xyz'], armor: 'xyz', weapon: 'king', dye: 'xyz' });
-  assert.deepEqual(again.save(), { owned: ['tang'], armor: null, weapon: null, dye: null });
+  assert.deepEqual(again.save(), { owned: ['tang'], dyes: [], armor: null, weapon: null, dye: null });
+  again.load({ owned: ['king'], dye: 'moss' }); // bản lưu trước khi thuốc nhuộm có giá
+  assert.deepEqual([again.dye, [...again.dyes]], ['moss', ['moss']]);
 });
