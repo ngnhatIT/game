@@ -327,4 +327,4 @@ const paladin = {
   base: [0, 0.2, 0], tip: [0, 1.14, 0],
 };
 
-export const HEROES = { necromancer, barbarian, sorceress, paladin };
+export const HEROES = { necromancer, barbarian, sorceress, paladin, amazon: sorceress };
