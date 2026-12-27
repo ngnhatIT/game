@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DARK, IRON, SHAPE, flat } from '../props.js';
 import { GOLD, OAK, SPIRE, sub, tone } from '../townProps.js';
-import { grass } from '../wildProps.js';
+import { grass, limb, pose } from '../wildProps.js';
 
 // Tu Viện Đổ Nát: phế tích lộ thiên dưới trăng lạnh. Vật trong bãi xây thấp và thẳng hàng; phần cao vút chỉ đứng trên vách xa camera để không che người.
 const LIME = [1.2, 1.24, 1.32], VERDIGRIS = [0.5, 0.86, 0.72], WAX = [2.6, 2.3, 1.8], EARTH = [0.24, 0.29, 0.2];
@@ -215,6 +215,82 @@ function patch(b, rng) {
   for (let i = 0; i < 2; i++) grass(b, rng, [0.6, 0.86, 0.46]);
 }
 
+/** Pha lê lạnh trên bệ con: đèn của cổng tu viện. */
+function wisp(b, extra, x, y, z) {
+  b.add(SHAPE.taper, [x, y - 0.32, z], [0.34, 0.24, 0.34], tone(LIME, 0.9), [Math.PI, 0, 0], false).add(DRUM, [x, y - 0.18, z], [0.2, 0.05, 0.2], tone(GOLD, 0.5), null, false);
+  extra.glow.add(SPIRE, [x, y + 0.08, z], [0.1, 0.3, 0.1], [0.9, 1.6, 3], null, false).add(SPIRE, [x, y - 0.12, z], [0.1, 0.14, 0.1], [0.6, 1.2, 2.6], [Math.PI, 0, 0], false);
+}
+
+/** Một bên cổng: trụ đá xếp có cột con và tượng trong hốc, cuốn nhọn hai lớp; bên phải đã gãy. */
+function archGate(b, rng, extra, { side: s }) {
+  const whole = s < 0, H = whole ? 4.9 : 3.5, X = s * 0.45, c = tone(LIME, 0.95);
+  b.add(SHAPE.box, [X, 0.22, 0], [2.7, 0.44, 2.3], tone(LIME, 0.6)).add(SHAPE.box, [X, 0.54, 0], [2.4, 0.22, 2.0], tone(LIME, 0.78));
+  sub(b, extra, X, 0, 0, () => {
+    for (let r = 0; r < 14; r++) for (let i = 0; i < 3; i++) {
+      const y = 0.85 + r * 0.42, w = 0.66, x = (i - 1) * w + (r % 2 ? 0.08 : -0.08);
+      if (y > H + (whole ? 0.2 : (i - 1) * s * 0.7 + rng.range(-0.3, 0.3))) continue;
+      b.add(SHAPE.box, [x, y, rng.range(-0.02, 0.02)], [w * 0.97, 0.4, 1.45], tone(c, rng.range(0.78, 1.04)));
+    }
+    for (const x of [-1.05, 1.05]) for (const z of [0.72]) { b.add(SHAPE.stick, [x, 0.65 + (H - 1) / 2, z], [0.12, H - 1, 0.12], tone(LIME, 1.1)); b.add(SHAPE.taper, [x, H - 0.35, z], [0.4, 0.28, 0.4], LIME, [Math.PI, 0, 0], false); }
+  });
+  // Hốc tượng trên mặt trước, vòm nhọn con và cửa kính vỡ phía trên.
+  sub(b, extra, X, 0.76, 0, () => {
+    b.add(SHAPE.box, [0, 1.75, -0.02], [0.72, 1.7, 0.06], [0.1, 0.11, 0.14], null, false);
+    lancet(b, 0, 0.95, 0.72, 1.15, 0.12, tone(LIME, 1.15), whole ? 4 : 3);
+    b.add(SHAPE.box, [0, 0.92, 0.12], [1.0, 0.14, 0.4], LIME, null, false).add(SHAPE.cone, [0, 1.42, 0.1], [0.2, 0.9, 0.15], tone(LIME, 1.2), null, false).add(SHAPE.ball, [0, 1.87, 0.1], [0.24, 0.12, 0.14], tone(LIME, 1.2), null, false);
+    if (whole) { b.add(SHAPE.ball, [0, 2.06, 0.13], [0.11, 0.14, 0.12], tone(LIME, 1.2), null, false); shards(b, rng, extra, 0, 3.6, 0.7, 0.8, 9); b.add(SHAPE.box, [0, 3.6, -0.02], [1.0, 1.2, 0.05], [0.07, 0.08, 0.12], null, false); lancet(b, 0, 3.0, 0.9, 0.6, 0.11, tone(LIME, 1.1)); }
+  });
+  // Cuốn nhọn: lớp ngoài dày, gờ trong sáng hơn.
+  const w = 3.7;
+  for (let i = 0; i < (whole ? 7 : 3); i++) for (const [t, d, k] of [[0.6, 1.2, 0.95], [0.2, 0.7, 1.25]]) {
+    const a = ((i + 0.5) / 7) * (Math.PI / 3), r = w + (t > 0.5 ? 0.32 : -0.06);
+    b.add(SHAPE.box, [-s * 3 + s * (Math.cos(a) * r - w / 2), 2.8 + Math.sin(a) * r, 0], [t, 0.62, d], tone(c, k * rng.range(0.88, 1.05)), [0, 0, s * a], false);
+  }
+  if (whole) { b.add(SHAPE.box, [X, H + 0.45, 0], [2.4, 0.26, 1.8], tone(LIME, 0.8), null, false).add(SHAPE.taper, [X, H + 0.9, 0], [1.1, 0.7, 1.1], c, null, false).add(SPIRE, [X, H + 1.6, 0], [0.42, 1.2, 0.42], tone(c, 0.85), null, false); }
+  else for (const [x, z, k] of [[1.5, 1.2, 0.5], [0.3, 1.3, 0.38], [1.9, 0.5, 0.42]]) b.add(SHAPE.box, [s * x, k * 0.4, z], [k * 1.4, k, k], tone(c, rng.range(0.7, 0.95)), [0.3, x, 0.2]);
+  // Bệ pha lê khớp với đuốc cổng khai trong wild.js: (-s·0,35; 2,5; 1,35).
+  b.add(SHAPE.box, [-s * 0.35, 2.12, 1.05], [0.3, 0.18, 0.7], tone(LIME, 0.9), null, false);
+  wisp(b, extra, -s * 0.35, 2.55, 1.35);
+  sub(b, extra, s * 1.2, 1.15, 0, () => grass(b, rng, [0.6, 0.86, 0.46]));
+}
+
+/** Lối đi phụ: khung cửa sổ gothic đứng trơ, một bên cuốn đã rụng. */
+function archRing(b, rng, extra) {
+  lancet(b, 0, 0.2, 3.35, 2.15, 0.36, tone(LIME, 0.95), 3);
+  for (const s of [-1, 1]) {
+    b.add(SHAPE.box, [s * 1.86, 0.13, 0], [0.8, 0.26, 0.9], tone(LIME, 0.65)).add(SHAPE.box, [s * 1.86, 2.36, 0], [0.58, 0.16, 0.7], tone(LIME, 1.15), null, false);
+    b.add(SHAPE.stick, [s * 1.86, 1.25, 0.32], [0.1, 2.1, 0.1], tone(LIME, 1.15));
+  }
+  sub(b, extra, 2.1, 0.8, 0, () => slabs(b, rng, 4, 0.4));
+}
+
+/** Tháp chuông gãy: ruột tháp phơi ra, quả chuông lớn còn treo nghiêng trên xà, chóp tháp nằm vỡ bên cạnh. */
+function belfry(b, rng, extra) {
+  const c = tone(LIME, 0.95);
+  b.add(SHAPE.box, [0, 0.02, 0.2], [8.6, 0.2, 7.2], tone(LIME, 0.5), null, false).add(SHAPE.box, [0, 0.2, -0.2], [5.4, 0.3, 5.0], tone(LIME, 0.66));
+  // Tường hậu cao có cửa sổ kính vỡ, hai tường bên tụt dần về phía người xem.
+  sub(b, extra, 0, -2.1, 0, () => {
+    masonry(b, rng, 4.9, 0.7, (x) => 5.6 - Math.max(0, x) * 0.8 + 0.3 * Math.sin(x * 4), (x, y) => Math.abs(x) < 0.75 && y > 1.7 && y < 4.3);
+    pose(b, extra, [0, 0, 0.12], [0, 0, 0], 1, () => { lancet(b, 0, 1.6, 1.25, 1.5, 0.2, tone(LIME, 1.15)); b.add(SHAPE.box, [0, 2.7, 0], [0.07, 2.2, 0.08], DARK, null, false); shards(b, rng, extra, 0, 2.6, 1.0, 1.6, 24); });
+  });
+  for (const s of [-1, 1]) sub(b, extra, s * 2.15, -0.1, Math.PI / 2, () => masonry(b, rng, 4.0, 0.62, (x) => (s < 0 ? 4.5 : 3.3) + x * 0.95 + 0.35 * Math.sin(x * 5 + s), (x, y) => Math.abs(x + 0.2) < 0.55 && y > 0.9 && y < 2.3));
+  for (const s of [-1, 1]) for (let y = 0.5; y < (s < 0 ? 4.0 : 2.4); y += 0.42) b.add(SHAPE.box, [s * 2.15, y, 1.95], [0.95, 0.4, 0.95], tone(c, rng.range(0.78, 1.02)), [0, rng.range(-0.04, 0.04), 0]);
+  // Xà gỗ chéo và quả chuông nghiêng.
+  limb(b, [-2.3, 4.1, 1.7], [2.2, 4.35, -1.6], 0.2, tone(OAK, 0.9)); limb(b, [-2.2, 4.0, -1.5], [0.5, 4.15, 0.3], 0.15, tone(OAK, 0.75));
+  b.add(SHAPE.box, [-0.05, 3.85, 0.1], [0.5, 0.5, 0.5], IRON, [0, 0.6, 0.1], false);
+  pose(b, extra, [0.42, 1.72, 0.75], [0.42, 0, 0.32], 1.18, () => {
+    b.add(BELL, [0, 0, 0], [1, 1, 1], VERDIGRIS, null, false).add(BELL_IN, [0, 0, 0], [0.97, 1, 0.97], [0.05, 0.07, 0.08], null, false);
+    for (const band of BANDS) b.add(band, [0, 0, 0], [1.01, 1, 1.01], tone(VERDIGRIS, 1.5), null, false);
+    b.add(SHAPE.ball, [0, 0.02, 0], [0.2, 0.24, 0.2], IRON, null, false).add(SHAPE.stick, [0, 0.7, 0], [0.04, 1.4, 0.04], IRON, null, false).add(SHAPE.rib, [0, 1.75, 0], [0.24, 0.26, 0.9], tone(IRON, 1.6), null, false);
+  });
+  limb(b, [1.0, 0.2, 1.8], [0.7, 1.5, 1.1], 0.03, OAK);
+  // Chóp tháp rơi nằm bên phải, thánh giá gãy.
+  pose(b, extra, [4.0, 0.75, 1.5], [0.15, 0.5, -1.35], 1, () => { b.add(SPIRE, [0, 1.0, 0], [0.95, 3.0, 0.95], tone(LIME, 0.62), null, false).add(SHAPE.box, [0, -0.55, 0], [1.8, 0.3, 1.8], c, null, false).add(SHAPE.box, [0, 2.75, 0], [0.1, 0.8, 0.1], tone(GOLD, 0.6), null, false).add(SHAPE.box, [0, 2.85, 0], [0.5, 0.1, 0.1], tone(GOLD, 0.6), null, false); });
+  for (const [x, z, n] of [[-3.4, 1.8, 8], [3.0, 3.0, 9], [-1.2, 3.1, 8], [0.9, 3.5, 6]]) sub(b, extra, x, z, 0, () => slabs(b, rng, n, 0.9));
+  for (const [x, z] of [[-3.6, 0.4], [-2.9, 3.0], [1.9, 3.7], [4.2, 2.9]]) sub(b, extra, x, z, 0, () => grass(b, rng, [0.6, 0.86, 0.46]));
+  for (let i = 0; i < 16; i++) candle(b, rng, extra, -1.5 + (i % 8) * 0.42 + rng.range(-0.1, 0.1), 0.35, 2.05 + (i >> 3) * 0.28, rng.range(0.12, 0.42));
+}
+
 const along = (draw) => (b, rng, extra, o) => (o.h > 1 ? sub(b, extra, 0, 0, Math.PI / 2, () => draw(b, rng, extra)) : draw(b, rng, extra));
 const long = (top) => [{ w: 3, top }, { h: 3, top }]; // cùng vật, nằm theo hai trục
 const [arcadeX, arcadeZ] = long(2.5), [wallX, wallZ] = long(2.5), [fallenX, fallenZ] = long(0.95);
@@ -234,6 +310,8 @@ export default {
     candlebank: { top: 1.3, lights: [[0, 0.9, 0.1, 1.2, { flame: false }]] },
     relic: { top: 2.2, lights: [[0, 1.4, 0, 0.7, { flame: false, halo: false, color: GHOST }]] },
   },
+  gate: { post: archGate, ring: archRing, light: { color: GHOST, flame: false } },
+  landmark: { r: 4.8, high: 6, draw: belfry, lights: [[0.4, 0.4, 0.8, 1.1, { color: GHOST, flame: false }], [-1.0, 0.5, 2.9, 0.7, { flame: false, halo: false }]] },
   make: { arcadeX: along(arcade), arcadeZ: along(arcade), wallX: along(wall), wallZ: along(wall), fallenX: along(fallen), fallenZ: along(fallen), column, angel, pew, bell, apse, altar, candelabra, candlebank, relic },
   scatter: {
     patch,

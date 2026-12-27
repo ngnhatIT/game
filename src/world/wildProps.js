@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from './dungeon.js';
-import { BONE, DARK, DECOR, EMBER, IRON, SHAPE, STONE, WOOD, flat, skull } from './props.js';
+import { BONE, Builder, DARK, DECOR, EMBER, IRON, SHAPE, STONE, WOOD, flat, skull } from './props.js';
 import { SPIRE, OAK, PRISM, sheet, sub, tone } from './townProps.js';
 
 // Đồ vật và bờ vách của hoang dã. Hàm vẽ nhận (b, rng, extra, o) như TOWN.
@@ -10,15 +10,16 @@ import { SPIRE, OAK, PRISM, sheet, sub, tone } from './townProps.js';
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const TWIG = flat(new THREE.CylinderGeometry(0.62, 1, 1, 5, 1, true));
+const STEM = flat(new THREE.CylinderGeometry(0.94, 1, 1, 6, 1, true));
 const BARK = [0.62, 0.55, 0.52], MOSS = [0.5, 0.62, 0.34], BLOOD = [0.42, 0.03, 0.025], SOOT = [0.1, 0.07, 0.09];
 
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 /** Đoạn cành thuôn từ p tới q. */
-export function limb(b, p, q, r, color, ao = false) {
+export function limb(b, p, q, r, color, ao = false, shape = TWIG) {
   DIR.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
   const len = DIR.length();
   E.setFromQuaternion(Q.setFromUnitVectors(UP, DIR.divideScalar(len)));
-  b.add(TWIG, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [r, len * 1.04, r], color, [E.x, E.y, E.z], ao);
+  b.add(shape, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [r, len * 1.04, r], color, [E.x, E.y, E.z], ao);
 }
 
 export function branch(b, rng, p, dir, len, r, depth, color) {
@@ -29,6 +30,17 @@ export function branch(b, rng, p, dir, len, r, depth, color) {
     const bend = [0, 1, 2].map((k) => dir[k] + rng.range(-0.75, 0.75) + (k === 1 ? 0.12 : 0)), l = Math.hypot(...bend);
     branch(b, rng, q, bend.map((v) => v / l), len * rng.range(0.6, 0.85), r * 0.62, depth - 1, color);
   }
+}
+
+/** Thân xoắn nhiều sợi chạy theo `path` [x, y, z, bán kính]: rễ, gốc cổ thụ, sừng. */
+export function braid(b, path, color, { strands = 3, twist = 5, steps = 4 } = {}) {
+  const curve = new THREE.CatmullRomCurve3(path.map(([x, y, z]) => new THREE.Vector3(x, y, z))), n = (path.length - 1) * steps;
+  const at = (i, s) => {
+    const t = i / n, c = curve.getPoint(t), f = t * (path.length - 1), k = Math.min(path.length - 2, Math.floor(f)), r = path[k][3] + (path[k + 1][3] - path[k][3]) * (f - k);
+    const a = (s / strands) * 6.2832 + t * twist;
+    return [c.x + Math.cos(a) * r * 0.5, c.y + Math.sin(a * 2) * r * 0.12, c.z + Math.sin(a) * r * 0.5, r * 0.62];
+  };
+  for (let s = 0; s < strands; s++) for (let i = 0; i < n; i++) { const p = at(i, s); limb(b, p, at(i + 1, s), p[3], tone(color, 0.8 + 0.4 * ((s * 0.37) % 1)), path[0][1] < 0.5 && i < steps, STEM); }
 }
 
 export function deadTree(b, rng, extra, o = {}) {
@@ -280,10 +292,53 @@ export function cliffs(d) {
   return { S, PAD, H, D, height: (x, z) => at(H, x, z), distance: (x, z) => at(D, x, z) };
 }
 
+const POSE = new THREE.Matrix4(), TURN = new THREE.Quaternion(), TILT = new THREE.Euler(), SPOT = new THREE.Vector3(), SIZE = new THREE.Vector3();
+/** Vẽ một cụm trong tư thế nghiêng ngả, phóng `k` lần. */
+export function pose(b, extra, [x, y, z], [rx, ry, rz], k, draw) {
+  const all = [b, extra.cloth, extra.glow], saved = all.map((o) => o.frame.clone()), m = POSE.compose(SPOT.set(x, y, z), TURN.setFromEuler(TILT.set(rx, ry, rz)), SIZE.setScalar(k)).clone();
+  for (const o of all) o.frame.multiply(m);
+  draw();
+  all.forEach((o, i) => o.frame.copy(saved[i]));
+}
+
+const SITES = new WeakMap();
+/** Chỗ đứng của vật mốc lớn (`theme.landmark {r, high}`): hõm vách xa camera, sát mép đất và gần đường mòn. Nằm trọn ngoài ô đi được nên không cản ai, không che ai. */
+export function landmarkSite(d) {
+  const l = d.wild && d.theme.landmark;
+  if (!l) return null;
+  if (SITES.has(d)) return SITES.get(d);
+  const { r, high } = l, h = Math.SQRT1_2, walk = (x, z) => cellAt(d, toCell(x), toCell(z)) > 0, near = Math.ceil((r + 2) / CELL);
+  let best = null;
+  for (let cz = -2; cz < d.size; cz++) for (let cx = -2; cx < d.size; cx++) {
+    if (cellAt(d, cx, cz)) continue;
+    const x = toWorld(cx), z = toWorld(cz);
+    // Trước mặt phải là đất đi được, sau lưng thì không.
+    if (![1.6, 2.6, 3.6].some((k) => walk(x + (r + k) * h, z + (r + k) * h)) || d.exits.some((e) => Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) < r + 8)) continue;
+    let gap = Infinity, clear = true;
+    for (let j = -near; j <= near; j++) for (let i = -near; i <= near; i++) if (cellAt(d, cx + i, cz + j)) gap = Math.min(gap, Math.hypot(Math.max(Math.abs(i) * CELL - 1, 0), Math.max(Math.abs(j) * CELL - 1, 0)));
+    if (gap < r || gap > r + 2.2) continue;
+    for (let k = 0; clear && k <= r + high; k++) for (let s = -r; s <= r; s += r / 2) if (walk(x - (k - s) * h, z - (k + s) * h)) clear = false;
+    if (!clear) continue;
+    const fx = x + (r + 3) * h, fz = z + (r + 3) * h;
+    const camp = Math.min(...d.rooms.slice(1).map((c) => Math.hypot(Math.max(c.x * CELL - fx, 0, fx - (c.x + c.w) * CELL), Math.max(c.z * CELL - fz, 0, fz - (c.z + c.h) * CELL))));
+    const score = d.trailAt(fx, fz) + camp * 0.3;
+    if (!best || score < best.score) best = { x, z, r, high, score };
+  }
+  SITES.set(d, best);
+  return best;
+}
+
 /** Dựng bờ vách, rừng dày trên vách và đá tảng men theo mép; mọi thứ gộp vào chunk. */
 export function buildBorder(chunkAt, d, seed) {
-  const rng = makeRng(seed), field = cliffs(d), { S, PAD, H, D } = field, lim = d.size - 1;
+  const rng = makeRng(seed), field = cliffs(d), { S, PAD, D } = field, H = field.H.slice(), site = landmarkSite(d), lim = d.size - 1;
   const chunk = (x, z) => chunkAt(Math.min(lim, Math.max(0, toCell(x))), Math.min(lim, Math.max(0, toCell(z))));
+  // Khoét hõm cho vật mốc; cây và đá bên dưới vẫn gieo theo vách gốc để chuỗi ngẫu nhiên không đổi.
+  if (site) for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const k = j * S + i, u = i - PAD - site.x, v = j - PAD - site.z, front = (u + v) * Math.SQRT1_2, wide = (u - v) * Math.SQRT1_2;
+    // Trước mặt thì hạ hết tới mép đất để không còn mỏm đá nào che.
+    const w = D[k] > 0 ? smooth(site.r + 1.4, site.r * 0.82, Math.hypot(wide, front > 0 ? Math.max(0, front - site.r - 3) : front)) : 0;
+    H[k] += (-0.12 - H[k]) * w;
+  }
   const jitter = Float32Array.from({ length: S * S * 2 }, () => rng.range(-0.34, 0.34));
   const vert = (i, j) => { const k = j * S + i, w = Math.min(1, D[k]); return [i - PAD + jitter[k * 2] * w, H[k], j - PAD + jitter[k * 2 + 1] * w, D[k]]; };
   const a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -321,8 +376,9 @@ export function buildBorder(chunkAt, d, seed) {
     let hides = false;
     for (let k = 0.5; k < 9 && !hides; k += 0.5) hides = cellAt(d, toCell(px - k * Math.SQRT1_2), toCell(pz - k * Math.SQRT1_2)) > 0;
     if (hides || !rng.chance(biome.rimChance)) continue;
-    out.at(px, y - 0.1, pz, rng.range(0, 6.28));
-    biome.rim(out, rng);
+    const tree = site && Math.hypot(px - site.x, pz - site.z) < site.r + 2 ? new Builder() : out;
+    tree.at(px, y - 0.1, pz, rng.range(0, 6.28));
+    biome.rim(tree, rng);
   }
 }
 
