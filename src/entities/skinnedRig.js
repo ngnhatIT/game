@@ -57,7 +57,7 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
 
 // Đốm sáng tròn mờ dần ra mép, dùng chung cho mọi quầng nhẫn.
 let halo;
-function haloTexture() {
+export function haloTexture() {
   if (halo) return halo;
   const n = 32, data = new Uint8Array(n * n * 4).fill(255);
   for (let i = 0; i < n * n; i++) {
