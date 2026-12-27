@@ -1,7 +1,9 @@
 import { GEMS } from '../loot/gems.js';
+import { OUTFITS } from '../loot/outfits.js';
 import { SETS } from './sets.js';
 
 const BURST = { kills: 12, seconds: 4 }, GRIM = 0.25;
+const looks = (g) => g.player.wardrobe?.owned.size ?? 0;
 const worn = (g) => Object.values(g.player.inventory.equipment).filter(Boolean);
 const beaten = (g) => g.zones.depth > 1 || !g.boss.alive; // hạ Malgrath mới sang được vòng 2
 const most = (list) => list.reduce((a, b) => Math.max(a, b), 0);
@@ -27,6 +29,7 @@ export const FEATS = [
   { id: 'codex', span: 'mid', name: 'Kho Lời Nguyền', text: 'Cất 6 quyền năng vào Kho', goal: 6, have: (g) => g.player.aspects.length, reward: { gold: 1200 } },
   { id: 'rift1', span: 'mid', name: 'Bước Qua Vết Nứt', text: 'Khép một Khe Nứt kịp giờ', goal: 1, have: (g) => g.rift?.best ?? 0, reward: { mats: { sapphire2: 1 } } },
   { id: 'rift5', span: 'mid', name: 'Quen Với Hư Vô', text: 'Khép Khe Nứt bậc 5 kịp giờ', goal: 5, have: (g) => g.rift?.best ?? 0, reward: { mats: { soul: 5 }, title: 'Lữ Khách Hư Vô' } },
+  { id: 'looks4', span: 'mid', name: 'Áo Mới Cho Kẻ Gọi Hồn', text: 'Mở 4 bộ trang phục', goal: 4, have: looks, reward: { mats: { cloth: 14 } } },
 
   { id: 'reaper', span: 'long', name: 'Mùa Gặt', text: 'Hạ 10.000 quái', goal: 10000, have: 'kills', reward: { gold: 5000, title: 'Người Gặt' } },
   { id: 'peak', span: 'long', name: 'Đỉnh Cao', text: 'Đạt cấp 30', goal: 30, have: (g) => g.player.level, reward: { mats: { ruby2: 1, onyx2: 1 }, title: 'Đại Tử Linh Sư' } },
@@ -36,6 +39,7 @@ export const FEATS = [
   { id: 'mythic', span: 'long', name: 'Chạm Vào Thần Thoại', text: 'Mặc một món Thần Thoại', goal: 1, have: (g) => worn(g).filter((i) => i.rarity >= 4).length, reward: { gold: 4000, title: 'Kẻ Mang Thần Thoại' } },
   { id: 'rift15', span: 'long', name: 'Đáy Của Hư Vô', text: 'Khép Khe Nứt bậc 15 kịp giờ', goal: 15, have: (g) => g.rift?.best ?? 0, reward: { mats: { sapphire3: 1, soul: 10 }, title: 'Chúa Tể Khe Nứt' } },
   { id: 'haste', span: 'long', name: 'Nhanh Hơn Bóng Tối', text: 'Khép 10 Khe Nứt khi còn hơn 4 phút', goal: 10, have: (g) => g.rift?.swift ?? 0, reward: { gold: 3000, title: 'Tia Chớp Đen' } },
+  { id: 'looksAll', span: 'long', name: 'Mười Lớp Da', text: `Mở đủ ${Object.keys(OUTFITS).length} bộ trang phục`, goal: Object.keys(OUTFITS).length, have: looks, reward: { mats: { soul: 6 }, title: 'Kẻ Mười Mặt' } },
 ];
 
 /** Sổ Thử Thách. Bộ đếm nhận từ `game.onKill` và lúc trả nhiệm vụ, còn lại tự đọc trạng thái mỗi giây. */
