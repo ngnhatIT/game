@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { toWorld } from './dungeon.js';
+import { landmarkSite } from './wildProps.js';
+
+// `theme.landmark.lights`: [phải, cao, trước, cỡ, thêm] theo hướng nhìn của camera.
+function landmarkLights(d) {
+  const site = landmarkSite(d), h = Math.SQRT1_2;
+  return site ? d.theme.landmark.lights.map(([x, y, z, scale, more]) => ({ x: site.x + (x + z) * h, y, z: site.z + (z - x) * h, nx: 0, nz: 0, scale, ...more })) : [];
+}
 
 /** Mọi nguồn lửa lớn (đuốc tường, lò than, `lights` của thành); Lighting và Level dùng chung danh sách này. */
 // Càng xuống sâu lửa càng lạ: tầng 2 lửa lạnh, tầng của Malgrath lửa tà. Tầng 1 và hang giữ lửa cam.
@@ -10,7 +17,9 @@ export function flameSources(dungeon) {
     ...dungeon.torches.map((t) => ({ ...t, scale: 1 })),
     ...dungeon.obstacles.filter((o) => o.kind === 'brazier')
       .map((o) => ({ x: toWorld(o.x), y: 1.15, z: toWorld(o.z), nx: 0, nz: 0, scale: 1.55 })),
-    ...(dungeon.lights ?? []),
+    // Trong đất hoang chỉ đuốc cổng có hướng `nz`: chủ đề được đổi màu lửa cổng của mình.
+    ...(dungeon.lights ?? []).map((l) => (dungeon.wild && l.nz ? { ...l, ...dungeon.theme.gate?.light } : l)),
+    ...landmarkLights(dungeon),
   ].map((s, i) => ({ ...FIRES[dungeon.region], ...s, phase: (i * 2.399) % 6.283 }));
 }
 
@@ -83,15 +92,15 @@ export function createHalos(sources, uniforms) {
   const g = instancedQuad(sources.length);
   g.setAttribute('aPos', new THREE.InstancedBufferAttribute(new Float32Array(sources.flatMap((s) => [s.x, s.y + 0.35 * s.scale, s.z, s.phase])), 4));
   g.setAttribute('aNormal', new THREE.InstancedBufferAttribute(new Float32Array(sources.flatMap((s) => [s.nx, s.nz])), 2));
-  witchAttribute(g, sources);
+  g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(sources.flatMap((s) => (s.witch === 2 ? [0.12, 0.45, 1] : s.witch ? [0.62, 0.22, 1] : s.color ? new THREE.Color(s.color).toArray() : [1, 0.43, 0.13]))), 3));
   return mesh(g, new THREE.ShaderMaterial({
     ...additive, uniforms,
     vertexShader: /* glsl */`
       #define R 4.2
-      attribute vec4 aPos; attribute vec2 aNormal; attribute float aWitch; varying float vWitch;
+      attribute vec4 aPos; attribute vec2 aNormal; attribute vec3 aTint; varying vec3 vTint;
       varying vec3 vWorld; varying vec4 vPos; varying vec2 vN;
       void main() {
-        vPos = aPos; vN = aNormal; vWitch = aWitch;
+        vPos = aPos; vN = aNormal; vTint = aTint;
         vec3 toCam = cameraPosition - aPos.xyz; float dist = length(toCam); toCam /= dist;
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -102,7 +111,7 @@ export function createHalos(sources, uniforms) {
     fragmentShader: /* glsl */`
       #define R 4.2
       uniform sampler2D uNoise; uniform float uTime;
-      varying vec3 vWorld; varying vec4 vPos; varying vec2 vN; varying float vWitch;
+      varying vec3 vWorld; varying vec4 vPos; varying vec2 vN; varying vec3 vTint;
       ${FLICKER}
       void main() {
         vec3 rd = normalize(vWorld - cameraPosition), q = cameraPosition - vPos.xyz;
@@ -117,7 +126,7 @@ export function createHalos(sources, uniforms) {
         vec2 u = vec2(dot(p.xz, vec2(0.7071, -0.7071)), p.y) * 0.085;
         float n = texture2D(uNoise, u + vec2(vPos.w, -uTime * 0.035)).b * texture2D(uNoise, u * 2.1 + vec2(uTime * 0.02, -uTime * 0.06)).g;
         float edge = 1.0 - h2 / (R * R);
-        gl_FragColor = vec4((vWitch > 1.5 ? vec3(0.12, 0.45, 1.0) : mix(vec3(1.0, 0.43, 0.13), vec3(0.62, 0.22, 1.0), vWitch)) * max(s, 0.0) * edge * edge * (0.35 + n * 2.0) * 0.05 * flicker(uTime, vPos.w), 1.0);
+        gl_FragColor = vec4(vTint * max(s, 0.0) * edge * edge * (0.35 + n * 2.0) * 0.05 * flicker(uTime, vPos.w), 1.0);
       }`,
   }), 13);
 }

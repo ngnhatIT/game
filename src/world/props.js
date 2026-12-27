@@ -133,6 +133,24 @@ export function sarcophagus(b, rng) {
     .add(SHAPE.box, [-0.2, y + 0.39, slide], [0.05, 0.05, 0.26], DARK, lid);
 }
 
+/** Vòm gạch hầm mộ ôm miệng cổng: chân gạch, cuốn vòm sứt một quãng, sọ ở đỉnh. Không chặn đường nên phải mảnh. */
+export function brickRing(b, rng) {
+  const CLAY = [0.78, 0.62, 0.55], R = 1.86, spring = 2.25, tint = () => { const k = rng.range(0.7, 1.15); return CLAY.map((c) => c * k); };
+  for (const s of [-1, 1]) {
+    b.add(SHAPE.box, [s * R, 0.09, 0], [0.62, 0.18, 0.74], DARK);
+    for (let y = 0.3; y < spring; y += 0.25) b.add(SHAPE.box, [s * R + rng.range(-0.02, 0.02), y, 0], [0.4, 0.23, 0.5], tint(), [0, rng.range(-0.05, 0.05), 0]);
+    b.add(SHAPE.box, [s * R, spring + 0.02, 0], [0.56, 0.14, 0.66], DARK, null, false);
+  }
+  for (let i = 0; i < 19; i++) {
+    const a = ((i + 0.5) / 19) * Math.PI, k = i > 3 && i < 7 ? rng.range(0.12, 0.3) : 0; // quãng sứt: gạch bật khỏi vòm mà không rơi
+    b.add(SHAPE.box, [Math.cos(a) * (R + k), spring + 0.1 + Math.sin(a) * (R + 0.28 + k), 0], [0.44, 0.27, 0.5], tint(), [k * 2, k, a], false);
+  }
+  b.add(SHAPE.taper, [0, spring + R + 0.48, 0], [0.62, 0.5, 0.66], STONE, [Math.PI, 0, 0], false)
+    .add(SHAPE.ball, [0, spring + R + 0.52, 0.34], [0.18, 0.2, 0.16], BONE, null, false).add(SHAPE.box, [0, spring + R + 0.36, 0.4], [0.17, 0.13, 0.12], BONE, null, false);
+  for (const s of [-1, 1]) b.add(SHAPE.ball, [s * 0.07, spring + R + 0.52, 0.48], [0.045, 0.05, 0.03], SOCKET, null, false);
+  for (let i = 0; i < 7; i++) b.add(SHAPE.box, [rng.pick([-1, 1]) * rng.range(1.7, 2.5), 0.09, rng.range(-0.7, 0.7)], [0.38, 0.18, 0.24], tint(), [0, rng.range(0, 6.28), rng.range(-0.3, 0.3)]);
+}
+
 export function brazier(b) {
   b.add(SHAPE.cyl, [0, 0.07, 0], [0.62, 0.14, 0.62], DARK);
   for (let i = 0; i < 3; i++) {
@@ -217,4 +235,4 @@ export const DECOR = {
     }
   },
 };
-export { SHAPE, STONE, DARK, IRON, WOOD, EMBER, BONE };
+export { SHAPE, STONE, DARK, IRON, WOOD, EMBER, BONE, SOCKET };

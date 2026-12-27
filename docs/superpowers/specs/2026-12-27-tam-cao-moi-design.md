@@ -29,5 +29,5 @@ Không làm: lớp nhân vật mới, chơi mạng.
 - Vùng mới id `frost`, tên `Đèo Băng Khóc`, nối với `abbey`, bậc 3.4, bãi boss `abbess` bán kính 13.
 - Boss mới `type: 'abbess'`, tên `Nữ Tu Viện Trưởng Isolde`. Quái mới `type: 'revenant'` và `'shard'`.
 
-## Chưa giao (2026-12-27)
-Cổng và vật mốc riêng cho các vùng cũ nằm ở nhánh `tcm/do-hoa`, chưa kiểm bằng hình nên chưa gộp.
+## Cổng và vật mốc vùng cũ (2026-12-27)
+Cổng và vật mốc riêng cho các vùng cũ đã gộp từ nhánh `tcm/do-hoa` sau khi kiểm bằng hình.

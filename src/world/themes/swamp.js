@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BONE, DECOR, EMBER, IRON, SHAPE, flat } from '../props.js';
 import { OAK, PLANK, PRISM, ROPE, SPIRE, sheet, sub, tone } from '../townProps.js';
-import { branch, grass, limb, roots, skullOn } from '../wildProps.js';
+import { braid, branch, grass, limb, pose, roots, skullOn } from '../wildProps.js';
 
 const REED = flat(new THREE.ConeGeometry(1, 1, 3, 1, true)), PAD = flat(new THREE.CircleGeometry(1, 7, 0, 5.7).rotateX(-Math.PI / 2));
 const BARK = [0.5, 0.52, 0.42], ROT = [0.34, 0.33, 0.27], MOSS = [0.38, 0.46, 0.2], HANG = [0.17, 0.21, 0.11], THATCH = [0.72, 0.62, 0.36], CAP = [0.62, 0.36, 0.42];
@@ -255,6 +255,106 @@ function spores(b, rng, extra) {
   }
 }
 
+const ALGAE = [0.3, 0.42, 0.16];
+/** Một cọc bến mục: thân nứt, chân bám rong, đai dây chão. */
+function pile(b, rng, extra, x, z, h, r, lean = 0) {
+  const c = tone(ROT, rng.range(1.0, 1.5)), top = [x + lean, h, z];
+  limb(b, [x, -0.2, z], top, r, c, true);
+  b.add(SHAPE.stick, [x + lean * 0.12, 0.42, z], [r * 1.08, 0.95, r * 1.08], ALGAE).add(SPIRE, [top[0], h + 0.1, z], [r * 0.6, 0.35, r * 0.6], tone(c, 1.2), [0.2, 0, lean], false);
+  if (rng.chance(0.7)) b.add(SHAPE.stick, [x + lean * 0.6, h * 0.62, z], [r * 1.02, 0.16, r * 1.02], tone(ROPE, 0.5), null, false);
+}
+
+/** Một bên cổng: bến gỗ mục dựng trên cọc, xà gãy vắt qua miệng cổng, rong rủ, đèn lân tinh. */
+function pierGate(b, rng, extra, { side: s }) {
+  sub(b, extra, s * 0.5, 0.1, 0, () => water(b, rng, extra, 1.6, 1.05));
+  const k = s < 0 ? 1 : 0.86;
+  for (const [x, z, h, r, lean] of [[-1.15, 0.3, 5.2 * k, 0.27, -0.22], [-0.45, -0.65, 4.7 * k, 0.22, 0.1], [0.35, 0.55, 3.6, 0.24, 0.15], [1.05, -0.3, 4.3 * k, 0.25, 0.3], [1.6, 0.6, 2.2, 0.2, 0.2], [-0.35, 0.95, 1.3, 0.17, -0.05]]) pile(b, rng, extra, s * x, z, h, r, s * lean);
+  // Xà ngang và thanh chống, đầu vươn ra trên lòng cổng.
+  limb(b, [s * 1.6, 3.5 * k, -0.1], [-s * 2.7, (s < 0 ? 5.0 : 4.75) * k, 0.15], 0.2, tone(ROT, 1.35));
+  limb(b, [s * 1.4, 2.35, 0.45], [-s * 1.3, 2.7, 0.45], 0.13, tone(ROT, 1.2));
+  limb(b, [-s * 1.1, 2.9, 0.3], [-s * 2.1, 4.7 * k, 0.15], 0.11, tone(ROT, 1.1));
+  for (let i = 0; i < 6; i++) if (i !== 3) plank(b, rng, s * (-0.75 + i * 0.36), 0.62 + rng.range(-0.03, 0.03), 0.2, rng.range(1.3, 1.75));
+  for (const x of [-2.4, -1.7, -1.0, -0.3, 0.5, 1.2]) moss(b, rng, extra, [s * x, (4.2 - x * 0.35) * k - 0.12, 0.12], rng.range(0.7, 1.5));
+  for (const x of [-0.8, 0.1, 0.9]) moss(b, rng, extra, [s * x, 2.45, 0.5], rng.range(0.5, 0.9));
+  // Lưới cá rách phơi trên xà thấp.
+  sheet(extra.cloth, 7, 6, (u, v) => [s * (0.2 + u * 1.15), 2.4 - v * (1.35 + 0.25 * Math.sin(u * 13)), 0.62, v * 0.5, (Math.floor(u * 7) + Math.floor(v * 6)) % 2 ? [0.1, 0.11, 0.07] : [0.24, 0.22, 0.14]]);
+  // Đèn lân tinh khớp với đuốc cổng khai trong wild.js: (-s·0,35; 2,5; 1,35).
+  limb(b, [-s * 0.35, 3.1, 0.4], [-s * 0.35, 3.2, 1.4], 0.06, OAK);
+  b.add(SHAPE.stick, [-s * 0.35, 2.98, 1.35], [0.015, 0.36, 0.015], ROPE, null, false);
+  for (const y of [2.32, 2.78]) b.add(SHAPE.box, [-s * 0.35, y, 1.35], [0.34, 0.06, 0.34], IRON, null, false);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(SHAPE.box, [-s * 0.35 + x * 0.14, 2.55, 1.35 + z * 0.14], [0.03, 0.44, 0.03], IRON, null, false);
+  extra.glow.add(SHAPE.ball, [-s * 0.35, 2.52, 1.35], [0.12, 0.15, 0.12], [1.1, 2.4, 0.6], null, false);
+  sub(b, extra, s * 1.45, 1.0, 0, () => reeds(b, rng, 14, 0.5));
+  sub(b, extra, -s * 0.75, 0.85, 0, () => reeds(b, rng, 9, 0.35));
+  sub(b, extra, s * 0.3, 1.0, 0, () => spores(b, rng, extra));
+  skullOn(b, rng, extra, s * 1.62, 2.25, 0.62);
+}
+
+/** Lối đi phụ: hai cọc nghiêng, xà buộc dây, rong rủ hai bên. */
+function pierRing(b, rng, extra) {
+  for (const s of [-1, 1]) {
+    pile(b, rng, extra, s * 1.95, 0, 4.6 + s * 0.3, 0.2, -s * 0.2);
+    pile(b, rng, extra, s * 2.3, 0.3, 1.5, 0.14, s * 0.1);
+    for (const y of [1.5, 0.9]) moss(b, rng, extra, [s * y * 1.2, 4.5, 0.1], 0.7);
+  }
+  limb(b, [-2.6, 4.3, 0.1], [2.5, 4.65, 0.1], 0.15, tone(ROT, 1.4));
+  for (const s of [-1, 1]) b.add(SHAPE.ball, [s * 1.8, 4.48 + s * 0.05, 0.08], [0.25, 0.22, 0.25], tone(ROPE, 0.55), null, false);
+  skullOn(b, rng, extra, 0, 4.5, 0.18);
+}
+
+/** Xác rồng chìm: sống lưng và lồng sườn nhô khỏi vũng đen, sọ gác lên bờ bùn, một cánh còn dựng. */
+function dragon(b, rng, extra) {
+  const PALE = [1.5, 1.42, 1.02], shade = () => tone(PALE, rng.range(0.72, 1.1));
+  water(b, rng, extra, 6, 5);
+  const back = new THREE.CatmullRomCurve3([[5.6, -0.15, -1.9], [4.4, 0.75, -2.5], [2.9, 1.75, -1.9], [1.0, 2.5, -0.9], [-0.9, 2.35, 0.1], [-2.3, 1.65, 0.7], [-3.1, 1.25, 1.7], [-2.75, 0.95, 2.6]].map((p) => new THREE.Vector3(...p)));
+  const N = 34, side = new THREE.Vector3();
+  let last = null;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, p = back.getPoint(t), d = back.getTangent(t), fat = 0.1 + 0.2 * Math.sin(Math.min(1, t * 1.25) * Math.PI) ** 0.7, yaw = Math.atan2(d.x, d.z);
+    side.set(d.z, 0, -d.x).normalize();
+    b.add(SHAPE.ball, [p.x, p.y, p.z], [fat * 1.1, fat, fat * 0.95], shade(), [0, yaw, 0], false);
+    b.add(SPIRE, [p.x, p.y + fat * 1.7, p.z], [fat * 0.42, fat * 2.4, fat * 0.75], shade(), [-0.35 * Math.cos(yaw), yaw, 0.35 * Math.sin(yaw)], false);
+    if (last) limb(b, [last.x, last.y, last.z], [p.x, p.y, p.z], fat * 0.62, tone(PALE, 0.6));
+    last = p;
+    if (t < 0.3 || t > 0.72 || i % 2) continue;
+    // Sườn cong ra rồi quặp xuống nước; vài chiếc gãy nửa chừng.
+    const k = Math.sin(((t - 0.24) / 0.54) * Math.PI) * 1.05 + 0.25;
+    for (const s of [-1, 1]) {
+      const at = (o, y) => [p.x + side.x * s * o * k, p.y + y * k, p.z + side.z * s * o * k], c = shade(), gone = rng.chance(0.18);
+      const bow = [[0, 0], [0.75, 0.12], [1.35, -0.45], [1.55, -1.3], [1.25, -2.2], [0.8, -2.75]];
+      for (let j = 0; j < (gone ? 2 : 5); j++) limb(b, at(...bow[j]), at(...bow[j + 1]), 0.13 - j * 0.013, c);
+      if (rng.chance(0.4)) moss(b, rng, extra, at(1.0, -0.15), rng.range(0.5, 0.9));
+    }
+  }
+  // Cánh: xương cánh tay chống lên, các ngón xòe cắm xuống nước, màng rách còn vướng.
+  for (const [s, root, joint, tips] of [[1, [0.2, 2.4, -0.6], [2.3, 4.3, -1.9], [[5.5, 1.9, -0.9], [5.2, 0.0, 1.1], [3.5, -0.1, 1.7]]], [-1, [-0.9, 2.3, -0.3], [-3.6, 3.7, -1.6], [[-5.8, 0.4, 0.2], [-4.9, -0.1, 1.2]]]]) {
+    limb(b, root, joint, 0.21, shade());
+    b.add(SHAPE.ball, joint, [0.27, 0.25, 0.27], shade(), null, false).add(SPIRE, [joint[0], joint[1] + 0.35, joint[2]], [0.1, 0.6, 0.1], shade(), [0, 0, s * 0.4], false);
+    const mids = tips.map((q) => [(joint[0] + q[0]) / 2 + s * 0.35, (joint[1] + q[1]) / 2 + 0.65, (joint[2] + q[2]) / 2]);
+    tips.forEach((q, i) => { limb(b, joint, mids[i], 0.12, shade()); limb(b, mids[i], q, 0.08, shade()); });
+    for (let i = 0; i + 1 < tips.length; i++) sheet(extra.cloth, 6, 5, (u, v) => {
+      const m = (n) => (v < 0.5 ? joint[n] + (mids[i][n] + (mids[i + 1][n] - mids[i][n]) * u - joint[n]) * v * 2 : mids[i][n] + (mids[i + 1][n] - mids[i][n]) * u + (tips[i][n] + (tips[i + 1][n] - tips[i][n]) * u - mids[i][n] - (mids[i + 1][n] - mids[i][n]) * u) * (v - 0.5) * (1.1 + 0.35 * Math.sin(u * 17)));
+      return [m(0), m(1) - Math.sin(u * Math.PI) * 0.25 * v, m(2), Math.sin(u * Math.PI) * v * 0.5, tone([0.15, 0.1, 0.075], 0.8 + 0.5 * Math.sin(u * 9))];
+    });
+  }
+  // Sọ gác lên gò bùn, mõm chếch về phía người xem.
+  b.add(SHAPE.rocks[1], [-2.2, -0.15, 3.3], [1.9, 0.5, 1.2], tone(ROT, 0.9));
+  pose(b, extra, [-2.55, 0.85, 3.0], [0.12, 0.75, -0.14], 1.25, () => {
+    b.add(SHAPE.ball, [0, 0.1, 0], [0.55, 0.42, 0.6], shade(), null, false).add(SHAPE.taper, [0, 0.02, 0.95], [0.62, 1.3, 0.4], shade(), [Math.PI / 2, 0, 0], false)
+      .add(SHAPE.ball, [0, 0.08, 1.5], [0.27, 0.2, 0.26], shade(), null, false).add(SHAPE.box, [0, 0.3, 0.55], [0.2, 0.14, 1.1], shade(), [0.12, 0, 0], false);
+    b.add(SHAPE.taper, [0, -0.42, 0.75], [0.52, 1.5, 0.16], shade(), [Math.PI / 2 + 0.24, 0, 0], false);
+    for (const s of [-1, 1]) {
+      b.add(SHAPE.ball, [s * 0.34, 0.2, 0.42], [0.18, 0.17, 0.2], [0.02, 0.03, 0.03], null, false).add(SHAPE.ball, [s * 0.44, 0.02, 0.12], [0.24, 0.2, 0.36], shade(), null, false).add(SHAPE.ball, [s * 0.12, 0.2, 1.62], [0.06, 0.06, 0.08], [0.02, 0.03, 0.03], null, false);
+      extra.glow.add(SHAPE.ball, [s * 0.36, 0.2, 0.46], [0.085, 0.085, 0.085], [0.3, 2.6, 2.0], null, false);
+      braid(b, [[s * 0.32, 0.35, -0.15, 0.24], [s * 0.6, 0.72, -0.75, 0.19], [s * 0.72, 0.85, -1.4, 0.12], [s * 0.58, 1.15, -1.95, 0.03]], tone(PALE, 0.62), { strands: 2, twist: 9 });
+      limb(b, [s * 0.48, 0.02, -0.2], [s * 0.95, 0.1, -0.75], 0.1, shade());
+      for (let i = 0; i < 6; i++) b.add(SPIRE, [s * (0.27 - i * 0.022), -0.2, 0.62 + i * 0.18], [0.045, 0.24 - (i % 2) * 0.08, 0.045], [2.2, 2.0, 1.5], [Math.PI, 0, 0], false).add(SPIRE, [s * (0.22 - i * 0.02), -0.27 - i * 0.03, 0.6 + i * 0.17], [0.035, 0.17, 0.035], [2, 1.8, 1.4], null, false);
+    }
+  });
+  for (const [x, z, n] of [[3.6, 2.4, 22], [-4.6, 2.6, 18], [1.4, 3.6, 14], [4.9, 0.2, 14]]) sub(b, extra, x, z, 0, () => reeds(b, rng, n, 0.8));
+  for (const [x, z] of [[-1.0, 3.7], [-3.7, 3.4], [2.6, 3.2], [0.4, 2.9]]) sub(b, extra, x, z, 0, () => spores(b, rng, extra));
+}
+
 // Đèn thật nằm cao hơn `y` 1,3 nên hạ `y` xuống để ánh sáng tỏa từ dưới mũ nấm.
 const glowing = (y, scale, color) => [[0, y, 0, scale, { color, halo: false, flame: false }]];
 const rim = (tree) => (b, rng) => tree(b, rng, null, { size: rng.range(0.9, 1.35) });
@@ -275,6 +375,8 @@ export default {
     rotLight: { top: 1.7, lights: glowing(0.4, 0.6, 0xa6e86a) },
     lure: { top: 2, lights: glowing(0.2, 1.1, 0x35ffd0) },
   },
+  gate: { post: pierGate, ring: pierRing, light: { color: 0xa8e060, flame: false } },
+  landmark: { r: 4.8, high: 5, draw: dragon, lights: [[-1.8, 0.4, 3.6, 0.9, { color: 0x35ffd0, flame: false, halo: false }], [1.2, 0.4, -0.4, 0.7, { color: 0x35ffd0, flame: false }]] },
   make: { willow, drowned, cage, knees, pool, pier, boat, sporeling, hut, hollow, colony, lantern, rotLight, lure },
   scatter: {
     puddle: (b, rng, extra) => water(b, rng, extra, rng.range(0.5, 0.8), rng.range(0.4, 0.65)),

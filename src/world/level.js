@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { CELL } from '../core/config.js';
+import { makeRng } from '../core/rng.js';
 import { cellAt, toCell, toWorld } from './dungeon.js';
 import { lookOf } from '../fx/looks.js';
 import { MOON_DIR } from './lighting.js';
-import { Builder, DECOR, DARK, SHAPE, STONE, brazier, pillar, sarcophagus, torch } from './props.js';
+import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch } from './props.js';
 import { TOWN, paving, postern } from './townProps.js';
-import { WILD, buildBorder, scatterWild, sigil } from './wildProps.js';
+import { WILD, buildBorder, landmarkSite, scatterWild, sigil } from './wildProps.js';
 import { TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flameSources } from './torches.js';
 
@@ -431,7 +432,26 @@ export function buildLevel(scene, dungeon, rng) {
     const b = chunkAt(o.x, o.z).trim.at(o.wx, 0, o.wz, o.yaw);
     extra.cloth.frame.copy(b.frame);
     extra.glow.frame.copy(b.frame);
-    make[o.kind](b, rng, extra, o);
+    // Cổng riêng của chủ đề có chuỗi ngẫu nhiên riêng; khung cũ vẫn chạy vào bộ gom bỏ đi để vật phía sau không đổi hình.
+    if (o.kind === 'gatePost' && d.theme.gate?.post) {
+      d.theme.gate.post(b, makeRng(o.x), extra, o);
+      make.gatePost(new Builder(), rng, { cloth: new Builder(), glow: new Builder(), flames: [] }, o);
+    } else make[o.kind](b, rng, extra, o);
+  }
+  // Mọi thứ chỉ để ngắm dùng chuỗi riêng, không đụng `rng`.
+  const place = (x, z, yaw, seed, draw) => {
+    const lim = d.size - 1, clamp = (v) => Math.min(lim, Math.max(0, toCell(v))), b = chunkAt(clamp(x), clamp(z)).trim.at(x, 0, z, yaw);
+    extra.cloth.frame.copy(b.frame);
+    extra.glow.frame.copy(b.frame);
+    draw(b, makeRng(seed), extra);
+  };
+  const site = landmarkSite(d), ring = d.wild ? d.theme.gate?.ring : !d.town && brickRing;
+  if (site) place(site.x, site.z, Math.PI / 4, toCell(site.x) * 97 + toCell(site.z), d.theme.landmark.draw);
+  if (ring) for (const e of d.exits ?? []) {
+    if (e === d.exits[0] && d.wild) continue; // cổng vào đã có hai trụ
+    // Cùng cách quay với Portal trong town/wild.js.
+    const x = toWorld(e.x), z = toWorld(e.z), yaw = Math.round(Math.atan2(toWorld(d.start.cx) - x, toWorld(d.start.cz) - z) / (Math.PI / 2)) * Math.PI / 2;
+    place(x, z, yaw, e.x * 97 + e.z, ring);
   }
   for (const p of d.paving ?? []) paving(chunkAt(toCell(p.x), toCell(p.z)).trim, rng, p);
   for (const t of d.torches) {
