@@ -94,6 +94,12 @@ export function rollRarity(rng, min = 0, luck = 0) {
 
 const rollLine = (rng, key, grade, share) => fromSteps(key, Math.max(1, toSteps(key, AFFIX[key](rng, grade) * share)));
 
+/** Khoảng của chỉ số chính, để xem trước khi chế: [thấp nhất, cao nhất]. */
+export function mainRange(slot, rarity, power) {
+  const [key, share] = MAIN[slot], p = POWER[rarity] * (0.8 + 0.2 * power);
+  return [(a) => a, (a, b) => b].map((range) => rollLine({ range }, key, p, share));
+}
+
 function rollSockets(rng, slot, rarity) {
   if (rarity < 2 || !rng.chance([0, 0, 0.35, 0.6, 1][rarity])) return undefined;
   return Array(slot === 'weapon' || slot === 'armor' ? (rarity > 2 ? 2 : 1) : 1).fill(null);
@@ -122,12 +128,12 @@ export function generateItem(rng, power, minRarity = 0, { rarity = rollRarity(rn
 /** Các dòng tôi lại được: mọi chỉ số trừ chỉ số chính, vì cấp rèn nằm trên dòng đó. */
 export const rerollable = (item) => Object.keys(item.stats).filter((k) => k !== mainStat(item.slot));
 
-/** Tôi lại dòng `key`: ra một dòng khác hoặc chính nó với số mới, không bao giờ trùng dòng đang có. */
+/** Tôi lại dòng `key`: ra một dòng khác, hoặc chính nó với số không thấp hơn cũ; không bao giờ trùng dòng đang có. */
 export function rerollLine(rng, item, key) {
   // Đồ cũ chưa ghi `grade` thì suy ngược từ giá gốc.
   const grade = item.grade ?? (item.base?.value ?? item.value) / (8 * (item.rarity + 1) ** 2);
   const next = rng.pick(Object.keys(AFFIX).filter((k) => k === key || !(k in item.stats)));
-  item.stats = Object.fromEntries(Object.entries(item.stats).map(([k, v]) => (k === key ? [next, rollLine(rng, next, grade, AFFIX_SHARE)] : [k, v])));
+  item.stats = Object.fromEntries(Object.entries(item.stats).map(([k, v]) => (k === key ? [next, Math.max(next === key ? v : 0, rollLine(rng, next, grade, AFFIX_SHARE))] : [k, v])));
   return next;
 }
 

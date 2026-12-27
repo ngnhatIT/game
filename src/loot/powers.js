@@ -17,7 +17,7 @@ export const POWERS = [
   { id: 'tendrils_self', skill: 'tendrils', name: 'Thân Làm Mồi', desc: 'Tua Tử Thi không cần xác nữa: tua mọc từ chính bạn và kéo quái về phía bạn.' },
   { id: 'mist_burst', skill: 'mist', name: 'Huyết Bạo', desc: 'Mỗi nhịp Sương Máu có trúng quái tích một tầng, tối đa 7. Sương tan thì nổ trong 5 mét, mỗi tầng 60% sát thương, tăng theo bậc chiêu. Hãy tan sương giữa bầy.' },
   { id: 'wave_ebb', skill: 'wave', name: 'Triều Rút', desc: 'Sóng Máu dâng từ cuối đường rồi ập về phía bạn, lôi quái thường về gần thay vì đẩy đi, xa nhất 7 mét.' },
-  { id: 'demon_dash', skill: 'demon', name: 'Cánh Quỷ Xé Gió', desc: 'Khi là Huyết Quỷ, lướt không tốn lượt mà tốn 3% máu tối đa, xé mọi quái trên đường gây 180% sát thương, tăng theo bậc chiêu.' },
+  { id: 'demon_dash', skill: 'demon', name: 'Cánh Quỷ Xé Gió', desc: 'Khi là Huyết Quỷ, lướt không tốn lượt mà tốn 3% máu tối đa (dưới 30% máu thì lại tốn lượt), xé mọi quái trên đường gây 180% sát thương, tăng theo bậc chiêu.' },
   { id: 'warriors_bomb', skill: 'warriors', name: 'Lính Cảm Tử', desc: 'Đã đủ Lính Xương mà gọi tiếp thì không cần xác: lính gần con trỏ nhất nổ tung, gây 250% sát thương trong 3 mét, tăng theo bậc chiêu.' },
   { id: 'mages_volley', skill: 'mages', name: 'Đồng Thanh', desc: 'Đã đủ Pháp Sư Xương mà gọi tiếp thì không cần xác: mọi pháp sư lập tức bắn 3 viên về phía con trỏ.' },
   { id: 'amplify_spread', skill: 'amplify', name: 'Nguyền Lây', desc: 'Quái chết khi dính Nguyền Khuếch Đại lây nguyền sang mọi quái chưa dính trong 4 mét, kéo dài 6 giây.' },

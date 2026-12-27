@@ -1,10 +1,10 @@
 import './shop.css';
 import { GEMS } from '../loot/gems.js';
-import { itemStats, potentialOf, RARITIES, rerollable, SLOTS, STAT_LABELS, formatStat } from '../loot/items.js';
+import { itemPower, itemStats, mainStat, potentialOf, RARITIES, rerollable, SLOTS, STAT_LABELS, formatStat } from '../loot/items.js';
 import { POWERS } from '../loot/powers.js';
 import { IMPRINT_RARITY, imprintCost, rerollCost, WORK } from '../rpg/forge.js';
 import { MATERIALS } from '../rpg/materials.js';
-import { RECIPES, SETS } from '../rpg/sets.js';
+import { craftRange, RECIPES, SETS } from '../rpg/sets.js';
 import { compareStats, el, flag, fullName, itemColor, lackOf, num, panelKey, previewUpgrade, put, rebuild, shortBy } from './dom.js';
 import { ICONS } from './icons.js';
 import { gemEffect, gemNote, powerNote, setNote, statTable } from './inventory.js';
@@ -218,7 +218,8 @@ export class ShopPanel {
           icon('ware', row, recipe.slot);
           const info = el('div', 'info', row);
           el('h4', 'rare', info, recipe.name);
-          el('div', 'meta', info, SLOTS[recipe.slot]);
+          const main = mainStat(recipe.slot), [low, high] = craftRange(recipe, itemPower(this.game.zones.depth)).map((v) => formatStat(main, v));
+          el('div', 'meta', info, `${SLOTS[recipe.slot]}. ${STAT_LABELS[main]} ${low} đến ${high}, thêm 2 dòng ngẫu nhiên`);
           this.matChips(info, recipe.mats);
           this.deal(row, () => this.settle(actions.craft(recipe.id), 'upgrade', `Đã chế ${recipe.name}, món đồ nằm trong túi`))(
             'Chế', recipe.gold, recipe.name, lackOf(recipe, player) || this.bagFull);
@@ -308,7 +309,7 @@ export class ShopPanel {
     const lines = rerollable(item), short = (work, cost) => (potentialOf(item) < WORK[work] ? 'Hết Tiềm Lực' : lackOf(cost, player));
     if (lines.length) {
       const cost = rerollCost(item);
-      title('Tôi lại một dòng', `Mỗi lần tốn ${WORK.reroll} Tiềm Lực, ra dòng ngẫu nhiên`);
+      title('Tôi lại một dòng', `Mỗi lần tốn ${WORK.reroll} Tiềm Lực, ra dòng ngẫu nhiên. Trùng dòng cũ thì số không giảm`);
       this.matChips(box, cost.mats);
       for (const key of lines) {
         const r = row(itemColor(item)), text = `${STAT_LABELS[key]} ${formatStat(key, item.stats[key])}`;

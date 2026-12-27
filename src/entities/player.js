@@ -19,7 +19,7 @@ import { RIGHT } from '../core/input.js';
 
 const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
 const VISIT_POINT = { x: 0, z: 0 };
-const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, DASH_SPEED = 26;
+const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, WINGS_FLOOR = 0.3, DASH_SPEED = 26;
 const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', RIGHT, 'KeyA'], wasd: [null, null, null, null, RIGHT, 'KeyE'] };
 const POTION_HEAL = 0.45;
 const TRAIL = 0x4dffc0, FIEND = 0xff1408;
@@ -268,7 +268,7 @@ export class Player extends Actor {
   }
 
   tryDash(dx, dz) {
-    const { dash } = this, winged = this.demon && this.powers?.has('demon_dash');
+    const { dash } = this, winged = this.demon && this.powers?.has('demon_dash') && this.hp > this.maxHp * WINGS_FLOOR; // cạn máu mà vẫn lướt miễn phí thì thành bất tử
     if (dash.time > 0 || (!winged && !dash.charges)) return;
     const close = this.game.combat.threat(this, GRAZE.window);
     // Lướt ngắt chiêu khi chưa kịp tung thì hoàn lại năng lượng và hồi chiêu.

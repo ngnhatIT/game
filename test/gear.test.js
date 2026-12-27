@@ -109,6 +109,7 @@ test('tôi lại: chỉ đổi đúng một dòng phụ, trừ một Tiềm Lự
     const r = reroll(makeRng(seed), p, slot, key);
     assert.ok(r.ok && r.key in item.stats && item.stats[r.key] > 0);
     assert.equal(Object.keys(item.stats).length, 3);
+    if (r.key === key) assert.ok(item.stats[key] >= before[key]);
     for (const k in before) if (k !== key) assert.equal(item.stats[k], before[k]);
     assert.equal(potentialOf(item), 2);
     item.potential = 0;

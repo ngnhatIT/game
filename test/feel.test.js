@@ -195,6 +195,12 @@ test('quyền năng đổi hẳn cách dùng chiêu', () => {
   p.tryDash();
   assert.equal(p.dash.charges, 2);
   near(p.hp, 970);
+  // Dưới 30% máu thì hết lướt miễn phí, không thì cả phép biến hình là bất tử.
+  Object.assign(p, { hp: 290 });
+  p.dash.time = 0;
+  p.tryDash();
+  assert.equal(p.dash.charges, 1);
+  near(p.hp, 290);
 });
 
 test('phối hợp: ngục rồi thiên thạch đau hơn, Suy Kiệt cộng thương thì ghim, Tân Tinh vá lính', () => {

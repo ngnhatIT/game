@@ -1,4 +1,4 @@
-import { generateItem } from '../loot/items.js';
+import { generateItem, mainRange } from '../loot/items.js';
 import { pay, shortage } from './materials.js';
 
 // `stats` cộng thẳng khi đủ 2 món; hiệu ứng mốc sau nằm ở combat.js, main.js (legion) và player.js (marrow), con số trong mô tả là hợp đồng.
@@ -44,8 +44,12 @@ export function setCounts(equipment) {
   return n;
 }
 
+const CRAFT_EDGE = 1.25;
+/** Chỉ số chính món chế ra sẽ có: [thấp nhất, cao nhất]. */
+export const craftRange = (recipe, power) => mainRange(recipe.slot, 2, power * CRAFT_EDGE);
+
 export function makeSetItem(rng, recipe, power) {
-  const item = generateItem(rng, power * 1.25, 0, { slot: recipe.slot, rarity: 2 });
+  const item = generateItem(rng, power * CRAFT_EDGE, 0, { slot: recipe.slot, rarity: 2 });
   return Object.assign(item, { name: recipe.name, set: recipe.set });
 }
 
