@@ -70,7 +70,7 @@ test('mỗi ô cảnh chỉ một vùng: cảnh cũ bị hủy sau khi cảnh m�
   zones.flush();
   assert.ok(disposed.length > 50);
   assert.equal(scenes(g), base);
-  for (const id of ['ash', 'abbey', 'den', 'crypt2', 'crypt3', 'wild', 'swamp', 'wild']) { zones.enter(id); zones.flush(); }
+  for (const id of ['ash', 'abbey', 'frost', 'den', 'crypt2', 'crypt3', 'wild', 'swamp', 'wild']) { zones.enter(id); zones.flush(); }
   assert.equal(scenes(g), base);
   assert.equal(zones.wild.map, wildMap);
 });

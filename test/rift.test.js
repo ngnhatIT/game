@@ -79,7 +79,7 @@ test('biến số: ít nhất tám, thẻ nào cũng đổi cách đánh và có
 });
 
 test('bản đồ khe: vẻ nào cũng có đúng một lối về, không trụ, không rương, bãi nào cũng tới được', () => {
-  for (const look of ['crypt', 'wild', 'swamp', 'ash', 'abbey']) for (const seed of [11, 502]) {
+  for (const look of ['crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost']) for (const seed of [11, 502]) {
     const map = riftMap({ seed, look, tier: 1.3, depth: 1 }), at = landing(map, map.exits[0]);
     assert.deepEqual(map.exits.map((e) => e.to), ['town'], look);
     assert.equal(map.region, 'rift', look); // độ khó của bầy hỏi đúng trường này

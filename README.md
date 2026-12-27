@@ -10,7 +10,7 @@ npm run build   # bản tĩnh trong dist/
 npm run models  # dựng lại model bằng Blender (chỉ khi sửa tools/blender, mất vài phút); thêm `-- knight` để dựng một con
 ```
 
-Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<id>` để vào thẳng một vùng (`wild`, `swamp`, `ash`, `abbey`, `den`, `crypt1`, `crypt2`, `crypt3`).
+Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<id>` để vào thẳng một vùng (`wild`, `swamp`, `ash`, `abbey`, `frost`, `den`, `crypt1`, `crypt2`, `crypt3`).
 
 ## Vòng chơi
 

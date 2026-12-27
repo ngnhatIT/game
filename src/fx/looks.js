@@ -30,6 +30,12 @@ export const LOOKS = {
     weather: ['snow'],
     ground: { pool: 0.22, wet: 0.5, dirt: [[0.05, 0.06, 0.045], 0.5], dust: [[0.26, 0.32, 0.43], 0.5], sky: [0.2, 0.28, 0.42], rain: 0 },
   },
+  // Tuyết phản sáng nên phơi thấp, tương phản cao: nền ở mức giữa để vùng báo đòn đỏ và quái vẫn nổi.
+  frost: {
+    grade: { shadow: [0.78, 0.96, 1.22], light: [0.97, 1.01, 1.05], exposure: 0.95, contrast: 1.24, sat: 1, vig: 0.7, bloom: 0.5 },
+    weather: ['blizzard', 'spindrift', 'snow'],
+    ground: { pool: 0, wet: 0, dirt: [[0.2, 0.25, 0.34], 0.35], dust: [[0.46, 0.55, 0.72], 0.85], sky: [0.2, 0.4, 0.45], rain: 0 },
+  },
   crypt1: {
     grade: { shadow: [0.84, 0.96, 1.2], light: [1.06, 1, 0.92], exposure: 1.12, contrast: 1.2, sat: 1, vig: 0.8, bloom: 0.5 },
     weather: ['dust'],
@@ -59,7 +65,7 @@ export const LOOKS = {
 
 // Khe Nứt giữ thời tiết và mặt đất của chủ đề lượt đó; màu nghiêng 60% về tím hư không để không lẫn với vùng thật.
 const mix = (a, b) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : a + (b - a) * 0.6);
-const RIFTS = Object.fromEntries(['crypt2', 'wild', 'swamp', 'ash', 'abbey'].map((id) => {
+const RIFTS = Object.fromEntries(['crypt2', 'wild', 'swamp', 'ash', 'abbey', 'frost'].map((id) => {
   const { grade, weather, ground } = LOOKS[id], to = LOOKS.rift.grade;
   return [`rift:${id}`, { grade: Object.fromEntries(Object.keys(grade).map((k) => [k, mix(grade[k], to[k])])), weather, ground: { ...ground, sky: mix(ground.sky, LOOKS.rift.ground.sky) } }];
 }));

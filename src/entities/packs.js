@@ -70,6 +70,7 @@ export const MIX = {
   swamp: ['haunt', 'swarm', 'ritual', 'haunt', 'hunt'],
   ash: ['butchery', 'volley', 'warband', 'butchery', 'swarm'],
   abbey: ['ritual', 'volley', 'haunt', 'warband', 'volley'],
+  frost: ['volley', 'haunt', 'warband', 'butchery', 'haunt'],
   crypt1: ['swarm', 'ritual', 'warband', 'volley'],
   crypt2: ['haunt', 'hunt', 'volley', 'warband'],
   crypt3: ['butchery', 'haunt', 'warband', 'volley', 'ritual'],
@@ -80,7 +81,7 @@ const BASE = ['swarm', 'ritual', 'warband']; // bản đồ không thuộc vùng
 export const mixOf = (region) => MIX[region] ?? BASE;
 
 // Hai loại quái của đợt tràn ngoài trời: đông, và xen kẽ.
-const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'] };
+const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['hound', 'wraith'] };
 export const raidOf = (region) => RAIDS[region] ?? ['ghoul', 'cultist'];
 
 /** Các loại quái chắc chắn gặp ở vùng này. */

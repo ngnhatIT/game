@@ -28,6 +28,8 @@ const TRAIL = 0x4dffc0, FIEND = 0xff1408;
 const QUEUE = 0.3; // bấm chiêu sớm chừng này giây vẫn được nhận
 // Né sát nút: lướt khi đòn sẽ trúng trong `window` giây.
 export const GRAZE = { window: 0.3, every: 3, slow: 0.4, energy: 15, edge: 1.5, hold: 3 };
+/** Mặt băng (`map.slick`, vùng Đèo Băng Khóc): hệ số chạy và lướt. Chỉ người chơi được lợi. */
+export const ICE = { pace: 1.25, dash: 1.4 };
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
 export class Player extends Actor {
@@ -190,7 +192,8 @@ export class Player extends Actor {
     this.rig.setOutfit(this.outfit);
   }
 
-  get pace() { return SPEED * (1 + this.stats.speed); }
+  get onIce() { return Boolean(this.game.dungeon?.slick?.(this.x, this.z)); }
+  get pace() { return SPEED * (1 + this.stats.speed) * (this.onIce ? ICE.pace : 1); }
 
   // Hình đang mang; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
   get outfit() {
@@ -450,7 +453,8 @@ export class Player extends Actor {
     if (this.dash.time > 0) {
       this.dash.time = Math.max(0, this.dash.time - dt);
       Object.assign(this.anim, { state: 'walk', clip: 'dash', t: 1 - this.dash.time / DASH_TIME, speed: 2 });
-      moveCircle(g.dungeon, this, this.dash.x * DASH_SPEED * dt, this.dash.z * DASH_SPEED * dt);
+      const reach = DASH_SPEED * (this.onIce ? ICE.dash : 1) * dt;
+      moveCircle(g.dungeon, this, this.dash.x * reach, this.dash.z * reach);
       g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: 5, color: this.demon ? FIEND : 0x3dffc0, color2: this.demon ? 0x300004 : 0x05302a, radius: 0.5, spread: 1, speed: 1, size: 0.3, life: 0.45 });
       return;
     }
@@ -497,6 +501,11 @@ export class Player extends Actor {
     if (this.game.time < this.stepAt) return;
     this.stepAt = this.game.time + 0.31;
     this.game.audio.play('step', this);
+    if (!this.onIce) return;
+    this.game.particles.emit({ x: this.x, y: 0.1, z: this.z, count: 7, color: 0xcfeeff, color2: 0x3a7aa8, radius: 0.3, spread: 0.7, dir: [0, 1, 0], speed: 2.2, gravity: 7, size: 0.09, life: 0.5 });
+    if (this.skated) return;
+    this.skated = true;
+    this.game.ui.toast('Mặt băng trơn: chạy nhanh hơn 25%, lướt xa hơn 40%', '#9fe2ff');
   }
 
   die() {

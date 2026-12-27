@@ -584,6 +584,7 @@ export const MOODS = {
   swamp: { bed: 0.45, shift: -2, tone: 400, spread: 17, lead: 'moan', gap: [8, 16], air: [0.2, 0.55, 0], spot: 'frog' },
   ash: { bed: 0.45, shift: -4, tone: 460, spread: 11, lead: 'horn', gap: [10, 18], air: [0.5, 0, 0.7], spot: 'ember' },
   abbey: { bed: 0.3, shift: 1, tone: 600, spread: 7, lead: 'choir', gap: [9, 16], air: [0.8, 0, 0], spot: 'toll' },
+  frost: { bed: 0.35, shift: 5, tone: 860, spread: 9, lead: 'weep', gap: [9, 16], air: [1, 0, 0], spot: 'icecrack' },
   den: { ...CRYPT, shift: -5, tone: 380, air: [0.35, 0, 0] },
 };
 const LEADS = {
@@ -607,12 +608,23 @@ const LEADS = {
     const chord = [[146.8, 220], [130.8, 196], [174.6, 261.6]][(Math.random() * 3) | 0];
     for (const f of chord) v.formant({ f: f * r, dur: 4.5, gain: 0.17, attack: 1.3, hold: 1.2, vowels: [430, 820, 2400], detunes: [-8, 0, 9] });
   },
+  weep(v, r) { // giọng nữ khóc trượt xuống trên tiếng thủy tinh ngân
+    const f = [440, 392, 349.2][(Math.random() * 3) | 0] * r;
+    [1, 0.89, 0.75].forEach((k, i) => v.formant({ at: i * 1.1, f: f * k, to: f * k * 0.9, dur: i === 2 ? 3 : 1.3, gain: 0.1, attack: 0.3, vowels: [420, 1050, 2700], q: 9, detunes: [-6, 7], vibrato: 7 }));
+    for (const [k, at] of [[2, 0], [3, 0.7], [2.67, 1.9]]) v.metal(f * k, 3.5, 0.035, at, [1, 2.01, 3.9]);
+  },
 };
 const SPOTS = { // mỗi hàm một tiếng lẻ, phát thưa và nhỏ
   drip: (v) => { for (let i = 0; i < 1 + Math.random() * 2; i++) v.tone({ at: i * rand(0.25, 0.6), f: rand(900, 1500), to: rand(1900, 2600), dur: 0.06, gain: 0.16 }); },
   owl: (v) => { for (const at of [0, 0.42, 0.66]) v.tone({ at, f: 370, to: 340, dur: at ? 0.2 : 0.34, gain: 0.1, attack: 0.06 }); },
   frog: (v) => { const f = rand(95, 150); for (let i = 0; i < 3; i++) v.tone({ at: i * 0.24, type: 'sawtooth', f, to: f * 1.25, dur: 0.17, gain: 0.16, attack: 0.03, lowpass: 700, vibrato: [32, 500] }); },
   ember: (v) => { v.noise({ type: 'lowpass', f: 500, to: 120, dur: 0.9, gain: 0.3, attack: 0.1 }); debris(v, 7, 0, 0.8, 0.14); },
+  icecrack: (v) => { // hồ băng nứt: tiếng rít tụt cao độ rồi dội ầm
+    const f = rand(1300, 2100);
+    v.tone({ f, to: f * 0.09, dur: 0.42, gain: 0.13, attack: 0.004 });
+    v.tone({ at: 0.09, f: f * 0.7, to: 70, dur: 0.6, gain: 0.1 });
+    v.noise({ type: 'lowpass', f: 420, to: 70, dur: 1.3, gain: 0.3, attack: 0.02 });
+  },
   toll: (v) => v.metal(110, 5, 0.12, 0, [1, 1.19, 1.5, 2, 2.74]),
 };
 const BELLS = [293.7, 311.1, 440, 415.3, 587.3, 622.3];

@@ -8,8 +8,8 @@ import { nearestFree } from '../world/pathfinding.js';
 
 export const LIMIT = 480, TOLL = 30; // giây cho một lượt, giây mất mỗi lần gục
 const FILL = 90, SHARE = 0.7, ELITE = 8; // điểm cần để gọi boss (không quá SHARE số quái có trên bản đồ), điểm của một tinh anh
-const LOOKS = ['crypt', 'wild', 'swamp', 'ash', 'abbey'];
-export const LOOK_NAMES = { crypt: 'Hầm mộ lạc giữa hư không', wild: 'Đồng hoang không người nhớ', swamp: 'Đầm lầy đọng bóng tối', ash: 'Cao nguyên còn âm ỉ cháy', abbey: 'Tu viện không có chuông' };
+const LOOKS = ['crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost'];
+export const LOOK_NAMES = { crypt: 'Hầm mộ lạc giữa hư không', wild: 'Đồng hoang không người nhớ', swamp: 'Đầm lầy đọng bóng tối', ash: 'Cao nguyên còn âm ỉ cháy', abbey: 'Tu viện không có chuông', frost: 'Đèo tuyết không lối xuống' };
 
 /**
  * Độ khó bậc `k`, hàm mũ êm: máu x1,12 và sát thương x1,08 mỗi bậc.
