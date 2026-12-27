@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from kit import *
 
-PALE = material('pale', (0.36, 0.42, 0.49), (0.19, 0.25, 0.33), 0.5, bump='crack', scale=15, strength=0.5, edge=(0.72, 0.8, 0.88), edge_amt=0.9)
+PALE = material('pale', (0.31, 0.37, 0.44), (0.16, 0.215, 0.29), 0.5, bump='crack', scale=15, strength=0.5, edge=(0.72, 0.8, 0.88), edge_amt=0.9)
 FLESH = material('flesh', (0.012, 0.022, 0.04), (0.006, 0.012, 0.024), 0.75, bump='crack', scale=24, strength=0.5, edge=(0.08, 0.14, 0.22), edge_amt=0.6)
 SHROUD = material('shroud', (0.075, 0.13, 0.19), (0.035, 0.07, 0.12), 0.92, bump='weave', scale=45, strength=0.4, edge=(0.3, 0.42, 0.52), edge_amt=0.7)
 MARROW = material('marrow', (0.12, 0.36, 0.62), (0.05, 0.2, 0.42), 0.4, bump='crack', scale=18, strength=0.4, glow=0.32)
@@ -112,7 +112,7 @@ for i in range(2, 17, 2):  # nanh mọc dọc mép cắt
     p, d = b[i], (b[i] - a[i]).normalized()
     q = p + d * (0.13 - i * 0.004) + V((0, 0.03, 0))
     weapon.append(shaft([tuple(p - d * 0.04), tuple(p.lerp(q, 0.5) + V((0, 0.012, 0))), tuple(q)], [0.026, 0.019, 0.002], PALE, seg=6, n=4))
-for i, (y, L) in enumerate(((0.0, 0.3), (0.24, 0.24), (0.5, 0.18))):
+for i, (y, L) in enumerate(((0.0, 0.2), (0.24, 0.2), (0.5, 0.17))):
     k = 3 + i * 4
     weapon.append(shaft([tuple(a[k] + V((0, 0, -0.03))), tuple(a[k] + V((0, -0.05, L * 0.55))), tuple(a[k] + V((0, -0.16, L)))], [0.034, 0.025, 0.002], PALE, seg=7, n=5))
 weapon += [shaft([(0, 0.0, 1.06), (0, -0.2, 1.16), (0, -0.4, 1.06), (0, -0.46, 0.9)], [0.05, 0.036, 0.02, 0.002], PALE, seg=8, n=9)]

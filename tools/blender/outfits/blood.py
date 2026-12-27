@@ -8,7 +8,7 @@ CRIMSON = material('crimson', (0.3, 0.008, 0.016), (0.17, 0.004, 0.012), 0.72, b
 WINE = material('wine', (0.05, 0.004, 0.01), (0.03, 0.003, 0.008), 0.8, bump='weave', scale=50, strength=0.25, edge=(0.2, 0.02, 0.03), edge_amt=0.5)
 PLATE = material('plate', (0.1, 0.012, 0.02), (0.05, 0.008, 0.014), 0.3, 0.85, bump='hammer', scale=40, strength=0.12, edge=(0.7, 0.2, 0.16), edge_amt=0.8)
 OLDGOLD = material('oldgold', (0.6, 0.33, 0.1), (0.34, 0.16, 0.045), 0.36, 1.0, bump='hammer', scale=50, strength=0.22, edge=(1, 0.75, 0.4), edge_amt=0.7)
-HAIR = material('hair', (0.26, 0.24, 0.26), (0.13, 0.115, 0.13), 0.55, bump='crack', scale=40, strength=0.5)
+HAIR = material('hair', (0.17, 0.155, 0.17), (0.08, 0.07, 0.08), 0.55, bump='crack', scale=40, strength=0.5)
 MOON = material('moon', (0.5, 0.012, 0.016), (0.26, 0.004, 0.01), 0.5, bump='crack', scale=14, strength=0.6, glow=0.2)
 BLOODSTEEL = material('bloodsteel', (0.27, 0.02, 0.03), (0.12, 0.008, 0.016), 0.34, 1.0, bump='crack', scale=22, strength=0.15, edge=(0.9, 0.5, 0.45), edge_amt=0.7, rough2=0.38)
 RIM = material('rim', (0.9, 0.08, 0.06), (0.9, 0.08, 0.06), 0.4, strength=0.0, glow=1.0)
@@ -121,7 +121,7 @@ for i in range(7):
 armor += toc
 armor += [ball((k * 0.0275, 0.11, 1.7276), (0.0145, 0.0115, 0.0135), RIM, 'head', seg=8, rings=5) for k in (1, -1)]
 armor += [curve([(math.sin(a) * 0.106, math.cos(a) * 0.118 - 0.008, 1.81 + 0.012 * math.cos(a)) for a in [math.radians(x) for x in range(-110, 111, 22)]], [0.01, 0.013, 0.01], OLDGOLD, 'head', seg=6, n=18, flat=0.7)]
-armor += crescent(lambda x, y, z: C((x, 0.115 + z - 0.15 * (y + 0.07), 1.925 + y)), 0.115, 0.1, 0.05, 0.018, OLDGOLD, 'head', n=16)
+armor += crescent(lambda x, y, z: C((x, 0.115 + z - 0.15 * (y + 0.07), 1.925 + y)), 0.115, 0.1, 0.05, 0.018, OLDGOLD, 'head', n=16)[:1]
 
 # Trăng máu treo sau vai, ngả nhẹ ra sau.
 armor += crescent(lambda x, y, z: C((x, -0.36 + z - 0.22 * y, 1.8 + y)), 0.5, 0.42, 0.17, 0.035, MOON, 'chest', n=36)
@@ -133,8 +133,8 @@ weapon = [shaft([(0, -0.02, -1.0), (0, 0.02, -0.45), (0, -0.01, 0.1), (0, -0.04,
 weapon += [shaft([(math.sin(k * 0.9) * 0.022, math.cos(k * 0.9) * 0.022 - 0.035 * math.sin((0.25 + k * 0.045) / 1.1 * 3.14), 0.25 + k * 0.045) for k in range(18)], [0.006, 0.006], OLDGOLD, seg=4, n=40)]
 weapon += [shaft([(0, y, z), (0, y, z + 0.03)], [0.034, 0.034], OLDGOLD, seg=8, n=1) for y, z in ((-0.02, 0.2), (0.0, 1.04), (0.02, -0.62))]
 turn = math.radians(5)  # miệng trăng úp xuống, sừng trước là mũi hái
-face = lambda x, y, z: wp((z, 0.46 + x * math.cos(turn) + y * math.sin(turn), 1.06 + x * math.sin(turn) - y * math.cos(turn)))
+face = lambda x, y, z: wp((z, 0.46 + x * math.cos(turn) + y * math.sin(turn), 1.02 + x * math.sin(turn) - y * math.cos(turn)))
 weapon += crescent(face, 0.56, 0.5, 0.18, 0.026, BLOODSTEEL, 'weapon', n=36)
 weapon += crescent(face, 0.585, 0.56, 0.045, 0.018, OLDGOLD, 'weapon', n=36)[:1]
-weapon += [ball((0.625, 0.015, 2.25), (0.042, 0.06, 0.06), OLDGOLD, 'weapon', seg=10, rings=7), shaft([(0, -0.02, -0.98), (0, -0.02, -1.08), (0, -0.02, -1.24)], [0.028, 0.024, 0.002], OLDGOLD, seg=6, n=4)]
+weapon += [ball((0.625, 0.015, 2.22), (0.042, 0.06, 0.06), OLDGOLD, 'weapon', seg=10, rings=7), shaft([(0, -0.02, -0.98), (0, -0.02, -1.08), (0, -0.02, -1.24)], [0.028, 0.024, 0.002], OLDGOLD, seg=6, n=4)]
 finish_outfit(armor, weapon)
