@@ -74,7 +74,7 @@ nu, nv = 30, 12
 cl = cape(VOID, 0.03, 0.0, 1.75, nu=nu, nv=nv)[0]
 for k, p in enumerate(cl.verts):  # mép rách dài ngắn thất thường, hai cánh ôm về trước
     u, v = (k % (nu + 1)) / nu, (k // (nu + 1)) / nv
-    p.z += v ** 4 * 0.34 * abs(math.sin(u * 19 + math.sin(u * 7) * 2)) ** 1.6
+    p.z += v ** 4 * 0.34 * abs(math.cos(u * 6 * math.pi + math.sin(u * 2 * math.pi) * 1.5)) ** 1.6
     p.y -= 0.12 * abs(u * 2 - 1) ** 3 * v
 inner = Part([v + V((0, -0.012, 0)) for v in cl.verts], [tuple(reversed(f)) for f in cl.faces], LILAC, cl.weights)
 armor += [cl, inner]
@@ -127,7 +127,7 @@ def limb(root, elbow, wrist, reach, spread, s=1.0):
 
 arm_ += limb((0.05, -0.15, 1.47), (0.36, -0.33, 1.72), (0.52, -0.27, 2.08), (0.45, 0.1, 1), 0.36, 1.12)
 arm_ += limb((0.06, -0.16, 1.4), (0.5, -0.36, 1.5), (0.86, -0.28, 1.68), (1, 0.12, 0.38), 0.36, 1.12)
-arm_ += limb((0.05, -0.16, 1.32), (0.44, -0.38, 1.24), (0.76, -0.33, 1.18), (1, 0.15, -0.3), 0.36, 1.0)
+arm_ += limb((0.05, -0.16, 1.32), (0.43, -0.4, 1.29), (0.75, -0.48, 1.3), (1, 0, -0.08), 0.36, 1.0)
 armor += both(arm_)
 
 # ---------- đầu: mặt đá, vương miện, khăn liệm ----------

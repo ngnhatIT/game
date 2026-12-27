@@ -9,7 +9,7 @@ WINE = material('wine', (0.05, 0.004, 0.01), (0.03, 0.003, 0.008), 0.8, bump='we
 PLATE = material('plate', (0.1, 0.012, 0.02), (0.05, 0.008, 0.014), 0.3, 0.85, bump='hammer', scale=40, strength=0.12, edge=(0.7, 0.2, 0.16), edge_amt=0.8)
 OLDGOLD = material('oldgold', (0.6, 0.33, 0.1), (0.34, 0.16, 0.045), 0.36, 1.0, bump='hammer', scale=50, strength=0.22, edge=(1, 0.75, 0.4), edge_amt=0.7)
 HAIR = material('hair', (0.17, 0.155, 0.17), (0.08, 0.07, 0.08), 0.55, bump='crack', scale=40, strength=0.5)
-MOON = material('moon', (0.5, 0.012, 0.016), (0.26, 0.004, 0.01), 0.5, bump='crack', scale=14, strength=0.6, glow=0.2)
+MOON = material('moon', (0.6, 0.014, 0.018), (0.32, 0.005, 0.012), 0.55, 0.9, bump='crack', scale=14, strength=0.6, glow=0.24)  # kim loại để thuốc nhuộm không ăn vào trăng
 BLOODSTEEL = material('bloodsteel', (0.27, 0.02, 0.03), (0.12, 0.008, 0.016), 0.34, 1.0, bump='crack', scale=22, strength=0.15, edge=(0.9, 0.5, 0.45), edge_amt=0.7, rough2=0.38)
 RIM = material('rim', (0.9, 0.08, 0.06), (0.9, 0.08, 0.06), 0.4, strength=0.0, glow=1.0)
 
