@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BONE, DECOR, EMBER, IRON, SHAPE, flat } from '../props.js';
 import { OAK, PLANK, PRISM, ROPE, SPIRE, sheet, sub, tone } from '../townProps.js';
-import { braid, branch, grass, limb, pose, roots, skullOn } from '../wildProps.js';
+import { baked, meadow, braid, branch, grass, limb, pose, roots, skullOn } from '../wildProps.js';
 
 const REED = flat(new THREE.ConeGeometry(1, 1, 3, 1, true)), PAD = flat(new THREE.CircleGeometry(1, 7, 0, 5.7).rotateX(-Math.PI / 2));
 const BARK = [0.5, 0.52, 0.42], ROT = [0.34, 0.33, 0.27], MOSS = [0.38, 0.46, 0.2], HANG = [0.17, 0.21, 0.11], THATCH = [0.72, 0.62, 0.36], CAP = [0.62, 0.36, 0.42];
@@ -357,6 +357,10 @@ function dragon(b, rng, extra) {
 
 // Đèn thật nằm cao hơn `y` 1,3 nên hạ `y` xuống để ánh sáng tỏa từ dưới mũ nấm.
 const glowing = (y, scale, color) => [[0, y, 0, scale, { color, halo: false, flame: false }]];
+const pond = (b, rng, extra) => water(b, rng, extra, 0.95), wide = (b, rng, extra) => water(b, rng, extra, 1.9, 0.95);
+const mangrove = baked(willow, ['swamp_mangrove0', 'swamp_mangrove1', 'swamp_mangrove2'], { spin: 3.14, k: [0.92, 1.06], plus: pond });
+const dead = baked(drowned, ['swamp_drowned0', 'swamp_drowned1'], { spin: 3.14, k: [0.92, 1.08], plus: pond });
+const SEDGE = [0.3, 0.42, 0.13], CANE = [0.42, 0.44, 0.2];
 const rim = (tree) => (b, rng) => tree(b, rng, null, { size: rng.range(0.9, 1.35) });
 
 // Đầm Lầy Sương Độc: xóm bến chìm, rừng chết đuối, vườn nấm lân tinh.
@@ -377,7 +381,17 @@ export default {
   },
   gate: { post: pierGate, ring: pierRing, light: { color: 0xa8e060, flame: false } },
   landmark: { r: 4.8, high: 5, draw: dragon, lights: [[-1.8, 0.4, 3.6, 0.9, { color: 0x35ffd0, flame: false, halo: false }], [1.2, 0.4, -0.4, 0.7, { color: 0x35ffd0, flame: false }]] },
-  make: { willow, drowned, cage, knees, pool, pier, boat, sporeling, hut, hollow, colony, lantern, rotLight, lure },
+  make: {
+    willow: mangrove, drowned: dead, pool, lantern,
+    cage: baked(cage, ['swamp_cage0', 'swamp_cage1'], { spin: 0.4, plus: (b, rng, extra) => sub(b, extra, 0.1, 0.6, 0, () => DECOR.bones(b, rng)) }),
+    knees: baked(knees, ['swamp_knees0'], { spin: 3.14, plus: (b, rng, extra) => water(b, rng, extra, 0.95) }),
+    pier: baked(pier, ['swamp_pier0', 'swamp_pier1'], { spin: 0.05, plus: wide }), boat: baked(boat, ['swamp_boat0', 'swamp_boat1'], { spin: 0.08, plus: wide }),
+    sporeling: baked(sporeling, ['swamp_shroom0', 'swamp_shroom1'], { spin: 0.6 }), lure: baked(lure, ['swamp_shroom2'], { spin: 0.4 }), colony: baked(colony, ['swamp_colony0'], { spin: 0.2, k: [1, 1] }),
+    hut: baked(hut, ['swamp_hut0'], { spin: 0, k: [1, 1], plus(b, rng, extra) { water(b, rng, extra, 1.85); extra.glow.add(SHAPE.box, [0.3, 1.2, 0.625], [0.12, 0.4, 0.01], [1.5, 0.55, 0.12], null, false); } }),
+    hollow: baked(hollow, ['swamp_hollow0'], { spin: 0.3, k: [1, 1] }), rotLight: baked(rotLight, ['swamp_rotten0'], { spin: 3.14 }),
+  },
+  pebble: 'swamp_pebble',
+  dress: meadow,
   scatter: {
     puddle: (b, rng, extra) => water(b, rng, extra, rng.range(0.5, 0.8), rng.range(0.4, 0.65)),
     reeds: (b, rng) => reeds(b, rng, rng.int(9, 16), 0.6),
@@ -390,22 +404,25 @@ export default {
       names: ['Bến Đò Chìm', 'Cầu Ván Mục', 'Lạch Lau Đen', 'Xóm Không Đèn'], label: '#c9c48a',
       big: ['hut'], fire: 'lantern', edge: ['pier', 'willow', 'boat', 'knees', 'willow'], stray: ['willow', 'willow', 'pool', 'pier', 'boat', 'knees'], density: 0.13,
       soil: [0.4, 0.46, 0.22], cliff: [0.5, 0.56, 0.38], straw: [0.42, 0.52, 0.2],
-      litter: 0.5, small: ['reeds', 'reeds', 'reeds', 'sedge', 'sedge', 'sedge', 'puddle', 'puddle', 'planks'],
-      rimChance: 0.4, rim: rim(willow),
+      lush: 0.62, plants: [['tall', CANE, 1.35], ['tuft', SEDGE, 1.1], ['fern', [0.22, 0.34, 0.12]], ['tall', SEDGE, 1.2]],
+      litter: 0.36, small: ['puddle', 'puddle', 'puddle', 'planks'],
+      rimChance: 0.4, rim: rim(mangrove),
     },
     drowned: {
       names: ['Rừng Rễ Treo', 'Vũng Xác Trôi', 'Hàng Cây Chết Đuối', 'Hốc Đỉa Già'], label: '#9fd08c',
       big: ['hollow'], fire: 'rotLight', edge: ['drowned', 'drowned', 'knees', 'cage', 'willow'], stray: ['drowned', 'drowned', 'drowned', 'pool', 'knees', 'willow'], density: 0.15,
       soil: [0.28, 0.37, 0.24], cliff: [0.42, 0.52, 0.42], straw: [0.32, 0.44, 0.22],
-      litter: 0.5, small: ['puddle', 'puddle', 'puddle', 'sedge', 'sedge', 'roots', 'bones'],
-      rimChance: 0.45, rim: rim(drowned),
+      lush: 0.55, plants: [['fern', [0.2, 0.32, 0.12], 1.15], ['tuft', SEDGE, 1.1], ['bush', [0.2, 0.26, 0.11]]],
+      litter: 0.4, small: ['puddle', 'puddle', 'puddle', 'roots', 'bones'],
+      rimChance: 0.45, rim: rim(dead),
     },
     spore: {
       names: ['Vườn Bào Tử', 'Ổ Nấm Lân', 'Đầm Ma Trơi', 'Lòng Chảo Độc'], label: '#79dcc4',
       big: ['colony'], fire: 'lure', edge: ['sporeling', 'sporeling', 'drowned', 'knees'], stray: ['sporeling', 'sporeling', 'drowned', 'pool', 'lure'], density: 0.1,
       soil: [0.3, 0.36, 0.37], cliff: [0.46, 0.5, 0.56], straw: [0.3, 0.46, 0.36],
-      litter: 0.42, small: ['spores', 'spores', 'spores', 'sedge', 'puddle', 'puddle', 'skeleton'],
-      rimChance: 0.35, rim: rim(drowned),
+      lush: 0.5, plants: [['mat', [0.13, 0.36, 0.3], 1.3], ['tuft', [0.22, 0.36, 0.27]], ['fern', [0.17, 0.3, 0.27], 1.1]],
+      litter: 0.42, small: ['spores', 'spores', 'spores', 'puddle', 'puddle', 'skeleton'],
+      rimChance: 0.35, rim: rim(dead),
     },
   },
 };

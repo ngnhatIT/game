@@ -3,6 +3,7 @@ import { makeRng } from '../core/rng.js';
 import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from './dungeon.js';
 import { BONE, Builder, DARK, DECOR, EMBER, IRON, SHAPE, STONE, WOOD, flat, skull } from './props.js';
+import { prop } from './propModels.js';
 import { SPIRE, OAK, PRISM, sheet, sub, tone } from './townProps.js';
 
 // Đồ vật và bờ vách của hoang dã. Hàm vẽ nhận (b, rng, extra, o) như TOWN.
@@ -235,6 +236,14 @@ function gatePost(b, rng, extra, o) {
 
 export const WILD = { deadTree, stump, log, boulder, crag, tomb, fence, mausoleum, ruin, redTent, stake, witchfire, gatePost };
 
+/** Vật cản dùng đạo cụ nướng sẵn, chọn ngẫu nhiên trong `names`; chưa nạp được thì vẽ bằng `draw`. `spin`: độ xoay tối đa, `k`: cỡ, `plus`: phần đi kèm (nước, nến, lửa). */
+export const baked = (draw, names, { spin = 0.12, k = [0.94, 1.04], plus } = {}) => (b, rng, extra, o) => {
+  if (!prop(names[0])) return draw(b, rng, extra, o);
+  const shade = rng.range(0.82, 1.12);
+  b.prop(rng.pick(names), [0, 0, 0], rng.range(-spin, spin), o?.size ?? rng.range(...k), [shade, shade, shade]);
+  if (extra) plus?.(b, rng, extra, o);
+};
+
 /** Vòng tế trên nền đất: nét rune phẳng tự sáng. */
 export function sigil(glow, rng, { x, z, r }) {
   const y = 0.025;
@@ -368,8 +377,10 @@ export function buildBorder(chunkAt, d, seed) {
     // Đá vụn nằm vắt qua mép để giấu đường nối thẳng giữa nền và vách.
     for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (cellAt(d, x + u, z + v)) for (let i = 0; i < 3; i++) {
       const s = 0.18 + 0.5 * rng.next() ** 2, side = rng.range(-1, 1), into = 0.98 - s * rng.range(0.1, 0.7);
-      out.at(toWorld(x) + u * into + v * side, -0.05, toWorld(z) + v * into + u * side, rng.range(0, 6.28))
-        .add(rng.pick(SHAPE.rocks), [0, s * 0.35, 0], [s * 1.25, s * 0.85, s], tone(biome.cliff, rng.range(0.75, 1.2)), [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)]);
+      out.at(toWorld(x) + u * into + v * side, -0.05, toWorld(z) + v * into + u * side, rng.range(0, 6.28));
+      const kind = rng.int(0, 2), shape = SHAPE.rocks[kind], color = tone(biome.cliff, rng.range(0.75, 1.2)), pebble = `${d.theme.pebble}${kind % 2}`;
+      if (prop(pebble)) out.prop(pebble, [0, 0, 0], 0, [s * 1.35, s * 1.1, s * 1.2]);
+      else out.add(shape, [0, s * 0.35, 0], [s * 1.25, s * 0.85, s], color, [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)]);
     }
     // Cây chỉ mọc trên vách phía xa camera: tia nhìn của người chơi không đi qua đó.
     if (y < 1.5 || q > 10) continue;
@@ -423,5 +434,127 @@ export function scatterWild(d, rng, free, chunkAt, extra) {
     else if (kind === 'ash') for (let i = 0; i < 5; i++) b.add(SHAPE.rocks[i % 3], [rng.range(-0.5, 0.5), 0.03, rng.range(-0.5, 0.5)], [0.2, 0.06, 0.16], SOOT, [i, i, 0], false);
     else if (kind === 'tuft') grass(b, rng, biome.straw);
     else DECOR[kind](b, rng, extra.flames);
+  }
+}
+
+// ---------- cỏ và bụi thấp ----------
+/** Bụi lá cong: mỗi lá ba tam giác. `out` độ ngả, `drop` độ rủ của ngọn. */
+function sward({ n, h: [low, high], w, reach, out, drop = 0, heads = 0 }, seed) {
+  const rng = makeRng(seed), p = [], c = [], index = [];
+  const put = (x, y, z, k) => { p.push(x, y, z); c.push(k, k, k); return p.length / 3 - 1; };
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + rng.range(-0.4, 0.4), r = reach * Math.sqrt((i + 0.5) / n), h = rng.range(low, high) * (1.1 - (r / reach) * 0.35), l = h * out * rng.range(0.5, 1.2), x = Math.cos(a), z = Math.sin(a), ww = w * rng.range(0.7, 1.2), t = rng.range(0, 3.14), sx = Math.cos(t) * ww, sz = Math.sin(t) * ww;
+    const at = (u, y) => [x * (r + l * u), h * y, z * (r + l * u)], [mx, my, mz] = at(0.4, 0.62), [ex, ey, ez] = at(1, 1 - drop);
+    const [q0, q1, q2, q3, q4] = [put(x * r - sx, 0, z * r - sz, 0.3), put(x * r + sx, 0, z * r + sz, 0.3), put(mx - sx * 0.8, my, mz - sz * 0.8, 0.75), put(mx + sx * 0.8, my, mz + sz * 0.8, 0.75), put(ex, ey, ez, 1.25)];
+    index.push(q0, q1, q2, q2, q1, q3, q2, q3, q4);
+    if (i % 3 < heads) { const y = ey - 0.02; index.push(put(ex - ww * 1.6, y, ez, 1.7), put(ex + ww * 1.6, y, ez, 1.7), put(ex + x * 0.05, y + 0.2, ez + z * 0.05, 1.9)); }
+  }
+  return grow(p, c, index);
+}
+
+/** Bụi cành mảnh có lá con hình thoi. */
+function shrub({ n, h: [low, high], leaf, stems = 6 }, seed) {
+  const rng = makeRng(seed), p = [], c = [], index = [];
+  const put = (x, y, z, k) => { p.push(x, y, z); c.push(k, k, k); return p.length / 3 - 1; };
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4, h = rng.range(low, high), l = h * rng.range(0.5, 1.1), x = Math.cos(a), z = Math.sin(a);
+    index.push(put(-z * 0.018, 0, x * 0.018, 0.3), put(z * 0.018, 0, -x * 0.018, 0.3), put(x * l, h, z * l, 0.7));
+    for (let j = 1; j <= stems; j++) {
+      const t = (j + 0.5) / (stems + 0.5), b = a + (j % 2 ? 1.1 : -1.1) + rng.range(-0.3, 0.3), k = leaf * rng.range(0.6, 1.2), cx = x * l * t, cy = h * t ** 0.8, cz = z * l * t, ux = Math.cos(b) * k, uz = Math.sin(b) * k, lift = rng.range(-0.2, 0.5) * k, lit = 0.45 + 0.75 * t;
+      const [q0, q1, q2, q3] = [put(cx, cy, cz, lit * 0.6), put(cx + ux * 0.5 - uz * 0.3, cy + lift, cz + uz * 0.5 + ux * 0.3, lit), put(cx + ux * 0.5 + uz * 0.3, cy + lift * 0.6, cz + uz * 0.5 - ux * 0.3, lit), put(cx + ux, cy + lift * 0.7, cz + uz, lit * 1.2)];
+      index.push(q0, q1, q2, q2, q1, q3);
+    }
+  }
+  return grow(p, c, index);
+}
+
+function grow(p, c, index) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  // Pháp tuyến ngửa hết lên trời: bụi cỏ ăn sáng đều như mặt đất, không lốm đốm.
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return g.setIndex(index);
+}
+
+const PLANTS = {
+  tuft: () => sward({ n: 34, h: [0.18, 0.5], w: 0.015, reach: 0.5, out: 0.55, drop: 0.12 }, 1),
+  tall: () => sward({ n: 24, h: [0.4, 0.85], w: 0.013, reach: 0.38, out: 0.38, drop: 0.08, heads: 1 }, 2),
+  fern: () => sward({ n: 13, h: [0.3, 0.5], w: 0.055, reach: 0.12, out: 1.5, drop: 0.5 }, 3),
+  bush: () => shrub({ n: 17, h: [0.25, 0.6], leaf: 0.085, stems: 8 }, 4),
+  thorn: () => shrub({ n: 17, h: [0.3, 0.7], leaf: 0.13, stems: 4 }, 5),
+  mat: () => shrub({ n: 15, h: [0.05, 0.16], leaf: 0.14 }, 6),
+};
+
+/** Cỏ đung đưa theo gió và rạp ra khi người chơi lội qua. */
+function plantMaterial(uniforms) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.customProgramCacheKey = () => 'plant';
+  m.onBeforeCompile = (s) => {
+    for (const k of ['uTime', 'uBake', 'uSpan', 'uFocus']) s.uniforms[k] = uniforms[k];
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uFocus; varying vec3 vWorld;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWorld = (instanceMatrix * vec4(position, 1.0)).xyz;
+        vec3 root = instanceMatrix[3].xyz; float gust = uTime * 1.3 + root.x * 0.35 + root.z * 0.5;
+        vec2 away = vWorld.xz - uFocus.xz, bend = vec2(sin(gust) + 0.4 * sin(gust * 2.7 + position.x * 6.0), 0.6 * cos(gust * 0.8 + 1.0)) * 0.13;
+        bend += away / max(length(away), 0.05) * 0.75 * smoothstep(1.25, 0.2, length(away));
+        transformed += transpose(mat3(instanceMatrix)) * vec3(bend.x, -0.35 * length(bend), bend.y) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz) * vWorld.y;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld; uniform sampler2D uBake; uniform float uSpan;')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);') // mặt sau lá không lật pháp tuyến
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, vWorld.xz / uSpan).rgb;');
+  };
+  return m;
+}
+
+const PATCH = 12; // số ô mỗi cạnh khúc, bằng khúc của level.js
+/** Thảm thực vật thấp theo `biome.plants` [[loại, màu, cỡ], ...] và `biome.lush`: mọc thành cụm quanh chân vật cản, men mép vách và theo mảng ẩm; chừa đường mòn, bãi quái, vòng tế và mặt băng. */
+export function meadow(scene, d, uniforms) {
+  const rng = makeRng(d.start.cx * 977 + d.start.cz * 31 + 5), beds = new Map(), half = CELL / 2;
+  const open = (x, z) => {
+    if (cellAt(d, toCell(x), toCell(z)) !== 1 || d.slick?.(x, z) || d.exits.some((e) => Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) < 3.5)) return 0;
+    if (d.arena && Math.hypot(d.arena.x - x, d.arena.z - z) < d.arena.radius) return 0;
+    if (d.sigils.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 0.6)) return 0;
+    const inside = Math.max(0, ...d.rooms.map((r) => Math.min(x - r.x * CELL, z - r.z * CELL, (r.x + r.w) * CELL - x, (r.z + r.h) * CELL - z)));
+    return smooth(1.9, 3.4, d.trailAt(x, z)) * (1 - 0.9 * smooth(0.5, 3, inside));
+  };
+  const plant = (x, z, k) => {
+    const { plants } = d.theme.biomes[d.biomeAt(x, z)];
+    // Mỗi mảng đất một loài chủ đạo, lác đác loài khác chen vào.
+    const wave = 0.5 + 0.5 * Math.sin(x * 0.21 + 2 * Math.sin(z * 0.13)) * Math.sin(z * 0.24 + 1.3), i = Math.min(plants.length - 1, Math.floor(wave * plants.length));
+    const [kind, color, size = 1] = rng.chance(0.75) ? plants[i] : rng.pick(plants), key = `${kind},${Math.floor(x / CELL / PATCH)},${Math.floor(z / CELL / PATCH)}`;
+    if (!beds.has(key)) beds.set(key, []);
+    beds.get(key).push({ x, z, s: size * k * rng.range(0.75, 1.25), color: tone(color, rng.range(0.45, 0.95)) });
+  };
+  for (let cz = 0; cz < d.size; cz++) for (let cx = 0; cx < d.size; cx++) {
+    if (cellAt(d, cx, cz) !== 1) continue;
+    const wx = toWorld(cx), wz = toWorld(cz), { lush } = d.theme.biomes[d.biomeAt(wx, wz)];
+    const damp = smooth(0.05, 0.6, Math.sin(wx * 0.33 + 1.6 * Math.sin(wz * 0.19)) * Math.sin(wz * 0.29 + 1.1 * Math.sin(wx * 0.23)));
+    // Sát vách và sát chân vật cản luôn rậm hơn chỗ trống.
+    const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => cellAt(d, cx + i, cz + j) !== 1);
+    for (let i = 0; i < 7; i++) {
+      const x = wx + rng.range(-1, 1), z = wz + rng.range(-1, 1);
+      if (rng.chance(lush * (0.03 + 0.97 * damp) * open(x, z))) plant(x, z, 0.7 + 0.5 * damp);
+    }
+    for (const [i, j] of side) for (let n = 0; n < 3; n++) {
+      const t = rng.range(-1, 1), x = wx + i * half * rng.range(0.55, 0.95) + j * t, z = wz + j * half * rng.range(0.55, 0.95) + i * t;
+      if (rng.chance((0.3 + lush * 0.7) * open(x, z))) plant(x, z, 0.95);
+    }
+  }
+  const m = plantMaterial(uniforms), shapes = {}, pose = new THREE.Object3D(), color = new THREE.Color();
+  for (const [key, list] of beds) {
+    const kind = key.split(',')[0], mesh = new THREE.InstancedMesh((shapes[kind] ??= PLANTS[kind]()), m, list.length);
+    list.forEach((o, i) => {
+      pose.position.set(o.x, 0, o.z);
+      pose.rotation.y = i * 2.4;
+      pose.scale.setScalar(o.s);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i, pose.matrix);
+      mesh.setColorAt(i, color.setRGB(...o.color));
+    });
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.computeBoundingSphere();
+    m.addEventListener('dispose', () => mesh.dispose());
+    scene.add(mesh);
   }
 }
