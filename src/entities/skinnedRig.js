@@ -174,7 +174,11 @@ export class SkinnedRig {
       const [, slot, id] = name.match(/^(armor|weapon):?(.+)$/) ?? [];
       if (slot) this.parts[name].visible = id === String(worn[slot]);
     }
-    if (this.uDye) this.uDye.value.set(...(dye ? new THREE.Color(DYES[dye].color).toArray() : [0, 0, 0]), dye ? 1 : 0);
+    if (this.uDye) {
+      this.uDye.value.set(...(dye ? new THREE.Color(DYES[dye].color).toArray() : [0, 0, 0]), dye ? 1 : 0);
+      this.glowColor.set(OUTFITS[worn.armor]?.glow ?? this.def.glow); // mắt sọ sáng cùng màu trang phục
+      if (!this.tinted) this.material.emissive.copy(this.glowColor);
+    }
     const [base, tip] = OUTFITS[worn.weapon]?.blades ?? this.def.blades[worn.weapon];
     this.weaponBase.position.set(...base);
     this.weaponTip.position.set(...tip);
@@ -238,6 +242,7 @@ export class SkinnedRig {
   }
 
   setTint(hex) {
+    this.tinted = hex != null;
     this.material.emissive.copy(this.glowColor);
     if (hex != null) this.material.emissive.set(hex);
     for (const m of this.cloths) hex == null ? m.emissive.copy(m.userData.glow) : m.emissive.set(hex);

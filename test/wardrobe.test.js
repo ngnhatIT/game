@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { DYES, lookOf, OUTFITS } from '../src/loot/outfits.js';
 import { MATERIALS } from '../src/rpg/materials.js';
 import { DYE_COST, Wardrobe } from '../src/rpg/wardrobe.js';
@@ -10,9 +10,8 @@ const glb = (path) => {
   return { size: file.length, ...JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12))) };
 };
 const joints = (g) => g.skins[0].joints.map((j) => g.nodes[j].name).join();
-const url = (id) => new URL(`../public/models/outfits/${id}.glb`, import.meta.url);
 
-for (const id of Object.keys(OUTFITS).filter((k) => OUTFITS[k].file && existsSync(url(k)))) {
+for (const id of Object.keys(OUTFITS).filter((k) => OUTFITS[k].file)) {
   test(`trang phục ${id}: chung bộ xương với Tử Linh Sư, đúng hạn mức`, () => {
     const g = glb(`outfits/${id}`);
     assert.equal(joints(g), joints(glb('necromancer')));
