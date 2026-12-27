@@ -4,6 +4,7 @@ import './ui/tree.css';
 import './ui/map.css';
 import './ui/waypoints.css';
 import './ui/endgame.css';
+import './ui/select.css';
 import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
 import { CLASSES, hero } from './classes/index.js';
@@ -51,10 +52,12 @@ import { Familiar } from './entities/familiar.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
-import { UI } from './ui/ui.js';
+import { UI, lobby } from './ui/ui.js';
+import { chooseHero, createVeil } from './ui/select.js';
 import { Settings, calm } from './ui/settings.js';
 
-const canvas = document.getElementById('game');
+const canvas = document.getElementById('game'), veil = createVeil();
+veil.raise('Hầm Mộ Malgrath', 'Đang nhóm lửa');
 try {
   await loadModels();
 } catch (error) {
@@ -74,6 +77,13 @@ const browserStore = () => { try { return localStorage; } catch { return null; }
 // Lớp phải chốt trước khi dựng bất cứ thứ gì: rig, sách chiêu, cây kỹ năng và đồ rơi đều đọc từ đó. ?hero=<id> để thử.
 const LAST = 'ham-mo-hero', wanted = params.get('hero') ?? storage()?.getItem(LAST);
 if (Object.hasOwn(CLASSES, wanted)) hero.id = wanted;
+const audio = new AudioEngine(), settings = new Settings(browserStore());
+// Địa chỉ thử vào thẳng màn mở đầu cũ; còn lại thì chọn nhân vật bên lửa trại.
+const direct = ['seed', 'zone', 'hero'].some((k) => params.has(k)), lost = history.state === 'hong';
+if (!direct) {
+  hero.id = await chooseHero({ renderer, storage: storage(), last: hero.id, lost: lost ? hero.id : null, lobby: lobby({ audio, settings }), veil });
+  try { storage()?.setItem(LAST, hero.id); } catch { /* không nhớ được thì lần sau chọn lại */ }
+}
 const slot = new SaveSlot(storage(), hero.id), saved = slot.data;
 const seed = saved?.seed ?? (Number(params.get('seed')) || chance());
 const scene = new THREE.Scene();
@@ -90,10 +100,10 @@ const game = {
   rng: makeRng(saved ? chance() : seed + 1),
   dungeon: null, // bản đồ của vùng đang đứng, do Zones đặt
   camera: rig.camera,
-  audio: new AudioEngine(),
+  audio,
   enemies: () => game.enemyList,
   enemyList: [],
-  settings: new Settings(browserStore()),
+  settings,
 };
 game.controlMode = game.settings.mode;
 // Combat gọi game.camera.shake(); UI cần camera Three.js để chiếu tọa độ.
@@ -467,6 +477,13 @@ function save() {
   if (trouble) game.ui.toast(trouble, '#ff8a6a');
 }
 addEventListener('pagehide', save);
+/** Lưu rồi về màn chọn nhân vật; false nếu không lưu được mà chưa `force`. */
+game.leave = (force) => {
+  save();
+  if (!force && slot.off && storage()) return false;
+  location.assign(location.pathname);
+  return true;
+};
 
 // Màn mở đầu: camera trôi chậm quanh nhân vật, lệch để người đứng bên phải hàng nút.
 function drift(t) {
@@ -515,7 +532,7 @@ if (import.meta.env.DEV) window.__game = game;
 const firstZone = params.get('zone')?.replace('dungeon', 'crypt1');
 game.zones.enter(firstZone in REGIONS ? firstZone : 'town');
 game.postfx.warm();
-game.ui.showStart(() => {
+const enter = () => {
   game.audio.unlock();
   game.audio.setMusic(game.zones.inTown ? 'town' : 'explore');
   const begin = () => {
@@ -525,9 +542,16 @@ game.ui.showStart(() => {
   };
   if (saved || !storage()) begin(); // địa chỉ thử (?seed, ?zone) vào thẳng
   else game.ui.tale.play(INTRO, begin, 'intro');
-}, saved && { level: game.player.level, depth: game.zones.depth }, () => {
-  slot.clear();
-  location.reload();
-}, slot.broken || history.state === 'hong');
+};
+if (direct) {
+  game.ui.showStart(enter, saved && { level: game.player.level, depth: game.zones.depth }, () => {
+    slot.clear();
+    location.reload();
+  }, slot.broken || lost);
+} else {
+  game.ui.hints.welcome(saved && { level: game.player.level });
+  enter();
+}
 history.replaceState(null, '');
 requestAnimationFrame(frame);
+requestAnimationFrame(() => requestAnimationFrame(veil.lift)); // khung đầu của game đã lên hình
