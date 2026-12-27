@@ -15,7 +15,7 @@ IRON = surf('rust', (0.13, 0.075, 0.045), (0.2, 0.09, 0.04), 0.75, 0.4, bump='gr
 ROPE = surf('rope', (0.27, 0.22, 0.13), (0.16, 0.13, 0.08), 0.95, bump='weave', scale=40, strength=0.7, dirt=0.3)
 BONE = surf('bonew', (0.52, 0.48, 0.34), (0.32, 0.3, 0.18), 0.6, scale=14, strength=0.5, edge=(0.75, 0.72, 0.56))
 THATCH = surf('thatch', (0.25, 0.21, 0.1), (0.12, 0.105, 0.05), 0.95, bump='weave', scale=22, strength=1.0, top=(*MOSS, 1.0), dirt=0)
-CAP = surf('cap', (0.24, 0.1, 0.13), (0.11, 0.05, 0.085), 0.55, bump='hammer', scale=9, strength=0.5, edge=(0.4, 0.24, 0.24), dirt=0, ao=0.5, glow=((0.03, 0.4, 0.3), 0.62, 5))
+CAP = surf('cap', (0.13, 0.075, 0.085), (0.055, 0.04, 0.06), 0.5, bump='hammer', scale=9, strength=0.5, edge=(0.27, 0.2, 0.19), dirt=0, ao=0.5, glow=((0.02, 0.26, 0.2), 0.66, 8))
 GILL = surf('gill', (0.05, 0.3, 0.24), (0.04, 0.2, 0.17), 0.6, bump='grain', scale=20, strength=0.3, dirt=0, ao=0.3, glow=((0.02, 0.3, 0.23), 0.0))
 STEM = surf('stem', (0.42, 0.4, 0.3), (0.26, 0.25, 0.19), 0.7, scale=9, strength=0.5, dirt=0.6)
 VOID = surf('void', (0.008, 0.01, 0.01), (0.004, 0.006, 0.005), 1.0, strength=0.0, dirt=0)
@@ -122,14 +122,15 @@ def shroom(rng, x, y, h, r):
     lean = V((rng.uniform(-0.16, 0.16), rng.uniform(-0.16, 0.16), 0))
     top, tilt = V((x, y, h - r * 0.62)) + lean, rot3(-lean.y * 0.9, lean.x * 0.9, 0)
     prof = [(0.98, -0.1), (1.04, -0.02), (0.97, 0.13), (0.78, 0.36), (0.5, 0.53), (0.22, 0.6), (0.001, 0.62)]
-    seg = max(9, int(12 + r * 8))
+    small = r < 0.15
+    seg = 7 if small else int(12 + r * 8)
     cap = lathe([(a * r, b * r) for a, b in prof], CAP, seg=seg, c=top, turn=tilt)
     for v in cap.verts:
         v.z += r * 0.09 * fbm(v, 2.2 / max(r, 0.3))
     under = lathe([(0.12 * r, 0.1 * r), (0.55 * r, 0.02 * r), (0.98 * r, -0.1 * r)], GILL, seg=seg, c=top, turn=tilt)
-    n = int(8 + r * 9)
+    n = 0 if small else int(8 + r * 9)
     ribs = [Part([top + tilt @ V(p) for p in (polar(a, 0.2 * r, 0.06 * r), polar(a, 0.95 * r, -0.1 * r), polar(a, 0.9 * r, -0.2 * r), polar(a, 0.2 * r, -0.12 * r))], [(0, 1, 2, 3)], GILL, 'r') for a in [TAU * i / n for i in range(n)]]
-    stem = tube([(x, y, -0.06), V((x, y, h * 0.4)) + lean * 0.3, top + V((0, 0, 0.08 * r))], [r * 0.3, r * 0.19, r * 0.24], STEM, 'r', seg=8, n=5, section=ridged(4, 0.07))
+    stem = tube([(x, y, -0.06), V((x, y, h * 0.4)) + lean * 0.3, top + V((0, 0, 0.08 * r))], [r * 0.3, r * 0.19, r * 0.24], STEM, 'r', seg=5 if small else 8, n=2 if small else 5, section=ridged(4, 0.07))
     ring = lathe([(r * 0.2, 0.0), (r * 0.42, -0.12 * r), (r * 0.36, -0.2 * r)], STEM, seg=10, c=V((x, y, h * 0.55)) + lean * 0.5, fold=0.12, folds=5)
     return [stem, cap, under, *ribs] + ([ring] if r > 0.35 else [])
 
