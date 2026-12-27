@@ -26,8 +26,9 @@ export function waysOf({ town, zones, gates }) {
 export const treasures = (game) => (game.zones.inTown ? [] : game.drops?.active ?? []).filter((d) => d.item?.rarity >= 3);
 
 /** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
-export function goalsOf({ quests, events, zones, bosses, rift }, ways) {
-  const out = [];
+export function goalsOf({ quests, events, zones, bosses, rift, story }, ways) {
+  const out = [], tale = story?.mark(ways);
+  if (tale) out.push({ at: tale, color: '#f1e7cf', size: 8 });
   for (const q of quests?.active ?? []) {
     if (q.done) continue;
     const away = q.camp && q.camp.region !== zones.id;
@@ -261,6 +262,9 @@ export class Minimap {
     if (wild && gates[0]) mark(gates[0], '#4a7dff', 6);
     if (wild || this.game.rift?.inside) { // khe có vẻ hầm mộ cũng phải chỉ được chỗ kẻ gác khe
       for (const { at, color, size } of goalsOf(this.game, gates)) mark(at, color, size);
+    } else {
+      const tale = this.game.story?.mark(waysOf(this.game)); // trong thành và hầm chỉ chỉ đường cho cốt truyện
+      if (tale) mark(tale, '#f1e7cf', 8);
     }
     for (const d of treasures(this.game)) mark(d, RARITIES[d.item.rarity].color, 8, true);
   }

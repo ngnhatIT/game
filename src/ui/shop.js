@@ -85,7 +85,7 @@ export class ShopPanel {
     this.panel.dataset.npc = id;
     this.emblem.innerHTML = ICONS[id];
     put(this.title, KEEPERS[id].title);
-    put(this.line, KEEPERS[id].line);
+    put(this.line, this.game.story?.hush(id) ?? KEEPERS[id].line);
     for (const { key, b } of this.tabs) b.hidden = SMITH_ONLY.includes(key) && id !== 'smith';
     if (!this.worn[this.slot]) this.slot = Object.keys(SLOTS).find((s) => this.worn[s]) ?? 'weapon';
     // Chưa giữ việc nào mà người này đang có dấu ! thì mở thẳng chỗ nhận việc: người mới chưa có vàng để mua gì.
