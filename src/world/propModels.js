@@ -13,6 +13,9 @@ export async function loadProps() {
       scene.updateMatrixWorld(true);
       scene.traverse((o) => {
         if (!o.isMesh) return;
+        // Tọa độ trong file nén 16 bit kèm tỉ lệ ở nút; bung ra số thực trước khi áp tỉ lệ.
+        const { position } = o.geometry.attributes;
+        o.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from({ length: position.count * 3 }, (_, i) => position.getComponent(Math.floor(i / 3), i % 3)), 3));
         props[o.name] = { geometry: o.geometry.applyMatrix4(o.matrixWorld), material: o.material };
         // Mọi vùng dùng chung: rời một vùng, Zones hủy cảnh của nó thì lưới và ảnh ở đây vẫn phải còn.
         for (const shared of [o.geometry, ...Object.values(o.material).filter((v) => v?.isTexture)]) shared.dispose = () => {};
@@ -61,11 +64,14 @@ function propMaterial(source, uniforms) {
   return m;
 }
 
+const dressed = new WeakMap(); // uniforms của vùng -> vật liệu đã khoác cho vùng đó
 const WHITE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();
 
 /** Dựng InstancedMesh cho `items`: [{name, matrix: Matrix4 (world), tint?: [r, g, b]}]. `uniforms` là bộ của buildLevel. Tên chưa nạp thì bỏ qua. */
 export function instanceProps(scene, items, uniforms) {
-  const groups = Map.groupBy(items.filter((i) => props[i.name]), (i) => i.name), materials = new Map();
+  const groups = Map.groupBy(items.filter((i) => props[i.name]), (i) => i.name);
+  if (!dressed.has(uniforms)) dressed.set(uniforms, new Map());
+  const materials = dressed.get(uniforms);
   for (const [name, list] of groups) {
     const { geometry, material } = props[name];
     if (!materials.has(material)) materials.set(material, propMaterial(material, uniforms));

@@ -4,8 +4,9 @@ import { makeRng } from '../core/rng.js';
 import { cellAt, toCell, toWorld } from './dungeon.js';
 import { lookOf } from '../fx/looks.js';
 import { MOON_DIR } from './lighting.js';
-import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch } from './props.js';
+import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch, wallDecor } from './props.js';
 import { TOWN, paving, postern } from './townProps.js';
+import { instanceProps } from './propModels.js';
 import { WILD, buildBorder, landmarkSite, scatterWild, sigil } from './wildProps.js';
 import { TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flameSources } from './torches.js';
@@ -480,6 +481,9 @@ export function buildLevel(scene, dungeon, rng) {
     m.matrixAutoUpdate = false;
     scene.add(m);
   }
+
+  wallDecor(d, chunkAt, flames);
+  for (const { trim } of chunks) instanceProps(scene, trim.props, uniforms); // gom theo khúc để phần ngoài khung hình bị cắt
 
   const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms, d.theme.sea);
   scene.add(mist);

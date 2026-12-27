@@ -31,6 +31,7 @@ import { Boss, activeBoss } from './entities/boss.js';
 import { Bosses } from './entities/worldBoss.js';
 import { createBots } from './entities/bots.js';
 import { loadModels } from './entities/skinnedRig.js';
+import { loadProps } from './world/propModels.js';
 import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
 import { Wild } from './town/wild.js';
@@ -56,7 +57,7 @@ import { Settings, calm } from './ui/settings.js';
 
 const canvas = document.getElementById('game');
 try {
-  await loadModels();
+  await Promise.all([loadModels(), loadProps()]);
 } catch (error) {
   const box = document.createElement('p');
   box.className = 'load-error';
