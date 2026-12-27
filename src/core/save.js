@@ -60,15 +60,19 @@ export function restore({ player: p, zones, den, waypoints, quests, shop, rift, 
   story?.load(s.story, s.won); // sau cùng: bản lưu cũ suy ra chương từ những thứ vừa nạp ở trên
 }
 
+/** Mỗi lớp một ô lưu; Tử Linh Sư giữ khóa cũ nên bản lưu trước khi có lớp vẫn chơi tiếp được. */
+const keyOf = (cls) => (cls === 'necromancer' ? KEY : `${KEY}:${cls}`);
+
 /** Một ô lưu trong trình duyệt. `data` là null khi chưa có gì để chơi tiếp. */
 export class SaveSlot {
-  constructor(storage) {
+  constructor(storage, cls = 'necromancer') {
     this.storage = storage;
+    this.key = keyOf(cls);
     this.data = this.raw = null;
     this.off = !storage;
     if (this.off) return;
     try {
-      this.raw = storage.getItem(KEY);
+      this.raw = storage.getItem(this.key);
       this.data = JSON.parse(this.raw);
     } catch { /* bản lưu hỏng: xử lý như sai phiên bản ở dưới */ }
     if (this.raw !== null && this.data?.v !== VERSION) this.setAside();
@@ -77,8 +81,8 @@ export class SaveSlot {
   /** Bản lưu không dùng được: cất sang khóa khác chứ không xóa. */
   setAside() {
     try {
-      this.storage.setItem(`${KEY}-hong`, this.raw);
-      this.storage.removeItem(KEY);
+      this.storage.setItem(`${this.key}-hong`, this.raw);
+      this.storage.removeItem(this.key);
     } catch { this.off = true; }
     this.data = this.raw = null;
     this.broken = true;
@@ -89,13 +93,13 @@ export class SaveSlot {
     if (this.off) return null;
     try {
       // Thẻ khác vừa ghi: ghi đè sẽ xóa mất tiến trình bên đó.
-      if (this.storage.getItem(KEY) !== this.raw) {
+      if (this.storage.getItem(this.key) !== this.raw) {
         this.off = true;
         return 'Game đang mở ở thẻ khác, thẻ này ngừng lưu. Tải lại trang để chơi tiếp ở đây.';
       }
       // JSON biến Infinity thành null, bàn thờ đã dùng sẽ dùng lại được.
       const raw = JSON.stringify(snapshot(game), (_, v) => (v === Infinity ? 1e300 : v));
-      this.storage.setItem(KEY, raw);
+      this.storage.setItem(this.key, raw);
       this.raw = raw;
       return null;
     } catch {
@@ -106,6 +110,6 @@ export class SaveSlot {
 
   clear() {
     this.off = true;
-    this.storage.removeItem(KEY);
+    this.storage.removeItem(this.key);
   }
 }

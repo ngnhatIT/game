@@ -14,6 +14,7 @@ import { Boss } from '../src/entities/boss.js';
 import { Colossus } from '../src/entities/colossus.js';
 import { DEFS } from '../src/entities/defs/index.js';
 import { Matron } from '../src/entities/matron.js';
+import { CLASSES } from '../src/classes/index.js';
 import { Minions } from '../src/entities/minions.js';
 import { createRig } from '../src/entities/models.js';
 import { Monsters, roomLevel } from '../src/entities/monsters.js';
@@ -23,7 +24,7 @@ import { xpOf } from '../src/rpg/level.js';
 import { C, openMap } from './world.js';
 
 // Node không nạp được GLB: Player dùng rig dựng bằng code, rồi bị thay ngay bằng rig giả.
-delete DEFS.necromancer;
+for (const { rig } of Object.values(CLASSES)) delete DEFS[rig];
 createRig('necromancer', true).constructor.prototype.setOutfit = () => {};
 
 const STEP = 1 / 60;
@@ -37,10 +38,10 @@ const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matro
 // `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả tám món, null là tay không.
 export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
 
-function makeGame(seed, map, { level, depth, gear, worn }, { learn = [], ranks, slots, alert = 0.8 }, bots) {
+function makeGame(seed, map, { level, depth, gear, worn }, { cls = 'necromancer', learn = [], ranks, slots, alert = 0.8, hold = 0 }, bots) {
   const rng = makeRng(seed);
   const g = {
-    alert, time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
+    alert, hold, time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
     camera: { shake() {} }, audio: quiet(), particles: quiet(), lighting: quiet(), postfx: quiet(), debris: quiet(), decals: quiet(), boneFx: quiet(), bloodFx: quiet(),
     ui: { damageNumber() {}, toast() {}, banner() {}, showDeath() {}, showVictory() {}, levelUp() {}, dropAt: () => null, chat: { event() {} } },
     drops: { fromMonster() {}, fromBoss() {} }, interactAt: () => null,
@@ -52,7 +53,7 @@ function makeGame(seed, map, { level, depth, gear, worn }, { learn = [], ranks, 
   g.combat = new Combat(g);
   g.projectiles = new Projectiles(g);
   g.corpses = new Corpses(g, { update() {} });
-  const p = (g.player = new Player(g));
+  const p = (g.player = new Player(g, cls));
   Object.assign(p, { rig: makeRig(), trail: quiet(), level });
   p.tree.points = level + 1;
   for (const id of learn) {
@@ -108,8 +109,8 @@ const densest = (list, from, r) => list.reduce((a, m) => { const n = around(list
 const bigOr = (list, n, min) => n >= min || (n > 0 && list.some((m) => m.heavy));
 
 // Khi nào đáng bấm và ngắm vào đâu; trả về null là chưa bấm.
-const near = (r, min) => ({ p, foes }) => (bigOr(foes, around(foes, p, r), min) ? p : null);
-const crowd = (r, range, min) => ({ p, foes }) => {
+export const near = (r, min) => ({ p, foes }) => (bigOr(foes, around(foes, p, r), min) ? p : null);
+export const crowd = (r, range, min) => ({ p, foes }) => {
   const list = foes.filter((m) => dist(m, p) < range), m = densest(list, p, r);
   return m && bigOr(list, around(list, m, r), min) ? m : null;
 };
@@ -120,7 +121,7 @@ const corpse = (r, range, min) => ({ g, p, foes }) => {
 };
 const unmarked = (test) => (s) => { const at = crowd(5, 13, 2)(s); return at && !test(s.g, at) ? at : null; };
 const raise = (type) => ({ g, p }) => (g.minions.count(type) < g.minions.cap(type) ? g.corpses.list.find((c) => dist(c, p) < 14 && c.until > g.time + 0.5) : null);
-const USE = {
+export const USE = { // lớp mới thêm chiêu của mình vào đây từ test riêng: USE.bar_x = near(4, 2)
   cleave: near(4, 2), nova: near(5.5, 3), bonestorm: near(5, 3),
   spear: crowd(1.5, 12, 1), spirit: crowd(3, 13, 1), prison: crowd(3.2, 11, 2), drain: crowd(6, 11, 2), wave: crowd(4, 11, 3), meteor: crowd(5, 13, 3),
   burst: corpse(3.4, 13, 1), tendrils: corpse(6.5, 13, 3),
@@ -188,7 +189,7 @@ function pilot(g, order) {
   const t = foes.reduce((a, b) => (dist(b, p) - b.r < dist(a, p) - a.r ? b : a));
   aim(t);
   mouse.down = true;
-  if (dist(t, p) < 2.9 + t.r) { g.hovered = t; held.add('ShiftLeft'); }
+  if (dist(t, p) < (g.hold || Math.max(2.9, p.cls.reach - 4)) + t.r) { g.hovered = t; held.add('ShiftLeft'); }
 }
 
 function step(g, order) {

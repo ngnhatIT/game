@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, IRON, SHAPE, WOOD, flat } from '../props.js';
 import { OAK, ROPE, SPIRE, sheet, sub, tone } from '../townProps.js';
-import { grass, limb } from '../wildProps.js';
+import { baked, grass, limb, meadow } from '../wildProps.js';
 import { MOON_DIR } from '../lighting.js';
 import { toWorld } from '../dungeon.js';
 
@@ -347,8 +347,10 @@ function clear(builder, uniforms) {
 }
 
 const cold = (y, scale, out = 0) => [[out, y, out, scale, { color: FLAME, witch: 2 }]];
+const laden = baked(pine, ['frost_pine0', 'frost_pine1', 'frost_pine2'], { spin: 3.14, k: [0.88, 1.06] });
+const RIMED = [0.6, 0.7, 0.86], HEATH = [0.34, 0.36, 0.48];
 const rim = (b, rng) => {
-  if (rng.chance(0.75)) pine(b, rng, null, { size: rng.range(0.9, 1.3) });
+  if (rng.chance(0.75)) laden(b, rng, null, { size: rng.range(0.9, 1.3) });
   else { b.add(rng.pick(SHAPE.rocks), [0, 0.5, 0], [1.1, 1.5, 1], tone(STONE, 0.8), [0, rng.range(0, 6), 0.1]).add(SHAPE.ball, [0, 1.75, 0], [0.7, 0.3, 0.65], SNOW, null, false); }
 };
 
@@ -365,11 +367,18 @@ export default {
     frozenFall: { w: 2, h: 2, top: 2.45 }, crown: { w: 2, h: 2, top: 2.45 }, lastStand: { w: 2, h: 2, top: 2.45 },
     coldfire: { top: 0.6, lights: cold(0.2, 1) }, vigil: { top: 2.5, lights: cold(1.68, 0.55, 0.44) }, beacon: { top: 1.6, lights: cold(1.12, 0.95) },
   },
-  make: { pine, iceSpire, prayer, windfall, boulder, floe, weeper, soldier, sled, cairn, frozenFall, crown, lastStand, coldfire, vigil, beacon },
+  make: {
+    pine: laden, prayer, floe, soldier, crown, coldfire, vigil, beacon,
+    iceSpire: baked(iceSpire, ['frost_ice0', 'frost_ice1'], { spin: 3.14 }), windfall: baked(windfall, ['frost_log0']), boulder: baked(boulder, ['frost_rock0', 'frost_rock1'], { spin: 0.6 }),
+    weeper: baked(weeper, ['frost_nun0'], { spin: 0.2, k: [0.98, 1.02] }), sled: baked(sled, ['frost_sled0'], { spin: 0.08 }), cairn: baked(cairn, ['frost_grave0', 'frost_grave1', 'frost_grave2'], { spin: 0.35 }),
+    frozenFall: baked(frozenFall, ['frost_fall0'], { spin: 0.1, k: [1, 1] }), lastStand: baked(lastStand, ['frost_tower0'], { spin: 0.1, k: [1, 1] }),
+  },
+  pebble: 'frost_pebble',
   scatter,
   finish,
   dress(scene, d, uniforms, extra) {
     scene.add(ground(d, uniforms));
+    meadow(scene, d, uniforms);
     if (extra.ice) scene.add(clear(extra.ice, uniforms));
   },
   biomes: {
@@ -377,18 +386,21 @@ export default {
       names: ['Rừng Thông Chết Cóng', 'Trảng Gió Rít', 'Dốc Sói Đói', 'Khe Tuyết Lở'], label: '#cfe0ee',
       big: ['frozenFall'], fire: 'coldfire', edge: ['pine', 'pine', 'windfall', 'boulder', 'pine'], stray: ['pine', 'pine', 'pine', 'pine', 'windfall', 'boulder'], density: 0.17,
       soil: [0.82, 0.92, 1.1], cliff: [0.86, 0.98, 1.24], straw: [0.62, 0.7, 0.82],
-      litter: 0.24, small: ['twigs', 'twigs', 'reeds', 'reeds', 'bones'], rimChance: 0.45, rim,
+      lush: 0.34, plants: [['tuft', RIMED], ['thorn', HEATH], ['tall', RIMED, 0.85]],
+      litter: 0.2, small: ['twigs', 'twigs', 'bones'], rimChance: 0.45, rim,
     },
     mirror: {
       names: ['Hồ Gương Nứt', 'Vịnh Nữ Tu Khóc', 'Mắt Băng', 'Bờ Lệ Đông'], label: '#8fe3f2',
       big: ['crown'], fire: 'vigil', edge: ['iceSpire', 'iceSpire', 'floe', 'weeper'], stray: ['iceSpire', 'iceSpire', 'floe', 'weeper', 'boulder'], density: 0.08,
       soil: [0.72, 0.9, 1.12], cliff: [0.6, 0.86, 1.2], straw: [0.6, 0.72, 0.85],
+      lush: 0.24, plants: [['tuft', RIMED], ['tall', RIMED]],
       litter: 0.24, small: ['shards'], rimChance: 0.2, rim,
     },
     brigade: {
       names: ['Nghĩa Địa Lữ Đoàn', 'Trại Không Ai Dậy', 'Hàng Khiên Cuối', 'Dốc Xe Gãy'], label: '#c3c6ee',
       big: ['lastStand'], fire: 'beacon', edge: ['soldier', 'soldier', 'cairn', 'sled', 'prayer'], stray: ['soldier', 'soldier', 'cairn', 'cairn', 'sled', 'prayer', 'boulder'], density: 0.09,
       soil: [0.8, 0.86, 1.08], cliff: [0.82, 0.88, 1.2], straw: [0.6, 0.66, 0.8],
+      lush: 0.28, plants: [['thorn', HEATH], ['tuft', RIMED]],
       litter: 0.24, small: ['arrows', 'arrows', 'shield', 'bones', 'skeleton'], rimChance: 0.15, rim,
     },
   },

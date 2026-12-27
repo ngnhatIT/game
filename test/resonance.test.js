@@ -5,9 +5,9 @@ import { Scene } from 'three';
 import { BloodFx } from '../src/fx/bloodFx.js';
 import { BoneFx } from '../src/fx/boneFx.js';
 import { Particles } from '../src/fx/particles.js';
-import { PAIRS, RECHARGE, WINDOW, newEcho, note, pairOf, powerOf, waiting } from '../src/combat/resonance.js';
+import { PAIRS_OF, RECHARGE, WINDOW, newEcho, note, pairOf, powerOf, waiting } from '../src/combat/resonance.js';
 import { SKILLS } from '../src/combat/skills.js';
-import { BRANCHES, SkillTree } from '../src/rpg/tree.js';
+import { SkillTree } from '../src/rpg/tree.js';
 import { C, DT, mults, near, openMap, sum, world } from './world.js';
 
 const release = (g) => { while (!g.player.act.fired) g.run(DT); };
@@ -20,7 +20,7 @@ const cast = (g, id, aim = { x: C, z: C + 5 }) => {
 
 test('ghép: hai nhánh khác nhau trong 3 giây, đủ ba cặp, thứ tự nào cũng được', () => {
   const some = { bone: 'spear', blood: 'burst', summon: 'golem' }, seen = new Set();
-  for (const a in BRANCHES) for (const b in BRANCHES) {
+  for (const a in some) for (const b in some) {
     const e = newEcho();
     assert.equal(note(e, some[a], 1), null);
     assert.equal(waiting(e, 1), a);
@@ -51,7 +51,7 @@ test('Quét Hái không mở, không kết và không làm mất cặp đang ch�
 });
 
 test('sức mạnh theo nhánh ít điểm hơn, trần 40%', () => {
-  const t = new SkillTree(), [stakes] = PAIRS;
+  const t = new SkillTree(), [stakes] = PAIRS_OF().necromancer;
   assert.equal(powerOf(t, stakes), 1);
   t.ranks = { cleave: 1, spear: 5, nova: 5, drain: 4 };
   near(powerOf(t, stakes), 1.08, 1e-9);

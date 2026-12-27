@@ -1,6 +1,7 @@
 import { GEMS } from '../loot/gems.js';
 import { OUTFITS } from '../loot/outfits.js';
 import { SETS } from './sets.js';
+import { CLASSES, hero } from '../classes/index.js';
 
 const BURST = { kills: 12, seconds: 4 }, GRIM = 0.25;
 const looks = (g) => g.player.wardrobe?.owned.size ?? 0;
@@ -29,10 +30,10 @@ export const FEATS = [
   { id: 'codex', span: 'mid', name: 'Kho Lời Nguyền', text: 'Cất 6 quyền năng vào Kho', goal: 6, have: (g) => g.player.aspects.length, reward: { gold: 1200 } },
   { id: 'rift1', span: 'mid', name: 'Bước Qua Vết Nứt', text: 'Khép một Khe Nứt kịp giờ', goal: 1, have: (g) => g.rift?.best ?? 0, reward: { mats: { sapphire2: 1 } } },
   { id: 'rift5', span: 'mid', name: 'Quen Với Hư Vô', text: 'Khép Khe Nứt bậc 5 kịp giờ', goal: 5, have: (g) => g.rift?.best ?? 0, reward: { mats: { soul: 5 }, title: 'Lữ Khách Hư Vô' } },
-  { id: 'looks4', span: 'mid', name: 'Áo Mới Cho Kẻ Gọi Hồn', text: 'Mở 4 bộ trang phục', goal: 4, have: looks, reward: { mats: { cloth: 14 } } },
+  { id: 'looks4', span: 'mid', name: 'Áo Mới Cho Người Cũ', text: 'Mở 4 bộ trang phục', goal: 4, have: looks, reward: { mats: { cloth: 14 } } },
 
   { id: 'reaper', span: 'long', name: 'Mùa Gặt', text: 'Hạ 10.000 quái', goal: 10000, have: 'kills', reward: { gold: 5000, title: 'Người Gặt' } },
-  { id: 'peak', span: 'long', name: 'Đỉnh Cao', text: 'Đạt cấp 30', goal: 30, have: (g) => g.player.level, reward: { mats: { ruby2: 1, onyx2: 1 }, title: 'Đại Tử Linh Sư' } },
+  { id: 'peak', span: 'long', name: 'Đỉnh Cao', text: 'Đạt cấp 30', goal: 30, have: (g) => g.player.level, reward: { mats: { ruby2: 1, onyx2: 1 }, get title() { return CLASSES[hero.id].peak; } } },
   { id: 'essence', span: 'long', name: 'Vượt Lên Xác Phàm', text: 'Nhận 50 điểm Tinh Hoa', goal: 50, have: (g) => g.player.paragon?.level ?? 0, reward: { mats: { emerald3: 1 }, title: 'Tinh Hoa Bất Tử' } },
   { id: 'bosses', span: 'long', name: 'Ba Ngai Vàng', text: 'Hạ 3 loại boss khác nhau', goal: 3, have: (g, n) => Object.keys(n).filter((k) => k.startsWith('boss:')).length, reward: { mats: { soul: 8 }, title: 'Kẻ Diệt Chúa Tể' } },
   { id: 'thrones', span: 'long', name: 'Bốn Ngai Đổ', text: 'Hạ đủ 4 loại boss, kể cả Nữ Tu Viện Trưởng', goal: 4, have: (g, n) => Object.keys(n).filter((k) => k.startsWith('boss:')).length, reward: { mats: { soul: 12, sapphire2: 1 }, title: 'Kẻ Lật Ngai' } },

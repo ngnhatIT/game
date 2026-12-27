@@ -14,6 +14,7 @@ export const HINTS = [
   { id: 'skill', when: (p, danger) => danger && p.skills.some((s) => s && s.cost <= p.energy), done: skilled, text: (wasd) => `Bấm ${wasd ? '1' : 'Q'} để tung chiêu về phía con trỏ` },
   { id: 'dash', when: (p, danger, g) => danger && g.time - (p.lastHit ?? -9) < 3, done: (p) => p.dash.time > 0, text: () => 'Bấm Space để lướt khỏi vòng đỏ' },
   { id: 'point', when: (p, danger) => !danger && p.tree.points > 0, mark: (p) => p.tree.points, done: (p, at) => p.tree.points < at, text: () => 'Có điểm kỹ năng: bấm K để cộng' },
+  { id: 'guide', when: (p, danger, g) => !danger && Boolean(g.guide?.stop) && (g.story?.met || g.quests.active.length > 0), done: (p, at, g) => Boolean(g.guide?.on), text: () => 'Bấm V, hoặc bấm tên việc ở mép phải, để tự đi tới nơi' },
   { id: 'leave', when: (p, danger, g) => g.zones?.inTown && p.level < 3 && !p.tree.points, done: (p, at, g) => g.zones?.inTown === false, text: () => 'Nhận việc ở người có dấu !, rồi vào cổng xanh lục ra săn quái (M: bản đồ)' },
   { id: 'gear', when: (p, danger) => !danger && better(p), mark: worn, done: (p, at) => worn(p) !== at, text: () => 'Túi có đồ mới: bấm I rồi bấm vào món đồ để mặc' },
 ];

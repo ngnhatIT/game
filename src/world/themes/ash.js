@@ -1,6 +1,6 @@
 import { IRON, SHAPE, skull } from '../props.js';
 import { sub, tone } from '../townProps.js';
-import { boulder, branch, flakes, limb, plume, pose, roots, skullOn } from '../wildProps.js';
+import { baked, boulder, meadow, branch, flakes, limb, plume, pose, roots, skullOn } from '../wildProps.js';
 
 const CHAR = [0.2, 0.19, 0.2], ASHWOOD = [0.62, 0.59, 0.58], BASALT = [0.36, 0.39, 0.48];
 // Than ngả cam và tối hơn hẳn viền cảnh báo đỏ của quái để không lẫn vào nhau.
@@ -214,6 +214,9 @@ function fallenGiant(b, rng, extra) {
   for (let i = 0; i < 12; i++) { const a = i * 0.524 + 0.2, k = rng.range(0.3, 0.65); b.add(rng.pick(SHAPE.rocks), [Math.cos(a) * 4.6, k * 0.35, Math.sin(a) * 3.9], [k, k * 0.8, k], tone(BASALT, rng.range(0.7, 1.1)), [a, a * 2, 0]); }
 }
 
+const charred = baked(burntTree, ['ash_tree0', 'ash_tree1', 'ash_tree2'], { spin: 3.14, k: [0.92, 1.08] });
+const STUBBLE = [0.3, 0.27, 0.25], PALE = [0.5, 0.46, 0.42], BURNT = [0.12, 0.105, 0.105];
+
 export default {
   ground: 'soil',
   path: [1.08, 1.1, 1.16], // tro bị giẫm nhạt, không gần trắng kẻo nuốt vùng cảnh báo
@@ -230,10 +233,15 @@ export default {
   gate: { post: basaltGate, ring: basaltRing, light: { color: 0xff6a22 } },
   landmark: { r: 4.6, high: 5, draw: fallenGiant, lights: [[-0.6, 0.2, 3.4, 1.0, { color: 0xff5a18, flame: false }], [2.4, 0.2, -0.2, 0.8, { color: 0xff5a18, flame: false }]] },
   make: {
-    burntTree, snag, burntLog, boulder, fissure, emberpit, pyre, gibbet,
-    basalt: (b, rng) => columns(b, rng, 0.85, 1.4),
-    colonnade: (b, rng) => columns(b, rng, 1.65, 2.2),
+    burntTree: charred, emberpit,
+    snag: baked(snag, ['ash_snag0', 'ash_snag1'], { spin: 3.14 }), burntLog: baked(burntLog, ['ash_log0', 'ash_wagon0', 'ash_wagon0'], { spin: 0.08 }),
+    boulder: baked(boulder, ['ash_rock0', 'ash_rock1', 'ash_skull0'], { spin: 0.5 }), fissure: baked(fissure, ['ash_fissure0'], { spin: 0.08 }),
+    pyre: baked(pyre, ['ash_pyre0'], { spin: 0.1, k: [1, 1] }), gibbet: baked(gibbet, ['ash_gibbet0', 'ash_gibbet1'], { spin: 0.5 }),
+    basalt: baked((b, rng) => columns(b, rng, 0.85, 1.4), ['ash_basalt0', 'ash_basalt1']),
+    colonnade: baked((b, rng) => columns(b, rng, 1.65, 2.2), ['ash_colon0', 'ash_ribs0', 'ash_colon1', 'ash_ribs0'], { k: [0.95, 1] }),
   },
+  pebble: 'ash_pebble',
+  dress: meadow,
   // Vật rải nằm cả trong lòng bãi nên không được phát sáng: vệt sáng trên đất ở đây luôn là đòn của quái.
   scatter: { cinders, sticks, crust, drift, plume: (b, rng) => plume(b, rng, [0.3, 0.27, 0.25], [0.62, 0.55, 0.5]) },
   biomes: {
@@ -241,22 +249,25 @@ export default {
       names: ['Hố Thân Rỗng', 'Rừng Than Đứng', 'Dốc Bụi Xám', 'Trảng Cành Cháy'], label: '#cfc6bd',
       big: ['colonnade'], fire: 'emberpit', edge: ['burntTree', 'snag', 'burntTree', 'burntLog', 'burntTree'], stray: ['burntTree', 'burntTree', 'burntTree', 'burntTree', 'burntTree', 'snag', 'burntLog', 'boulder'], density: 0.26,
       soil: [0.52, 0.56, 0.64], cliff: [0.52, 0.54, 0.6], straw: [0.3, 0.27, 0.25],
-      litter: 0.62, small: ['cinders', 'cinders', 'sticks', 'sticks', 'drift', 'drift', 'plume', 'plume', 'crust', 'rubble'],
-      rimChance: 0.5, rim: (b, rng) => burntTree(b, rng, null, { size: rng.range(0.8, 1.35) }),
+      lush: 0.42, plants: [['tall', PALE], ['thorn', BURNT], ['tuft', STUBBLE]],
+      litter: 0.5, small: ['cinders', 'cinders', 'sticks', 'sticks', 'drift', 'drift', 'crust', 'rubble'],
+      rimChance: 0.5, rim: (b, rng) => charred(b, rng, null, { size: rng.range(0.8, 1.35) }),
     },
     rift: {
       names: ['Khe Than Thở', 'Bậc Đá Cột', 'Miệng Lò Câm', 'Sống Lưng Đất Nứt'], label: '#e0a56c',
       big: ['colonnade'], fire: 'emberpit', edge: ['basalt', 'basalt', 'fissure', 'boulder'], stray: ['fissure', 'fissure', 'basalt', 'basalt', 'colonnade', 'burntTree'], density: 0.13,
       soil: [0.3, 0.33, 0.4], cliff: [0.36, 0.38, 0.45], straw: [0.2, 0.19, 0.19],
+      lush: 0.24, plants: [['thorn', BURNT], ['tuft', BURNT]],
       litter: 0.55, small: ['crust', 'crust', 'crust', 'rubble', 'cinders', 'sticks', 'bones'],
-      rimChance: 0.35, rim: (b, rng) => columns(b, rng, 1.1, rng.range(1.8, 3.4)),
+      rimChance: 0.35, rim: (b, rng) => baked(() => columns(b, rng, 1.1, rng.range(1.8, 3.4)), ['ash_basalt0', 'ash_basalt1'], { spin: 0.4, k: [1.3, 2.1] })(b, rng),
     },
     pyres: {
       names: ['Giàn Thiêu Mười Hai', 'Bãi Xiềng Nóng', 'Cọc Lời Thề', 'Đồi Không Mộ'], label: '#e58f6a',
       big: ['pyre'], fire: 'emberpit', edge: ['gibbet', 'gibbet', 'snag', 'boulder'], stray: ['gibbet', 'gibbet', 'gibbet', 'burntTree', 'burntLog', 'boulder', 'fissure'], density: 0.09,
       soil: [0.72, 0.75, 0.82], cliff: [0.6, 0.6, 0.65], straw: [0.3, 0.26, 0.23],
-      litter: 0.55, small: ['cinders', 'cinders', 'sticks', 'sticks', 'drift', 'drift', 'plume', 'rubble', 'bones', 'skeleton'],
-      rimChance: 0.3, rim: (b, rng) => burntTree(b, rng, null, { size: rng.range(0.8, 1.2) }),
+      lush: 0.3, plants: [['tuft', STUBBLE], ['tall', PALE], ['thorn', BURNT]],
+      litter: 0.5, small: ['cinders', 'cinders', 'sticks', 'sticks', 'drift', 'drift', 'rubble', 'bones', 'skeleton'],
+      rimChance: 0.3, rim: (b, rng) => charred(b, rng, null, { size: rng.range(0.8, 1.2) }),
     },
   },
 };

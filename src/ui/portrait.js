@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRig } from '../entities/models.js';
+import { CLASSES, hero } from '../classes/index.js';
 import { el } from './dom.js';
 
 const W = 360, H = 400, TURN = 15;
@@ -43,7 +44,7 @@ export class Portrait {
     const key = new THREE.DirectionalLight(0xffe2c0, 3), back = new THREE.DirectionalLight(0x9ab4ff, 2.5);
     key.position.set(-2, 3, 4);
     back.position.set(3, 3, -3);
-    this.rig = createRig('necromancer');
+    this.rig = createRig(CLASSES[hero.id].rig);
     this.scene.add(new THREE.HemisphereLight(0xb8c0d8, 0x5a4a40, 2), key, back, this.rig.group);
   }
 

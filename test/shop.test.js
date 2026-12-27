@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SKILLS } from '../src/combat/skills.js';
+import { SKILLS_OF } from '../src/combat/skills.js';
 import { makeRng } from '../src/core/rng.js';
 import { generateItem, Inventory, SLOTS } from '../src/loot/items.js';
 import { POWERS, rollPower } from '../src/loot/powers.js';
@@ -33,12 +33,13 @@ function refuses(shop, player, act) {
 
 test('chiêu nào cũng có biến thể, biến thể nào cũng có nơi thi hành, rollPower ra đủ cả', () => {
   const code = ['bone', 'blood', 'summon'].map((b) => readFileSync(new URL(`../src/combat/skills/${b}.js`, import.meta.url), 'utf8')).join('') + readFileSync(new URL('../src/entities/player.js', import.meta.url), 'utf8');
-  for (const s of SKILLS) assert.ok(POWERS.some((p) => p.skill === s.id), s.id);
-  for (const p of POWERS) assert.ok(p.id.startsWith(`${p.skill}_`) && code.includes(`'${p.id}'`), p.id);
+  const own = POWERS.filter((p) => p.cls === 'necromancer');
+  for (const s of SKILLS_OF.necromancer) assert.ok(own.some((p) => p.skill === s.id), s.id);
+  for (const p of own) assert.ok(p.id.startsWith(`${p.skill}_`) && code.includes(`'${p.id}'`), p.id);
   for (const id of ['cleave_double', 'cleave_pull', 'drain_burst', 'drain_chain', 'meteor_burn', 'meteor_split', 'nova_shield', 'nova_twice']) assert.ok(POWERS.some((p) => p.id === id), `bản lưu cũ còn giữ ${id}`);
   assert.ok(POWERS.every((p) => p.name && p.desc));
   const rng = makeRng(3);
-  assert.equal(new Set(Array.from({ length: 1000 }, () => rollPower(rng))).size, POWERS.length);
+  assert.equal(new Set(Array.from({ length: 1000 }, () => rollPower(rng))).size, own.length);
 });
 
 test('chỉ Huyền Thoại có power; ép được ô và độ hiếm; món mới có plus 0', () => {

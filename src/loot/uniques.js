@@ -1,4 +1,6 @@
 import { generateItem } from './items.js';
+import { rollPower } from './powers.js';
+import { CLASSES, hero } from '../classes/index.js';
 
 // Đồ riêng của từng boss: chỉ rơi từ chính nó, khả năng cố định. Khóa là `type` của boss.
 export const UNIQUE_CHANCE = 0.35;
@@ -24,6 +26,7 @@ export const UNIQUES = {
 /** Đồ riêng của boss `type` thay cho món Huyền Thoại thường, hoặc null khi không trúng. */
 export function rollUnique(rng, type, power) {
   if (!rng.chance(UNIQUE_CHANCE)) return null;
-  const { slot, ...own } = rng.pick(UNIQUES[type]);
+  const pick = rng.pick(UNIQUES[type]), { slot, ...own } = pick, mine = CLASSES[hero.id].uniques?.[type]?.[UNIQUES[type].indexOf(pick)];
+  if (hero.id !== 'necromancer') own.power = mine ?? rollPower(rng); // bảng trên ghi quyền năng của Tử Linh Sư
   return Object.assign(generateItem(rng, power, 0, { slot, rarity: 3 }), own);
 }

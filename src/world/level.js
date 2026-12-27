@@ -4,10 +4,11 @@ import { makeRng } from '../core/rng.js';
 import { cellAt, toCell, toWorld } from './dungeon.js';
 import { lookOf } from '../fx/looks.js';
 import { MOON_DIR } from './lighting.js';
-import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch } from './props.js';
+import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch, wallDecor } from './props.js';
 import { TOWN, paving, postern } from './townProps.js';
+import { instanceProps } from './propModels.js';
 import { WILD, buildBorder, landmarkSite, scatterWild, sigil } from './wildProps.js';
-import { TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
+import { GROUND, GROUND_SPAN, SURFACES, TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flameSources } from './torches.js';
 
 const CHUNK = 12, LOW = 1.0, TALL = 3.4, ABYSS = -4;
@@ -77,72 +78,112 @@ const CUTAWAY = /* glsl */`
     if (bayer > 0.1 + smoothstep(0.55, 1.1, gap)) discard;
   }`;
 
-function stoneMaterial(pattern, size, seed, uniforms, soil = false) {
-  const paved = pattern === 'floor', isFloor = paved || soil; // đất nện dùng vân đá trơn nhưng vẫn là mặt đất
+/** Tường, cột, đá rời: vân sinh bằng code, thêm vệt nước, bùn ở chân và lớp phủ mặt ngửa. */
+function stoneMaterial(pattern, size, seed, uniforms) {
   const m = new THREE.MeshStandardMaterial({ ...makeStoneTextures({ size, pattern, seed }), vertexColors: true, metalness: 0 });
-  m.normalScale.setScalar(soil ? 0.5 : pattern === 'rock' ? 0.55 : 1);
-  m.customProgramCacheKey = () => (soil ? 'soil' : isFloor ? 'stone-floor' : 'stone');
+  m.normalScale.setScalar(pattern === 'rock' ? 0.55 : 1);
+  m.customProgramCacheKey = () => 'stone';
   m.onBeforeCompile = (s) => {
-    for (const k of ['uBake', 'uNoise', 'uSpan', 'uTime', 'uFocus', 'uWater', 'uDirt', 'uDust', 'uSky']) s.uniforms[k] = uniforms[k];
+    for (const k of ['uBake', 'uNoise', 'uSpan', 'uFocus', 'uWater', 'uDirt', 'uDust']) s.uniforms[k] = uniforms[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFace;')
       // Hình học tĩnh đã ở tọa độ world.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position; vFace = normal;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWorld; varying vec3 vFace; uniform sampler2D uBake, uNoise; uniform float uSpan, uTime; uniform vec3 uFocus, uWater, uSky; uniform vec4 uDirt, uDust;
-        ${isFloor ? /* glsl */`
+        varying vec3 vWorld; varying vec3 vFace; uniform sampler2D uBake, uNoise; uniform float uSpan; uniform vec3 uFocus, uWater; uniform vec4 uDirt, uDust;`)
+      .replace('#include <color_fragment>', `float relief = diffuseColor.a; diffuseColor.a = 1.0;
+        ${CUTAWAY}
+        #include <color_fragment>
+        float shade = min(dot(vColor.rgb, vec3(0.3333)), 1.0);
+        vec4 macro = texture2D(uNoise, vWorld.xz * 0.021 + vWorld.y * 0.013);
+        diffuseColor.rgb *= 0.7 + macro.r * 0.56;
+        vec4 fine = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.23, vWorld.y * 0.05 + (vWorld.x - vWorld.z) * 0.02));
+        // Vệt nước chảy dọc, chân bám đất.
+        float side = 1.0 - smoothstep(0.3, 0.7, abs(vFace.y)), streak = smoothstep(0.4, 0.62, fine.a);
+        diffuseColor.rgb *= 1.0 - side * (1.0 - streak) * 0.42;
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDirt.rgb * (0.6 + macro.g) * shade, side * uDirt.a * smoothstep(1.25, 0.1, vWorld.y + (macro.g - 0.5) * 1.8));
+        // Tro hoặc tuyết phủ mặt ngửa lên trời.
+        float dust = uDust.a * smoothstep(0.6, 0.92, vFace.y) * smoothstep(0.42, 0.7, macro.a * 0.5 + macro.g * 0.35 + (1.0 - relief) * 0.2);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDust.rgb * (0.7 + relief * 0.5) * shade, dust);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5, side * (1.0 - streak) * uWater.y);')
+      .replace('#include <lights_fragment_maps>', '') // không ăn môi trường phản chiếu: chỉ để cho giáp và vũ khí
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, (vWorld.xz + vFace.xz * 0.55) / uSpan).rgb;');
+  };
+  return m;
+}
+
+/** Mặt đất: hai chất nướng sẵn trộn theo độ cao, vũng nước đọng ở chỗ trũng. Đổi vùng chỉ đổi texture và uniform, không biên dịch lại. */
+function groundMaterial([a, b], soil, uniforms) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0 });
+  const layers = {
+    uMapA: { value: GROUND[a]?.map }, uDetailA: { value: GROUND[a]?.detail }, uMapB: { value: GROUND[b]?.map }, uDetailB: { value: GROUND[b]?.detail },
+    uTile: { value: new THREE.Vector2(1 / GROUND_SPAN[a], 1 / GROUND_SPAN[b]) },
+    uSpread: { value: uniforms.uDust.value.w ? uniforms.uDust.value : uniforms.uDirt.value },
+  };
+  m.customProgramCacheKey = () => (soil ? 'soil' : 'stone-floor');
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, layers);
+    for (const k of ['uBake', 'uNoise', 'uSpan', 'uTime', 'uWater', 'uSky']) s.uniforms[k] = uniforms[k];
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vWorld; uniform sampler2D uBake, uNoise, uMapA, uDetailA, uMapB, uDetailB; uniform float uSpan, uTime; uniform vec2 uTile; uniform vec3 uWater, uSky; uniform vec4 uSpread;
         // Gợn mưa: mỗi ô một giọt rơi lệch nhịp; trả về độ nghiêng mặt nước.
         vec2 ripple(vec2 p) {
           vec2 id = floor(p), f = fract(p) - 0.5; float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5), t = fract(uTime * 1.3 + h);
           f -= (vec2(fract(h * 17.0), fract(h * 91.0)) - 0.5) * 0.5;
           float r = length(f), ring = r - t * 0.45;
           return f / max(r, 0.01) * sin(ring * 60.0) * smoothstep(0.07, 0.0, abs(ring)) * (1.0 - t);
-        }` : ''}`)
-      .replace('#include <color_fragment>', `float relief = diffuseColor.a; diffuseColor.a = 1.0;
-        ${isFloor ? '' : CUTAWAY}
-        #include <color_fragment>
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
         float shade = ${soil ? 'min(dot(vColor.rgb, vec3(0.45)), 1.0)' : 'min(dot(vColor.rgb, vec3(0.3333)), 1.0)'};
-        vec4 macro = texture2D(uNoise, vWorld.xz * 0.021 + vWorld.y * 0.013);
-        diffuseColor.rgb *= ${paved ? '0.44 + macro.r * 0.42' : '0.7 + macro.r * 0.56'};
-        ${soil ? `// Đất nện: mảng ẩm, vụn lá sẫm và sỏi sáng.
-        // Hai lưới nhiễu xoay lệch nhau nên không lộ ô lặp.
-        vec4 grit = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz * 0.113), fine = texture2D(uNoise, mat2(0.43, -0.9, 0.9, 0.43) * vWorld.xz * 0.271);
-        float clod = grit.a * 0.5 + fine.b * 0.5;
-        diffuseColor.rgb *= (0.5 + 0.55 * smoothstep(0.32, 0.68, grit.r * 0.4 + macro.b * 0.6)) * (0.74 + 0.5 * smoothstep(0.3, 0.72, clod));
-        diffuseColor.rgb *= 1.0 - 0.38 * smoothstep(0.58, 0.64, fine.a * 0.6 + grit.b * 0.4);
-        diffuseColor.rgb *= 1.0 + 0.4 * smoothstep(0.62, 0.68, fine.g * 0.6 + grit.g * 0.4);` : isFloor ? `
-        vec4 fine = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz * 0.137);` : `
-        vec4 fine = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.23, vWorld.y * 0.05 + (vWorld.x - vWorld.z) * 0.02));`}
-        ${isFloor ? `
-        // Bùn đất lấp mạch gạch và loang thành mảng.
-        float silt = smoothstep(0.42, 0.74, macro.g * 0.55 + fine.r * 0.3 + (1.0 - relief) * 0.3);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uDirt.rgb * (0.6 + fine.g) * shade, silt * uDirt.a);
+        vec4 macro = texture2D(uNoise, vWorld.xz * 0.021), fine = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz * 0.137);
+        vec2 at = vec2(vWorld.x, -vWorld.z), uvA = at * uTile.x, uvB = mat2(0.79, 0.61, -0.61, 0.79) * at * uTile.y;
+        vec2 ax = dFdx(uvA), ay = dFdy(uvA), bx = dFdx(uvB), by = dFdy(uvB);
+        ${soil ? `// Mỗi mảng đất lấy vân ở một chỗ khác nên không lộ ô lặp; chỉ dải giáp ranh mới phải đọc hai lần.
+        float patchy = (macro.a * 0.7 + fine.a * 0.3) * 9.0, seam = smoothstep(0.38, 0.62, fract(patchy));
+        vec2 o1 = sin(vec2(3.0, 7.0) * floor(patchy)), o2 = sin(vec2(3.0, 7.0) * (floor(patchy) + 1.0));
+        vec4 colA = vec4(0.0), detA = vec4(0.0);
+        if (seam < 1.0) { colA = textureGrad(uMapA, uvA + o1, ax, ay); detA = textureGrad(uDetailA, uvA + o1, ax, ay); }
+        if (seam > 0.0) {
+          vec4 c2 = textureGrad(uMapA, uvA + o2, ax, ay); float k = smoothstep(0.3, 0.7, seam + (c2.a - colA.a) * 0.6 * step(seam, 0.999));
+          colA = mix(colA, c2, k); detA = mix(detA, textureGrad(uDetailA, uvA + o2, ax, ay), k);
+        }` : 'vec4 colA = texture2D(uMapA, uvA), detA = texture2D(uDetailA, uvA);'}
+        diffuseColor.rgb *= colA.rgb * (0.74 + macro.r * 0.52);
+        float relief = colA.a;
+        // Chất thứ hai dâng từ chỗ trũng lên: kẽ gạch, chân sỏi đầy trước.
+        float rise = (macro.g * 0.6 + fine.r * 0.4 - 0.72) + uSpread.a * 0.42 + (0.5 - colA.a) * 0.3, over = 0.0;
+        if (rise > -0.12) {
+          vec4 colB = textureGrad(uMapB, uvB, bx, by);
+          over = smoothstep(-0.03, 0.05, rise + (colB.a - 0.5) * 0.18);
+          diffuseColor.rgb = mix(diffuseColor.rgb, colB.rgb * 5.3 * uSpread.rgb * (0.75 + macro.r * 0.5) * shade, over);
+          relief = mix(relief, colB.a, over);
+          vec4 detB = textureGrad(uDetailB, uvB, bx, by);
+          detB.xy = (detB.xy - 0.5) * mat2(0.79, 0.61, -0.61, 0.79) + 0.5; // xoay ngược về hệ trục của chất nền
+          detA = mix(detA, detB, over);
+        }
         float basin = macro.b + (macro.g - 0.5) * 0.25 + (fine.b - 0.5) * 0.1, damp = smoothstep(0.5, 0.68, basin) * uWater.y;
-        float depth = (basin - mix(0.92, 0.58, uWater.x) - relief * 0.07) * step(0.01, uWater.x) - step(uWater.x, 0.01), pool = smoothstep(0.0, 0.04, depth);
+        float depth = (basin - mix(0.92, 0.58, uWater.x) + (0.45 - relief) * 0.2) * step(0.01, uWater.x) - step(uWater.x, 0.01), pool = smoothstep(0.0, 0.03, depth);
         // Bờ vũng ngấm nước sẫm lại, lòng vũng gần đen: chỉ còn thấy ánh soi.
-        diffuseColor.rgb *= (1.0 - damp * 0.42) * (1.0 - 0.45 * smoothstep(-0.1, 0.0, depth)) * (1.0 - pool * 0.55);` : `
-        // Tường: vệt nước chảy dọc, chân bám đất.
-        float side = 1.0 - smoothstep(0.3, 0.7, abs(vFace.y)), streak = smoothstep(0.4, 0.62, fine.a);
-        diffuseColor.rgb *= 1.0 - side * (1.0 - streak) * 0.42;
-        diffuseColor.rgb = mix(diffuseColor.rgb, uDirt.rgb * (0.6 + macro.g) * shade, side * uDirt.a * smoothstep(1.25, 0.1, vWorld.y + (macro.g - 0.5) * 1.8));`}
-        // Tro hoặc tuyết phủ mặt ngửa lên trời.
-        float dust = uDust.a * smoothstep(0.6, 0.92, vFace.y) * smoothstep(0.42, 0.7, macro.a * 0.5 + ${isFloor ? 'fine.g' : 'macro.g'} * 0.35 + (1.0 - relief) * 0.2);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uDust.rgb * (0.7 + relief * 0.5) * shade, dust);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        ${isFloor ? 'roughnessFactor = mix(mix(roughnessFactor, 0.46, damp * 0.8), 0.2, pool);' : 'roughnessFactor = mix(roughnessFactor, 0.5, side * (1.0 - streak) * uWater.y);'}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        ${isFloor ? `// Nước phủ phẳng vân đá: vũng soi thành mảng thay vì lấp lánh từng hạt.
-        vec2 wave = uWater.z > 0.0 && pool > 0.0 ? ripple(vWorld.xz * 1.7) * 0.32 + ripple(vWorld.xz * 2.3 + 7.3) * 0.26 : vec2(0.0);
-        normal = normalize(mix(normal, nonPerturbedNormal, max(damp * 0.45, pool * 0.97)) + (viewMatrix * vec4(wave.x, 0.0, wave.y, 0.0)).xyz * pool);` : ''}`)
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        ${isFloor ? '// Bóng đuốc soi trong vũng phải dịu, sáng quá thì trông như đồ rơi.\n        reflectedLight.directSpecular /= 1.0 + pool * 5.0 * reflectedLight.directSpecular.r;' : ''}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, (vWorld.xz + vFace.xz * 0.55) / uSpan).rgb;
-        ${isFloor ? `if (pool > 0.0) {
-          vec3 eye = normalize(vWorld - cameraPosition), up = normalize(vec3(wave.x, 1.0, wave.y)), ray = reflect(eye, up);
+        diffuseColor.rgb *= (1.0 - damp * 0.42) * (1.0 - 0.45 * smoothstep(-0.1, 0.0, depth)) * (1.0 - pool * 0.55);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(max(detA.b, 0.3), 0.4, damp * 0.8), 0.14, pool);')
+      .replace('#include <normal_fragment_maps>', `vec2 tilt = (detA.xy * 2.0 - 1.0) * (1.0 - max(damp * 0.3, pool * 0.97));
+        // Gió lay nhẹ mặt vũng; mưa thì thêm vòng gợn.
+        vec2 wave = pool > 0.0 ? (texture2D(uNoise, vWorld.xz * 0.31 + uTime * 0.021).rg - texture2D(uNoise, vWorld.xz * 0.27 - uTime * 0.017).gr) * 0.05 : vec2(0.0);
+        if (uWater.z > 0.0 && pool > 0.0) wave += ripple(vWorld.xz * 1.7) * 0.32 + ripple(vWorld.xz * 2.3 + 7.3) * 0.26;
+        vec3 lie = normalize(vec3(tilt.x + wave.x * pool, sqrt(max(1.0 - dot(tilt, tilt), 0.05)), -tilt.y + wave.y * pool));
+        normal = normalize((viewMatrix * vec4(lie, 0.0)).xyz);`)
+      .replace('#include <lights_fragment_maps>', '')
+      .replace('#include <aomap_fragment>', `// Bóng đuốc soi trong vũng phải dịu, sáng quá thì trông như đồ rơi.
+        reflectedLight.directSpecular /= 1.0 + pool * 1.6 * reflectedLight.directSpecular.r;`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, vWorld.xz / uSpan).rgb * (0.7 + 0.6 * relief);
+        if (pool > 0.0) {
+          vec3 eye = normalize(vWorld - cameraPosition), ray = reflect(eye, normalize(vec3(wave.x, 1.0, wave.y)));
           float cloud = texture2D(uNoise, vWorld.xz * 0.055 + ray.xz / max(ray.y, 0.2) * 0.3 + uTime * 0.004).r;
-          totalEmissiveRadiance += (uSky * (0.015 + 0.42 * smoothstep(0.48, 0.82, cloud)) + texture2D(uBake, (vWorld.xz + ray.xz * 1.6) / uSpan).rgb * 0.16) * pool * (0.4 + 0.6 * shade);
-        }` : ''}`);
+          // Lửa soi xuống nước: dò ngược theo tia phản chiếu ở vài độ cao.
+          vec3 fire = texture2D(uBake, (vWorld.xz + ray.xz * 1.2) / uSpan).rgb + texture2D(uBake, (vWorld.xz + ray.xz * 2.6) / uSpan).rgb;
+          totalEmissiveRadiance += (uSky * (0.05 + 0.5 * smoothstep(0.42, 0.85, cloud)) + fire * 0.14) * pool * (0.4 + 0.6 * shade);
+        }`);
   };
   return m;
 }
@@ -384,7 +425,7 @@ export function buildLevel(scene, dungeon, rng) {
       stains.push({ x: toWorld(rng.int(r.x, r.x + r.w - 1)), z: toWorld(rng.int(r.z, r.z + r.h - 1)), r: rng.range(0.8, 1.7) });
     }
   }
-  const { ground } = lookOf(d.look ?? d.region ?? (d.town ? 'town' : d.wild ? 'wild' : 'crypt1'));
+  const look = d.look ?? d.region ?? (d.town ? 'town' : d.wild ? 'wild' : 'crypt1'), { ground } = lookOf(look);
   const uniforms = {
     uTime: { value: 0 }, uSpan: { value: d.size * CELL }, uFocus: { value: new THREE.Vector3() },
     uWater: { value: new THREE.Vector3(ground.pool, ground.wet, ground.rain) }, uSky: { value: new THREE.Vector3(...ground.sky) },
@@ -392,9 +433,9 @@ export function buildLevel(scene, dungeon, rng) {
     uNoise: { value: makeNoiseTexture(rng) }, uBake: { value: bakeLight(d, sources, shafts, moonlight) },
   };
   const soil = Boolean(d.wild && d.theme.ground === 'soil');
+  rng.int(1, 1e6); // hạt giống của vân nền cũ: bỏ đi thì mọi vật rải phía sau đổi chỗ
   const materials = {
-    // Ngoài trời là đất nện: vân đá trơn, không mạch gạch.
-    floor: stoneMaterial(soil ? 'rock' : 'floor', 1024, rng.int(1, 1e6), uniforms, soil),
+    floor: groundMaterial(SURFACES[look.replace('rift:', '')] ?? (soil ? SURFACES.wild : SURFACES.crypt1), soil, uniforms),
     wall: d.wild ? null : stoneMaterial('wall', 512, rng.int(1, 1e6), uniforms),
     trim: stoneMaterial('rock', 512, rng.int(1, 1e6), uniforms),
   };
@@ -480,6 +521,9 @@ export function buildLevel(scene, dungeon, rng) {
     m.matrixAutoUpdate = false;
     scene.add(m);
   }
+
+  wallDecor(d, chunkAt, flames);
+  for (const { trim } of chunks) instanceProps(scene, trim.props, uniforms); // gom theo khúc để phần ngoài khung hình bị cắt
 
   const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms, d.theme.sea);
   scene.add(mist);

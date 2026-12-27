@@ -166,8 +166,8 @@ export class SkinnedRig {
     const { armor, weapon, ring, dye } = want;
     const suit = (slot, v) => {
       const def = OUTFITS[v];
-      if (def?.file) return this.#fit(v, slot) ? v : this.worn?.[slot] ?? 0;
-      return (def?.tier ?? v) >= 3 && this.def.blades[3] ? 3 : 0;
+      if (def?.file && this.def.outfits) return this.#fit(v, slot) ? v : this.worn?.[slot] ?? 0;
+      return (def?.tier ?? (def ? 3 : v)) >= 3 && this.def.blades[3] ? 3 : 0;
     };
     const worn = (this.worn = { armor: suit('armor', armor), weapon: suit('weapon', weapon) });
     for (const name in this.parts) {
@@ -175,11 +175,13 @@ export class SkinnedRig {
       if (slot) this.parts[name].visible = id === String(worn[slot]);
     }
     if (this.uDye) {
-      this.uDye.value.set(...(dye ? new THREE.Color(DYES[dye].color).toArray() : [0, 0, 0]), dye ? 1 : 0);
-      this.glowColor.set(OUTFITS[worn.armor]?.glow ?? this.def.glow); // mắt sọ sáng cùng màu trang phục
+      // Lớp không có lưới riêng cho từng bộ thì mặc giáp quý nhuộm theo màu bộ đó.
+      const tone = dye ? DYES[dye].color : this.def.outfits ? null : OUTFITS[armor]?.tone;
+      this.uDye.value.set(...(tone ? new THREE.Color(tone).toArray() : [0, 0, 0]), tone ? 1 : 0);
+      this.glowColor.set(OUTFITS[this.def.outfits ? worn.armor : armor]?.glow ?? this.def.glow); // mắt sọ sáng cùng màu trang phục
       if (!this.tinted) this.material.emissive.copy(this.glowColor);
     }
-    const [base, tip] = OUTFITS[worn.weapon]?.blades ?? this.def.blades[worn.weapon];
+    const [base, tip] = (this.def.outfits && OUTFITS[worn.weapon]?.blades) || this.def.blades[worn.weapon];
     this.weaponBase.position.set(...base);
     this.weaponTip.position.set(...tip);
     if (!this.ring) return;
@@ -189,7 +191,7 @@ export class SkinnedRig {
 
   update(dt, anim) {
     this.time += dt;
-    let name = anim.clip ?? this.clips[anim.state];
+    let name = this.actions[anim.clip] ? anim.clip : this.clips[anim.state]; // lớp chưa có động tác riêng thì diễn theo trạng thái
     if (this.hurt < 1) {
       this.hurt += dt / 0.32;
       if (name === 'idle') name = 'hurt';

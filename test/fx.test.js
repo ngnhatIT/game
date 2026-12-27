@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Decals, bakeMarks } from '../src/fx/decals.js';
 import { Debris } from '../src/fx/debris.js';
 import { createDropVisual } from '../src/fx/visuals.js';
+import { fxMaterial } from '../src/fx/particles.js';
 
 const scene = () => ({ children: [], add(...o) { this.children.push(...o); } });
 const run = (d, seconds, dt = 1 / 60, each = () => {}) => {
@@ -136,4 +137,9 @@ test('món rơi: chỉ Huyền Thoại có ấn dưới đất, lấy lại từ
   v.set('gold', '#ffcf4a', 0);
   v.update(201);
   assert.ok(!beam.visible && !seal());
+});
+
+test('shader viết gọn trên một dòng vẫn nhận #include ở đầu dòng', () => {
+  const { fragmentShader } = fxMaterial({}, '', 'void main(){ gl_FragColor=vec4(1.); }');
+  for (const line of fragmentShader.split('\n')) if (line.includes('#include')) assert.match(line, /^\s*#include/);
 });

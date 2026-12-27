@@ -4,8 +4,9 @@ import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { WeaponTrail } from '../fx/trail.js';
 import { computeStats, equippedPowers } from '../combat/stats.js';
-import { SKILLS } from '../combat/skills.js';
-import { CLAWS, HITS, breakCombo, newCombo, nextCombo } from '../combat/combo.js';
+import { SKILLS_OF } from '../combat/skills.js';
+import { hero } from '../classes/index.js';
+import { CLAWS, breakCombo, newCombo, nextCombo } from '../combat/combo.js';
 import { REWARD, chain, fade, newStreak } from '../combat/streak.js';
 import { fiendDash, rend } from '../combat/skills/blood.js';
 import { SkillTree } from '../rpg/tree.js';
@@ -15,16 +16,15 @@ import { Paragon } from '../rpg/paragon.js';
 import { noMaterials } from '../rpg/materials.js';
 import { setCounts } from '../rpg/sets.js';
 import { Inventory } from '../loot/items.js';
-import { canStand, nearestFree, moveCircle } from '../world/pathfinding.js';
+import { canStand, lineClear, nearestFree, moveCircle } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
 import { RIGHT } from '../core/input.js';
 
-const BASE = { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 };
 const VISIT_POINT = { x: 0, z: 0 };
-const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, WINGS_FLOOR = 0.3, DASH_SPEED = 26;
+const SPEED = 7.4, DASH_TIME = 0.2, WINGS_FLOOR = 0.3, DASH_SPEED = 26;
 const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', RIGHT, 'KeyA'], wasd: [null, null, null, null, RIGHT, 'KeyE'] };
 const POTION_HEAL = 0.45;
-const TRAIL = 0x4dffc0, FIEND = 0xff1408;
+const FIEND = 0xff1408;
 const CHILL = { pace: 0.6, most: 2.5, ice: 0x9ae8ff }; // nhiễm lạnh: phần tốc độ còn lại, số giây tối đa
 const QUEUE = 0.3; // bấm chiêu sớm chừng này giây vẫn được nhận
 // Né sát nút: lướt khi đòn sẽ trúng trong `window` giây.
@@ -34,15 +34,17 @@ export const ICE = { pace: 1.25, dash: 1.4 };
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
 export class Player extends Actor {
-  constructor(game) {
-    super(game, createRig('necromancer'), 0.5);
+  constructor(game, cls = hero.id) {
+    const tree = new SkillTree(cls);
+    super(game, createRig(tree.cls.rig), 0.5);
+    this.tree = tree;
+    this.buffs = {}; // trạng thái tạm do chiêu, xem buff()
     game.scene.add(this.rig.group);
-    this.trail = new WeaponTrail(game.scene, TRAIL);
+    this.trail = new WeaponTrail(game.scene, this.cls.gleam);
     this.inventory = new Inventory();
     this.combo = newCombo();
-    this.tree = new SkillTree();
     this.paragon = new Paragon();
-    this.book = Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])); // hồi chiêu gắn với chiêu, đổi ô không xóa được
+    this.book = Object.fromEntries(this.skillset.map((s) => [s.id, { ...s, cd: 0 }])); // hồi chiêu gắn với chiêu, đổi ô không xóa được
     this.mistUntil = this.guardUntil = this.sapAt = this.chillUntil = 0;
     // `cd` là giờ chờ lượt kế tiếp; đủ lượt thì bằng 0.
     this.dash = { charges: 2, max: 2, cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
@@ -79,13 +81,38 @@ export class Player extends Actor {
     this.place(toWorld(game.dungeon.start.cx), toWorld(game.dungeon.start.cz));
   }
 
+  /** Dữ liệu lớp, xem classes/index.js. */
+  get cls() { return this.tree.cls; }
+  get skillset() { return SKILLS_OF[this.cls.id]; }
+
   get invulnerable() {
     return this.dash.time > 0 || this.game.time < this.mistUntil;
   }
 
   // Hệ số sát thương phải chịu.
   get frailty() {
-    return this.game.time < this.guardUntil ? 0.75 : 1;
+    return (this.game.time < this.guardUntil ? 0.75 : 1) * Math.max(0.2, 1 - this.sum('guard'));
+  }
+
+  /**
+   * Trạng thái tạm `id` trong `seconds` giây, tung lại thì làm mới. `gives`: {name, color, và các phần cộng}:
+   * might (hệ số sát thương), haste (tốc đánh), pace (tốc chạy), guard (bớt sát thương phải chịu), armor, crit, lifeShare, regen.
+   */
+  buff(id, seconds, gives) {
+    this.buffs[id] = { ...gives, until: this.game.time + seconds };
+    this.refreshStats();
+  }
+
+  unbuff(id) {
+    if (!this.buffs[id]) return;
+    delete this.buffs[id];
+    this.refreshStats();
+  }
+
+  sum(key) {
+    let n = 0;
+    for (const id in this.buffs) n += this.buffs[id][key] ?? 0;
+    return n;
   }
 
   // Phúc lành đang có hiệu lực, theo bảng BOONS.
@@ -106,7 +133,7 @@ export class Player extends Actor {
   // Hệ số sát thương theo cây kỹ năng, tính lúc chạm.
   might(m) {
     const { tree, game: g } = this;
-    let k = 1 + tree.sacrifice + (this.blessing?.might ?? 0);
+    let k = 1 + tree.sacrifice + (this.blessing?.might ?? 0) + this.sum('might') + (this.cls.might?.(this, m) ?? 0);
     if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
     if (m.elite) k += this.stats?.elite ?? 0;
     if (this.sets?.marrow >= 4 && (m.slowUntil > g.time || m.stunUntil > g.time)) k += 0.15;
@@ -119,6 +146,7 @@ export class Player extends Actor {
   struck(m) {
     const { game: g } = this;
     this.paragon.struck(m);
+    for (const s of this.skillset) s.onStrike?.(g, this, m);
     if (this.sets?.marrow >= 4) m.slowUntil = Math.max(m.slowUntil ?? 0, g.time + 1.5);
     if (!this.tree.has('decrepify_leech') || !(m.weakUntil > g.time) || g.time < this.sapAt) return;
     this.sapAt = g.time + 0.25;
@@ -129,7 +157,7 @@ export class Player extends Actor {
   slew(m) {
     const { game: g, tree } = this, tier = chain(this.streak, g.time);
     if (tier) this.rampage(tier);
-    for (const s of SKILLS) s.onSlay?.(g, this, m);
+    for (const s of this.skillset) s.onSlay?.(g, this, m);
     this.paragon.slew(this);
     if (tree.has('blood_thirst')) g.combat.heal(this, this.maxHp * 0.007 * tree.rank('blood_thirst'));
     if (tree.has('amplify_feed') && g.combat.marked(m, 'amplify')) this.energy = Math.min(this.maxEnergy, this.energy + 4);
@@ -137,7 +165,7 @@ export class Player extends Actor {
 
   // Đòn của `m` vừa chạm người, tính cả khi khiên đỡ hết.
   wounded(m) {
-    for (const s of SKILLS) s.onHurt?.(this.game, this, m);
+    for (const s of this.skillset) s.onHurt?.(this.game, this, m);
   }
 
   // Chạm mốc chuỗi hạ gục.
@@ -184,10 +212,13 @@ export class Player extends Actor {
   calm() {
     this.chillUntil = this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
     this.demon = this.queued = this.act = this.echo = null;
+    this.buffs = {};
   }
 
   refreshStats() {
-    this.stats = computeStats(baseAt(BASE, this.level), this.inventory.equipment, this.paragon.extend(this.tree.bonus()));
+    const bonus = this.paragon.extend(this.tree.bonus());
+    for (const k of ['armor', 'crit', 'lifeShare', 'regen']) if (this.sum(k)) bonus[k] = (bonus[k] ?? 0) + this.sum(k);
+    this.stats = computeStats(baseAt(this.cls.base, this.level), this.inventory.equipment, bonus);
     this.stats.armor += this.blessing?.armor ?? 0;
     this.stats.luck += this.game.rift?.luck ?? 0;
     this.sets = setCounts(this.inventory.equipment);
@@ -195,15 +226,15 @@ export class Player extends Actor {
     this.maxHp = this.stats.maxHp;
     this.maxEnergy = 100 + this.stats.energy;
     this.hp = Math.min(this.hp, this.maxHp);
-    for (const def of SKILLS) {
+    for (const def of this.skillset) {
       const s = this.book[def.id];
       s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1)) + this.tree.extras(def.id);
-      s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1) * (1 - this.stats.cdr);
+      s.cooldown = def.cooldown * (def.haste?.(this.tree) ?? 1) * (1 - this.stats.cdr);
     }
     this.unveil(this.wardrobe.learn(this.inventory.equipment));
     const { outfit } = this;
     this.rig.setOutfit(outfit);
-    this.gleam = OUTFITS[outfit.weapon].glow ?? TRAIL;
+    this.gleam = OUTFITS[outfit.weapon].glow ?? this.cls.gleam;
     if (!this.red) this.trail?.tint(this.gleam);
   }
 
@@ -215,7 +246,7 @@ export class Player extends Actor {
   }
 
   get onIce() { return Boolean(this.game.dungeon?.slick?.(this.x, this.z)); }
-  get pace() { return SPEED * (1 + this.stats.speed) * (this.onIce ? ICE.pace : 1) * (this.game.time < this.chillUntil ? CHILL.pace : 1); }
+  get pace() { return (this.cls.speed ?? SPEED) * (1 + this.stats.speed + this.sum('pace')) * (this.onIce ? ICE.pace : 1) * (this.game.time < this.chillUntil ? CHILL.pace : 1); }
 
   // Hình đang mang; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
   get outfit() {
@@ -318,16 +349,17 @@ export class Player extends Actor {
     this.act = this.dest = this.target = this.loot = null;
     breakCombo(this.combo);
     this.game.audio.play('dash', this);
-    this.game.effects.shockwave(this.x, this.z, { radius: 2, color: this.demon ? FIEND : 0x2a8a78, duration: 0.3 });
+    this.game.effects.shockwave(this.x, this.z, { radius: 2, color: this.demon ? FIEND : this.cls.dash[2], duration: 0.3 });
     if (close) this.graze();
   }
 
   attack() {
     const g = this.game;
     if (g.time < this.mistUntil) return this.idle(); // bất tử thì không được chém
-    const { demon } = this, blow = nextCombo(this.combo, g.time, demon ? CLAWS : HITS), { clip, windup, recover, mult, radius, arc, knock, heavy } = blow;
-    this.perform('attack', windup, recover, () => {
+    const { demon } = this, blow = nextCombo(this.combo, g.time, demon ? CLAWS : this.cls.hits), { clip, windup, recover, mult, radius, arc, knock, heavy } = blow, quick = 1 + this.sum('haste');
+    this.perform('attack', windup / quick, recover / quick, () => {
       if (demon) return rend(g, this, blow, demon);
+      if (this.cls.strike) return this.cls.strike(g, this, blow); // lớp đánh xa hoặc có đòn riêng tự lo cả năng lượng hồi lại
       const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
       if (hit) this.energy = Math.min(this.maxEnergy, this.energy + (heavy ? 11 : 7));
       g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: this.gleam, duration: 0.24 });
@@ -339,7 +371,7 @@ export class Player extends Actor {
       g.audio.play('slam', { x, z, volume: 0.5 });
       g.camera.shake(0.28);
     }, clip);
-    g.audio.play(clip === 'attack3' ? 'slash3' : clip === 'attack2' ? 'slash2' : 'slash', this);
+    g.audio.play(blow.sound ?? (clip === 'attack3' ? 'slash3' : clip === 'attack2' ? 'slash2' : 'slash'), this);
   }
 
   readInput() {
@@ -439,9 +471,11 @@ export class Player extends Actor {
     this.potion.cd = Math.max(0, this.potion.cd - dt);
     for (const id in this.book) this.book[id].cd = Math.max(0, this.book[id].cd - dt);
     if (this.boon && !this.blessing) { this.boon = null; this.refreshStats(); }
+    for (const id in this.buffs) if (g.time >= this.buffs[id].until) this.unbuff(id);
     if (this.alive) {
       this.energy = Math.min(this.maxEnergy, this.energy + (7 + this.stats.regen) * dt);
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.008 * dt);
+      for (const s of this.skillset) s.tick?.(g, this, dt);
       this.readInput();
       this.move(dt);
     } else this.anim.t = Math.min(1, this.anim.t + dt / 1.2);
@@ -487,7 +521,7 @@ export class Player extends Actor {
       Object.assign(this.anim, { state: 'walk', clip: 'dash', t: 1 - this.dash.time / DASH_TIME, speed: 2 });
       const reach = DASH_SPEED * (this.onIce ? ICE.dash : 1) * dt;
       moveCircle(g.dungeon, this, this.dash.x * reach, this.dash.z * reach);
-      g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: 5, color: this.demon ? FIEND : 0x3dffc0, color2: this.demon ? 0x300004 : 0x05302a, radius: 0.5, spread: 1, speed: 1, size: 0.3, life: 0.45 });
+      g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: 5, color: this.demon ? FIEND : this.cls.dash[0], color2: this.demon ? 0x300004 : this.cls.dash[1], radius: 0.5, spread: 1, speed: 1, size: 0.3, life: 0.45 });
       return;
     }
     if (this.stepAct(dt)) return;
@@ -510,7 +544,7 @@ export class Player extends Actor {
     if (this.loot && !this.loot.item) this.loot = null;
     const goal = this.target ?? this.loot ?? this.dest;
     if (!goal) return this.idle();
-    if (goal === this.target && dist(this, goal) < REACH + goal.r) {
+    if (goal === this.target && dist(this, goal) < this.cls.reach + goal.r && (this.cls.reach < 4 || lineClear(g.dungeon, this.x, this.z, goal.x, goal.z, 0.2))) {
       this.yaw = yawTo(this, goal);
       this.attack();
       // Nhả chuột thì chỉ đánh một nhát, giữ chuột thì đánh tiếp.
@@ -546,6 +580,7 @@ export class Player extends Actor {
     this.alive = false;
     this.dest = this.target = this.loot = null;
     this.calm();
+    this.aura = null; // hào quang Thánh Kỵ: đổi vùng thì tự bật lại, chết thì tắt hẳn
     Object.assign(this.streak, newStreak());
     this.boon = null;
     this.refreshStats();

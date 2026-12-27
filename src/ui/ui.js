@@ -1,5 +1,6 @@
 import { el, rewardList, Tooltip } from './dom.js';
 import { TOLL } from '../rpg/rift.js';
+import { CLASSES, hero } from '../classes/index.js';
 import { ICONS } from './icons.js';
 import { Hud } from './hud.js';
 import { Minimap } from './minimap.js';
@@ -18,6 +19,9 @@ import { WardrobePanel } from './wardrobe.js';
 import { StoryBook, StoryTrack, Tale } from './story.js';
 import { MoonBar } from './bloodMoon.js';
 import { keyTable, settingRows } from './settings.js';
+
+/** Hộp thoại, cài đặt và phím tắt cho màn chọn nhân vật, lúc game chưa dựng nên chưa có bảng nào khác. */
+export const lobby = (game) => Object.assign(Object.create(UI.prototype), { game, root: document.getElementById('ui'), tip: { hide() {} }, chat: { close() {} }, panels: [] });
 
 export class UI {
   constructor(game) {
@@ -192,18 +196,23 @@ export class UI {
   // `saved`: {level, depth} của tiến trình đang có, null nếu chưa chơi lần nào. `broken`: có bản lưu mà không đọc được.
   showStart(onStart, saved, onNew, broken) {
     const again = () => this.showStart(onStart, saved, onNew, broken);
-    const text = saved ? `Tử linh sư cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : broken ? 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.' : 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
+    const text = saved ? `${CLASSES[hero.id].name} cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : broken ? 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.' : 'Xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
     const start = () => { this.hints.welcome(saved); onStart(); };
     this.modal('start', 'Hầm Mộ Malgrath', text, { crest: false, buttons: [
       { label: saved ? 'Chơi tiếp' : 'Bắt đầu', run: start },
-      ...(saved ? [{ label: 'Chơi mới từ đầu', cls: 'plain-button', run: () => this.modal('start', 'Bỏ Tiến Trình?', `Nhân vật cấp ${saved.level} cùng toàn bộ đồ, vàng và nhiệm vụ sẽ mất hẳn.`, {
-        crest: false, onEscape: again,
-        // Nút an toàn nhận focus: người chơi đang bấm Space liên tục không được lỡ tay bỏ ván.
-        buttons: [{ label: 'Giữ lại', run: again, focus: true }, { label: 'Xóa và chơi mới', cls: 'plain-button', run: onNew }],
-      }) }] : []),
+      ...(saved ? [{ label: 'Chơi mới từ đầu', cls: 'plain-button', run: () => this.confirmWipe(hero.id, saved.level, again, onNew) }] : []),
       { label: 'Cài đặt', cls: 'plain-button', run: () => this.showSettings('start', again) },
       { label: 'Phím tắt', cls: 'plain-button', run: () => this.showKeys('start', again) },
     ] });
+  }
+
+  /** Hỏi lại trước khi xóa ván của lớp đang chọn. */
+  confirmWipe(id, level, keep, wipe) {
+    this.modal('start', 'Bỏ Tiến Trình?', `${CLASSES[id].name} cấp ${level} cùng toàn bộ đồ, vàng và nhiệm vụ sẽ mất hẳn.`, {
+      crest: false, onEscape: keep,
+      // Nút an toàn nhận focus: người chơi đang bấm Space liên tục không được lỡ tay bỏ ván.
+      buttons: [{ label: 'Giữ lại', run: keep, focus: true }, { label: 'Xóa và chơi mới', cls: 'plain-button', run: wipe }],
+    });
   }
 
   showSettings(cls, back) {
@@ -226,6 +235,9 @@ export class UI {
       { label: 'Chơi tiếp', run: play },
       { label: 'Cài đặt', cls: 'plain-button', run: () => this.showSettings('pause', again) },
       { label: 'Phím tắt', cls: 'plain-button', run: () => this.showKeys('pause', again) },
+      { label: 'Đổi nhân vật', cls: 'plain-button', run: () => game.leave() || this.modal('pause', 'Chưa Lưu Được', 'Từ lần lưu cuối tới giờ có gì mới thì sẽ mất nếu rời đi lúc này.', {
+        crest: false, onEscape: again, buttons: [{ label: 'Ở lại', run: again }, { label: 'Cứ rời đi', cls: 'plain-button', run: () => game.leave(true) }],
+      }) },
     ] });
   }
 

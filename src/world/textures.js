@@ -53,6 +53,31 @@ function finish(data, size, colorSpace) {
   return t;
 }
 
+/** Vân mặt đất nướng từ Blender (tools/blender/ground.py): `map` là màu kèm độ cao ở alpha, `detail` là pháp tuyến x, y và độ nhám. Dùng chung mọi vùng nên không được hủy theo vùng. */
+export const GROUND = {};
+/** Một lần lặp phủ bao nhiêu đơn vị world, theo `span` trong ground.py. */
+export const GROUND_SPAN = { soil: 6, flag: 8, ash: 7, mud: 7, snow: 8 };
+/** Hai chất của mỗi vùng: nền chính, và chất tràn lên theo mảng (màu lấy từ `dust`, không có thì `dirt` trong looks.js). */
+export const SURFACES = {
+  town: ['flag', 'soil'], wild: ['soil', 'mud'], swamp: ['mud', 'soil'], ash: ['ash', 'ash'], abbey: ['flag', 'snow'], frost: ['snow', 'snow'],
+  crypt1: ['flag', 'soil'], crypt2: ['flag', 'mud'], crypt3: ['flag', 'ash'], den: ['soil', 'mud'],
+};
+
+export async function loadGround() {
+  const loader = new THREE.TextureLoader().setPath(`${import.meta.env.BASE_URL}textures/`);
+  const load = async (file, colorSpace) => {
+    const t = await loader.loadAsync(file);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    t.colorSpace = colorSpace;
+    return t;
+  };
+  await Promise.all(Object.keys(GROUND_SPAN).map(async (id) => {
+    const [map, detail] = await Promise.all([load(`${id}.webp`, THREE.SRGBColorSpace), load(`${id}-n.webp`, THREE.NoColorSpace)]);
+    GROUND[id] = { map, detail };
+  }));
+}
+
 /** Số đơn vị world mà một lần lặp texture phủ. */
 export const TEXTURE_SPAN = { floor: 8, wall: 4, rock: 2.5 };
 

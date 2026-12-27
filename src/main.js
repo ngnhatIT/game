@@ -1,12 +1,16 @@
+import { SorceressFx } from './classes/sorceress/fx.js';
 import * as THREE from 'three';
 import './ui/style.css';
 import './ui/tree.css';
 import './ui/map.css';
 import './ui/waypoints.css';
 import './ui/endgame.css';
+import './ui/select.css';
 import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
+import { CLASSES, hero } from './classes/index.js';
 import { restore, SaveSlot } from './core/save.js';
+import { loadGround } from './world/textures.js';
 import { Zones } from './world/zones.js';
 import { REGIONS } from './world/regions.js';
 import { Lighting } from './world/lighting.js';
@@ -18,11 +22,15 @@ import { Decals } from './fx/decals.js';
 import { Debris } from './fx/debris.js';
 import { Weather } from './fx/weather.js';
 import { FootShadows } from './fx/footShadows.js';
+import { GuideTrail } from './fx/guideTrail.js';
 import { Combat } from './combat/combat.js';
 import { Projectiles } from './combat/projectiles.js';
 import { Corpses } from './combat/corpses.js';
 import { BoneFx } from './fx/boneFx.js';
 import { BloodFx } from './fx/bloodFx.js';
+import { BarFx } from './classes/barbarian/fx.js';
+import { HolyFx } from './classes/paladin/fx.js';
+import { HuntFx } from './classes/amazon/fx.js';
 import { Minions } from './entities/minions.js';
 import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
@@ -30,6 +38,7 @@ import { Boss, activeBoss } from './entities/boss.js';
 import { Bosses } from './entities/worldBoss.js';
 import { createBots } from './entities/bots.js';
 import { loadModels } from './entities/skinnedRig.js';
+import { loadProps } from './world/propModels.js';
 import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
 import { Wild } from './town/wild.js';
@@ -37,25 +46,28 @@ import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { Waypoints } from './rpg/waypoints.js';
-import { BRANCHES, NODES } from './rpg/tree.js';
+import { NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
 import { LOOK_NAMES, Rift } from './rpg/rift.js';
 import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
+import { Guide } from './rpg/guide.js';
 import { BloodAltar } from './town/bloodAltar.js';
 import { gearActions } from './rpg/gearActions.js';
 import { Familiar } from './entities/familiar.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
-import { UI } from './ui/ui.js';
+import { UI, lobby } from './ui/ui.js';
+import { chooseHero, createVeil } from './ui/select.js';
 import { Settings, calm } from './ui/settings.js';
 
-const canvas = document.getElementById('game');
+const canvas = document.getElementById('game'), veil = createVeil();
+veil.raise('Hầm Mộ Malgrath', 'Đang nhóm lửa');
 try {
-  await loadModels();
+  await Promise.all([loadModels(), loadProps(), loadGround()]);
 } catch (error) {
   const box = document.createElement('p');
   box.className = 'load-error';
@@ -70,7 +82,17 @@ const params = new URLSearchParams(location.search), chance = () => Math.floor(M
 // Địa chỉ có seed hoặc zone là để thử: không đọc cũng không ghi đè tiến trình thật.
 const storage = () => { try { return params.has('seed') || params.has('zone') ? null : localStorage; } catch { return null; } };
 const browserStore = () => { try { return localStorage; } catch { return null; } };
-const slot = new SaveSlot(storage()), saved = slot.data;
+// Lớp phải chốt trước khi dựng bất cứ thứ gì: rig, sách chiêu, cây kỹ năng và đồ rơi đều đọc từ đó. ?hero=<id> để thử.
+const LAST = 'ham-mo-hero', wanted = params.get('hero') ?? storage()?.getItem(LAST);
+if (Object.hasOwn(CLASSES, wanted)) hero.id = wanted;
+const audio = new AudioEngine(), settings = new Settings(browserStore());
+// Địa chỉ thử vào thẳng màn mở đầu cũ; còn lại thì chọn nhân vật bên lửa trại.
+const direct = ['seed', 'zone', 'hero'].some((k) => params.has(k)), lost = history.state === 'hong';
+if (!direct) {
+  hero.id = await chooseHero({ renderer, storage: storage(), last: hero.id, lost: lost ? hero.id : null, lobby: lobby({ audio, settings }), veil });
+  try { storage()?.setItem(LAST, hero.id); } catch { /* không nhớ được thì lần sau chọn lại */ }
+}
+const slot = new SaveSlot(storage(), hero.id), saved = slot.data;
 const seed = saved?.seed ?? (Number(params.get('seed')) || chance());
 const scene = new THREE.Scene();
 const rig = new CameraRig(innerWidth / innerHeight);
@@ -86,10 +108,10 @@ const game = {
   rng: makeRng(saved ? chance() : seed + 1),
   dungeon: null, // bản đồ của vùng đang đứng, do Zones đặt
   camera: rig.camera,
-  audio: new AudioEngine(),
+  audio,
   enemies: () => game.enemyList,
   enemyList: [],
-  settings: new Settings(browserStore()),
+  settings,
 };
 game.controlMode = game.settings.mode;
 // Combat gọi game.camera.shake(); UI cần camera Three.js để chiếu tọa độ.
@@ -102,11 +124,16 @@ game.particles = new Particles(scene);
 game.effects = new Effects(scene, game.particles);
 game.boneFx = new BoneFx(scene, game.particles);
 game.bloodFx = new BloodFx(scene, game.particles);
+if (hero.id === 'barbarian') game.barFx = new BarFx(game);
+if (hero.id === 'sorceress') game.sorFx = new SorceressFx(game, scene);
+if (hero.id === 'paladin') game.holyFx = new HolyFx(game, scene);
+game.huntFx = new HuntFx(scene, game.particles);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
 game.weather = new Weather(scene, game.postfx);
 game.footShadows = new FootShadows(scene);
+game.guideTrail = new GuideTrail(scene);
 game.combat = new Combat(game);
 // Nhớ ai đánh đòn cuối để màn chết nói được; ghi trước vì die() chạy ngay bên trong.
 game.combat.hurtHero = (h, raw, source) => {
@@ -140,6 +167,7 @@ game.quests = new Quests(game.rng, wild.monsters.rooms, depth);
 game.events = new WildEvents(game);
 game.moon = new BloodMoon(game, new BloodAltar(game));
 game.story = new Story(game);
+game.guide = new Guide(game);
 game.patrol = new Patrol(game, wild.map);
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
@@ -296,7 +324,7 @@ game.actions = {
       const p = game.player, cost = game.actions.tree.respecCost();
       if (!game.zones.inTown) return { ok: false, reason: 'Chỉ tẩy điểm được trong thành' };
       if (p.gold < cost) return { ok: false, reason: `Còn thiếu ${cost - p.gold} vàng` };
-      if (!Object.keys(BRANCHES).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
+      if (!Object.keys(p.cls.branches).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
       p.gold -= cost;
       p.tree.respec();
       game.combat.clear(); // tuyệt kỹ đang dở không được sống lâu hơn điểm đã học
@@ -310,6 +338,7 @@ game.actions = {
   quest: {
     accept(npc, i) {
       const r = game.quests.accept(npc, i);
+      if (r.ok && !game.guide.on) game.guide.id = r.quest.id; // việc vừa nhận là việc được dẫn đường
       if (r.ok && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
       return r;
     },
@@ -386,6 +415,7 @@ function handleGlobalKeys() {
   if (pressed.has('KeyU')) game.ui.wardrobe.toggle();
   if (pressed.has('KeyH')) game.ui.storyBook.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
+  if (pressed.has('KeyV')) game.guide.toggle();
   if (pressed.has('KeyM')) game.ui.minimap.toggle();
   if (pressed.has('KeyN')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
   if (pressed.has('Tab')) {
@@ -412,6 +442,7 @@ function update(dt) {
   game.hovered = findHovered();
   handleGlobalKeys();
   game.player.update(dt);
+  game.guide.update(dt);
   game.familiar.update(dt);
   if (game.zones.name === 'dungeon') {
     for (const b of game.bots) b.update(dt);
@@ -463,6 +494,13 @@ function save() {
   if (trouble) game.ui.toast(trouble, '#ff8a6a');
 }
 addEventListener('pagehide', save);
+/** Lưu rồi về màn chọn nhân vật; false nếu không lưu được mà chưa `force`. */
+game.leave = (force) => {
+  save();
+  if (!force && slot.off && storage()) return false;
+  location.assign(location.pathname);
+  return true;
+};
 
 // Màn mở đầu: camera trôi chậm quanh nhân vật, lệch để người đứng bên phải hàng nút.
 function drift(t) {
@@ -487,13 +525,17 @@ function frame(now) {
   game.lighting.update(real, now / 1000, focus);
   game.weather.update(real, focus);
   game.footShadows.update(game);
+  game.guideTrail.update(dt, game);
   game.effects.update(dt, visualTime);
   game.boneFx.update(dt, visualTime);
   game.bloodFx.update(dt, visualTime);
+  game.holyFx?.update(dt, visualTime);
+  game.huntFx.update(dt, visualTime);
   game.decals.update(visualTime);
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy
   game.particles.update(visualTime);
+  rig.shot = game.ui.tale.shot;
   rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
   // Mỗi khung vẽ nhiều nhất một chân dung: hai bảng mượn cùng một góc khung hình.
@@ -511,7 +553,7 @@ if (import.meta.env.DEV) window.__game = game;
 const firstZone = params.get('zone')?.replace('dungeon', 'crypt1');
 game.zones.enter(firstZone in REGIONS ? firstZone : 'town');
 game.postfx.warm();
-game.ui.showStart(() => {
+const enter = () => {
   game.audio.unlock();
   game.audio.setMusic(game.zones.inTown ? 'town' : 'explore');
   const begin = () => {
@@ -521,9 +563,16 @@ game.ui.showStart(() => {
   };
   if (saved || !storage()) begin(); // địa chỉ thử (?seed, ?zone) vào thẳng
   else game.ui.tale.play(INTRO, begin, 'intro');
-}, saved && { level: game.player.level, depth: game.zones.depth }, () => {
-  slot.clear();
-  location.reload();
-}, slot.broken || history.state === 'hong');
+};
+if (direct) {
+  game.ui.showStart(enter, saved && { level: game.player.level, depth: game.zones.depth }, () => {
+    slot.clear();
+    location.reload();
+  }, slot.broken || lost);
+} else {
+  game.ui.hints.welcome(saved && { level: game.player.level });
+  enter();
+}
 history.replaceState(null, '');
 requestAnimationFrame(frame);
+requestAnimationFrame(() => requestAnimationFrame(veil.lift)); // khung đầu của game đã lên hình

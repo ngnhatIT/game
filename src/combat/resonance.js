@@ -1,12 +1,17 @@
 // Cộng Hưởng: tung chiêu một nhánh rồi trong 3 giây tung chiêu nhánh khác thì kích một hiệu ứng theo cặp. Có sẵn từ đầu, không cần học.
 import { dist } from '../entities/actor.js';
-import { BRANCHES, NODES } from '../rpg/tree.js';
+import { NODES } from '../rpg/tree.js';
+import { CLASSES } from '../classes/index.js';
+import { PAIRS as BARBARIAN } from '../classes/barbarian/pairs.js';
+import { PAIRS as SORCERESS } from '../classes/sorceress/pairs.js';
+import { PAIRS as PALADIN } from '../classes/paladin/pairs.js';
+import { PAIRS as AMAZON } from '../classes/amazon/pairs.js';
 // shared.js cũng gọi ngược về đây: chỉ được dùng các tên này bên trong hàm.
 import { BLOOD, SOUL, smite, ward } from './skills/shared.js';
 
 export const WINDOW = 3, RECHARGE = 8;
-// Quét Hái bấm liên tục nên không tính, kẻo Cộng Hưởng tự nổ mà người chơi không hề ghép.
-const MUTE = 'cleave';
+// Chiêu cho sẵn bấm liên tục nên không tính, kẻo Cộng Hưởng tự nổ mà người chơi không hề ghép.
+const MUTE = new Set(Object.values(CLASSES).map((c) => c.free));
 const GAIN = 0.02, GAIN_MAX = 20; // mỗi điểm ở nhánh ÍT điểm hơn của cặp
 
 const STAKES = { range: 9, most: 5, mult: 1, heal: 0.01 };
@@ -15,7 +20,7 @@ const THREAD = { range: 9, most: 8, amp: 0.1, seconds: 4 };
 
 const around = (g, p, range, most) => g.enemies().filter((m) => m.alive && !m.invulnerable && dist(m, p) <= range + m.r).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, most);
 
-export const PAIRS = [
+const NECROMANCER = [
   {
     id: 'stakes', of: ['bone', 'blood'], name: 'Cọc Huyết', color: '#e8604c',
     desc: `${STAKES.most} kẻ địch gần nhất bị cọc máu đâm xuyên, mỗi con ${STAKES.mult * 100}% sát thương và hồi cho bạn ${STAKES.heal * 100}% máu.`,
@@ -58,7 +63,10 @@ export const PAIRS = [
   },
 ];
 
-export const pairOf = (a, b) => PAIRS.find(({ of }) => a !== b && of.includes(a) && of.includes(b)) ?? null;
+/** Cặp của từng lớp: {id, of: [nhánh, nhánh], name, color, desc, run(g, p, k)}. */
+export const PAIRS_OF = () => ({ necromancer: NECROMANCER, barbarian: BARBARIAN, sorceress: SORCERESS, paladin: PALADIN, amazon: AMAZON }); // hàm: pairs.js cũng có thể import vòng về đây
+
+export const pairOf = (a, b) => Object.values(PAIRS_OF()).flat().find(({ of }) => a !== b && of.includes(a) && of.includes(b)) ?? null;
 
 export const newEcho = () => ({ branch: null, until: 0, ready: 0 });
 
@@ -67,7 +75,7 @@ export const waiting = (echo, now) => (echo?.branch && now < echo.until && now >
 
 /** Ghi một chiêu vừa tung, trả về cặp vừa kích (hoặc null). Kích xong thì phải ghép lại từ đầu. */
 export function note(echo, skill, now) {
-  if (skill === MUTE) return null;
+  if (MUTE.has(skill)) return null;
   const { branch } = NODES[skill], pair = waiting(echo, now) && pairOf(echo.branch, branch);
   Object.assign(echo, pair ? { branch: null, ready: now + RECHARGE } : { branch, until: now + WINDOW });
   return pair;
@@ -87,5 +95,6 @@ export function resonate(g, p) {
   g.ui.toast(`Cộng Hưởng: ${pair.name}`, pair.color);
 }
 
-export const HINT = `Tung chiêu của hai nhánh khác nhau trong ${WINDOW} giây, trừ Quét Hái. Hồi ${RECHARGE} giây, mạnh thêm theo điểm ở nhánh thấp hơn.`;
-export const partners = (branch) => Object.keys(BRANCHES).filter((b) => b !== branch);
+/** `free`: tên chiêu cho sẵn của lớp. */
+export const hintOf = (free) => `Tung chiêu của hai nhánh khác nhau trong ${WINDOW} giây, trừ ${free}. Hồi ${RECHARGE} giây, mạnh thêm theo điểm ở nhánh thấp hơn.`;
+export const partners = (branch) => Object.keys(Object.values(CLASSES).find((c) => branch in c.branches).branches).filter((b) => b !== branch);

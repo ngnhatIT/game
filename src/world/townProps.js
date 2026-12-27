@@ -13,6 +13,8 @@ const TOWER = flat(new THREE.CylinderGeometry(1, 1, 1, 8));
 
 export const OAK = [0.62, 0.38, 0.22], PLANK = [0.85, 0.56, 0.33], STEEL = [1.5, 1.6, 1.75], GOLD = [2.2, 1.45, 0.5], ROPE = [1.3, 1.0, 0.62];
 const PLASTER = [[1.75, 1.42, 1.02], [1.5, 1.08, 0.78], [1.45, 1.34, 1.14]], SLATE = [[0.62, 0.58, 0.72], [0.95, 0.46, 0.32], [0.5, 0.6, 0.62]];
+const E = Math.PI / 2;
+const HUES = [[1.06, 1, 0.94], [1, 0.95, 0.9], [0.92, 0.97, 1.02]]; // nhuộm nhẹ nhà nướng sẵn để hai nhà cùng lưới không giống hệt
 const PANE = [2.6, 1.2, 0.36], CLARET = [0.34, 0.035, 0.03], CREAM = [0.55, 0.45, 0.31], VIOLET = [0.17, 0.05, 0.27], GILT = [0.6, 0.36, 0.1];
 export const tone = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const T = new THREE.Matrix4(), V = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -117,7 +119,12 @@ function timber(b, len, y0, y1) {
 function house(b, rng, extra, o) {
   const long = o.yaw ? o.w : o.h, wide = o.yaw ? o.h : o.w;
   const W = wide * 2 - 0.5, D = long * 2 - 0.5, eave = 3.1, pitch = 0.9, rise = (W / 2) * Math.tan(pitch);
-  const side = o.yaw ? -1 : 1, wall = PLASTER[o.tone];
+  const side = o.yaw ? -1 : 1, wall = PLASTER[o.tone], cx = side * W * 0.24, cz = -D * 0.28;
+  if (!o.plain) {
+    const p = V[0].set(cx, eave + rise + 1.15, cz).applyMatrix4(b.frame);
+    extra.smokes.push({ x: p.x, y: p.y, z: p.z, scale: 0.9 });
+  }
+  if (b.prop(o.plain ? 'house_d' : o.yaw ? 'house_c' : o.w === 3 ? 'house_b' : 'house_a', undefined, 0, 1, HUES[o.tone])) return;
   b.add(SHAPE.box, [0, 0.5, 0], [W + 0.16, 1, D + 0.16], tone(STONE, 0.95))
     .add(SHAPE.box, [0, (eave + 1) / 2, 0], [W, eave - 1, D], wall, null, false)
     .add(PRISM, [0, eave, 0], [W, rise, D], wall, null, false);
@@ -141,13 +148,11 @@ function house(b, rng, extra, o) {
   });
   const top = roof(b, rng, W / 2, eave, pitch, D + 0.8, side, SLATE[o.tone]);
   if (o.plain) return;
-  const cx = side * W * 0.24, cz = -D * 0.28;
   b.add(SHAPE.box, [cx, top - 0.6, cz], [0.8, 3.2, 0.8], DARK, null, false).add(SHAPE.box, [cx, top + 1.0, cz], [1.0, 0.2, 1.0], STONE, null, false);
-  const p = V[0].set(cx, top + 1.15, cz).applyMatrix4(b.frame);
-  extra.smokes.push({ x: p.x, y: p.y, z: p.z, scale: 0.9 });
 }
 
 function chapel(b, rng, extra) {
+  if (b.prop('chapel')) return;
   // Gian chính lệch +x, tháp chuông bên trái mặt tiền.
   const cx = 2, W = 7.4, D = 10.6, eave = 4.4, pitch = 1.0, rise = (W / 2) * Math.tan(pitch), front = D / 2 + 0.5;
   b.add(SHAPE.box, [0.2, 0.2, 0], [11.4, 0.4, 11.8], DARK);
@@ -202,6 +207,11 @@ function valdrakCloth(u, v) {
 }
 
 function gate(b, rng, extra) {
+  for (const s of [-1, 1]) sheet(extra.cloth, 15, 20, (u, v) => {
+    const tail = v === 1 ? 0.35 * Math.abs(u - 0.5) * 2 : 0;
+    return [s * 3.85 + (u - 0.5) * 1.1, 4.3 - v * 2.5 - tail, 1.12 + 0.05 * Math.sin(u * 9 + v * 4) * v, v * 0.5, valdrakCloth(u, v)];
+  });
+  if (b.prop('gate')) return;
   const w = 4, h = 5.2, spring = h - w * 0.866, wall = tone(STONE, 1.05);
   // Tường quanh vòm xây theo hàng để lộ đúng hình vòm nhọn.
   for (let i = 0; i < 12; i++) {
@@ -225,10 +235,6 @@ function gate(b, rng, extra) {
       .add(TOWER, [s * 3.85, 4.6, 0], [1.1, 0.2, 1.1], DARK, null, false)
       .add(TOWER, [s * 3.85, 7.7, 0], [1.3, 0.5, 1.3], DARK, null, false).add(SPIRE, [s * 3.85, 9.6, 0], [1.4, 3.4, 1.4], SLATE[0], null, false);
     for (let i = 0; i < 5; i++) b.add(SHAPE.box, [s * 3.85 + (i - 2) * 0.05, 1.2 + i * 0.7, 0.96], [0.42, 0.22, 0.12], tone(STONE, rng.range(0.7, 0.9)), null, false);
-    sheet(extra.cloth, 15, 20, (u, v) => {
-      const tail = v === 1 ? 0.35 * Math.abs(u - 0.5) * 2 : 0;
-      return [s * 3.85 + (u - 0.5) * 1.1, 4.3 - v * 2.5 - tail, 1.12 + 0.05 * Math.sin(u * 9 + v * 4) * v, v * 0.5, valdrakCloth(u, v)];
-    });
     b.add(SHAPE.stick, [s * 3.85, 4.35, 1.12], [0.05, 1.4, 0.05], GOLD, [0, 0, Math.PI / 2], false);
   }
   b.add(SHAPE.box, [0, 6.75, -0.1], [6.2, 0.3, 1.9], DARK, null, false);
@@ -245,12 +251,14 @@ function blade(b, x, y, z, len, lean = 0) {
 }
 
 function barrel(b, x, z, h = 1.05, y = 0) {
+  if (b.prop('barrel', [x, y, z], x * 9 + z * 5, [1, h / 1.05, 1])) return;
   for (const [k, r] of [[0.17, 0.35], [0.5, 0.41], [0.83, 0.35]]) b.add(SHAPE.cyl, [x, y + k * h, z], [r, h * 0.34, r], k === 0.5 ? PLANK : tone(PLANK, 0.85));
   for (const k of [0.32, 0.68]) b.add(SHAPE.cyl, [x, y + k * h, z], [0.425, 0.07, 0.425], tone(IRON, 1.4));
   b.add(SHAPE.cyl, [x, y + h, z], [0.3, 0.02, 0.3], tone(OAK, 0.7), null, false);
 }
 
 function crate(b, x, y, z, s, yaw) {
+  if (b.prop('crate', [x, y, z], yaw, s)) return;
   b.add(SHAPE.box, [x, y + s / 2, z], [s * 0.94, s * 0.94, s * 0.94], tone(PLANK, 0.75), [0, yaw, 0]);
   for (const k of [0.06, 0.94]) b.add(SHAPE.box, [x, y + k * s, z], [s, s * 0.12, s], OAK, [0, yaw, 0]);
   for (const i of [-1, 1]) for (const j of [-1, 1]) {
@@ -260,6 +268,7 @@ function crate(b, x, y, z, s, yaw) {
 }
 
 function forge(b, rng, extra) {
+  if (b.prop('forge')) return;
   b.add(SHAPE.box, [0, 0.03, 0], [5.9, 0.06, 7.9], tone(DARK, 0.8), null, false);
   // Lò: bệ đá, giường than đỏ, chụp khói và ống khói.
   b.add(SHAPE.box, [-1.9, 0.48, -1.5], [1.9, 0.96, 2.5], STONE).add(SHAPE.box, [-1.9, 0.98, -1.5], [2.05, 0.12, 2.65], DARK);
@@ -310,6 +319,8 @@ function forge(b, rng, extra) {
 
 function stall(b, rng, extra, o) {
   const dye = [CLARET, [0.05, 0.14, 0.17]][o.hue];
+  const fringe = (y, z) => sheet(extra.cloth, 24, 2, (u, v) => [(u - 0.5) * 5.7, y - v * (0.26 + 0.1 * Math.abs(Math.sin(u * Math.PI * 6))), z, v * 0.5, Math.floor(u * 12) % 2 ? CREAM : dye]);
+  if (b.prop(o.goods === 'potions' ? 'stall_potion' : 'stall_food')) { fringe(2.38, 0.74); return; }
   for (const x of [-2.6, 2.6]) b.add(SHAPE.box, [x, 1.5, -1.6], [0.16, 3.0, 0.16], OAK).add(SHAPE.box, [x, 1.18, 0.5], [0.14, 2.36, 0.14], OAK);
   // Mái bạt sọc võng giữa, diềm răng cưa đung đưa.
   const canopy = (u, v) => {
@@ -317,7 +328,7 @@ function stall(b, rng, extra, o) {
     return [(u - 0.5) * 5.7, 2.98 - v * 0.62 - sag, -1.75 + v * 2.45, 0.25 * Math.sin(v * Math.PI), Math.floor(u * 12) % 2 ? CREAM : dye];
   };
   sheet(extra.cloth, 24, 6, canopy);
-  sheet(extra.cloth, 24, 2, (u, v) => [(u - 0.5) * 5.7, 2.36 - v * (0.26 + 0.1 * Math.abs(Math.sin(u * Math.PI * 6))), 0.72, v * 0.5, Math.floor(u * 12) % 2 ? CREAM : dye]);
+  fringe(2.36, 0.72);
   // Quầy thò ra trước mái nên hàng hóa luôn thấy được.
   b.add(SHAPE.box, [0, 0.45, 1.2], [5.3, 0.9, 0.9], tone(PLANK, 0.8)).add(SHAPE.box, [0, 0.94, 1.25], [5.6, 0.1, 1.25], PLANK, null, false);
   for (let i = -3; i <= 3; i++) b.add(SHAPE.box, [i * 0.86, 0.45, 1.67], [0.07, 0.9, 0.05], OAK);
@@ -354,6 +365,18 @@ function stall(b, rng, extra, o) {
 }
 
 function tent(b, rng, extra) {
+  // Dây bùa giăng giữa hai cọc sọ
+  for (let i = 0; i < 6; i++) {
+    const x = 0.45 + i * 0.36;
+    sheet(extra.cloth, 3, 5, (u, v) => [x + (u - 0.5) * 0.2, 2.1 - v * 0.62, -2.48, v * 0.8, u > 0.3 && u < 0.7 && v > 0.15 && v < 0.85 && (v * 5 | 0) % 2 ? CLARET : [0.62, 0.47, 0.2]]);
+  }
+  for (const [x, z] of [[2.5, -0.9], [1.35, 1.35], [2.6, 1.0], [1.5, -1.5]]) sub(b, extra, x, z, 0, () => DECOR.candles(b, rng, extra.flames));
+  if (b.prop('tent')) return;
+  for (const [x, z] of [[2.5, -2.5], [-0.2, 2.75]]) {
+    b.add(SHAPE.stick, [x, 1.15, z], [0.06, 2.3, 0.06], OAK);
+    sub(b, extra, x, z, 0.6, () => { b.frame.multiply(T.makeTranslation(0, 2.2, 0)); skull(b, rng, 0, 0); });
+  }
+  b.add(SHAPE.stick, [1.35, 2.12, -2.5], [0.02, 2.3, 0.02], ROPE, [0, 0, Math.PI / 2], false);
   const R = 2.25, cx = -0.6, open = 0.42;
   const folds = (a) => 1 + 0.035 * Math.sin(a * 12), hem = (v) => v > 0.88;
   b.add(SHAPE.cyl, [cx, 0.04, 0], [2.6, 0.08, 2.6], tone(VIOLET, 1.6), null, false).add(SHAPE.stick, [cx, 2, 0], [0.07, 4.2, 0.07], OAK, null, false)
@@ -378,20 +401,10 @@ function tent(b, rng, extra) {
   b.add(SHAPE.ball, [2.1, 0.52, 2.1], [0.52, 0.42, 0.52], tone(IRON, 1.3)).add(SHAPE.cyl, [2.1, 0.84, 2.1], [0.48, 0.09, 0.48], tone(IRON, 1.7), null, false);
   extra.glow.add(SHAPE.cyl, [2.1, 0.95, 2.1], [0.42, 0.01, 0.42], [0.25, 1.5, 0.45], null, false);
   for (let i = 0; i < 5; i++) extra.glow.add(SHAPE.ball, [2.1 + Math.cos(i * 2.4) * 0.22, 0.95, 2.1 + Math.sin(i * 2.4) * 0.22], [0.07, 0.05, 0.07], [0.5, 2.4, 0.8], null, false);
-  // Dây bùa giăng giữa hai cọc sọ
-  for (const [x, z] of [[2.5, -2.5], [-0.2, 2.75]]) {
-    b.add(SHAPE.stick, [x, 1.15, z], [0.06, 2.3, 0.06], OAK);
-    sub(b, extra, x, z, 0.6, () => { b.frame.multiply(T.makeTranslation(0, 2.2, 0)); skull(b, rng, 0, 0); });
-  }
-  b.add(SHAPE.stick, [1.35, 2.12, -2.5], [0.02, 2.3, 0.02], ROPE, [0, 0, Math.PI / 2], false);
-  for (let i = 0; i < 6; i++) {
-    const x = 0.45 + i * 0.36;
-    sheet(extra.cloth, 3, 5, (u, v) => [x + (u - 0.5) * 0.2, 2.1 - v * 0.62, -2.48, v * 0.8, u > 0.3 && u < 0.7 && v > 0.15 && v < 0.85 && (v * 5 | 0) % 2 ? CLARET : [0.62, 0.47, 0.2]]);
-  }
-  for (const [x, z] of [[2.5, -0.9], [1.35, 1.35], [2.6, 1.0], [1.5, -1.5]]) sub(b, extra, x, z, 0, () => DECOR.candles(b, rng, extra.flames));
 }
 
 function well(b, rng, extra) {
+  if (b.prop('well')) return;
   for (let r = 0; r < 3; r++) for (let i = 0; i < 12; i++) {
     const a = ((i + r * 0.5) / 12) * Math.PI * 2;
     b.add(SHAPE.box, [Math.cos(a) * 0.82, 0.16 + r * 0.3, Math.sin(a) * 0.82], [0.32, 0.28, 0.42], tone(STONE, rng.range(0.82, 1.15)), [0, -a, 0]);
@@ -412,6 +425,8 @@ function well(b, rng, extra) {
 }
 
 function statue(b, rng, extra) {
+  for (const s of [-1, 1]) sub(b, extra, s * 0.68, 0.78, 0, () => DECOR.candles(b, rng, extra.flames));
+  if (b.prop('guardian')) return;
   const S = tone(STONE, 1.25);
   b.add(SHAPE.box, [0, 0.14, 0], [1.85, 0.28, 1.85], DARK).add(SHAPE.box, [0, 0.4, 0], [1.5, 0.28, 1.5], STONE).add(SHAPE.taper, [0, 0.95, 0], [1.25, 0.85, 1.25], STONE)
     .add(SHAPE.box, [0, 1.42, 0], [1.1, 0.14, 1.1], DARK, null, false).add(SHAPE.box, [0, 0.95, 0.57], [0.6, 0.34, 0.06], GOLD, [-0.15, 0, 0], false);
@@ -426,10 +441,10 @@ function statue(b, rng, extra) {
   }
   b.add(SHAPE.box, [0, 1.95, 0.42], [0.13, 0.95, 0.05], tone(STEEL, 0.8), null, false).add(SHAPE.box, [0, 2.44, 0.42], [0.52, 0.09, 0.1], GOLD, null, false)
     .add(SHAPE.stick, [0, 2.63, 0.42], [0.04, 0.34, 0.04], DARK, null, false).add(SHAPE.ball, [0, 2.83, 0.42], [0.07, 0.07, 0.07], GOLD, null, false);
-  for (const s of [-1, 1]) sub(b, extra, s * 0.68, 0.78, 0, () => DECOR.candles(b, rng, extra.flames));
 }
 
 function lantern(b, rng, extra) {
+  if (b.prop('lantern')) return;
   b.add(SHAPE.taper, [0, 0.18, 0], [0.5, 0.36, 0.5], DARK).add(SHAPE.stick, [0, 1.6, 0], [0.065, 2.9, 0.065], IRON).add(SPIRE, [0, 3.2, 0], [0.1, 0.34, 0.1], IRON, null, false)
     .add(SHAPE.box, [0.24, 2.88, 0], [0.55, 0.06, 0.06], IRON, null, false).add(SHAPE.box, [0.18, 2.68, 0], [0.4, 0.05, 0.05], IRON, [0, 0, 0.8], false)
     .add(SPIRE, [0.45, 2.68, 0], [0.26, 0.22, 0.26], IRON, null, false).add(SHAPE.box, [0.45, 2.14, 0], [0.32, 0.06, 0.32], IRON, null, false);
@@ -438,6 +453,7 @@ function lantern(b, rng, extra) {
 }
 
 function cart(b, rng) {
+  if (b.prop('cart')) return;
   const bed = [0, 0, 0.06];
   for (let i = 0; i < 5; i++) b.add(SHAPE.box, [-0.1, 0.72, (i - 2) * 0.24], [2.5, 0.08, 0.22], tone(PLANK, rng.range(0.75, 1.1)), bed);
   for (const s of [-1, 1]) {
@@ -465,10 +481,11 @@ function crates(b, rng) {
   crate(b, -0.38, 0, -0.35, 0.85, rng.range(-0.15, 0.15));
   crate(b, 0.46, 0, -0.4, 0.62, rng.range(-0.3, 0.3));
   crate(b, 0.1, 0, 0.45, 0.66, rng.range(-0.3, 0.3));
-  b.add(SHAPE.ball, [0.68, 0.26, 0.4], [0.26, 0.28, 0.24], [1.35, 1.05, 0.7]);
+  if (!b.prop('sack', [0.66, 0, 0.42], rng.range(0, 6.28))) b.add(SHAPE.ball, [0.68, 0.26, 0.4], [0.26, 0.28, 0.24], [1.35, 1.05, 0.7]);
 }
 
 function hay(b, rng) {
+  if (b.prop('hay', undefined, rng.range(-0.4, 0.4))) return;
   const straw = [1.75, 1.2, 0.45];
   b.add(SHAPE.cyl, [-0.15, 0.55, -0.1], [0.55, 1.2, 0.55], straw, [0, 0.3, Math.PI / 2]);
   for (const x of [-0.5, 0.2]) b.add(SHAPE.cyl, [x, 0.55, -0.1], [0.565, 0.05, 0.565], ROPE, [0, 0.3, Math.PI / 2]);
@@ -479,7 +496,11 @@ function hay(b, rng) {
 }
 
 function woodpile(b, rng, extra, o) {
-  const len = (o.w ?? 1) * 2 - 0.5;
+  const w = o.w ?? 1, len = w * 2 - 0.5;
+  // Một đống dài đúng một ô; quãng ngắn đi ở hai đầu thì co lại theo.
+  let baked = true;
+  for (let i = 0; i < w; i++) baked = b.prop('logs', [(i - (w - 1) / 2) * (len / w), 0, 0], i % 2 ? Math.PI : 0, [len / w / 1.5, 1, 1]) && baked;
+  if (baked) return;
   for (let r = 0; r < 4; r++) for (let i = 0, n = Math.floor(len / 0.3) - r; i < n; i++) {
     const x = (i - (n - 1) / 2) * 0.3, y = 0.15 + r * 0.26, k = rng.range(0.13, 0.155);
     b.add(SHAPE.stick, [x, y, rng.range(-0.05, 0.05)], [k, 1.4, k], tone(OAK, rng.range(0.7, 1.05)), [Math.PI / 2, 0, 0]);
@@ -489,6 +510,7 @@ function woodpile(b, rng, extra, o) {
 }
 
 function campfire(b, rng, extra) {
+  if (b.prop('campfire')) return;
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
     b.add(rng.pick(SHAPE.rocks), [Math.cos(a) * 0.72, 0.1, Math.sin(a) * 0.72], [0.22, 0.17, 0.19], STONE, [a, a * 2, 0]);
@@ -502,14 +524,19 @@ function campfire(b, rng, extra) {
 }
 
 function bench(b) {
+  if (b.prop('bench')) return;
   b.add(SHAPE.cyl, [0, 0.4, 0], [0.24, 1.75, 0.24], OAK, [0, 0, Math.PI / 2]).add(SHAPE.box, [0, 0.58, 0], [1.7, 0.08, 0.36], PLANK, null, false);
   for (const s of [-1, 1]) b.add(SHAPE.cyl, [s * 0.89, 0.4, 0], [0.2, 0.02, 0.2], [1.4, 1.0, 0.6], [0, 0, Math.PI / 2], false).add(SHAPE.box, [s * 0.55, 0.12, 0], [0.18, 0.24, 0.55], OAK);
 }
 
+/** Rào cọc quanh khu [x, z, yaw]; chỉ có khi đã nạp đạo cụ, đứng gọn trong ô đã bị chặn. */
+const fences = (b, list) => { for (const [x, z, yaw] of list) b.prop('fence', [x, 0, z], yaw); };
+
 function graves(b, rng, extra) {
+  fences(b, [[-1.85, -2, E], [-1.85, 0, E], [-1.85, 2, E], [-0.85, -2.85, 0], [1.15, -2.85, 0], [1.85, 1.9, -E], [1.85, -1.8, -E]]);
   for (let i = 0; i < 6; i++) {
     const x = (i % 2 - 0.5) * 1.8, z = (Math.floor(i / 2) - 1) * 1.8 - 0.3, tilt = rng.range(-0.12, 0.12), h = rng.range(0.6, 0.8);
-    b.add(SHAPE.box, [x, h / 2, z], [0.68, h, 0.2], tone(STONE, rng.range(0.75, 1.05)), [0, tilt, tilt]).add(SHAPE.cyl, [x, h, z], [0.34, 0.2, 0.34], STONE, [Math.PI / 2, 0, tilt], false)
+    if (!b.prop(`grave_${i % 3}`, [x, 0, z], tilt * 1.5, rng.range(0.92, 1.08))) b.add(SHAPE.box, [x, h / 2, z], [0.68, h, 0.2], tone(STONE, rng.range(0.75, 1.05)), [0, tilt, tilt]).add(SHAPE.cyl, [x, h, z], [0.34, 0.2, 0.34], STONE, [Math.PI / 2, 0, tilt], false)
       .add(SHAPE.box, [x, 0.06, z + 0.62], [0.85, 0.12, 1.1], [0.5, 0.36, 0.25]);
     if (i % 3 === 0) sub(b, extra, x, z + 0.5, 0, () => DECOR.candles(b, rng, extra.flames));
     else sub(b, extra, x, z + 0.75, 0, () => DECOR.tuft(b, rng));
@@ -517,6 +544,11 @@ function graves(b, rng, extra) {
 }
 
 function garden(b, rng) {
+  fences(b, [[-2, -1.92, 0], [0, -1.92, 0], [2, -1.92, 0], [-2.93, -0.95, E], [-2.93, 1, E], [2.93, -0.95, E]]);
+  if (b.prop('bed')) {
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) b.prop(r === 1 ? 'pumpkin' : 'cabbage', [-2.3 + i * 0.66, 0.16, (r - 1) * 1.1 + rng.range(-0.08, 0.08)], rng.range(0, 6.28), rng.range(0.75, 1.2));
+    return;
+  }
   for (const s of [-1, 1]) b.add(SHAPE.box, [0, 0.14, s * 1.75], [5.6, 0.28, 0.16], OAK).add(SHAPE.box, [s * 2.75, 0.14, 0], [0.16, 0.28, 3.6], OAK);
   for (let r = 0; r < 3; r++) {
     b.add(SHAPE.box, [0, 0.07, (r - 1) * 1.1], [5.3, 0.14, 0.75], [0.4, 0.25, 0.16], null, false);
@@ -530,6 +562,7 @@ function garden(b, rng) {
 }
 
 function dummy(b) {
+  if (b.prop('dummy')) return;
   const straw = [1.6, 1.12, 0.5];
   b.add(SHAPE.box, [0, 0.06, 0], [1.1, 0.12, 0.16], OAK).add(SHAPE.box, [0, 0.06, 0], [0.16, 0.12, 1.1], OAK).add(SHAPE.stick, [0, 0.9, 0], [0.07, 1.8, 0.07], OAK)
     .add(SHAPE.stick, [0, 1.36, 0], [0.09, 1.45, 0.09], straw, [0, 0, Math.PI / 2], false).add(SHAPE.cone, [0, 1.12, 0], [0.3, 0.75, 0.24], straw, null, false)
@@ -539,7 +572,7 @@ function dummy(b) {
 }
 
 function flag(b, rng, extra) {
-  b.add(SHAPE.cyl, [0, 0.15, 0], [0.5, 0.3, 0.5], DARK).add(SHAPE.cyl, [0, 0.38, 0], [0.34, 0.18, 0.34], STONE).add(SHAPE.stick, [0, 2.5, 0], [0.06, 4.6, 0.06], OAK)
+  if (!b.prop('flagpole')) b.add(SHAPE.cyl, [0, 0.15, 0], [0.5, 0.3, 0.5], DARK).add(SHAPE.cyl, [0, 0.38, 0], [0.34, 0.18, 0.34], STONE).add(SHAPE.stick, [0, 2.5, 0], [0.06, 4.6, 0.06], OAK)
     .add(SPIRE, [0, 4.98, 0], [0.12, 0.42, 0.12], GOLD, null, false).add(SHAPE.stick, [0.55, 4.55, 0], [0.04, 1.3, 0.04], OAK, [0, 0, Math.PI / 2], false);
   sheet(extra.cloth, 15, 20, (u, v) => [0.1 + u, 4.5 - v * 2.2 - (v === 1 ? 0.3 * (1 - Math.abs(u - 0.5) * 2) : 0), 0.08 * Math.sin(u * 5 + v * 4) * v, v * 0.9, valdrakCloth(u, v)]);
 }
@@ -547,12 +580,13 @@ function flag(b, rng, extra) {
 /** Cổng phụ ở tường nam: hai trụ thấp thắp lồng đèn, cánh sắt mở, cầu đá dẫn ra hoang dã. Gốc ở tâm ô lối ra. */
 export function postern(b, rng, extra) {
   for (const s of [-1, 1]) {
-    b.add(SHAPE.box, [s * 3.55, 0.35, 2], [1.3, 0.7, 2.3], DARK).add(SHAPE.box, [s * 3.55, 1.35, 2], [1.05, 1.7, 1.5], STONE).add(SHAPE.taper, [s * 3.55, 2.3, 2], [1.3, 0.3, 1.7], DARK, null, false)
+    const baked = b.prop('gatepier', [s * 3.55, 0, 2]) && b.prop('irongate', [s * 2.95, 0, 2.8], s * 1.15 + (s > 0 ? Math.PI : 0));
+    if (!baked) b.add(SHAPE.box, [s * 3.55, 0.35, 2], [1.3, 0.7, 2.3], DARK).add(SHAPE.box, [s * 3.55, 1.35, 2], [1.05, 1.7, 1.5], STONE).add(SHAPE.taper, [s * 3.55, 2.3, 2], [1.3, 0.3, 1.7], DARK, null, false)
       .add(SHAPE.box, [s * 3.55, 2.5, 2], [0.42, 0.08, 0.42], IRON, null, false).add(SPIRE, [s * 3.55, 3.05, 2], [0.36, 0.3, 0.36], IRON, null, false);
-    extra.glow.add(SHAPE.box, [s * 3.55, 2.72, 2], [0.26, 0.34, 0.26], [2.4, 1.0, 0.25], null, false);
-    for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(SHAPE.box, [s * 3.55 + x * 0.17, 2.72, 2 + z * 0.17], [0.04, 0.42, 0.04], IRON, null, false);
+    if (!baked) extra.glow.add(SHAPE.box, [s * 3.55, 2.72, 2], [0.26, 0.34, 0.26], [2.4, 1.0, 0.25], null, false);
+    if (!baked) for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(SHAPE.box, [s * 3.55 + x * 0.17, 2.72, 2 + z * 0.17], [0.04, 0.42, 0.04], IRON, null, false);
     // Cánh cổng sắt mở ra ngoài
-    sub(b, extra, s * 2.95, 2.8, s * 1.15, () => {
+    if (!baked) sub(b, extra, s * 2.95, 2.8, s * 1.15, () => {
       for (let i = 0; i < 6; i++) b.add(SHAPE.box, [-s * (0.15 + i * 0.36), 0.75 + i * 0.03, 0], [0.06, 1.5 + i * 0.06, 0.06], tone(IRON, 1.7), null, false);
       for (const y of [0.25, 1.25]) b.add(SHAPE.box, [-s * 1.05, y, 0], [2.0, 0.08, 0.08], tone(IRON, 1.7), null, false);
     });

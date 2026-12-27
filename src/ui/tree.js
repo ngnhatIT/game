@@ -1,4 +1,5 @@
-import { HINT, PAIRS, WINDOW, partners, waiting } from '../combat/resonance.js';
+import { CLASSES, hero } from '../classes/index.js';
+import { PAIRS_OF, WINDOW, hintOf, partners, waiting } from '../combat/resonance.js';
 import { SKILLS } from '../combat/skills.js';
 import { BRANCHES, GATES, NODES } from '../rpg/tree.js';
 import { cssVar, el, flag, num, put, shortBy } from './dom.js';
@@ -13,6 +14,8 @@ const TICK = 0.2, DRAG_FROM = 6;
 const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
 const nameOf = (id) => SKILL[id]?.name ?? NODES[id].name;
+
+const paint = (node, branch) => (node.style.setProperty('--b', CLASSES[hero.id].colors[branch]), node);
 
 // ---- Phần tính toán, không đụng DOM
 export function rowsOf(branch) {
@@ -88,7 +91,7 @@ export class EchoMark {
   constructor(parent) {
     this.node = el('div', 'echo', parent);
     el('span', '', this.node, 'Cộng Hưởng');
-    this.names = Object.keys(BRANCHES).map((b) => [b, el('b', b, this.node, BRANCHES[b])]);
+    this.names = Object.keys(CLASSES[hero.id].branches).map((b) => [b, paint(el('b', b, this.node, BRANCHES[b]), b)]);
     el('i', '', this.node);
   }
 
@@ -135,16 +138,16 @@ export class TreePanel {
 
     const echo = el('section', 't-echo', panel);
     el('h3', '', echo, 'Cộng Hưởng');
-    el('p', '', echo, HINT);
-    for (const { of, name, desc } of PAIRS) {
+    el('p', '', echo, hintOf(nameOf(this.tree.cls.free)));
+    for (const { of, name, desc } of PAIRS_OF()[hero.id]) {
       const box = el('div', '', echo), title = el('b', '', box);
-      for (const b of of) el('i', b, title).title = BRANCHES[b];
+      for (const b of of) paint(el('i', b, title), b).title = BRANCHES[b];
       title.append(name);
       el('span', '', box, desc);
     }
 
     const body = el('div', 't-body', panel);
-    for (const branch in BRANCHES) this.addBranch(body, branch);
+    for (const branch in this.tree.cls.branches) this.addBranch(body, branch);
 
     const foot = (this.foot = el('footer', '', panel));
     this.note = el('p', 't-note', foot);
@@ -170,7 +173,7 @@ export class TreePanel {
   }
 
   addBranch(parent, branch) {
-    const box = el('section', `t-branch ${branch}`, parent), head = el('header', '', box);
+    const box = paint(el('section', `t-branch ${branch}`, parent), branch), head = el('header', '', box);
     box.setAttribute('aria-label', `Nhánh ${BRANCHES[branch]}`);
     el('h3', '', head, BRANCHES[branch]);
     const ui = { branch, spent: el('b', '', head), gate: el('span', '', head), rows: [] };
@@ -287,7 +290,7 @@ export class TreePanel {
   // Bảng che bình máu mà trận đánh vẫn chạy.
   vitals() {
     const p = this.game.player;
-    put(this.who, `Tử Linh Sư cấp ${p.level}, máu ${Math.max(0, Math.round(p.hp))} / ${Math.round(p.maxHp)}`);
+    put(this.who, `${p.cls.name} cấp ${p.level}, máu ${Math.max(0, Math.round(p.hp))} / ${Math.round(p.maxHp)}`);
   }
 
   stamp() {
@@ -345,7 +348,7 @@ export class TreePanel {
 
   washBlock() {
     const { player: p, zones, actions } = this.game;
-    const spent = Object.keys(BRANCHES).reduce((n, b) => n + p.tree.spent(b), 0);
+    const spent = Object.keys(p.tree.cls.branches).reduce((n, b) => n + p.tree.spent(b), 0);
     return respecBlock({ inTown: zones.inTown, spent, cost: actions.tree.respecCost(), gold: p.gold });
   }
 
@@ -402,7 +405,7 @@ export class TreePanel {
     const why = this.washBlock(), sure = this.unsure;
     this.unpick();
     if (why) return this.settle({ reason: why });
-    if (sure) return this.settle(this.game.actions.tree.respec(), 'reveal', 'Đã trả lại mọi điểm. Quét Hái về bậc 1.');
+    if (sure) return this.settle(this.game.actions.tree.respec(), 'reveal', `Đã trả lại mọi điểm. ${nameOf(this.tree.cls.free)} về bậc 1.`);
     this.unsure = true; // mất vàng và mọi lựa chọn nên hỏi lại một lần
     this.say('Tẩy điểm trả lại mọi điểm đã cộng, lính đang có tan biến.');
     this.game.audio?.play('ui');
@@ -468,7 +471,7 @@ export class TreePanel {
   }
 
   step(key, on) {
-    if (!on) return this.nodes.cleave.b.focus();
+    if (!on) return this.nodes[this.tree.cls.free].b.focus();
     const all = [...this.panel.querySelectorAll('button')];
     const mid = (b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     all[nearest(key, mid(on), all.map(mid))]?.focus();

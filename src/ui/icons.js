@@ -1,4 +1,8 @@
 import { SKILL_ICONS } from './skillIcons.js';
+import { ICONS as BARBARIAN } from '../classes/barbarian/icons.js';
+import { ICONS as SORCERESS } from '../classes/sorceress/icons.js';
+import { ICONS as PALADIN } from '../classes/paladin/icons.js';
+import { ICONS as AMAZON } from '../classes/amazon/icons.js';
 
 const svg = (body) => `<svg viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
 const BONE = '#ddd0b1', DARK = '#120d0a';
@@ -15,7 +19,7 @@ const spikes = Array.from({ length: 10 }, (_, i) => {
 }).join('');
 
 export const ICONS = {
-  ...SKILL_ICONS,
+  ...SKILL_ICONS, ...BARBARIAN, ...SORCERESS, ...PALADIN, ...AMAZON,
   cleave: svg(`<path d="M5 34C8 50 21 60 36 59 22 55 13 46 11 32Z" fill="#8f1d16"/><path d="M13 30c2 12 9 20 19 24-7-6-12-13-13-24Z" fill="#c4402c"/>${SCYTHE}`),
   nova: svg(`<circle cx="32" cy="32" r="29" fill="none" stroke="#54707a" stroke-dasharray="7 4"/>${spikes}<circle cx="32" cy="32" r="8" fill="${DARK}" stroke="#7fa3ab" stroke-width="2"/><circle cx="32" cy="32" r="3" fill="#c9e2e2"/>`),
   drain: svg(`<path d="M6 10C22 8 30 16 31 26M58 10C44 10 36 17 34 28M8 30c8-3 14 0 17 6M56 30c-8-3-13 0-16 6" fill="none" stroke="#a32419" stroke-width="3" stroke-linecap="round"/>

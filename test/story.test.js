@@ -24,6 +24,7 @@ function makeGame({ level = 1 } = {}) {
 const DEEDS = {
   knock: (g) => { g.feats.n.kills = 20; }, gate: (g) => { g.den.rewarded = true; }, mire: (g) => { g.feats.n['boss:matron'] = 1; }, kiln: (g) => { g.feats.n['boss:colossus'] = 1; },
   bells: (g) => { g.feats.n['boss:abbess'] = 1; g.quests.camps.push({ region: 'abbey' }); }, malgrath: (g) => { g.boss.alive = false; }, debt: (g) => { g.rift.best = 1; },
+  winter: (g) => { g.boss.alive = false; }, sleep: (g) => { g.story.buried = true; },
 };
 const act = (g, id) => { DEEDS[id](g); g.story.update(1); };
 

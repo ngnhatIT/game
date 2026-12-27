@@ -1,62 +1,117 @@
 import './story.css';
-import { CHAPTERS, FOLK, ROMAN } from '../rpg/story.js';
+import { artOf, CHAPTERS, FOLK, INTRO, intro, ROMAN, VERDICTS } from '../rpg/story.js';
+import { origin } from '../rpg/origins.js';
+import { PAGES, pagesOf, SETS_OF_PAGES } from '../rpg/pages.js';
 import { RARITIES } from '../loot/items.js';
 import { OUTFITS } from '../loot/outfits.js';
+import { REGIONS } from '../world/regions.js';
 import { el, flag, put, rewardList } from './dom.js';
 import { ICONS } from './icons.js';
+import { plate, setBeat } from './plates.js';
+import { calm } from './settings.js';
 import { Sheet } from './sheet.js';
 
 const TITLES = { smith: 'Thợ Rèn', merchant: 'Thương Nhân', seer: 'Bà Đồng' };
+const TOLLS = { knock: 2, bells: 1, debt: 2, 'own-paladin': 1 }; // tranh nào có chuông rung ở câu thứ mấy
+const NEXT = ['Enter', ' ', 'f', 'F', 'ArrowRight'];
 const spoils = ({ item, outfit, ...rest }) => [
   ...rewardList(rest), { text: `1 món ${RARITIES[item].name}`, color: RARITIES[item].color },
   ...(outfit ? [{ text: `trang phục ${OUTFITS[outfit].name}`, color: '#d9b8ff' }] : []),
 ];
 
-/** Cảnh thoại: từng câu một ở nửa dưới màn hình, bấm đâu cũng qua câu, Esc bỏ qua cả cảnh. */
+/** Đặt câu thành từng chữ hiện nối nhau, nghỉ lâu hơn sau dấu câu. */
+function speak(node, text) {
+  node.replaceChildren();
+  let at = 0;
+  for (const word of text.split(' ')) {
+    const w = el('span', 'w', node, word);
+    w.style.animationDelay = `${at}ms`;
+    node.append(' ');
+    at += 42 + (/[.?!:]$/.test(word) ? 240 : word.endsWith(',') ? 110 : 0);
+  }
+}
+
+/** Cảnh thoại: từng câu một, bấm đâu cũng qua câu, Esc bỏ qua cả cảnh. Ký ức có tranh, lời thoại thì máy quay tiến vào người nói. */
 export class Tale {
   constructor(game, root) {
     this.game = game;
     this.root = root;
+    this.node = this.view = null;
+  }
+
+  /** Góc máy cảnh thoại đang mượn, main.js đưa cho CameraRig mỗi khung; null là trả lại cho nhân vật. */
+  get shot() { return this.node?.isConnected ? this.view : null; }
+
+  /** Khung chung của mọi cảnh. Ngoài thành thì dừng game, quái không đánh người đang đọc. `leave` tháo khung rồi gọi `then`. */
+  #stage(cls, label) {
+    const { game: g, root } = this;
+    root.querySelector('.modal')?.remove();
+    g.ui.bannerNode?.remove();
+    g.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
+    const m = (this.node = el('div', `modal tale ${cls}`, root)); // lớp `modal` khóa điều khiển nhân vật
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-modal', 'true');
+    m.setAttribute('aria-label', label);
+    m.addEventListener('mousedown', (e) => e.preventDefault()); // không rơi focus khỏi nút
+    this.view = null;
+    const hold = g.running && !g.paused && !g.zones?.inTown;
+    if (hold) g.paused = true;
+    const leave = (then) => {
+      m.remove();
+      if (hold) { g.paused = false; g.input?.reset(); }
+      then?.();
+    };
+    return { m, leave };
+  }
+
+  #look(who) {
+    const { town, player: p } = this.game, n = town?.npcs.find((o) => o.id === who);
+    if (!n || calm() || !this.game.zones.inTown) return (this.view = null);
+    // Người chơi đứng chắn giữa máy và người nói thì lệch máy để họ nằm bên phải khung: vũ khí ở tay phải, đứng bên trái sẽ che mặt người nói.
+    const a = Math.atan2(p.x - n.x, p.z - n.z) - Math.PI / 4, off = Math.atan2(Math.sin(a), Math.cos(a));
+    return (this.view = { x: n.x, z: n.z, turn: Math.abs(off) < 1.6 ? Math.max(-0.8, Math.min(0.6, off - 0.8)) : 0 });
   }
 
   /** `lines`: chuỗi là lời kể, `[ai, câu]` là lời thoại. `then` gọi đúng một lần, kể cả khi bỏ qua. */
   play(lines, then, cls = '') {
-    this.root.querySelector('.modal')?.remove();
-    this.game.ui.bannerNode?.remove();
-    this.game.input?.reset(); // phím đang giữ không được kẹt sau khi đóng
-    const m = el('div', `modal tale ${cls}`, this.root); // lớp `modal` khóa điều khiển nhân vật
-    m.setAttribute('role', 'dialog');
-    m.setAttribute('aria-modal', 'true');
-    m.setAttribute('aria-label', 'Cốt truyện');
-    const box = el('div', 'tale-box', m), face = el('span', 'tale-face', box), body = el('div', 'tale-body', box);
-    const name = el('b', 'tale-name', body), text = el('p', 'tale-text', body);
+    if (lines === INTRO) lines = intro();
+    const { m, leave } = this.#stage(cls, 'Cốt truyện'), { game: g } = this;
+    const stage = el('div', 'tale-stage', m), box = el('div', 'tale-box', m);
+    const name = el('b', 'tale-name', box), text = el('p', 'tale-text', box);
     text.setAttribute('aria-live', 'polite');
-    const foot = el('div', 'tale-foot', body), pips = el('span', 'tale-pips', foot), skip = el('button', 'tale-skip', foot, 'Bỏ qua (Esc)'), next = el('button', 'tale-next', foot);
+    const foot = el('div', 'tale-foot', box), pips = el('span', 'tale-pips', foot), skip = el('button', 'tale-skip', foot, 'Bỏ qua (Esc)'), next = el('button', 'tale-next', foot);
     for (const _ of lines) el('i', '', pips);
-    let at = -1;
-    const end = () => { m.remove(); then?.(); };
+    let at = -1, shown = null;
+    const end = () => leave(then);
+    const paint = (art) => {
+      if (art?.id !== shown) {
+        for (const old of stage.children) { old.classList.add('gone'); setTimeout(() => old.remove(), 1000); }
+        if (art) { const f = el('div', 'tale-plate', stage); f.innerHTML = plate(art.id); }
+        shown = art?.id;
+      }
+      if (art) setBeat(stage.lastChild, art.beat, g.story?.choice);
+      flag(m, 'dream', Boolean(art));
+    };
     const step = () => {
       if (++at >= lines.length) return end();
-      const line = lines[at], [who, said] = Array.isArray(line) ? line : [null, line];
+      const line = lines[at], [who, said] = Array.isArray(line) ? line : [null, line], art = who ? null : artOf(said);
       flag(m, 'told', !who);
-      face.innerHTML = who ? ICONS[who] : '';
-      name.textContent = who ? `${FOLK[who]}, ${TITLES[who]}` : '';
-      text.textContent = said;
-      text.classList.remove('in');
-      void text.offsetWidth; // chạy lại hoạt ảnh hiện chữ
-      text.classList.add('in');
+      paint(art);
+      if (who) this.#look(who);
+      put(name, who ? `${FOLK[who]}, ${TITLES[who]}` : art && !['intro', 'coda'].includes(art.id) ? 'Ký ức' : '');
+      speak(text, said);
       [...pips.children].forEach((n, i) => flag(n, 'on', i <= at));
       put(next, at === lines.length - 1 ? 'Xong' : 'Tiếp');
-      if (at) this.game.audio.play('ui');
+      if (art && TOLLS[art.id] === art.beat) g.audio.play('bell', { volume: 0.5 });
+      else if (at) g.audio.play('ui');
     };
-    m.addEventListener('mousedown', (e) => e.preventDefault()); // không rơi focus khỏi nút
     m.addEventListener('click', (e) => (e.target === skip ? end() : step()));
     m.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === next ? skip : next).focus(); return; }
       if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) end(); return; }
       if (e.target === skip && (e.key === 'Enter' || e.key === ' ')) return; // để nút tự bấm
-      if (!['Enter', ' ', 'f', 'F', 'ArrowRight'].includes(e.key)) return;
+      if (!NEXT.includes(e.key)) return;
       e.preventDefault();
       if (!e.repeat) step();
     });
@@ -64,13 +119,43 @@ export class Tale {
     next.focus({ preventScroll: true });
   }
 
+  /** Hai ngả, phải chọn một; Esc không bỏ qua được. */
+  #choose(who, then) {
+    const { m, leave } = this.#stage('choice', 'Lựa chọn'), row = el('div', 'tale-choices', m);
+    this.#look(who);
+    for (const [id, v] of Object.entries(VERDICTS)) {
+      const b = el('button', '', row);
+      el('b', '', b, v.name);
+      el('span', '', b, v.sub);
+      b.addEventListener('click', () => leave(() => then(id)));
+    }
+    const all = [...row.children];
+    m.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      const step = { Tab: e.shiftKey ? -1 : 1, ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + 2) % 2].focus(); }
+    });
+    // Người đang bấm Space liên tục để qua thoại không được lỡ tay chọn: phải tự đưa focus vào nút.
+    m.tabIndex = -1;
+    m.focus({ preventScroll: true });
+  }
+
   /** Nói chuyện với `npc`; false nếu người này chưa có gì để kể (mở cửa hàng như thường). */
-  talk(npc) {
+  talk(npc, then) {
     const { game: g } = this, { story, ui } = g;
     if (!story.waits(npc)) return false;
     if (story.blocked) { ui.toast(story.blocked, '#ff8a6a'); return false; }
-    this.play(story.scene(), () => {
+    if (story.asks) {
+      this.play(story.before(), () => this.#choose(npc, (id) => {
+        const v = story.choose(id);
+        g.audio.play(id === 'bell' ? 'bell' : 'reveal', g.player);
+        this.talk(npc, () => ui.feat('tale', `Danh hiệu: ${v.title}`, `${v.told} Nhận ${rewardList(v).map((r) => r.text).join(', ')}`));
+      }));
+      return true;
+    }
+    this.play([...story.scene(), ...((story.done && story.chapter.coda) || [])], () => {
       const over = story.hear();
+      then?.();
       if (!over) return void ui.feat('tale', `${ROMAN[story.at]}: ${story.chapter.name}`, story.chapter.aim.text);
       g.player.refreshStats();
       ui.inventory.refresh();
@@ -80,6 +165,56 @@ export class Tale {
     });
     return true;
   }
+
+  /** Lấp cái huyệt nhỏ: ký ức cuối diễn ngay tại chỗ. */
+  bury() {
+    const { story, audio } = this.game;
+    this.play(story.telling(CHAPTERS.find((c) => c.id === 'sleep')).memory, () => {
+      story.buried = story.heard = true;
+      audio.play('reveal');
+    });
+  }
+
+  /** Nhặt mảnh thư và đọc; đóng lại thì báo còn thiếu mấy mảnh hoặc phát thưởng đủ bộ. */
+  read(id) {
+    const { game: g } = this, got = g.story.take(id);
+    if (!got) return;
+    const { page, set, reward } = got, { m, leave } = this.#stage('letter', set.name);
+    letter(m, page);
+    const b = el('button', 'tale-next', m, 'Gấp lại (F)');
+    const end = () => leave(() => {
+      if (!reward) return g.ui.feat('tale', set.name, `Mảnh ${pagesOf(page.set).filter((p) => g.story.pages.includes(p.id)).length} trên ${pagesOf(page.set).length}, đọc lại trong Sổ Truyện (H)`);
+      g.audio.play('legendary', g.player);
+      g.ui.feat('tale', `Đủ bộ: ${set.name}`, `Nhận ${rewardList(reward).map((r) => r.text).join(', ')}`);
+    });
+    m.addEventListener('click', end);
+    m.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (!e.repeat && (e.key === 'Escape' || NEXT.includes(e.key))) end();
+    });
+    g.audio.play('equip');
+    b.focus({ preventScroll: true });
+  }
+
+  /** Phụ đề lời boss, không dừng game; `text` rỗng thì tắt. */
+  say(name, text) {
+    const n = (this.saying ??= el('div', 'saying', this.root));
+    flag(n, 'on', Boolean(text));
+    if (!text) return;
+    n.replaceChildren();
+    el('b', '', n, name);
+    speak(el('span', '', n), text);
+  }
+}
+
+/** Một tờ giấy: dùng chung cho lúc nhặt và lúc đọc lại. */
+function letter(parent, page) {
+  const { name, hand } = SETS_OF_PAGES[page.set], paper = el('article', `letter-paper ${page.set}`, parent);
+  el('small', '', paper, `${name}, mảnh ${page.n}`);
+  el('h3', '', paper, page.name);
+  for (const text of page.text) el('p', '', paper, text);
+  el('em', '', paper, hand);
 }
 
 /** Việc chính: dòng đầu khung theo dõi, thẻ đầu sổ nhiệm vụ, dấu trên đầu người đang chờ. */
@@ -107,7 +242,7 @@ export class StoryTrack {
     put(this.title, title);
     put(this.aim, line);
     put(this.name, title);
-    put(this.text, line || 'Bảy ký ức nằm lại trong sổ.');
+    put(this.text, line || `${CHAPTERS.length} ký ức nằm lại trong sổ.`);
     if (c && phase !== 'quest') this.quests.marks[c.giver] = 'tale';
   }
 }
@@ -121,15 +256,15 @@ export class StoryBook extends Sheet {
 
   open() {
     const { story } = this.game;
-    this.page = Math.min(story.at, CHAPTERS.length - 1);
+    this.page = Math.min(story.at, CHAPTERS.length - 1); // -1 là trang mảnh thư
     if (story.phase === 'open' && story.at) this.page--; // chương mới chưa có gì để đọc
     super.open();
   }
 
-  stamp() { const { story } = this.game; return `${this.page}|${story.at}|${story.phase}|${story.line}`; }
+  stamp() { const { story } = this.game; return `${this.page}|${story.at}|${story.phase}|${story.line}|${story.pages.length}|${this.game.feats.title}`; }
 
   fill(body) {
-    const { story } = this.game, c = CHAPTERS[this.page], past = this.page < story.at, now = this.page === story.at;
+    const { story } = this.game, c = CHAPTERS[Math.max(0, this.page)], past = this.page < story.at, now = this.page === story.at;
     const seen = CHAPTERS.filter((_, i) => i < story.at || (i === story.at && story.done)).length;
     put(this.sub, seen ? `${seen} trên ${CHAPTERS.length} ký ức đã trở lại` : 'Chưa nhớ ra điều gì');
     const tabs = el('div', 'tabs', body);
@@ -141,19 +276,50 @@ export class StoryBook extends Sheet {
       b.disabled = shut;
       b.addEventListener('click', () => { this.page = i; this.game.audio.play('ui'); this.refresh(); });
     });
-    const page = el('div', 'tale-page', body);
+    const scraps = el('button', 'tab', tabs, `Mảnh Thư ${story.pages.length}/${PAGES.length}`);
+    scraps.setAttribute('aria-selected', String(this.page < 0));
+    scraps.addEventListener('click', () => { this.page = -1; this.game.audio.play('ui'); this.refresh(); });
+    if (this.page < 0) return this.scraps(body);
+    const page = el('div', 'tale-page', body), { open, memory, close } = story.telling(c);
     el('small', '', page, ROMAN[this.page]);
     el('h3', '', page, c.name);
     const said = (lines) => { for (const [who, text] of lines) { const p = el('p', 'said', page); el('b', '', p, `${FOLK[who]}. `); p.append(text); } };
-    if (past || (now && story.met)) said(c.open);
+    const recall = (lines, name = 'Ký ức') => {
+      const quote = el('blockquote', '', page), art = artOf(lines[0]), again = el('button', 'tale-again', quote);
+      again.innerHTML = plate(art.id);
+      setBeat(again, lines.length, story.choice);
+      again.setAttribute('aria-label', 'Xem lại ký ức này');
+      again.addEventListener('click', () => { this.close(); this.game.ui.tale.play(lines); });
+      el('small', '', quote, name);
+      for (const text of lines) el('p', '', quote, text);
+    };
+    if (past || (now && story.met)) said(open);
     else el('p', 'said', page, `${FOLK[c.giver]} có chuyện muốn nói. Tìm ở trong thành.`);
     if (now && story.phase === 'quest') el('p', 'todo', page, story.line);
     if (past || (now && story.done)) {
-      const memory = el('blockquote', '', page);
-      el('small', '', memory, 'Ký ức');
-      for (const text of c.memory) el('p', '', memory, text);
+      const { own, from } = origin(), mine = memory.filter((text) => !own.includes(text));
+      recall(mine);
+      if (mine.length < memory.length) recall(own, from);
     }
-    if (past) said(c.close);
+    if (past) said(close);
     else if (now && story.done) el('p', 'todo', page, story.line);
+    if (past && c.coda) recall(c.coda, 'Đoạn kết');
+    const v = c.id === 'debt' && VERDICTS[story.choice];
+    if (!v) return;
+    const { feats } = this.game, on = feats.title === v.title, row = el('p', 'verdict', page, `${v.name} ${v.told} `);
+    const wear = el('button', 'deal', row, `${on ? 'Đang đeo' : 'Đeo'} danh hiệu ${v.title}`);
+    wear.disabled = on;
+    wear.addEventListener('click', () => { feats.title = v.title; this.game.audio.play('ui'); });
+  }
+
+  scraps(body) {
+    const { pages } = this.game.story, box = el('div', 'tale-page scraps', body);
+    for (const set in SETS_OF_PAGES) {
+      const { name, reward } = SETS_OF_PAGES[set], list = pagesOf(set), have = list.filter((p) => pages.includes(p.id));
+      el('h3', '', box, name);
+      el('p', 'todo', box, have.length === list.length ? 'Đã đủ bộ' : `${have.length} trên ${list.length} mảnh. Đủ bộ nhận ${rewardList(reward).map((r) => r.text).join(', ')}`);
+      const row = el('div', 'scrap-row', box);
+      for (const p of list) if (have.includes(p)) letter(row, p); else el('article', 'letter-paper lost', row, `Còn thiếu. Tìm ở ${REGIONS[p.region].name}.`);
+    }
   }
 }

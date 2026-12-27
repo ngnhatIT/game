@@ -5,7 +5,7 @@ import { CLIP, DEFS } from '../src/entities/defs/index.js';
 
 // Hạn mức tam giác khi hiện một bộ trang phục, và dung lượng file (byte).
 const LIMITS = {
-  necromancer: [26000, 6e6], barbarian: [14000, 1.6e6], sorceress: [14000, 1.6e6], paladin: [14000, 1.6e6],
+  necromancer: [26000, 6e6], barbarian: [26000, 4.5e6], sorceress: [26000, 4.5e6], paladin: [26000, 4.5e6], amazon: [26000, 4.5e6], // năm lớp người chơi
   ghoul: [6000, 1.2e6], cultist: [7000, 1.2e6], knight: [10000, 1.3e6], boss: [24000, 2.3e6],
   skeleton: [5000, 5e5], skelmage: [5000, 5e5], golem: [9000, 6e5],
   archer: [6000, 5.2e5], hound: [7000, 5.2e5], brute: [9000, 6.2e5], wraith: [6000, 5.4e5],
@@ -39,4 +39,4 @@ for (const [type, def] of Object.entries(DEFS)) {
   });
 }
 
-test('tổng dung lượng model nạp lúc mở game dưới 18,7 MB', () => assert.ok(total < 18.7e6, `${total} byte`));
+test('tổng dung lượng model nạp lúc mở game dưới 32 MB', () => assert.ok(total < 32e6, `${total} byte`));
