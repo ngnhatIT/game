@@ -8,6 +8,7 @@ import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
 import { CLASSES, hero } from './classes/index.js';
 import { restore, SaveSlot } from './core/save.js';
+import { loadGround } from './world/textures.js';
 import { Zones } from './world/zones.js';
 import { REGIONS } from './world/regions.js';
 import { Lighting } from './world/lighting.js';
@@ -56,7 +57,7 @@ import { Settings, calm } from './ui/settings.js';
 
 const canvas = document.getElementById('game');
 try {
-  await loadModels();
+  await Promise.all([loadModels(), loadGround()]);
 } catch (error) {
   const box = document.createElement('p');
   box.className = 'load-error';
