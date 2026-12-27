@@ -113,6 +113,7 @@
 /* HUD: Cộng Hưởng đang chờ nhánh nào, nằm bên phải thanh chiêu. */
 .echo { position: absolute; left: calc(100% + .7rem); bottom: .5rem; display: grid; gap: .1rem; padding: 0 .1rem .4rem; white-space: nowrap; line-height: 1.25; text-shadow: 0 0 .3rem #000, 0 1px 2px #000; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .echo.on { opacity: 1; }
+#ui:has(.echo.on) .gains { bottom: 7.4rem; } /* lời báo nhặt đồ nhường chỗ */
 .echo span { font-size: .85rem; color: #dcb75a; }
 .echo b { display: none; font-size: 1rem; font-weight: normal; color: var(--b); }
 .echo b.next { display: block; }
