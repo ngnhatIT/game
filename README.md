@@ -20,7 +20,8 @@ Thêm `?seed=123` vào URL để chơi lại đúng một hầm ngục; `?zone=<
 4. **Trên đường**: chạm trụ dịch chuyển để quay lại sau, cầu nguyện ở bàn thờ, tìm rương lớn.
 5. **Cây kỹ năng**: mỗi cấp một điểm, ba nhánh Hài Cốt, Huyết Thi, Triệu Hồi với 21 chiêu, trong đó mỗi nhánh có một tuyệt kỹ (Rồng Xương, Huyết Quỷ, Cổng Mộ); mỗi chiêu chọn một trong hai nâng cấp. Quái chết để lại xác, dùng để gọi lính hoặc cho nổ. Tẩy điểm bằng vàng trong thành.
 6. **Khe Nứt Hư Vô** (cổng tím trong thành, mở sau khi hạ Malgrath): chọn bậc và một trong ba lời nguyền, lấp đầy thanh tiến độ rồi hạ boss gác khe trong 8 phút. Kịp giờ thì thưởng đủ và mở bậc sau, càng nhanh càng nhảy nhiều bậc; trễ giờ vẫn có một phần; gục thì mất 30 giây. Từ 70% thanh, dấu tím trên bản đồ chỉ tới quái còn lại gần nhất; khép xong thì khung góc trái tổng kết lượt.
-7. **Sau cấp 30**: kinh nghiệm thành điểm **Tinh Hoa** (`P`). **Sổ Thử Thách** (`B`) có 24 mục tiêu với thưởng và danh hiệu.
+7. **Sau cấp 30**: kinh nghiệm thành điểm **Tinh Hoa** (`P`). **Sổ Thử Thách** (`B`) có 26 mục tiêu với thưởng và danh hiệu.
+8. **Tủ Trang Phục** (`U`, hoặc nút trong Túi Đồ): mặc đồ bộ, đồ hiếm và hạ boss để mở 10 bộ hình; giáp và vũ khí chọn riêng, mở thuốc nhuộm bằng vàng hoặc nguyên liệu, chỉ số không đổi. Món ở ô Tay Trái bay cạnh vai.
 
 Mỗi boss có hai món Huyền Thoại riêng, 35% rơi thay cho món thường (`src/loot/uniques.js`). Hai boss ngoài trời, mỗi vòng hạ được một lần, bãi đấu có vòng đá phát sáng và mũi chỉ trên bản đồ: **Mẹ Đầm Lầy** (`swamp`, tránh vũng độc, phá trứng trước khi nở) và **Khổng Lồ Tro** (`ash`, dụ nó lao vào cột than để vỡ giáp). Thả boss bất kỳ vào một bản đồ: `game.bosses.summon(id, { map, room, depth, tier, onDeath })`.
 
@@ -42,6 +43,7 @@ Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: 
 | `L` / `X` trên ô túi đồ | Khóa món / phân giải (khi đang ở Thợ Rèn); chuột phải để bán |
 | `I` / `J` / `N` / `Enter` | Túi đồ / sổ nhiệm vụ / tắt tiếng / chat |
 | `P` / `B` | Tinh Hoa / Sổ Thử Thách |
+| `U` | Tủ Trang Phục |
 | `Alt` | Giữ để hiện mọi nhãn đồ dưới đất |
 | `Esc` | Đóng bảng đang mở; không có bảng nào thì tạm dừng, vào cài đặt và bảng phím |
 

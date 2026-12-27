@@ -186,8 +186,18 @@ export class Player extends Actor {
       s.desc = def.desc(def.nums(this.tree.rank(def.id) || 1)) + this.tree.extras(def.id);
       s.cooldown = def.cooldown * (def.id === 'meteor' && this.tree.has('meteor_quick') ? 0.75 : 1) * (1 - this.stats.cdr);
     }
-    for (const id of this.wardrobe.learn(this.inventory.equipment)) this.game.ui?.toast(`Mở trang phục: ${OUTFITS[id].name}`, '#d9b8ff');
-    this.rig.setOutfit(this.outfit);
+    this.unveil(this.wardrobe.learn(this.inventory.equipment));
+    const { outfit } = this;
+    this.rig.setOutfit(outfit);
+    this.gleam = OUTFITS[outfit.weapon].glow ?? TRAIL;
+    if (!this.red) this.trail?.tint(this.gleam);
+  }
+
+  // Ăn mừng trang phục vừa mở, nhiều bộ gộp một tin; lúc nạp bản lưu chưa có giao diện nên im lặng.
+  unveil(ids) {
+    if (!ids.length || !this.game.ui) return;
+    this.game.ui.feat?.('garb', ids.length > 1 ? `${ids.length} trang phục mới` : OUTFITS[ids[0]].name, `${ids.length > 1 ? '' : 'Trang phục mới. '}Xem trong Tủ Trang Phục (U)`);
+    this.game.audio.play('reveal');
   }
 
   get pace() { return SPEED * (1 + this.stats.speed); }
@@ -305,11 +315,11 @@ export class Player extends Actor {
       if (demon) return rend(g, this, blow, demon);
       const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
       if (hit) this.energy = Math.min(this.maxEnergy, this.energy + (heavy ? 11 : 7));
-      g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: 0x6affd0, duration: 0.24 });
+      g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: this.gleam, duration: 0.24 });
       if (!heavy) return;
       // Nhịp bổ xuống: đất nứt ngay mũi hái.
       const x = this.x + Math.sin(this.yaw) * 1.9, z = this.z + Math.cos(this.yaw) * 1.9;
-      g.effects.shockwave(x, z, { radius: 2.4, color: 0x3dffb0, duration: 0.4 });
+      g.effects.shockwave(x, z, { radius: 2.4, color: this.gleam, duration: 0.4 });
       g.particles.emit({ x, y: 0.2, z, count: 26, color: 0x9a8f80, color2: 0x201c18, blend: 'normal', radius: 0.5, spread: 0.6, dir: [0, 1, 0], speed: 5, gravity: 13, size: 0.22, life: 0.8 });
       g.audio.play('slam', { x, z, volume: 0.5 });
       g.camera.shake(0.28);
@@ -436,7 +446,7 @@ export class Player extends Actor {
       this.red = red;
       this.rig.setTint(red ? FIEND : null);
       this.rig.dye?.(red ? 0xff3a2a : null);
-      this.trail.tint(red ? FIEND : TRAIL);
+      this.trail.tint(red ? FIEND : this.gleam);
       this.rig.setGlow(red ? 2.4 : 1);
       breakCombo(this.combo);
     }
