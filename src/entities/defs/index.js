@@ -15,8 +15,10 @@ import archer from './archer.js';
 import hound from './hound.js';
 import brute from './brute.js';
 import wraith from './wraith.js';
+import revenant from './revenant.js';
+import shard from './shard.js';
 
 // {height, scale, glow, blades:{0,3?}, clips?:{state: tên clip}, stride?: nhịp chân, cloth?: các chuỗi vải có dùng, ghost?: mờ đi được, lazy?: chỉ nạp khi cần}
-const ALL = { necromancer, barbarian, sorceress, paladin, ghoul, cultist, knight, boss, matron, colossus, skeleton, skelmage, golem, archer, hound, brute, wraith };
+const ALL = { necromancer, barbarian, sorceress, paladin, ghoul, cultist, knight, boss, matron, colossus, skeleton, skelmage, golem, archer, hound, brute, wraith, revenant, shard };
 export const DEFS = Object.fromEntries(Object.entries(ALL).filter(([, def]) => def));
 export const CLIP = { idle: 'idle', walk: 'run', attack: 'attack1', cast: 'nova', spin: 'cleave', stun: 'hurt', dead: 'dead', spawn: 'revive' };
