@@ -1,3 +1,4 @@
+import { stopText, nextStop, waysOf } from '../rpg/guide.js';
 import { MATERIALS } from '../rpg/materials.js';
 import { clock, el, flag, num, panelKey, put, questLine, rebuild, rewardList } from './dom.js';
 import { ICONS } from './icons.js';
@@ -40,6 +41,14 @@ export class QuestBook {
       const row = el('div', 'track', box);
       return { row, title: el('b', '', row), aim: el('div', 'track-aim', row) };
     });
+    // Bấm một việc là theo dõi và đi luôn. Dòng cốt truyện do story.js gắn vào sau nên bắt bấm ở khung.
+    box.addEventListener('mousedown', (e) => e.preventDefault()); // không giữ focus, để Space vẫn là lướt
+    box.addEventListener('click', (e) => {
+      const row = e.target.closest('.track'), i = this.rows.findIndex((r) => r.row === row);
+      if (row?.classList.contains('tale-track')) game.guide.toggle('story');
+      else if (i >= 0) game.guide.toggle(game.quests.active[i].id);
+    });
+    this.ways = new Map(); // dòng việc -> dòng chỉ đường gắn thêm ở cuối
 
     const panel = (this.panel = el('section', 'shop journal iron', root));
     panel.tabIndex = -1;
@@ -122,6 +131,7 @@ export class QuestBook {
       put(title, q.title);
       put(aim, questLine(q, this.giver(q)));
     });
+    if (this.game.guide) this.lead(active);
 
     if (!this.isOpen) return;
     for (const [id, n] of this.mats) put(n, num(player.mats?.[id] ?? 0));
@@ -130,6 +140,26 @@ export class QuestBook {
     if (seen === this.seen) return;
     this.seen = seen;
     rebuild(this.list, () => this.fill(active));
+  }
+
+  // Dòng chỉ đường của từng việc: khoảng cách, vùng kế tiếp, và việc nào đang được dẫn.
+  lead(active) {
+    const { game } = this, { guide, zones } = game, here = waysOf(game), tale = this.box.querySelector('.tale-track');
+    const show = (row, job) => {
+      if (!row || !job) return;
+      if (!this.ways.has(row)) {
+        this.ways.set(row, el('div', 'track-way', row));
+        row.setAttribute('role', 'button');
+        row.title = 'Bấm để tự đi (V)';
+      }
+      const mine = guide.job === job, on = mine && guide.on;
+      flag(row, 'tracked', mine);
+      flag(row, 'going', on);
+      row.setAttribute('aria-pressed', String(on));
+      put(this.ways.get(row), on && guide.fighting ? 'Dọn bãi xong sẽ đi tiếp' : stopText(game, mine && guide.here === zones.id ? guide.stop : nextStop(game, job, here)));
+    };
+    show(tale, game.story?.chapter && 'story');
+    this.rows.forEach(({ row }, i) => show(row, active[i]));
   }
 
   fill(active) {

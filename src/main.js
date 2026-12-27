@@ -21,6 +21,7 @@ import { Decals } from './fx/decals.js';
 import { Debris } from './fx/debris.js';
 import { Weather } from './fx/weather.js';
 import { FootShadows } from './fx/footShadows.js';
+import { GuideTrail } from './fx/guideTrail.js';
 import { Combat } from './combat/combat.js';
 import { Projectiles } from './combat/projectiles.js';
 import { Corpses } from './combat/corpses.js';
@@ -50,6 +51,7 @@ import { LOOK_NAMES, Rift } from './rpg/rift.js';
 import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
+import { Guide } from './rpg/guide.js';
 import { BloodAltar } from './town/bloodAltar.js';
 import { gearActions } from './rpg/gearActions.js';
 import { Familiar } from './entities/familiar.js';
@@ -129,6 +131,7 @@ game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
 game.weather = new Weather(scene, game.postfx);
 game.footShadows = new FootShadows(scene);
+game.guideTrail = new GuideTrail(scene);
 game.combat = new Combat(game);
 // Nhớ ai đánh đòn cuối để màn chết nói được; ghi trước vì die() chạy ngay bên trong.
 game.combat.hurtHero = (h, raw, source) => {
@@ -162,6 +165,7 @@ game.quests = new Quests(game.rng, wild.monsters.rooms, depth);
 game.events = new WildEvents(game);
 game.moon = new BloodMoon(game, new BloodAltar(game));
 game.story = new Story(game);
+game.guide = new Guide(game);
 game.patrol = new Patrol(game, wild.map);
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
@@ -332,6 +336,7 @@ game.actions = {
   quest: {
     accept(npc, i) {
       const r = game.quests.accept(npc, i);
+      if (r.ok && !game.guide.on) game.guide.id = r.quest.id; // việc vừa nhận là việc được dẫn đường
       if (r.ok && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
       return r;
     },
@@ -408,6 +413,7 @@ function handleGlobalKeys() {
   if (pressed.has('KeyU')) game.ui.wardrobe.toggle();
   if (pressed.has('KeyH')) game.ui.storyBook.toggle();
   if (pressed.has('KeyT')) game.actions.townPortal();
+  if (pressed.has('KeyV')) game.guide.toggle();
   if (pressed.has('KeyM')) game.ui.minimap.toggle();
   if (pressed.has('KeyN')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
   if (pressed.has('Tab')) {
@@ -434,6 +440,7 @@ function update(dt) {
   game.hovered = findHovered();
   handleGlobalKeys();
   game.player.update(dt);
+  game.guide.update(dt);
   game.familiar.update(dt);
   if (game.zones.name === 'dungeon') {
     for (const b of game.bots) b.update(dt);
@@ -516,6 +523,7 @@ function frame(now) {
   game.lighting.update(real, now / 1000, focus);
   game.weather.update(real, focus);
   game.footShadows.update(game);
+  game.guideTrail.update(dt, game);
   game.effects.update(dt, visualTime);
   game.boneFx.update(dt, visualTime);
   game.bloodFx.update(dt, visualTime);

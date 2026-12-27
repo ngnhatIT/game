@@ -13,6 +13,7 @@ const FIELDS = {
   shake: [() => (calm() ? 0 : 1), share],
   mode: [() => 'click', oneOf('click', 'wasd')], // cách đi, đổi bằng Tab
   numbers: [() => true, (v) => typeof v === 'boolean'],
+  trail: [() => true, (v) => typeof v === 'boolean'],
   labels: [() => 'auto', oneOf('auto', 'all', 'magic', 'rare')],
   seen: [() => [], (v) => Array.isArray(v) && v.every((x) => typeof x === 'string')], // lời nhắc người mới đã hiện
 };
@@ -40,6 +41,7 @@ export const KEYS = [
   ['Q W E R', 'tung chiêu (hoặc 1 2 3 4)'], ['Chuột phải, A', 'ô chiêu 5 và 6 (WASD: E thay A)'], ['Space', 'lướt né đòn'],
   ['G', 'uống bình máu'], ['F', 'nói chuyện, vào cổng, nhặt đồ'],
   ['Alt', 'giữ để hiện mọi nhãn đồ'], ['T', 'mở cổng về thành'],
+  ['V', 'tự đi tới việc đang theo dõi'],
   ['I', 'túi đồ'], ['K', 'cây kỹ năng'], ['U', 'tủ trang phục'],
   ['J', 'sổ nhiệm vụ'], ['P', 'Tinh Hoa (từ cấp 30)'], ['B', 'sổ thử thách'], ['H', 'sổ truyện'], ['M', 'bản đồ lớn'],
   ['Tab', 'đổi giữa chuột và WASD'], ['Enter', 'chat'],
@@ -92,7 +94,11 @@ export function settingRows(box, settings, onChange) {
   choice('quality', 'Chất lượng hình', [['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao']]);
   slider('shake', 'Rung màn hình');
   choice('labels', 'Nhãn đồ dưới đất', [['auto', 'Tự động'], ['all', 'Hiện tất cả'], ['magic', 'Từ Ma Thuật'], ['rare', 'Từ Hiếm']], `Tự động: ẩn đồ Thường từ cấp ${GREEN}. Giữ Alt để hiện tất cả.`);
-  const { input } = row('numbers', 'Số sát thương', 'input');
-  Object.assign(input, { type: 'checkbox', checked: settings.numbers });
-  input.addEventListener('change', () => change('numbers', input.checked));
+  const toggle = (key, label, note) => {
+    const { input } = row(key, label, 'input', note);
+    Object.assign(input, { type: 'checkbox', checked: settings[key] });
+    input.addEventListener('change', () => change(key, input.checked));
+  };
+  toggle('numbers', 'Số sát thương');
+  toggle('trail', 'Vệt dẫn đường', 'Vệt sáng dưới đất tới việc đang theo dõi.');
 }
