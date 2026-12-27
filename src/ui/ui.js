@@ -1,5 +1,6 @@
 import { el, rewardList, Tooltip } from './dom.js';
 import { TOLL } from '../rpg/rift.js';
+import { CLASSES, hero } from '../classes/index.js';
 import { ICONS } from './icons.js';
 import { Hud } from './hud.js';
 import { Minimap } from './minimap.js';
@@ -192,7 +193,7 @@ export class UI {
   // `saved`: {level, depth} của tiến trình đang có, null nếu chưa chơi lần nào. `broken`: có bản lưu mà không đọc được.
   showStart(onStart, saved, onNew, broken) {
     const again = () => this.showStart(onStart, saved, onNew, broken);
-    const text = saved ? `Tử linh sư cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : broken ? 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.' : 'Đưa tử linh sư xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
+    const text = saved ? `${CLASSES[hero.id].name} cấp ${saved.level} đang đợi ở thành Valdrak. Vòng ${saved.depth}.` : broken ? 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.' : 'Xuống tầng mộ cuối cùng và kết liễu kẻ đang ngủ ở đó.';
     const start = () => { this.hints.welcome(saved); onStart(); };
     this.modal('start', 'Hầm Mộ Malgrath', text, { crest: false, buttons: [
       { label: saved ? 'Chơi tiếp' : 'Bắt đầu', run: start },

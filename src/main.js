@@ -6,6 +6,7 @@ import './ui/waypoints.css';
 import './ui/endgame.css';
 import { makeRng } from './core/rng.js';
 import { Input } from './core/input.js';
+import { CLASSES, hero } from './classes/index.js';
 import { restore, SaveSlot } from './core/save.js';
 import { Zones } from './world/zones.js';
 import { REGIONS } from './world/regions.js';
@@ -37,7 +38,7 @@ import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { Waypoints } from './rpg/waypoints.js';
-import { BRANCHES, NODES } from './rpg/tree.js';
+import { NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
 import { LOOK_NAMES, Rift } from './rpg/rift.js';
@@ -70,7 +71,10 @@ const params = new URLSearchParams(location.search), chance = () => Math.floor(M
 // Địa chỉ có seed hoặc zone là để thử: không đọc cũng không ghi đè tiến trình thật.
 const storage = () => { try { return params.has('seed') || params.has('zone') ? null : localStorage; } catch { return null; } };
 const browserStore = () => { try { return localStorage; } catch { return null; } };
-const slot = new SaveSlot(storage()), saved = slot.data;
+// Lớp phải chốt trước khi dựng bất cứ thứ gì: rig, sách chiêu, cây kỹ năng và đồ rơi đều đọc từ đó. ?hero=<id> để thử.
+const LAST = 'ham-mo-hero', wanted = params.get('hero') ?? storage()?.getItem(LAST);
+if (Object.hasOwn(CLASSES, wanted)) hero.id = wanted;
+const slot = new SaveSlot(storage(), hero.id), saved = slot.data;
 const seed = saved?.seed ?? (Number(params.get('seed')) || chance());
 const scene = new THREE.Scene();
 const rig = new CameraRig(innerWidth / innerHeight);
@@ -296,7 +300,7 @@ game.actions = {
       const p = game.player, cost = game.actions.tree.respecCost();
       if (!game.zones.inTown) return { ok: false, reason: 'Chỉ tẩy điểm được trong thành' };
       if (p.gold < cost) return { ok: false, reason: `Còn thiếu ${cost - p.gold} vàng` };
-      if (!Object.keys(BRANCHES).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
+      if (!Object.keys(p.cls.branches).some((b) => p.tree.spent(b))) return { ok: false, reason: 'Chưa cộng điểm nào để tẩy' };
       p.gold -= cost;
       p.tree.respec();
       game.combat.clear(); // tuyệt kỹ đang dở không được sống lâu hơn điểm đã học

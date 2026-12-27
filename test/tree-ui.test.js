@@ -14,7 +14,7 @@ const grown = (points, ...ids) => {
 
 test('mọi nút của cây có đúng một chỗ trên bảng', () => {
   const seen = BRANCH_IDS.flatMap((b) => rowsOf(b).flatMap((r) => [...r.skills.flatMap((s) => [s.id, ...s.ups]), ...r.passives, ...r.keys]));
-  assert.deepEqual(seen.sort(), Object.keys(NODES).sort());
+  assert.deepEqual(seen.sort(), Object.keys(NODES).filter((id) => NODES[id].cls === 'necromancer').sort());
   for (const b of BRANCH_IDS) {
     assert.equal(rowsOf(b).length, GATES.length);
     assert.ok(rowsOf(b).every((r) => r.skills.every((s) => s.ups.length === 2)));

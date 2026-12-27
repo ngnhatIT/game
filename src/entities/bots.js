@@ -6,11 +6,13 @@ import { inShape } from '../combat/shapes.js';
 import { lineClear, nearestFree } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
 import { generateItem } from '../loot/items.js';
+import { CLASSES, hero } from '../classes/index.js';
 
 const ROSTER = [
   { name: 'HắcLong99', type: 'barbarian', className: 'Man Tộc', color: '#ff9a5a', range: 1.9, hp: 420, skill: 'whirl' },
   { name: 'NguyệtDạ', type: 'sorceress', className: 'Phù Thủy', color: '#8ab4ff', range: 9, hp: 300, skill: 'frost' },
   { name: 'ThánhKỵSĩVN', type: 'paladin', className: 'Thánh Kỵ', color: '#ffe08a', range: 1.9, hp: 500, skill: 'bless' },
+  { name: 'MộDạHành', type: 'necromancer', className: 'Tử Linh Sư', color: '#7fe0b8', range: 7, hp: 340, skill: 'frost' },
 ];
 const SPEED = 6.6, CATCH_UP = 8.8;
 const HUNT = 24, LOST = 38; // tầm săn quanh người chơi; xa hơn LOST thì dịch chuyển về
@@ -216,4 +218,5 @@ export class Bot extends Actor {
   }
 }
 
-export const createBots = (game, makeRig = createRig) => ROSTER.map((def, i) => new Bot(game, def, i, makeRig));
+// Ba đồng đội đầu tiên không trùng lớp với người chơi.
+export const createBots = (game, makeRig = createRig) => ROSTER.filter((d) => d.type !== CLASSES[hero.id].rig).slice(0, 3).map((def, i) => new Bot(game, def, i, makeRig));

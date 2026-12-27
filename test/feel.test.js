@@ -5,42 +5,12 @@ import './sim.js'; // gỡ GLB để Player dựng được trong Node
 import { DEFS } from '../src/entities/defs/index.js';
 import { Combat } from '../src/combat/combat.js';
 import { REWARD, STREAKS, WINDOW, chain, fade, newStreak } from '../src/combat/streak.js';
-import { GRAZE, Player } from '../src/entities/player.js';
-import { SKILLS } from '../src/combat/skills.js';
+import { GRAZE } from '../src/entities/player.js';
+import { SKILLS_OF } from '../src/combat/skills.js';
 import { C, DT, near, world } from './world.js';
+import { hero, quiet } from './hero.js';
 
 assert.equal(DEFS.necromancer, undefined);
-const quiet = () => new Proxy({}, { get: () => () => {} });
-
-// Trận giả nhưng người chơi thật.
-function hero(powers = [], spots = [], ranks = {}, slots = []) {
-  const g = world(null, spots);
-  Object.assign(g, {
-    controlMode: 'click', hovered: null, decals: quiet(), debris: quiet(), scene: { add() {} }, interactAt: () => null, projectiles: { pool: { active: [] }, fire() {} },
-    ui: { ...Object.fromEntries(['damageNumber', 'toast', 'showDeath', 'levelUp', 'banner'].map((k) => [k, () => {}])), dropAt: () => null },
-    input: { held: new Set(), pressed: new Set(), mouse: { down: false, clicked: false }, ground: { x: C, z: C + 5 } },
-  });
-  g.effects = new Proxy({}, { get: (_, k) => (k === 'createAura' ? () => ({ position: { set() {} }, rotation: {} }) : k === 'telegraph' ? () => ({ cancel() {} }) : () => {}) });
-  g.dungeon.start = { cx: 36, cz: 36 };
-  const p = (g.player = new Player(g));
-  g.heroes = [p];
-  const rig = { tint: null, glow: 1, scale: 1 };
-  Object.assign(p, {
-    trail: quiet(),
-    rig: { height: 2, group: { position: { set() {} }, rotation: {}, scale: { setScalar(s) { rig.scale = s; } } }, weaponBase: {}, weaponTip: {}, update() {}, flash() {}, reset() {}, setOutfit() {}, setTint(t) { rig.tint = t; }, setGlow(k) { rig.glow = k; } },
-  });
-  p.place(C, C);
-  Object.assign(p.aim, g.input.ground);
-  g.minions.clear = () => {};
-  g.ui.chat = { event() {} };
-  Object.assign(p.tree.ranks, ranks);
-  slots.forEach((id, i) => { p.tree.slots[i] = id; });
-  p.refreshStats();
-  Object.assign(p, { hp: 1000, maxHp: 1000, energy: 100, maxEnergy: 100, powers: new Set(powers) });
-  const tick = (seconds = DT) => { for (const end = g.time + seconds - 1e-9; g.time < end;) { g.time += DT; p.update(DT); g.combat.update(); g.input.pressed.clear(); } };
-  return { g, p, rig, tick };
-}
-
 test('sáu ô: chuột phải là ô 5, A hoặc E là ô 6 tùy chế độ', () => {
   for (const [mode, code, slot] of [['click', 'Mouse2', 4], ['click', 'KeyA', 5], ['wasd', 'Mouse2', 4], ['wasd', 'KeyE', 5]]) {
     const { g, p, tick } = hero();
@@ -226,7 +196,7 @@ test('phối hợp: ngục rồi thiên thạch đau hơn, Suy Kiệt cộng th�
 
 test('mọi chiêu tung được với đủ quyền năng, không văng lỗi', async () => {
   const { POWERS } = await import('../src/loot/powers.js'), { NODES } = await import('../src/rpg/tree.js');
-  for (const s of SKILLS) {
+  for (const s of SKILLS_OF.necromancer) {
     const ranks = { [s.id]: 5, ...Object.fromEntries(Object.values(NODES).filter((n) => n.of === s.id && !n.id.endsWith('_sac')).map((n) => [n.id, 1])) };
     const { g, p, tick } = hero(POWERS.map((x) => x.id), [[0, 3], [2, 5], [-3, 6]], ranks, [s.id]);
     g.corpses.add(C, C + 4);

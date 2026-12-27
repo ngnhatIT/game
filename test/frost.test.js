@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SkillTree } from '../src/rpg/tree.js';
 import { makeRng } from '../src/core/rng.js';
 import { gale } from '../src/fx/weather.js';
 import { ICE, Player } from '../src/entities/player.js';
@@ -86,7 +87,7 @@ test('mặt băng: chỉ có ở Hồ Gương, tránh bãi boss, không bít đ�
 test('mặt băng: chạy nhanh hơn, lướt xa hơn, báo một lần; ra khỏi băng là như cũ', () => {
   const said = [], size = 40, cells = new Uint8Array(size * size).fill(1);
   const game = { time: 0, dungeon: { size, cells, slick: (x) => x > 40 }, particles: { emit() {} }, audio: { play() {} }, ui: { toast: (t) => said.push(t) } };
-  const p = Object.assign(Object.create(Player.prototype), { game, r: 0.5, x: 20, z: 40, stats: { speed: 0.1 }, anim: {}, stepAt: 0 });
+  const p = Object.assign(Object.create(Player.prototype), { game, tree: new SkillTree(), r: 0.5, x: 20, z: 40, stats: { speed: 0.1 }, anim: {}, stepAt: 0 });
   const dash = (x) => { Object.assign(p, { x, z: 20, dash: { time: 0.2, x: 0, z: 1 } }); while (p.dash.time > 0) p.move(0.01); return p.z - 20; };
   const [snow, ice] = [20, 60].map((x) => { p.x = x; return p.pace; });
   assert.ok(Math.abs(ice / snow - ICE.pace) < 1e-9);

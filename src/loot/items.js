@@ -1,5 +1,6 @@
 import { GEMS } from './gems.js';
 import { rollPower } from './powers.js';
+import { CLASSES, hero } from '../classes/index.js';
 
 export const RARITIES = [
   { name: 'Thường', color: '#d8d8d8' },
@@ -24,8 +25,8 @@ export const formatStat = (key, v) => (PERCENT.has(key) ? `${Math.round(v * 1000
 
 const WEIGHTS = [0.57, 0.298, 0.12, 0.012]; // Huyền Thoại chủ yếu từ boss, mỗi vòng ba con: quái mà rơi 3% thì hết vòng đầu đã mặc năm món
 const POWER = [1, 1.35, 1.8, 2.3, 2.8];
+// Tên vũ khí theo lớp, ở classes/<lớp>/data.js.
 const BASES = {
-  weapon: ['Lưỡi Hái', 'Liềm Xương', 'Quyền Trượng Sọ', 'Đại Hái'],
   offhand: ['Sách Da Người', 'Đèn Hồn', 'Sọ Tế', 'Lư Hương Tang'],
   helm: ['Mũ Trùm Tang', 'Mặt Nạ Sọ', 'Vương Miện Gai', 'Mũ Sắt Mộ Địa'],
   armor: ['Áo Choàng Tang', 'Giáp Xương Sườn', 'Pháp Bào Mộ Địa', 'Giáp Da Người Chết'],
@@ -36,7 +37,6 @@ const BASES = {
 };
 const SUFFIX = ['Gỉ Sét', 'của Bóng Đêm', 'của Kẻ Bất Tử'];
 const LEGENDS = {
-  weapon: [['Lời Nguyền Của Malgrath', 'Lưỡi thép vẫn thì thầm tên kẻ đầu tiên nó gặt.'], ['Vầng Trăng Tàn', 'Ánh trăng cuối cùng đã đông cứng thành thép.']],
   offhand: [['Kinh Không Lời', 'Trang nào cũng trắng, trừ trang ghi tên bạn.'], ['Đèn Của Người Lái Đò', 'Nó chỉ soi sáng lối đi một chiều.']],
   helm: [['Vương Miện Rỗng', 'Cái đầu cuối cùng đội nó vẫn còn đang nói.'], ['Mắt Thứ Ba Của Nữ Tu', 'Bà thấy trước cái chết của mình và vẫn mỉm cười.']],
   armor: [['Tấm Liệm Vua Chết', 'Vị vua không cần nó nữa. Bạn thì cần.'], ['Lồng Ngực Kẻ Khổng Lồ', 'Bên trong đôi khi vẫn nghe tiếng tim đập.']],
@@ -46,7 +46,6 @@ const LEGENDS = {
   ring: [['Con Mắt Vực Thẳm', 'Nó chớp mắt khi bạn không nhìn.'], ['Lời Thề Máu', 'Ký bằng máu, trả bằng linh hồn.']],
 };
 const MYTHS = {
-  weapon: ['Nguyệt Thực, Lưỡi Hái Đầu Tiên', 'Trước khi có cái chết, đã có nó.'],
   offhand: ['Sổ Sinh Tử', 'Mực còn ướt ở dòng cuối.'],
   helm: ['Vương Miện Đêm Vô Tận', 'Mặt trời từng cúi đầu trước nó.'],
   armor: ['Da Của Thần Đã Chết', 'Vết thương trên ngực áo chưa bao giờ khép miệng.'],
@@ -73,6 +72,7 @@ const AFFIX = {
 // Chỉ số chính của ô: [tên, số dòng phụ mà nó đáng giá]. Tám ô chia nhau khoảng 1,3 lần sức mạnh của ba ô cũ.
 const MAIN = { weapon: ['damage', 2.4], offhand: ['damage', 1.1], helm: ['maxHp', 1.5], armor: ['armor', 2.8], gloves: ['critDamage', 1], boots: ['speed', 1], amulet: ['cdr', 1], ring: ['crit', 1.3] };
 const AFFIX_SHARE = 0.65;
+const linesOf = () => Object.keys(AFFIX).filter((k) => k !== 'minion' || CLASSES[hero.id].minions); // lớp không có lính thì không ra dòng sát thương lính
 export const mainStat = (slot) => MAIN[slot][0];
 
 const POTENTIAL = [0, 2, 3, 4, 5]; // Tiềm Lực: số lần chế tác còn lại
@@ -109,15 +109,16 @@ function rollSockets(rng, slot, rarity) {
 export function generateItem(rng, power, minRarity = 0, { rarity = rollRarity(rng, minRarity), slot = rng.pick(Object.keys(SLOTS)) } = {}) {
   const p = POWER[rarity] * (0.8 + 0.2 * power), [main, share] = MAIN[slot];
   const stats = { [main]: rollLine(rng, main, p, share) };
-  const keys = Object.keys(AFFIX).filter((k) => k !== main);
+  const { weapons } = CLASSES[hero.id], mine = (table, own) => (slot === 'weapon' ? own : table[slot]);
+  const keys = linesOf().filter((k) => k !== main);
   for (let i = 0; i < rarity; i++) {
     const k = keys.splice(rng.int(0, keys.length - 1), 1)[0];
     stats[k] = rollLine(rng, k, p, AFFIX_SHARE);
   }
-  const own = rarity === MYTHIC ? MYTHS[slot] : rarity === 3 ? rng.pick(LEGENDS[slot]) : null;
+  const own = rarity === MYTHIC ? mine(MYTHS, weapons.myth) : rarity === 3 ? rng.pick(mine(LEGENDS, weapons.legends)) : null;
   return {
     id: nextId++, slot, rarity, stats, plus: 0,
-    name: own ? own[0] : `${rng.pick(BASES[slot])} ${SUFFIX[rarity]}`,
+    name: own ? own[0] : `${rng.pick(mine(BASES, weapons.bases))} ${SUFFIX[rarity]}`,
     flavor: own?.[1],
     value: Math.round(8 * p * (rarity + 1) ** 2),
     power: own ? rollPower(rng) : undefined,
@@ -132,7 +133,7 @@ export const rerollable = (item) => Object.keys(item.stats).filter((k) => k !== 
 export function rerollLine(rng, item, key) {
   // Đồ cũ chưa ghi `grade` thì suy ngược từ giá gốc.
   const grade = item.grade ?? (item.base?.value ?? item.value) / (8 * (item.rarity + 1) ** 2);
-  const next = rng.pick(Object.keys(AFFIX).filter((k) => k === key || !(k in item.stats)));
+  const next = rng.pick(linesOf().filter((k) => k === key || !(k in item.stats)));
   item.stats = Object.fromEntries(Object.entries(item.stats).map(([k, v]) => (k === key ? [next, Math.max(next === key ? v : 0, rollLine(rng, next, grade, AFFIX_SHARE))] : [k, v])));
   return next;
 }

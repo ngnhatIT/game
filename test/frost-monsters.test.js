@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SkillTree } from '../src/rpg/tree.js';
 import { Object3D, Scene } from 'three';
 import { makeRng } from '../src/core/rng.js';
 import { Combat } from '../src/combat/combat.js';
@@ -32,7 +33,7 @@ function field(region) {
   g.combat = new Combat(g);
   g.projectiles = new Projectiles(g);
   // Người chơi tối giản nhưng dùng đúng luật nhiễm lạnh thật.
-  const p = (g.player = Object.assign(Object.create(Player.prototype), { game: g, x: C, y: 0, z: C, yaw: 0, r: 0.5, hp: 1e6, maxHp: 1e6, alive: true, chillUntil: 0, mistUntil: 0, guardUntil: 0, dash: { time: 0 }, stats: { damage: 20, armor: 0, crit: 0, critDamage: 2, speed: 0 }, rig: makeRig(), flakeAt: 0, rime: null, wounded() {}, struck() {}, sharpen: () => 1, might: () => 1 }));
+  const p = (g.player = Object.assign(Object.create(Player.prototype), { game: g, tree: new SkillTree(), x: C, y: 0, z: C, yaw: 0, r: 0.5, hp: 1e6, maxHp: 1e6, alive: true, chillUntil: 0, mistUntil: 0, guardUntil: 0, dash: { time: 0 }, stats: { damage: 20, armor: 0, crit: 0, critDamage: 2, speed: 0 }, rig: makeRig(), flakeAt: 0, rime: null, wounded() {}, struck() {}, sharpen: () => 1, might: () => 1 }));
   g.heroes = [p];
   g.monsters = new Monsters(g, makeRig, { map });
   g.run = (seconds, each) => {

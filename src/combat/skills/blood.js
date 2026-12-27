@@ -461,7 +461,7 @@ const feast = (g, p) => {
 
 const DRAIN = { id: 'drain', name: 'Hút Máu', cost: 26, cooldown: 8, nums: (r) => ({ k: growth(r) }), cast: drain,
   desc: ({ k }) => `Rút máu tối đa 5 kẻ địch, tổng ${pct(2.75 * k)} sát thương mỗi mục tiêu, hồi máu bằng ${pct(SIP)} sát thương gây ra. Quái dính Nguyền Khuếch Đại cho máu gấp đôi.` };
-const METEOR = { id: 'meteor', name: 'Thiên Thạch Tử Vong', cost: 55, cooldown: 24, nums: (r) => ({ k: growth(r) }), cast: meteor,
+const METEOR = { id: 'meteor', name: 'Thiên Thạch Tử Vong', cost: 55, cooldown: 24, haste: (tree) => (tree.has('meteor_quick') ? 0.75 : 1), nums: (r) => ({ k: growth(r) }), cast: meteor,
   desc: ({ k }) => `Chiêu cuối. Thiên thạch gây ${pct(8 * k)} sát thương và hất tung cả bầy, kèm 5 mảnh vỡ, mỗi mảnh ${pct(2 * k)}. Quái đang bị Ngục Xương giữ ăn thêm ${pct(CAGED - 1)} từ khối lớn.` };
 const BURST = { id: 'burst', name: 'Nổ Xác', cost: 14, cooldown: 0.4, nums: (r) => ({ k: growth(r) }), cast: burst,
   desc: ({ k }) => `Làm nổ tối đa 2 xác trong 4 mét quanh con trỏ, mỗi xác gây ${pct(BURST_HIT * k)} sát thương trong 3,5 mét.` };
