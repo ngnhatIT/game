@@ -23,7 +23,7 @@ const play = (id, spots, learn = {}, { powers = null, aim, time = 3 } = {}) => {
 };
 
 test('giá, hồi chiêu và mô tả khớp bảng số', () => {
-  const table = { cleave: [18, 0.8, 1.9], spear: [14, 0.6, 2], nova: [32, 6, 2.4], prison: [24, 10, 1.2], spirit: [40, 9, 6], bonestorm: [50, 28, 1], dragon: [60, 45, 9] };
+  const table = { cleave: [18, 0.8, 1.9], spear: [14, 0.6, 2], nova: [32, 6, 2.4], prison: [24, 10, 1.2], throne: [35, 16, 0.7], spirit: [40, 9, 6], bonestorm: [50, 28, 1], dragon: [60, 45, 9] };
   assert.deepEqual(BONE_SKILLS.map((s) => s.id), Object.keys(table));
   for (const s of BONE_SKILLS) {
     const [cost, cooldown, mult] = table[s.id];

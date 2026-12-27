@@ -23,7 +23,7 @@ const refused = (g, id, pattern) => {
 };
 
 test('giá, hồi chiêu đúng bảng; mô tả đọc số từ nums', () => {
-  const table = { warriors: [12, 1], amplify: [16, 4], mages: [16, 1], decrepify: [16, 6], golem: [40, 20], army: [55, 40], gate: [55, 50] };
+  const table = { warriors: [12, 1], amplify: [16, 4], mages: [16, 1], decrepify: [16, 6], swap: [20, 9], golem: [40, 20], army: [55, 40], gate: [55, 50] };
   assert.deepEqual(Object.fromEntries(SUMMON_SKILLS.map((s) => [s.id, [s.cost, s.cooldown]])), table);
   const text = (id, r) => skill(id).desc(skill(id).nums(r));
   for (const [id, r, ...found] of [

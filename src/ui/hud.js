@@ -2,6 +2,7 @@ import { el, put, flag, cssVar, xpShare } from './dom.js';
 import { MAX_LEVEL } from '../rpg/level.js';
 import { ICONS } from './icons.js';
 import { Globe } from './globe.js';
+import { EchoMark } from './tree.js';
 
 const MOUSE = 'chuột phải', KEYS = { click: ['Q', 'W', 'E', 'R', MOUSE, 'A'], wasd: ['1', '2', '3', '4', MOUSE, 'E'] };
 const MOUSE_ICON = '<svg viewBox="0 0 16 20" role="img" aria-label="Chuột phải"><rect x="1.5" y="1.5" width="13" height="17" rx="6.5" fill="#0b0908" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5A6.5 6.5 0 0 1 14.5 8V9H8Z" fill="currentColor"/></svg>';
@@ -28,6 +29,7 @@ export class Hud {
 
     const bar = el('div', 'skillbar iron', root);
     this.skillBox = el('div', 'skillset', bar);
+    this.echo = new EchoMark(bar);
     this.skills = [];
     this.dash = this.addSlot(bar, 'dash', () => this.showTip(this.dash.slot, 'Lướt Bóng', 'Lao nhanh theo hướng di chuyển, thoát khỏi vùng nguy hiểm.', this.game.player.dash));
     this.pips = el('div', 'pips', this.dash.slot);
@@ -161,6 +163,7 @@ export class Hud {
       this.skills = skills.map((_, i) => this.addSlot(this.skillBox, '', () => this.skillTip(i)));
       this.modeChanged();
     }
+    this.echo.update(p, g.time);
     const blood = p.tree.has('blood_key');
     for (let i = 0; i < skills.length; i++) {
       const s = skills[i];

@@ -10,7 +10,7 @@ const pct = (v) => `${Math.round(v * 100)}%`;
 
 const LAYOUT = {
   bone: {
-    skills: [['cleave', 0], ['spear', 0], ['nova', 1], ['prison', 2], ['spirit', 3], ['bonestorm', 4], ['dragon', 5]],
+    skills: [['cleave', 0], ['spear', 0], ['nova', 1], ['prison', 2], ['throne', 2], ['spirit', 3], ['bonestorm', 4], ['dragon', 5]],
     passives: [
       ['bone_edge', 0, 'Lưỡi Xương Sắc', '+8% sát thương chí mạng mỗi bậc.'],
       ['bone_skin', 1, 'Da Xương', '+10 giáp mỗi bậc.'],
@@ -20,7 +20,7 @@ const LAYOUT = {
     key: ['bone_key', 'Hài Cốt Cộng Hưởng', 'Tung chiêu Hài Cốt khi năng lượng từ 50 trở lên thì gây thêm 30% sát thương.'],
   },
   blood: {
-    skills: [['drain', 0], ['burst', 0], ['tendrils', 1], ['mist', 2], ['wave', 4], ['meteor', 4], ['demon', 5]],
+    skills: [['drain', 0], ['burst', 0], ['tendrils', 1], ['mist', 2], ['sickle', 3], ['wave', 4], ['meteor', 4], ['demon', 5]],
     passives: [
       ['blood_vital', 0, 'Huyết Mạch Dày', '+5% máu tối đa mỗi bậc.'],
       ['blood_thirst', 1, 'Khát Máu', 'Hạ quái hồi 0,7% máu tối đa mỗi bậc.'],
@@ -30,7 +30,7 @@ const LAYOUT = {
     key: ['blood_key', 'Huyết Ước', 'Thiếu năng lượng thì trả bằng máu: 1 năng lượng đổi 0,4% máu tối đa. Không bao giờ tự giết mình.'],
   },
   summon: {
-    skills: [['warriors', 0], ['amplify', 0], ['mages', 1], ['decrepify', 1], ['golem', 3], ['army', 4], ['gate', 5]],
+    skills: [['warriors', 0], ['amplify', 0], ['mages', 1], ['decrepify', 1], ['swap', 2], ['golem', 3], ['army', 4], ['gate', 5]],
     passives: [
       ['minion_might', 0, 'Xương Cốt Hung Tợn', 'Lính gây thêm 12% sát thương mỗi bậc.'],
       ['minion_vigor', 1, 'Tủy Bền', 'Lính có thêm 15% máu mỗi bậc.'],
@@ -46,6 +46,7 @@ const UPGRADES = {
   spear: [['spear_split', 'Vỡ Mảnh', 'Quái đầu tiên trúng làm thương vỡ 3 mảnh, mỗi mảnh 40% của đòn gốc.'], ['spear_echo', 'Dội Lại', 'Thương bay ngược về, gây 60% của đòn gốc.']],
   nova: [['nova_brand', 'Gai Găm', 'Quái trúng chịu thêm 15% sát thương trong 3 giây.'], ['nova_tempo', 'Nhịp Tang', 'Mỗi quái trúng giảm 0,5 giây hồi chiêu, tối đa 3 giây.']],
   prison: [['prison_crush', 'Nghiền Nát', 'Ngục sụp xuống gây thêm 180% sát thương, tăng theo bậc chiêu.'], ['prison_frail', 'Ngục Mục Rữa', 'Quái bên trong chịu thêm 20% sát thương.']],
+  throne: [['throne_twin', 'Hai Vương Miện', 'Mỗi nhịp bắn thêm một gai vào con thứ hai, gây 60% của gai gốc.'], ['throne_pin', 'Gai Ghim', 'Gai làm chậm 1,5 giây.']],
   spirit: [['spirit_twin', 'Song Hồn', 'Phóng hai hồn, mỗi hồn gây 60% sát thương.'], ['spirit_feed', 'Hồn Về', 'Mỗi quái trúng hồi 5 năng lượng, tối đa 30.']],
   bonestorm: [['bonestorm_guard', 'Tường Xương', 'Chịu ít hơn 25% sát thương khi còn lốc.'], ['bonestorm_feed', 'Lốc Nuốt Xác', 'Nuốt xác trong lốc, mỗi xác kéo dài thêm 1 giây, tối đa 5.']],
   dragon: [['dragon_return', 'Lượn Về', 'Rồng vòng lại quét đường cũ, gây 60% của đòn gốc.'], ['dragon_grave', 'Rải Xác', 'Để lại 6 xác dọc đường bay.']],
@@ -53,11 +54,13 @@ const UPGRADES = {
   burst: [['burst_chain', 'Nổ Dây Chuyền', 'Nổ tối đa 5 xác trong 6 mét.'], ['burst_rot', 'Vũng Thối', 'Để lại vũng thối 3 giây, 25% sát thương mỗi nửa giây, tăng theo bậc chiêu.']],
   tendrils: [['tendrils_feast', 'Tua Hút Máu', 'Hồi 2% máu tối đa mỗi quái trúng, tối đa 16%.'], ['tendrils_frail', 'Tua Xé Thịt', 'Quái trúng chịu thêm 20% sát thương trong 4 giây.']],
   mist: [['mist_long', 'Sương Dày', 'Kéo dài thêm 1 giây.'], ['mist_corpse', 'Sương Tử Thi', 'Mỗi nhịp làm nổ 1 xác trong sương, 150% trong 3 mét, tăng theo bậc chiêu.']],
+  sickle: [['sickle_rend', 'Rút Gân', 'Quái trúng lượt về chịu thêm 15% sát thương trong 4 giây.'], ['sickle_sip', 'Lưỡi Khát', 'Mỗi quái trúng lượt về hồi 1,5% máu tối đa, tối đa 12%.']],
   wave: [['wave_twice', 'Sóng Dồn', 'Thêm sóng thứ hai sau 0,5 giây, gây 50% của đòn gốc.'], ['wave_corpse', 'Sóng Tử Thi', 'Để lại 5 xác trên đường sóng.']],
   meteor: [['meteor_corpse', 'Thiên Thạch Đói', 'Nuốt tối đa 5 xác ở chỗ rơi, mỗi xác cộng thêm 60% vào sức nổ, tăng theo bậc chiêu.'], ['meteor_quick', 'Sao Dồn', 'Hồi chiêu ngắn hơn 25%.']],
   demon: [['demon_feast', 'Yến Tiệc Máu', 'Mỗi mạng hạ được kéo dài thêm 0,5 giây, tối đa 5 giây.'], ['demon_rend', 'Vuốt Xé Hồn', 'Quái trúng vuốt chịu thêm 20% sát thương trong 4 giây.']],
   warriors: [['warriors_fury', 'Hung Hãn', 'Lính Xương đánh nhanh hơn 30%.'], ['warriors_sac', 'Hiến Tế Lính', `Không gọi Lính Xương nữa, đổi lấy +${pct(SAC.might)} sát thương vĩnh viễn cho bạn và mọi lính khác, mỗi bậc Lính Xương sau bậc 1 thêm ${pct(SAC.rank)}.`]],
   mages: [['mages_frost', 'Băng Cốt', 'Đạn làm chậm 1,5 giây.'], ['mages_sac', 'Hiến Tế Pháp Sư', `Không gọi Pháp Sư nữa, đổi lấy +${pct(SAC.crit)} tỷ lệ chí mạng.`]],
+  swap: [['swap_guard', 'Thế Mạng', 'Đổi xong nhận khiên bằng 12% máu tối đa trong 4 giây.'], ['swap_stun', 'Hồn Níu Chân', 'Vụ nổ ở chỗ cũ làm choáng 1 giây. Tinh anh và boss chỉ bị chậm.']],
   golem: [['golem_quake', 'Địa Chấn', `Cú đập đất rộng ${QUAKE.radius} mét, làm choáng ${QUAKE.stun} giây và khiến quái trúng quay sang đánh Golem. Tinh anh và boss chỉ bị chậm.`], ['golem_sac', 'Hiến Tế Golem', `Không gọi Golem nữa, đổi lấy +${pct(SAC.life)} máu tối đa.`]],
   amplify: [['amplify_feed', 'Nguyền Nuôi Hồn', 'Quái chết khi dính nguyền hồi 4 năng lượng.'], ['amplify_wide', 'Nguyền Lan', 'Vòng nguyền rộng 7 mét.']],
   decrepify: [['decrepify_leech', 'Hút Sinh Lực', 'Đánh quái dính nguyền hồi 0,5% máu tối đa, nhiều nhất 4 lần mỗi giây.'], ['decrepify_stop', 'Khựng Lại', 'Yểm xong làm choáng 0,8 giây.']],

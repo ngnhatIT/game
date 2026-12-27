@@ -2,7 +2,7 @@ import { inShape } from '../shapes.js';
 import { VS_BOSS } from '../../entities/minions.js';
 import { moveCircle, nearestFree } from '../../world/pathfinding.js';
 import { dist, yawTo } from '../../entities/actor.js';
-import { BONE, SOUL, SOUL_DEEP, ash, clampAim, glint, growth, has, later, numsOf, pct, smiteArea, smoke, up, windUp } from './shared.js';
+import { BONE, SOUL, SOUL_DEEP, ash, clampAim, glint, growth, has, later, numsOf, pct, reach, smiteArea, smoke, up, ward, windUp } from './shared.js';
 
 const CAST_RANGE = 14; // bằng Thiên Thạch: xa nhất vẫn còn trong khung hình
 const BOSS_NOTE = `Lên boss chỉ gây ${pct(VS_BOSS)} sát thương đó.`;
@@ -74,6 +74,35 @@ function raise(g, p, aim, skill, type, limit, clip) {
     });
     if (bodies.length) g.lighting.flash(bodies[0].x, 1.6, bodies[0].z, SOUL, 14, 0.4);
     g.camera.shake(0.12);
+  });
+}
+
+// ---- Đổi Hồn
+const SWAP = { mult: 1.8, radius: 3.5, life: 6, shield: 0.12, stun: 1 };
+
+function swap(g, p, aim) {
+  const { k } = numsOf(p, SWITCH), at = clampAim(g, p, aim, CAST_RANGE), yaw = yawTo(p, at);
+  const ally = g.minions.active.reduce((a, m) => (m.alive && !m.leap && dist(m, p) <= CAST_RANGE && (!a || dist(m, at) < dist(a, at)) ? m : a), null);
+  g.audio.play('cast', p);
+  windUp(g, p, ['cast', 0.16, 0.2, 'drain'], { radius: 2.2, color: SOUL, color2: 0x06382c }, () => {
+    const { x, z } = p, live = ally?.alive;
+    // Không có lính thì đi thẳng tới con trỏ, tường chặn, và để lại một Lính Xương thế chỗ.
+    const far = live ? 0 : reach(g, x, z, yaw, Math.min(CAST_RANGE, dist(p, at)));
+    const to = live ? { x: ally.x, z: ally.z } : nearestFree(g.dungeon, x + Math.sin(yaw) * far, z + Math.cos(yaw) * far);
+    p.place(to.x, to.z);
+    if (live) { ally.act = ally.target = null; ally.place(x, z); } else g.minions.summon('skeleton', x, z, { life: SWAP.life });
+    if (has(p, 'swap_all')) for (const m of g.minions.active) if (m !== ally && m.alive && !m.leap) g.minions.warp(m);
+    g.boneFx.passage(x, z, { radius: SWAP.radius });
+    g.boneFx.passage(to.x, to.z, { radius: 2 });
+    g.effects.beam({ x, z }, to, { color: SOUL, color2: 0x04201a, duration: 0.35 });
+    g.lighting.flash(x, 2, z, SOUL, 22, 0.4);
+    g.audio.play('spirit', { x, z });
+    g.audio.play('dash', to);
+    g.camera.shake(0.2);
+    smiteArea(g, p, x, z, SWAP.radius, SWAP.mult * k, { knock: 0.4, slow: 1, color: 0xcfd8c8 });
+    // Giữ sau đòn: chí mạng ghi đè stunUntil.
+    if (up(p, 'swap_stun')) for (const m of g.enemies()) if (m.alive && !m.invulnerable && dist(m, { x, z }) <= SWAP.radius + m.r) g.combat.hold(m, SWAP.stun);
+    if (up(p, 'swap_guard')) ward(g, p, p.maxHp * SWAP.shield, Math.max(p.maxHp * SWAP.shield, p.shield || 0), 4);
   });
 }
 
@@ -293,6 +322,8 @@ const MAGES = { id: 'mages', name: 'Pháp Sư Xương', cost: 16, cooldown: 1, n
   desc: ({ k, cap }) => `Dựng 1 xác gần con trỏ thành Pháp Sư Xương bắn xa, có ${pct(0.45 * k)} sát thương và ${pct(0.3 * k)} máu của bạn. Tối đa ${cap} pháp sư. ${BOSS_NOTE}` };
 const DECREPIFY = { id: 'decrepify', name: 'Nguyền Suy Kiệt', cost: 16, cooldown: 6, nums: (r) => ({ amp: 0.25 + 0.04 * (r - 1), radius: 5, time: 8 }), cast: decrepify, onHurt: recoil,
   desc: ({ amp, radius, time }) => `Yểm vòng ${radius} mét tại con trỏ, kẻ địch bên trong bị chậm và gây ít hơn ${pct(amp)} sát thương trong ${time} giây.` };
+const SWITCH = { id: 'swap', name: 'Đổi Hồn', cost: 20, cooldown: 9, nums: (r) => ({ k: growth(r) }), cast: swap,
+  desc: ({ k }) => `Đổi chỗ tức khắc với lính gần con trỏ nhất trong ${CAST_RANGE} mét. Chỗ cũ nổ hồn, gây ${pct(SWAP.mult * k)} sát thương trong 3,5 mét. Không có lính thì bạn lao tới con trỏ, tường chặn được, và một Lính Xương đứng thế chỗ ${SWAP.life} giây.` };
 const GOLEM = { id: 'golem', name: 'Golem Xương', cost: 40, cooldown: 20, nums: (r) => ({ k: growth(r) }), cast: golem,
   desc: ({ k }) => `Gọi một Golem có ${pct(0.9 * k)} sát thương và ${pct(2 * k)} máu của bạn, mỗi 5 giây đập đất trong 3 mét. Không cần xác; gọi lại thì thay con cũ. ${BOSS_NOTE}` };
 const ARMY = { id: 'army', name: 'Đạo Quân Tử Thần', cost: 55, cooldown: 40, nums: (r) => ({ k: growth(r), time: 12 }), cast: army,
@@ -301,4 +332,4 @@ const ARMY = { id: 'army', name: 'Đạo Quân Tử Thần', cost: 55, cooldown:
 const TOMB = { id: 'gate', name: 'Cổng Mộ', cost: 55, cooldown: 50, nums: (r) => ({ k: growth(r) }), cast: gate,
   desc: ({ k }) => `Tuyệt kỹ. Mở Cổng Mộ tại con trỏ ${GATE.time} giây: hút quái trong ${GATE.radius} mét, gây ${pct(GATE.mult * k)} sát thương mỗi nửa giây. Cổng khép thì tối đa ${GATE.most} xác quanh đó đứng dậy đánh thuê ${GATE.life} giây (ít nhất ${GATE.least}), mỗi con có ${pct(0.5 * k)} sát thương và ${pct(0.5 * k)} máu của bạn. ${BOSS_NOTE}` };
 
-export const SUMMON_SKILLS = [WARRIORS, AMPLIFY, MAGES, DECREPIFY, GOLEM, ARMY, TOMB];
+export const SUMMON_SKILLS = [WARRIORS, AMPLIFY, MAGES, DECREPIFY, SWITCH, GOLEM, ARMY, TOMB];

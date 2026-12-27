@@ -117,6 +117,16 @@ const FS_CURSE = /* glsl */`
     gl_FragColor=vec4(uColor*(ink*1.35+rim+front*in1*.9)*beat, in1*(.16+.4*smoothstep(1.,.3,r)*draw)*keep*smoothstep(1.,.85,uK));
   }`;
 
+// Cột hồn của Đổi Hồn: sợi hồn cuộn ngược lên và thắt dần vào tâm.
+const VS_SOULS = 'varying vec2 vUv; varying float vF; void main(){ vUv=uv; vF=abs(normalize(normalMatrix*normal).z); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+const FS_SOULS = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uFade; varying vec2 vUv; varying float vF;
+  void main(){
+    float a=vUv.x*6.28318-uTime*2.+vUv.y*4., n=fbm(vec2(cos(a),sin(a))*2.6+vec2(0.,vUv.y*2.5-uTime*2.6));
+    float h=smoothstep(0.,.08,vUv.y)*pow(max(1.-vUv.y,0.),1.2), s=smoothstep(.46,.78,n)*h*uFade*smoothstep(0.,.6,vF); // mờ dần ở hai mép trụ
+    gl_FragColor=vec4(uColor*s*.75, s*.35);
+  }`;
+
 // Phần cố định của các hạt nhả liên tục; mỗi khung chỉ ghi đè số đổi.
 const CHIPS = { color: 0xcabd98, color2: 0x5c5340, spread: 0.8, gravity: 13, drag: 0.8, size: 0.12, life: 0.7, blend: 'normal' };
 const WISP = { count: 1, color: SOUL, color2: SOUL_DEEP, speed: 0.5, spread: 1, up: 0.5, gravity: -0.4, drag: 1, size: 0.2, life: 0.55, radius: 0.12, blend: 'add' };
@@ -308,6 +318,41 @@ function archGeo() {
   return k.build();
 }
 
+// Ngai: lưng xòe chín ngà nhọn, hai tay vịn là sọ, sọ chúa đính giữa lưng, mặt nhìn về +Z.
+const AGED = mat(0x8f8160, 0, 0.6), WORN = mat(0x5e5238, 0, 0.75); // sẫm hơn xương thường: khối lớn đứng yên không được lấn át trận đánh
+function throneGeo() {
+  const k = new Kit();
+  k.add(box(1.25, 0.24, 1.05), WORN, [0, 0.8, 0.05], [0.04, 0, 0]);
+  for (let i = 0; i < 5; i++) k.add(tube([[-0.6 + i * 0.3, 0.94, -0.45], [-0.6 + i * 0.3, 0.98, 0.1], [-0.6 + i * 0.3, 0.86, 0.62], [-0.58 + i * 0.29, 0.5, 0.66]], [0.09, 0.1, 0.09, 0.03], 6, 10), i % 2 ? WORN : AGED);
+  for (let i = 0; i < 9; i++) {
+    const f = (i - 4) / 4, tall = 3.7 - Math.abs(f) * 1.3 - (i % 2) * 0.35;
+    k.add(tube([[f * 0.42, 0.7, -0.45], [f * 0.72, 1.5, -0.62], [f * 1.02, tall * 0.8, -0.72], [f * 1.45, tall, -0.55]], [0.13, 0.13, 0.085, 0.003], 7, 14), i % 2 ? WORN : AGED);
+  }
+  for (const y of [1.25, 1.6]) k.add(tube([[-0.72, y + 0.1, -0.62], [0, y - 0.05, -0.42], [0.72, y + 0.1, -0.62]], [0.05, 0.085, 0.05], 6, 10), AGED);
+  for (const s of [-1, 1]) {
+    k.add(tube([[s * 0.62, 1.05, -0.5], [s * 0.78, 1.35, -0.05], [s * 0.72, 1.32, 0.55]], [0.1, 0.09, 0.11], 7, 10), AGED);
+    k.add(tube([[s * 0.72, 1.3, 0.5], [s * 0.82, 0.7, 0.62], [s * 0.95, -0.25, 0.75]], [0.09, 0.1, 0.15], 7, 10), AGED);
+    k.add(tube([[s * 0.55, 0.8, -0.45], [s * 0.75, 0.3, -0.6], [s * 1.05, -0.25, -0.75]], [0.12, 0.11, 0.16], 7, 10), WORN);
+    k.add(ball(0.2, 10, 8), AGED, [s * 0.72, 1.46, 0.6], [0, 0, 0], [0.9, 0.95, 1.05]);
+    for (const e of [-1, 1]) k.add(ball(0.055, 6, 5), LIT, [s * 0.72 + e * 0.08, 1.48, 0.78]);
+  }
+  k.add(ball(0.12, 8, 6), LIT, [0, 1.42, -0.38]);
+  return k.build();
+}
+
+// Cọc máu: ba ngạnh xoắn quanh một mũi, gốc nằm ở mặt đất.
+const CLOT = mat(0x8a1014, 0, 0.32), GLOW_CLOT = mat(0x2a0406, 0, 0.4, 0.9);
+function stakeGeo() {
+  const k = new Kit();
+  k.add(tube([[0, -0.4, 0], [0.05, 0.9, 0.04], [-0.03, 1.9, 0.02], [0.04, 2.8, 0]], [0.2, 0.17, 0.1, 0.002], 7, 14), CLOT, [0, 0, 0], [0, 0, 0], 1, true);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.2, y = 0.35 + i * 0.3, c = Math.cos(a), s = Math.sin(a);
+    k.add(tube([[c * 0.1, y, s * 0.1], [c * 0.38, y + 0.22, s * 0.38], [c * 0.46, y + 0.6, s * 0.46]], [0.075, 0.055, 0.002], 5, 6), i % 2 ? OLD_BONE : CLOT);
+  }
+  k.add(tube([[0.13, 0, 0.08], [0.1, 1, 0.1], [0.02, 2.1, 0.04]], [0.06, 0.05, 0.002], 5, 8), GLOW_CLOT);
+  return k.build();
+}
+
 const SPINE = 24, SPINE_GAP = 0.56, SPINE_WING = 6; // số đốt, khoảng cách, đốt mang cánh
 const WYRM_Y = 2.3;   // độ cao khi lướt
 const WYRM_OUT = 0.8; // bay quá đích rồi tan
@@ -347,6 +392,9 @@ export class BoneFx {
     this.curses = kind(3, this.makeCurse, this.stepCurse);
     this.wyrms = kind(2, this.makeWyrm, this.stepWyrm); // Lượn Về: con sau hiện khi con trước còn đang tan
     this.gates = kind(1, this.makeGate, this.stepGate);
+    this.thrones = kind(1, this.makeThrone, this.stepThrone);
+    this.passages = kind(2, this.makePassage, this.stepPassage);
+    this.stakes = kind(5, this.makeStake, this.stepStake);
   }
 
   // Dùng chung vòng đời pool của Effects: cùng dạng `kinds`, `uTime`.
@@ -810,6 +858,114 @@ export class BoneFx {
     }
     p.dir[0] = p.dir[2] = 0; p.dir[1] = 1;
     return false;
+  }
+
+  // ---- Ngai Xương: vành đất đúng bằng tầm che chở; `seat` có thể đang trôi
+  makeThrone() {
+    const obj = new THREE.Group(), { mesh, u } = this.flat(FS_CRACK, { uOpen: val(0), uFade: val(1), uRim: val(1), uSeed: val(0), uHot: val(0) });
+    u.uExt.value.setScalar(MARGIN);
+    const m = makeMaterial(SOUL), mu = m.userData.u, chair = new THREE.Group();
+    mu.uTime = this.uTime;
+    const frame = new THREE.Mesh(this.throneGeo ??= throneGeo(), m), skull = new THREE.Mesh(this.skullGeo, m);
+    frame.castShadow = skull.castShadow = true;
+    skull.position.set(0, 2.2, -0.4);
+    skull.scale.setScalar(1.05);
+    chair.add(frame, skull);
+    chair.rotation.y = Math.PI / 4; // quay mặt về máy quay
+    chair.scale.setScalar(1.15);
+    obj.add(mesh, chair);
+    return { obj, mesh, u, chair, mu, target: null, valid: null, r: 1, out: 0, drip: 0 };
+  }
+
+  throne(target, { radius = 4, duration = 8, valid = null } = {}) {
+    const o = this.spawn(this.thrones, duration);
+    Object.assign(o, { target, valid, r: radius, out: 0, drip: 0 });
+    o.mesh.scale.set(radius * MARGIN, 1, radius * MARGIN);
+    o.u.uSeed.value = Math.random() * 50;
+    this.stepThrone(o, 0);
+  }
+
+  stepThrone(o, dt) {
+    const { obj, target: a, chair } = o;
+    if (o.t >= o.dur || (o.valid && !o.valid())) o.out += dt;
+    const born = 1 - (1 - clamp01(o.t / 0.3)) ** 3, out = clamp01(o.out / 0.4);
+    obj.position.set(a.x, 0, a.z);
+    o.u.uOpen.value = born * 1.3;
+    o.u.uFade.value = 0.4 * (1 - out);
+    o.mu.uGlow.value = 0.95 + 0.4 * Math.max(0, Math.sin((o.t / 0.6) * TAU + 1.2)); // mắt lóe theo nhịp bắn 0,6 giây
+    chair.position.set(Math.sin(o.t * 60) * 0.05 * (1 - born + out), -3.8 * (1 - born) - 3.8 * out * out, 0);
+    if (out >= 1) { o.target = o.valid = null; return true; }
+    const p = Object.assign(this.p, SPARK);
+    for (o.drip += dt * 14; o.drip >= 1; o.drip--) {
+      const t = Math.random() * TAU, d = Math.sqrt(Math.random()) * o.r * 0.9;
+      p.x = a.x + Math.cos(t) * d; p.y = 0.1; p.z = a.z + Math.sin(t) * d; p.speed = 0.3;
+      this.particles.emit(p);
+    }
+    return false;
+  }
+
+  // ---- Đổi Hồn: hố hồn mở rồi khép ở mỗi đầu, sọ hồn vọt lên giữa cột khói
+  makePassage() {
+    const obj = new THREE.Group(), fade = val(0), open = val(0), { mesh, u } = this.flat(FS_ABYSS, { uFade: fade, uOpen: open });
+    u.uExt.value.setScalar(MARGIN);
+    const column = new THREE.Mesh(this.wallGeo, fxMaterial({ uTime: this.uTime, uColor: u.uColor, uFade: fade }, VS_SOULS, FS_SOULS));
+    column.renderOrder = 3;
+    const m = makeMaterial(SOUL), skull = new THREE.Mesh(this.skullGeo, m), mu = m.userData.u;
+    mu.uTime = this.uTime;
+    mu.uTint.value = 1;
+    mu.uGlow.value = 1.3;
+    skull.rotation.set(-0.35, Math.PI / 4, 0);
+    obj.add(mesh, column, skull);
+    return { obj, mesh, column, skull, mu, fade, open, r: 1 };
+  }
+
+  passage(x, z, { radius = 3.5, duration = 0.7 } = {}) {
+    const o = this.spawn(this.passages, duration);
+    o.obj.position.set(x, 0, z);
+    o.mesh.scale.set(radius * MARGIN, 1, radius * MARGIN);
+    o.r = radius;
+    o.skull.visible = radius > 3; // đầu tới có người đứng, sọ sẽ che mất mặt
+    const p = Object.assign(this.p, WISP);
+    p.x = x; p.y = 0.6; p.z = z; p.count = Math.round(radius * 10); p.speed = radius * 1.7; p.drag = 2.2; p.radius = 0.5;
+    this.particles.emit(p);
+    this.stepPassage(o);
+  }
+
+  stepPassage(o) {
+    const k = clamp01(o.t / o.dur), born = 1 - (1 - clamp01(k / 0.25)) ** 3, shut = clamp01((k - 0.45) / 0.55);
+    o.fade.value = born * (1 - shut * shut);
+    o.open.value = Math.max(0.02, born * (1 - shut * 0.85));
+    o.column.scale.set(o.r * 0.42 * (1 - k * 0.75), 0.9 + k * 0.8, o.r * 0.42 * (1 - k * 0.75));
+    o.skull.position.y = 0.3 + 2.5 * (1 - (1 - k) ** 2);
+    o.skull.scale.setScalar(o.r * 0.4 * (0.4 + 0.6 * born));
+    o.mu.uDissolve.value = clamp01((k - 0.35) / 0.65);
+    return k >= 1;
+  }
+
+  // ---- Cọc Huyết: đâm lên trong nháy mắt, đứng một nhịp rồi tan
+  makeStake() {
+    const m = makeMaterial(0xff1420), obj = new THREE.Mesh(this.stakeGeo ??= stakeGeo(), m);
+    m.userData.u.uTime = this.uTime;
+    m.userData.u.uGlow.value = 1.4;
+    obj.castShadow = true;
+    return { obj, mu: m.userData.u };
+  }
+
+  stake(x, z, { duration = 0.9 } = {}) {
+    const o = this.spawn(this.stakes, duration);
+    o.obj.position.set(x, -2.8, z);
+    o.obj.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * TAU, (Math.random() - 0.5) * 0.35);
+    const p = Object.assign(this.p, CHIPS);
+    p.x = x; p.y = 0.4; p.z = z; p.count = 14; p.color = 0x9a0c10; p.color2 = 0x240204; p.speed = 4; p.up = 5; p.radius = 0.3;
+    this.particles.emit(p);
+    this.stepStake(o);
+  }
+
+  stepStake(o) {
+    const up = clamp01(o.t / 0.09);
+    o.obj.position.y = -2.8 * (1 - up) + 0.12 * Math.sin(clamp01(o.t / 0.25) * Math.PI);
+    o.mu.uDissolve.value = clamp01((o.t - o.dur + 0.35) / 0.35);
+    return o.t >= o.dur;
   }
 
   // ---- Ấn nguyền: biên hiện ngay, chữ tự vẽ rồi rã
