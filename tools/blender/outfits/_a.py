@@ -1,10 +1,41 @@
 """Đồ nghề chung của các bộ Canh Mộ, Quân Đoàn Câm, Vua Lò Nung, Nữ Tu Băng Giá. Tọa độ đầu vào luôn là (phải, trước, lên)."""
 import os
 import sys
+import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from kit import *
 
 ZERO = V((0, 0, 0))
+
+
+def soak(images):
+    """Loang màu ra chỗ trống của atlas: để đen thì nhìn xa mipmap ám đen các mảnh hẹp như cán vũ khí."""
+    n = images['color'].size[0]
+
+    def read(img):
+        a = np.empty(n * n * 4, dtype=np.float32)
+        img.pixels.foreach_get(a)
+        return a.reshape(n, n, 4)
+    drawn = read(images['rough'])[..., 0] > 0  # độ nhám không bao giờ bằng 0
+    for k in ('color', 'rough', 'metal'):
+        full = read(images[k])
+        level, w = full[..., :3] * drawn[..., None], drawn.astype(np.float32)
+        stack = []
+        while len(w) > 1 and len(w) % 2 == 0:  # thu nhỏ dần, chỉ cộng điểm đã vẽ
+            stack.append((level, w))
+            half = lambda x: x[::2, ::2] + x[1::2, ::2] + x[::2, 1::2] + x[1::2, 1::2]
+            level, w = half(level), half(w)
+        out = level / np.maximum(w, 1e-6)[..., None]
+        for level, w in reversed(stack):
+            big = out.repeat(2, 0).repeat(2, 1)
+            out = np.where(w[..., None] > 0, level / np.maximum(w, 1e-6)[..., None], big)
+        full[..., :3] = out
+        images[k].pixels.foreach_set(full.ravel())
+    return images
+
+
+_pack = lib.pack_atlas
+lib.pack_atlas = lambda objs, images: _pack(objs, soak(images))
 IN_BLADE = {'yaw': 90, 'o': O}  # dựng phiến trong mặt phẳng lưỡi: x là ra trước, z là dọc cán
 
 

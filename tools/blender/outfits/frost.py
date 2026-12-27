@@ -7,8 +7,8 @@ from _a import *
 VEIL = fade(material('veil', (0.33, 0.45, 0.62), (0.22, 0.33, 0.52), 0.85, bump='weave', scale=55, strength=0.25, edge=(0.6, 0.76, 0.92), edge_amt=0.6), 'Z', 0.42, 0.1, (0.2, 0.55, 0.85), 0.14)
 LINEN = material('linen', (0.56, 0.59, 0.62), (0.46, 0.5, 0.55), 0.88, bump='weave', scale=60, strength=0.25, edge=(0.8, 0.84, 0.88), edge_amt=0.5)
 HABIT = fade(material('habit', (0.022, 0.042, 0.1), (0.014, 0.026, 0.065), 0.9, bump='weave', scale=45, strength=0.35, edge=(0.1, 0.18, 0.34), edge_amt=0.7), 'Z', 0.34, 0.08, (0.3, 0.6, 0.85), 0.12)
-ICE = material('ice', (0.16, 0.46, 0.74), (0.06, 0.25, 0.55), 0.2, bump='crack', scale=13, strength=0.35, glow=0.08)
-RIM = material('rim', (0.3, 0.75, 1.0), (0.3, 0.75, 1.0), 0.3, strength=0.0, glow=0.5)
+ICE = material('ice', (0.16, 0.46, 0.74), (0.06, 0.25, 0.55), 0.2, bump='crack', scale=13, strength=0.35, edge=(0.65, 0.9, 1.0), edge_amt=0.4, glow=0.09)
+RIM = material('rim', (0.3, 0.75, 1.0), (0.3, 0.75, 1.0), 0.3, strength=0.0, glow=0.7)
 SILVER = material('silver', (0.6, 0.65, 0.72), (0.4, 0.46, 0.55), 0.42, 1.0, bump='hammer', scale=50, strength=0.2, edge=(0.95, 0.98, 1.0), edge_amt=0.7)
 
 # ---------- đầu: khăn lót ôm mặt, khăn trùm ngoài ----------
