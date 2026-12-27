@@ -1,6 +1,7 @@
 import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
-import { REGIONS, nextRegion } from '../world/regions.js';
+import { REGIONS } from '../world/regions.js';
+import { nextStop, waysOf } from '../rpg/guide.js';
 import { RARITIES } from '../loot/items.js';
 import { SHRINES, cofferReady, shrineKinds, shrineReady } from '../rpg/shrines.js';
 import { cssVar, el, flag, put, rimPoint } from './dom.js';
@@ -16,25 +17,20 @@ const GLYPHS = {
 };
 const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a', rift: '#c07aff' }, COFFER = '#ffc04a', SPENT = '#5d574c';
 
-/** Lối đi của vùng đang đứng. Trong thành `game.gates` rỗng, hai cổng nằm ở `game.town` và dẫn tới vùng đang có sẵn cảnh. */
-export function waysOf({ town, zones, gates }) {
-  if (!zones.inTown) return gates.map((o) => ({ x: o.x, z: o.z, to: o.to, name: REGIONS[o.to].name }));
-  return [[town.portal, 'crypt1', zones.dungeon], [town.exit, 'wild', { id: zones.outside }]].map(([o, to, r]) => ({ x: o.x, z: o.z, to, name: REGIONS[r.id].name }));
-}
-
 /** Đồ từ Huyền Thoại còn nằm dưới đất: luôn có dấu, kể cả ngoài khung hay chỗ chưa khám phá. */
 export const treasures = (game) => (game.zones.inTown ? [] : game.drops?.active ?? []).filter((d) => d.item?.rarity >= 3);
 
-/** Mốc cần tới: bãi săn và sự kiện. Bãi ở vùng khác thì chỉ lối đi về phía vùng đó. */
-export function goalsOf({ quests, events, zones, bosses, rift, story }, ways) {
-  const out = [], tale = story?.mark(ways);
-  if (tale) out.push({ at: tale, color: '#f1e7cf', size: 8 });
-  for (const q of quests?.active ?? []) {
-    if (q.done) continue;
-    const away = q.camp && q.camp.region !== zones.id;
-    const at = away ? ways.find((o) => o.to === nextRegion(zones.id, q.camp.region)) : q.target ?? (q.camp && { x: toWorld(q.camp.cx), z: toWorld(q.camp.cz) });
-    if (at) out.push({ at, color: '#ffd84a', size: 6 });
-  }
+export { waysOf };
+
+/** Mốc cần tới: chỗ kế tiếp của cốt truyện, của từng việc (kể cả người giao khi đã xong), rồi bãi boss và sự kiện. Việc đang theo dõi thì to hơn. */
+export function goalsOf(game, ways) {
+  const { quests, events, zones, bosses, rift, story, guide } = game, out = [];
+  const add = (job, color, size) => {
+    const stop = nextStop(game, job, ways);
+    if (stop && !(stop.kind === 'boss' && zones.current.map.arena)) out.push({ at: stop.at, color, size: guide?.job === job ? size + 1.5 : size }); // bãi boss đã có dấu đỏ bên dưới
+  };
+  if (story) add('story', '#f1e7cf', 7);
+  for (const q of quests?.active ?? []) add(q, '#ffd84a', 6);
   // Bãi boss vùng chưa hạ: chỉ hướng từ đầu, khỏi phải mò.
   const { arena } = zones.current?.map ?? {};
   if (arena && bosses?.here?.alive) out.push({ at: arena, color: '#ff2a1c', size: 6.5, name: arena.name });
@@ -260,12 +256,7 @@ export class Minimap {
       g.restore();
     };
     if (wild && gates[0]) mark(gates[0], '#4a7dff', 6);
-    if (wild || this.game.rift?.inside) { // khe có vẻ hầm mộ cũng phải chỉ được chỗ kẻ gác khe
-      for (const { at, color, size } of goalsOf(this.game, gates)) mark(at, color, size);
-    } else {
-      const tale = this.game.story?.mark(waysOf(this.game)); // trong thành và hầm chỉ chỉ đường cho cốt truyện
-      if (tale) mark(tale, '#f1e7cf', 8);
-    }
+    for (const { at, color, size } of goalsOf(this.game, waysOf(this.game))) mark(at, color, size);
     for (const d of treasures(this.game)) mark(d, RARITIES[d.item.rarity].color, 8, true);
   }
 

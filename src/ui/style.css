@@ -137,7 +137,17 @@ kbd { font: inherit; color: var(--bone); }
 .track .left { font-variant-numeric: tabular-nums; }
 .track .left.soon { color: #ff6a50; }
 .track-text { font-size: .82rem; color: #b9ab8c; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.track-aim:empty, .track-text:empty { display: none; }
+.track-aim:empty, .track-text:empty, .track-way:empty { display: none; }
+.track:not(.event) { position: relative; cursor: pointer; pointer-events: auto; transition: background-color .15s; }
+.track:not(.event):hover { background-color: #3a2c17; }
+.track-way { font-size: .82rem; color: #a99b7d; font-variant-numeric: tabular-nums; }
+.track.tracked { border-right-width: 5px; }
+.track.tracked .track-way { color: #ffe3a0; }
+.track.tracked .track-way:not(:empty)::before { content: 'V'; display: inline-block; margin-right: .45rem; padding: 0 .35rem; border: 1px solid #8d8069; background: #1c1712; color: #f3e4bd; font-size: .72rem; line-height: 1.35; }
+.track.going { background: linear-gradient(270deg, #3b2a10f5 70%, #2a1e0cb0 90%, transparent); }
+.track.going .track-way::before { background: #ffd84a; border-color: #fff0b8; color: #1c1206; animation: guide-beat 1.1s ease-in-out infinite alternate; }
+@keyframes guide-beat { to { box-shadow: 0 0 .7rem #ffc23a; } }
+@media (prefers-reduced-motion: reduce) { .track.going .track-way::before { animation: none; } }
 
 /* Dưới thanh boss, trên chỗ đánh nhau. */
 .feats { position: absolute; left: 50%; top: 8rem; transform: translateX(-50%); display: flex; gap: 1.2rem; }

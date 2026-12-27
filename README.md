@@ -29,6 +29,8 @@ Tiến trình tự lưu vào trình duyệt mỗi 5 giây và khi đóng trang: 
 
 Cốt truyện có sáu chương và một vĩ thanh, do Gorrim, Selvane và Morwen kể. Người có dấu sao trắng đang chờ nói chuyện, việc chính nằm đầu khung theo dõi và có mốc trắng trên bản đồ; mỗi chương xong trả lại một ký ức, đọc lại trong Sổ Truyện (`H`). Bản lưu có trước cốt truyện vào từ chương đầu tiên chưa làm, việc đã làm rồi thì chỉ nghe kể, không thưởng lại.
 
+Dẫn đường: vệt sáng dưới đất chỉ tới chỗ kế tiếp của việc đang theo dõi (tắt được trong cài đặt). Bấm tên một việc ở khung bên phải để theo dõi và **tự đi**: qua cổng và trụ đã mở, tới bãi thì nhường tay cho bạn đánh, dọn xong thì tìm bầy kế, đủ việc thì tự mở cổng về gặp người giao. Điều khiển nhân vật, bị đánh hay gặp boss giữa đường thì dừng. Mọi thứ hỏi chung `nextStop` trong `src/rpg/guide.js`.
+
 | Phím | Tác dụng |
 |---|---|
 | Chuột trái | Di chuyển, tấn công, nhặt đồ (giữ `Shift` để đứng yên đánh) |
@@ -40,6 +42,7 @@ Cốt truyện có sáu chương và một vĩ thanh, do Gorrim, Selvane và Mor
 | `G` hoặc `5` | Uống bình máu (ván mới có sẵn 2 bình) |
 | `F` | Nói chuyện, vào cổng, mở rương, cầu nguyện, dùng trụ; không có thì nhặt đồ gần nhất |
 | `T` | Mở cổng về thành |
+| `V` | Tự đi tới chỗ kế tiếp của việc đang theo dõi, bấm nữa để dừng |
 | `K` | Cây kỹ năng |
 | `M` | Bản đồ phủ màn hình |
 | `L` / `X` trên ô túi đồ | Khóa món / phân giải (khi đang ở Thợ Rèn); chuột phải để bán |
@@ -49,7 +52,7 @@ Cốt truyện có sáu chương và một vĩ thanh, do Gorrim, Selvane và Mor
 | `Alt` | Giữ để hiện mọi nhãn đồ dưới đất |
 | `Esc` | Đóng bảng đang mở; không có bảng nào thì tạm dừng, vào cài đặt và bảng phím |
 
-Cài đặt (âm lượng, chất lượng hình, rung, số sát thương, nhãn đồ) nhớ riêng trong trình duyệt, chơi mới không mất.
+Cài đặt (âm lượng, chất lượng hình, rung, số sát thương, vệt dẫn đường, nhãn đồ) nhớ riêng trong trình duyệt, chơi mới không mất.
 
 ## Cấu trúc
 
@@ -58,6 +61,6 @@ Cài đặt (âm lượng, chất lượng hình, rung, số sát thương, nhã
 - `src/entities` người chơi, quái, boss, bot, lính triệu hồi, model và hoạt ảnh
 - `src/combat` sát thương, kỹ năng, đạn, vùng đòn
 - `src/fx` particle, vệt vũ khí, hiệu ứng, camera, hậu kỳ
-- `src/rpg` cấp độ, cây kỹ năng, trụ dịch chuyển, bàn thờ, nhiệm vụ, nguyên liệu, bộ trang bị, sự kiện, Khe Nứt, Tinh Hoa, thử thách
+- `src/rpg` cấp độ, cây kỹ năng, trụ dịch chuyển, bàn thờ, nhiệm vụ, dẫn đường, nguyên liệu, bộ trang bị, sự kiện, Khe Nứt, Tinh Hoa, thử thách
 - `src/town` cửa hàng, dân thành, cổng dịch chuyển
 - `src/loot` vật phẩm, túi đồ, đồ rơi · `src/ui` giao diện · `src/audio` âm thanh tổng hợp
