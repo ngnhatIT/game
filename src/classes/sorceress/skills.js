@@ -167,7 +167,7 @@ function wall(g, p, aim) {
   });
 }
 
-const HYDRA = { time: 9, step: 0.85, hit: 0.6, heads: 3, range: 11, blast: 2, twin: 0.65 };
+const HYDRA = { time: 9, step: 0.85, hit: 0.54, heads: 3, range: 11, blast: 2, twin: 0.65 };
 
 function hydra(g, p, aim) {
   const { k } = numsOf(p, SERPENT), at = clampAim(g, p, aim, RANGE), twin = has(p, 'sor_hydra_twin'), heads = HYDRA.heads + (up(p, 'sor_hydra_head') ? 1 : 0), blast = up(p, 'sor_hydra_blast');
@@ -202,7 +202,7 @@ function hydra(g, p, aim) {
   });
 }
 
-const IGNITE = { light: 4.5, reach: 13, hit: 2.2, splash: 0.35, radius: 2.4, most: 12, chain: 0.6, spread: 4 };
+const IGNITE = { light: 4.5, reach: 13, hit: 1.7, splash: 0.28, radius: 2.4, most: 12, chain: 0.6, spread: 4 };
 
 // Một lượt nổ: con đang cháy ăn trọn, con đứng cạnh ăn phần lan một lần dù nhiều đám nổ chồng nhau.
 function detonate(g, p, list, mult, radius, keep) {
@@ -231,7 +231,7 @@ function ignite(g, p, aim) {
   });
 }
 
-const BIRD = { dive: 0.75, hit: 6, radius: 5, time: 5, step: 0.5, rain: 0.8, ash: 0.4 };
+const BIRD = { dive: 0.75, hit: 5, radius: 5, time: 5, step: 0.5, rain: 0.65, ash: 0.4 };
 
 function phoenix(g, p, aim) {
   const { k } = numsOf(p, PHOENIX), at = clampAim(g, p, aim, RANGE), soul = has(p, 'sor_phoenix_soul'), heal = up(p, 'sor_phoenix_heal');

@@ -84,7 +84,7 @@ function auraTick(g, p, dt) {
   a.beat?.(g, p, k * holy(p), foes, r, p.auraBeat);
   if (up(p, 'wrath_key') && p.auraBeat % 4 === 0 && foes.length) {
     const m = g.rng.pick?.(foes) ?? foes[0];
-    pillar(g, p, m.x, m.z, 1.4, 1.5 * holy(p), { color: SKY, volume: 0.3 });
+    pillar(g, p, m.x, m.z, 1.4, 1.1 * holy(p), { color: SKY, volume: 0.3 });
   }
 }
 
@@ -95,7 +95,7 @@ function aura(def, rules) {
 }
 
 // ---- Thánh Kích
-const SMITE = { hit: 1.9, radius: 3.4, arc: 2, stun: 0.5, disc: 0.9, hops: 5 };
+const SMITE = { hit: 2.35, radius: 3.7, arc: 2.3, stun: 0.5, disc: 0.9, hops: 5 };
 
 function throwDisc(g, p, first, k) {
   const at = { x: p.x, z: p.z }, seen = new Set();
@@ -153,7 +153,7 @@ function lance(g, p, x, z, yaw, { length, width, mult, onHit = null, color = GOL
 }
 
 // ---- Cuồng Tín
-const ZEAL = { hit: 0.62, reach: 3.7, splash: 1.5, recover: 0.5, gap: 0.2163, wave: 0.45 }; // gap khớp nhịp lưỡi kiếm trong động tác
+const ZEAL = { hit: 0.62, reach: 3.7, splash: 2.3, recover: 0.5, gap: 0.2163, wave: 0.45 }; // gap khớp nhịp lưỡi kiếm trong động tác
 
 function zeal(g, p) {
   const { k } = numsOf(p, ZEALOT), blows = up(p, 'pal_zeal_seven') ? 7 : 5, speed = 1 + p.sum('haste');
@@ -230,7 +230,7 @@ function rush(g, p, aim) {
 }
 
 // ---- Búa Thánh: quay trôn ốc ra xa, một con chỉ ăn lại sau khi búa vòng trọn lượt.
-const HAMMER = { hit: 1.15, time: 2.4, turns: 2.6, from: 1.2, to: 6.5, width: 1.1, again: 0.45, ring: 3, orbit: 6, most: 4 };
+const HAMMER = { hit: 0.6, time: 2.4, turns: 2.6, from: 1.2, to: 6.5, width: 1.1, again: 0.45, ring: 3, orbit: 6, most: 4 };
 
 function hammer(g, p) {
   const { k } = numsOf(p, HAMMERING);
@@ -350,9 +350,10 @@ function dawnTick(g, p) {
 }
 
 // ---- Thiên Phạt
-const FIST = { hit: 1.9, radius: 1.8, bolt: 0.45, range: 13 };
+const FIST = { hit: 2.6, radius: 1.8, bolt: 0.5, range: 13 };
 
-function skyfall(g, p, at, k, share) {
+// Tia thánh mọc từ rìa thân con bị giáng: nó đã ăn trọn cú sét, tia dành cho lũ đứng quanh.
+function skyfall(g, p, at, k, share, rim = 0) {
   const bolts = up(p, 'pal_fist_more') ? 12 : 8, storm = p.tree.rank('wrath_storm');
   g.holyFx?.pillar(at.x, at.z, { radius: FIST.radius, color: SKY, jag: 1 });
   g.lighting.flash(at.x, 2.5, at.z, SKY, 20, 0.25);
@@ -365,7 +366,10 @@ function skyfall(g, p, at, k, share) {
     if (storm && m.alive) g.combat.expose(m, 'pal_storm', 0.05 * storm, 4);
   }
   if (up(p, 'pal_fist_feed')) p.energy = Math.min(p.maxEnergy, p.energy + 3 * Math.min(3, count));
-  for (let i = 0; i < bolts; i++) g.projectiles.fire({ x: at.x, z: at.z, y: 0.9, yaw: (i / bolts) * Math.PI * 2 + 0.2, speed: 17, color: GOLD, size: 0.26, source: p, mult: FIST.bolt * k * share, life: 0.45 });
+  for (let i = 0; i < bolts; i++) {
+    const yaw = (i / bolts) * Math.PI * 2 + 0.2, off = rim && rim + 0.3;
+    g.projectiles.fire({ x: at.x + Math.sin(yaw) * off, z: at.z + Math.cos(yaw) * off, y: 0.9, yaw, speed: 17, color: GOLD, size: 0.26, source: p, mult: FIST.bolt * k * share, life: 0.45 });
+  }
 }
 
 function fist(g, p, aim) {
@@ -373,15 +377,15 @@ function fist(g, p, aim) {
   const prey = nearest(inRing(g, spot, 4), spot), at = prey ?? spot; // hút nhẹ vào kẻ gần con trỏ: sét phải trúng người
   windUp(g, p, ['cast', 0.22, 0.24, 'bless'], charge(2.2, SKY), () => {
     const from = { x: at.x, z: at.z };
-    skyfall(g, p, from, k, 1);
+    skyfall(g, p, from, k, 1, prey?.r);
     if (!has(p, 'pal_fist_twice')) return;
     const other = nearest(inRing(g, from, 8).filter((m) => m !== prey), from);
-    if (other) later(g, p, 0.22, () => skyfall(g, p, other, k, 0.7));
+    if (other) later(g, p, 0.22, () => skyfall(g, p, other, k, 0.7, other.r));
   });
 }
 
 // ---- Ngày Phán Xét
-const JUDGE = { hit: 5.5, radius: 4, side: 1.7, small: 2.3, range: 13, hunt: 11 };
+const JUDGE = { hit: 4, radius: 4, side: 1.4, small: 2.3, range: 13, hunt: 11 };
 
 function judge(g, p, aim) {
   const { k: base } = numsOf(p, JUDGING), k = base * holy(p), at = clampAim(g, p, aim, JUDGE.range), storm = p.tree.rank('wrath_storm');
@@ -417,7 +421,7 @@ function judge(g, p, aim) {
 }
 
 // ---- Thánh Thuẫn
-const GUARD = { time: 8, share: 0.16, burst: 1.3, radius: 4, back: 0.9, orbit: 0.45 };
+const GUARD = { time: 8, share: 0.16, burst: 3.4, radius: 4.5, back: 0.9, orbit: 0.45 };
 
 function guard(g, p) {
   const { k } = numsOf(p, GUARDING), seconds = GUARD.time + (up(p, 'pal_shield_long') ? 4 : 0);
@@ -650,8 +654,10 @@ function seventh(g, p, m) {
   if (echoing) return;
   echoing = true;
   AURAS[auraOf(p)]?.strike?.(g, p, m);
-  if (up(p, 'zeal_key') && (p.seventh = (p.seventh ?? 0) + 1) >= 7) {
+  // Có nhịp nghỉ: Cuồng Tín giữa bầy trúng vài chục cú mỗi lần tung, không chặn thì cột sáng nối nhau quét sạch màn.
+  if (up(p, 'zeal_key') && (p.seventh = (p.seventh ?? 0) + 1) >= 7 && g.time >= (p.seventhAt ?? 0)) {
     p.seventh = 0;
+    p.seventhAt = g.time + 1;
     pillar(g, p, m.x, m.z, 2, 1.6, { volume: 0.3 });
   }
   echoing = false;

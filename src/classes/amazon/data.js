@@ -5,7 +5,7 @@ const pct = (v) => `${Math.round(v * 100)}%`;
 export const RULE = {
   far: 6, draw: 0.05, calm: 0.05, still: 0.8, twin: 0.12, key: { far: 7, near: 3, gain: 0.25, loss: 0.1 },
   volt: 0.05, toxin: 0.06, spark: { chance: 0.1, range: 6, mult: 0.6 }, thunder: { radius: 3.5, mult: 1.2 },
-  dodge: { chance: 0.08, guard: 0.8 }, instinct: { seconds: 2.5, haste: 0.25, might: 0.2 },
+  dodge: { chance: 0.08, guard: 0.8 }, instinct: { seconds: 2.5, haste: 0.2, might: 0.12 },
 };
 
 export default {
@@ -66,7 +66,7 @@ export default {
     ama_decoy: [['ama_decoy_blast', 'Nhồi Thuốc Nổ', 'Hình nhân tan thì nổ, gây 300% sát thương trong 3,5 mét, tăng theo bậc chiêu.'], ['ama_decoy_tough', 'Lõi Gỗ Sồi', 'Hình nhân đứng thêm 3 giây.']],
     ama_hunt: [['ama_hunt_long', 'Đuổi Tới Cùng', 'Mỗi quái hạ được kéo dài thêm 1 giây, tối đa 6 giây.'], ['ama_hunt_sip', 'Máu Con Mồi', 'Mỗi mũi tên thường trúng đích hồi 0,8% máu tối đa.']],
     ama_prey: [['ama_prey_deep', 'Vết Thương Sâu', 'Ấn nổ 55% thay vì 40% sát thương đã nhận.'], ['ama_prey_leap', 'Đổi Mồi', 'Con mồi chết thì ấn nhảy sang quái gần nhất trong 8 mét, tối đa 3 lần.']],
-    ama_valk: [['ama_valk_long', 'Lời Thề Dài', 'Nữ Thần ở lại thêm 8 giây.'], ['ama_valk_storm', 'Giáo Sấm', 'Mỗi 2 giây, giáo của Nữ Thần giật sét 4 quái quanh nàng, gây 120% sát thương của bạn.']],
+    ama_valk: [['ama_valk_long', 'Lời Thề Dài', 'Nữ Thần ở lại thêm 8 giây.'], ['ama_valk_storm', 'Giáo Sấm', 'Mỗi 2 giây, giáo của Nữ Thần giật sét 4 quái quanh nàng, gây 80% sát thương của bạn.']],
   },
   alters: {},
   // Con số trong mô tả là hợp đồng với skills.js.
@@ -131,6 +131,6 @@ export default {
     };
     loose(0, 1);
     if (g.rng.chance(RULE.twin * p.tree.rank('ama_twin'))) loose(0.05, 1);
-    if (hunt) for (const turn of [-0.14, 0.14]) loose(turn, 0.45);
+    if (hunt) for (const turn of [-0.14, 0.14]) loose(turn, 0.35);
   },
 };

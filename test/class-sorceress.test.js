@@ -72,7 +72,7 @@ test('Trường Tĩnh Điện: gọt theo máu còn lại, có trần, tinh anh 
   const at = (hp, extra) => { const { g } = cast('sor_static', { spots: [[0, 3, { hp, maxHp: hp, ...extra }]] }); return taken(g, g.list[0]); };
   assert.ok(at(1000) > at(300));
   assert.equal(at(1e6), at(1e7));
-  assert.ok(at(3000, { heavy: true }) < at(3000));
+  assert.ok(at(1000, { heavy: true }) < at(1000)); // máu nhiều hơn nữa thì cả hai cùng chạm trần
 });
 
 test('Dịch Chuyển: tới con trỏ, không chui vào tường, không quá tầm', () => {
@@ -120,15 +120,16 @@ test('mỗi chiêu, nội tại, chủ chốt có biểu tượng', () => {
 });
 
 test('ba lối chơi ở cấp 6, 12, 30 mạnh ngang Tử Linh Sư, lệch không quá 30%', () => {
-  const seeds = [1, 2], mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  const seeds = [1, 2, 3, 4], mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   // Trung bình ba nhánh của Tử Linh Sư, đo bằng các lối chơi trong balance.test.js (BALANCE=10).
   const BAR = { 6: [720, 247], 12: [1638, 516], 30: [3926, 1250] };
+  const off = [];
   for (const [branch, levels] of Object.entries(BUILDS)) for (const [level, build] of Object.entries(levels)) {
     const mob = seeds.map((s) => horde(build, +level, s, { seconds: 20 })), boss = seeds.map((s) => duel(build, +level, s));
-    [mob, boss].forEach((runs, i) => {
-      const k = mean(runs.map((r) => r.dps)) / BAR[level][i];
-      assert.ok(k > 0.7 && k < 1.3, `${branch} cấp ${level} ${i ? 'boss' : 'đàn'}: ${k.toFixed(2)} lần`);
-    });
+    const k = [mob, boss].map((runs, i) => mean(runs.map((r) => r.dps)) / BAR[level][i]);
+    if (process.env.BALANCE) console.log(level, 'sorceress', branch, 'đàn', k[0].toFixed(2), 'boss', k[1].toFixed(2), JSON.stringify(mob[0].casts));
+    if (k.some((v) => v < 0.7 || v > 1.3)) off.push(`${branch} cấp ${level}: đàn x${k[0].toFixed(2)}, boss x${k[1].toFixed(2)}`);
     assert.ok(mob.filter((r) => r.alive).length > 0 && boss.some((r) => r.won), `${branch} cấp ${level}: gục`);
   }
+  assert.deepEqual(off, []);
 });

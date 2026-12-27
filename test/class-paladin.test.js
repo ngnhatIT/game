@@ -129,10 +129,10 @@ test('Cứu Chuộc hút đúng một xác mỗi nhịp, hồi máu, năng lư�
   g.heroes.push(mate);
   cast('pal_redeem', 0.3);
   for (let i = 0; i < 6; i++) g.corpses.add(C + 2, C + i * 0.2);
-  Object.assign(p, { hp: 300, energy: 0 });
+  Object.assign(p, { hp: 200, energy: 0 }); // tối đa 290
   tick(1);
   assert.equal(g.corpses.list.length, 4);
-  assert.ok(p.hp > 350 && mate.hp >= 160 && p.energy >= 10);
+  assert.ok(p.hp > 215 && mate.hp >= 160 && p.energy >= 10);
 });
 
 test('Cứu Rỗi: đứng trong vòm mới được che, ra ngoài thì hết, khép vòm thì sạch', () => {
@@ -177,7 +177,7 @@ const plan = (learn, order, cls = 'paladin') => ({ learn: learn.flat(), order, s
 const off = (id, use) => (s) => (s.p.aura === id ? null : use(s));
 const awake = ({ p, foes }) => (foes.length ? p : null);
 Object.assign(USE, {
-  pal_smite: near(3.2, 1), pal_zeal: near(3.4, 1), pal_charge: crowd(3, 11, 2), pal_hammer: near(5, 1), pal_blade: crowd(4.5, 12, 3), pal_dawn: near(8, 3),
+  pal_smite: crowd(1.5, 3.8, 1), pal_zeal: near(3.4, 1), pal_charge: crowd(3, 11, 2), pal_hammer: near(5, 1), pal_blade: crowd(4.5, 12, 3), pal_dawn: near(8, 3),
   pal_fist: crowd(3, 12, 1), pal_judge: crowd(5, 12, 3), pal_shield: near(5, 1), pal_salvation: near(5, 3),
   ...Object.fromEntries(AURAS.map((id) => [id, off(id, awake)])),
 });
@@ -199,7 +199,7 @@ const BUILDS = {
     30: plan([n('pal_fire', 5), 'pal_fire_brand', n('pal_fist', 5), 'pal_fist_more', n('wrath_oil', 3), n('wrath_storm', 3), n('wrath_anger', 3), n('pal_judge', 5), 'pal_judge_mark', 'wrath_key', n('pal_smite', 2)], ['pal_fire', 'pal_judge', 'pal_fist', 'pal_smite']),
   },
   ward: {
-    6: plan([n('pal_shield', 5), 'pal_shield_bash', 'pal_smite'], ['pal_shield', 'pal_smite']),
+    6: plan([n('pal_shield', 3), 'pal_shield_bash', n('pal_smite', 3)], ['pal_shield', 'pal_smite']),
     12: plan([n('pal_shield', 4), 'pal_shield_bash', n('ward_faith', 3), 'ward_plate', 'pal_prayer', n('pal_smite', 3)], ['pal_prayer', 'pal_shield', 'pal_smite']),
     30: plan([n('pal_shield', 5), 'pal_shield_bash', n('ward_faith', 3), n('pal_prayer', 5), 'pal_prayer_full', n('ward_calm', 2), n('pal_salvation', 5), 'pal_salvation_rise', 'ward_key', n('pal_smite', 4), 'pal_smite_long', n('zeal_edge', 2)], ['pal_prayer', 'pal_salvation', 'pal_shield', 'pal_smite']),
   },

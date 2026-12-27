@@ -15,7 +15,7 @@ const HITS = [
 export default {
   id: 'barbarian', name: 'Man Tộc', rig: 'barbarian', role: 'Cận chiến và tiếng thét',
   blurb: 'Không khiên, không phép. Chỉ có một lưỡi rìu và một tiếng thét làm rơi cả bầy quạ.',
-  base: { damage: 26, armor: 45, crit: 0.1, critDamage: 1.9, maxHp: 330 },
+  base: { damage: 26, armor: 60, crit: 0.1, critDamage: 1.9, maxHp: 330 },
   speed: 7.4, reach: 2.7, hits: HITS, gleam: 0xff7a2a, dash: [0xff9a4a, 0x3a1204, 0x8a3a12],
   free: 'bar_bash', peak: 'Đại Man Tộc',
   branches: { fury: 'Cuồng Chiến', arms: 'Binh Khí', cry: 'Tiếng Thét' },

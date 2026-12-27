@@ -17,7 +17,7 @@ export default {
         ['zeal_weight', 2, 'Sức Nặng Đức Tin', '+7% sát thương mỗi bậc lên quái đang chậm hoặc choáng.'],
         ['zeal_giant', 3, 'Diệt Cự Ma', '+6% sát thương mỗi bậc lên tinh anh và boss.'],
       ],
-      key: ['zeal_key', 'Nhát Thứ Bảy', 'Cứ bảy lần bạn đánh trúng, lần thứ bảy gọi một cột sáng giáng xuống kẻ đó, gây 160% sát thương trong 2 mét.'],
+      key: ['zeal_key', 'Nhát Thứ Bảy', 'Cứ bảy lần bạn đánh trúng, lần thứ bảy gọi một cột sáng giáng xuống kẻ đó, gây 160% sát thương trong 2 mét. Nhiều nhất 1 lần mỗi giây.'],
     },
     wrath: {
       skills: [['pal_fire', 0], ['pal_fist', 1], ['pal_might', 2], ['pal_freeze', 3], ['pal_conviction', 4], ['pal_judge', 5]],
@@ -27,7 +27,7 @@ export default {
         ['wrath_storm', 2, 'Sấm Truyền', 'Quái trúng Thiên Phạt hoặc Ngày Phán Xét chịu thêm 5% sát thương mỗi bậc trong 4 giây.'],
         ['wrath_anger', 3, 'Cơn Giận Chính Trực', 'Còn hào quang đang bật thì gây thêm 5% sát thương mỗi bậc.'],
       ],
-      key: ['wrath_key', 'Trời Không Ngủ', 'Khi có hào quang đang bật, cứ 2 giây một tia sét thánh giáng xuống một kẻ địch trong vòng, gây 150% sát thương.'],
+      key: ['wrath_key', 'Trời Không Ngủ', 'Khi có hào quang đang bật, cứ 2 giây một tia sét thánh giáng xuống một kẻ địch trong vòng, gây 110% sát thương.'],
     },
     ward: {
       skills: [['pal_shield', 0], ['pal_vigor', 1], ['pal_thorns', 2], ['pal_prayer', 3], ['pal_redeem', 4], ['pal_salvation', 5]],

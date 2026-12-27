@@ -84,7 +84,7 @@ function thunderclap(g, x, z, radius, big = false) {
 }
 
 // ---- Mũi Tên Phép
-const SHOT = { mult: 2.1, hop: 0.65, range: 7, burst: 0.9, radius: 2.2 };
+const SHOT = { mult: 1.9, hop: 1, range: 7, burst: 0.9, radius: 2.2 };
 
 function shot(g, p) {
   const { k } = numsOf(p, MAGIC);
@@ -110,7 +110,7 @@ function shot(g, p) {
 }
 
 // ---- Loạt Tên Quạt
-const FAN = { mult: 1.05, count: 7, wide: 11, arc: 0.95, wideArc: 1.35, again: 0.6, range: 13 };
+const FAN = { mult: 1.1, count: 7, wide: 11, arc: 0.95, wideArc: 1.35, again: 0.6, range: 13 };
 
 function fan(g, p, k) {
   const wide = up(p, 'ama_multi_wide'), tight = up(p, 'ama_multi_tight'), n = wide ? FAN.wide : FAN.count, arc = (wide ? FAN.wideArc : FAN.arc) * (tight ? 0.5 : 1), most = tight ? 4 : 2;
@@ -178,7 +178,7 @@ function shatter(g, p, m) {
 }
 
 // ---- Tên Dẫn Lối
-const SEEK = { mult: 1.5, hunts: 5, more: 10, range: 13, pair: 0.65, taste: 0.2 };
+const SEEK = { mult: 0.95, hunts: 5, more: 10, range: 13, pair: 0.65, taste: 0.2 };
 
 function guided(g, p, aim) {
   const { k } = numsOf(p, GUIDE), pair = up(p, 'ama_guided_pair'), taste = up(p, 'ama_guided_taste');
@@ -211,7 +211,7 @@ function guided(g, p, aim) {
 }
 
 // ---- Liên Xạ
-const STRAFE = { mult: 0.85, count: 12, more: 17, time: 1.35, range: 14, guard: 0.35 };
+const STRAFE = { mult: 0.52, count: 12, more: 17, time: 1.35, range: 14, guard: 0.35 };
 
 function strafe(g, p) {
   const { k } = numsOf(p, STORM), free = has(p, 'ama_strafe_free'), n = up(p, 'ama_strafe_more') ? STRAFE.more : STRAFE.count;
@@ -234,7 +234,7 @@ function strafe(g, p) {
 }
 
 // ---- Mưa Tên
-const RAIN = { mult: 1.15, radius: 5, time: 5, beats: 12, range: 14, fire: 0.4, burn: 4, drift: 6 };
+const RAIN = { mult: 1.75, radius: 5, time: 5, beats: 12, range: 14, fire: 0.4, burn: 4, drift: 6 };
 
 function rain(g, p, aim) {
   const { k } = numsOf(p, DELUGE), at = clampAim(g, p, aim, RAIN.range), walk = has(p, 'ama_rain_walk'), pin = up(p, 'ama_rain_pin'), fire = up(p, 'ama_rain_fire'), color = fire ? FLAME : LEAF;
@@ -277,7 +277,7 @@ function rain(g, p, aim) {
 }
 
 // ---- Liên Đâm
-const FEND = { mult: 0.95, length: 4, width: 2.2, lunge: 4, bolt: 2, far: 9, gap: 0.095 };
+const FEND = { mult: 1.2, length: 4, width: 2.2, lunge: 4, bolt: 2, far: 9, gap: 0.095 };
 
 function fend(g, p, aim) {
   const { k } = numsOf(p, STAB), n = up(p, 'ama_fend_more') ? 5 : 3, jump = up(p, 'ama_fend_lunge') ? Math.min(FEND.lunge, dist(p, aim) - 1.4) : 0;
@@ -345,7 +345,7 @@ function plague(g, p, m) {
 }
 
 // ---- Kích Điện
-const CHARGE = { stab: 1.5, mult: 0.9, bolts: 5, more: 8, range: 9, numb: 0.5, forks: 6 };
+const CHARGE = { stab: 1.5, mult: 0.75, bolts: 5, more: 8, range: 9, numb: 0.5, forks: 6 };
 
 function charged(g, p) {
   const { k } = numsOf(p, CHARGED), numb = up(p, 'ama_charged_numb');
@@ -381,7 +381,7 @@ function charged(g, p) {
 }
 
 // ---- Lao Sấm
-const FURY = { mult: 2, bolt: 1.35, range: 14, radius: 7, most: 10, chain: 0.5, twin: 0.6 };
+const FURY = { mult: 2, bolt: 1.15, range: 14, radius: 7, most: 10, chain: 0.5, twin: 0.6 };
 
 function hurl(g, p, k) {
   const chain = up(p, 'ama_fury_chain'), core = up(p, 'ama_fury_core');
@@ -413,7 +413,7 @@ function fury(g, p) {
 }
 
 // ---- Cọc Sét
-const ROD = { mult: 1.05, time: 9, step: 0.6, range: 6, wide: 2.5, aim: 12, foes: 2, end: 3.5, radius: 4 };
+const ROD = { mult: 0.75, time: 9, step: 0.6, range: 6, wide: 2.5, aim: 12, foes: 2, end: 3.5, radius: 4 };
 
 function rod(g, p, aim) {
   const { k } = numsOf(p, PYLON), at = clampAim(g, p, aim, ROD.aim), range = ROD.range + (up(p, 'ama_rod_wide') ? ROD.wide : 0), foes = ROD.foes + (up(p, 'ama_rod_fork') ? 1 : 0), top = { ...at, y: 1.9 };
@@ -614,7 +614,7 @@ function decoy(g, p, aim) {
 }
 
 // ---- Nhịp Săn
-const HUNTING = { time: 8, haste: 0.3, pace: 0.15, might: 0.12, more: 1, most: 6, sip: 0.008, hop: 0.6 };
+const HUNTING = { time: 8, haste: 0.15, pace: 0.15, might: 0.06, more: 1, most: 6, sip: 0.008, hop: 0.6 };
 
 function hunt(g, p) {
   const { k } = numsOf(p, RUSH);
@@ -645,7 +645,7 @@ function chase(g, p) {
 }
 
 // ---- Ấn Con Mồi
-const PREY = { time: 6, range: 15, amp: 0.1, share: 0.4, deep: 0.55, floor: 1.6, cap: 9, leaps: 3, leap: 8, pack: 6, radius: 3.5, splash: 0.4 };
+const PREY = { time: 6, range: 15, amp: 0.05, share: 0.4, deep: 0.55, floor: 1.6, cap: 6, leaps: 3, leap: 8, pack: 6, radius: 3.5, splash: 0.4 };
 
 function brand(g, p, m, k, leaps) {
   const { combat } = g, share = up(p, 'ama_prey_deep') ? PREY.deep : PREY.share, from = m.hp;
@@ -678,7 +678,7 @@ function prey(g, p, aim) {
 }
 
 // ---- Nữ Thần Chiến Tranh
-const VALK = { time: 20, more: 8, land: 4, radius: 4.5, storm: { every: 2, foes: 4, range: 6, mult: 1.2 } };
+const VALK = { time: 20, more: 8, land: 3, radius: 4.5, storm: { every: 2, foes: 4, range: 6, mult: 0.8 } };
 
 function goddess(g, p, x, z, seconds, k) {
   g.huntFx?.beam(x, z, { color: 0xffe09a, width: 2.4, height: 15, life: 1.1 });

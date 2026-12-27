@@ -414,6 +414,12 @@ export const SOUNDS = {
     v.noise({ f: 260, to: 2100, dur: 0.32, q: 1, gain: 0.6, attack: 0.1 });
     debris(v, 4, 0.02, 0.2, 0.35);
   }],
+  lightning: [0.9, 0.3, 0.06, (v) => { // nổ đanh, rồi tiếng rít điện gãy khúc và ù rền
+    v.noise({ type: 'highpass', f: 2600, to: 1200, dur: 0.07, gain: 0.7 });
+    thump(v, 120, 42, 0.22, 0.6);
+    for (let i = 0; i < 6; i++) v.noise({ at: 0.04 + i * 0.045 + rand(0, 0.025), f: rand(2200, 5200), dur: rand(0.02, 0.05), q: 3, gain: 0.5 * (1 - i / 8) });
+    v.tone({ type: 'sawtooth', f: rand(95, 125), to: 60, dur: 0.3, gain: 0.12 });
+  }],
   shatter: [0.9, 0.3, 0.06, (v) => {
     thump(v, 140, 52, 0.18, 0.6);
     v.noise({ type: 'highpass', f: 1800, to: 900, dur: 0.12, gain: 0.35 });

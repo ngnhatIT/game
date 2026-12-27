@@ -91,7 +91,7 @@ const parts = (map, seed) => {
       found.add(a);
       assert.ok(a.count > 0 && a.array.every(Number.isFinite), 'hình học phải có đỉnh và không có NaN');
     }
-    if (!o.geometry.isInstancedBufferGeometry && o.material.vertexColors) checkWinding(o.geometry);
+    if (!o.geometry.isInstancedBufferGeometry && o.material.vertexColors && o.material.side !== THREE.DoubleSide) checkWinding(o.geometry);
     for (const v of Object.values(o.material)) if (v?.isTexture) found.add(v);
     for (const u of Object.values(o.material.uniforms ?? {})) if (u.value?.isTexture) found.add(u.value);
   });

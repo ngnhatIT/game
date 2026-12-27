@@ -92,7 +92,7 @@ function aftershock(g, p, at) {
 // ==== CUỒNG CHIẾN ====
 
 // ---- Bổ Rìu: con gần nhất bị móc văng đi, va đổ những con sau lưng.
-const BASH = { hit: 1.9, radius: 3.4, arc: 1.8, hurl: 5.5, bump: 0.9, rift: 2 };
+const BASH = { hit: 2.5, radius: 3.6, arc: 2.2, hurl: 5.5, bump: 0.9, rift: 2 };
 
 function hurl(g, p, m, yaw, k) {
   if (m.heavy) return;
@@ -125,7 +125,7 @@ function bash(g, p) {
 }
 
 // ---- Điên Cuồng: chém nhanh, càng chém càng nhanh.
-const FRENZY = { hit: 0.72, radius: 3.3, arc: 2, most: 5, storm: 8, haste: 0.07, pace: 0.03, time: 4, wind: 0.8 };
+const FRENZY = { hit: 0.68, radius: 3.3, arc: 2, most: 5, storm: 8, haste: 0.07, pace: 0.03, time: 4, wind: 0.8 };
 
 function frenzy(g, p) {
   const { k } = numsOf(p, FRENETIC), old = p.buffs.bar_frenzy?.stack ?? 0, quick = 1 + 0.06 * old, left = (p.swings = (p.swings ?? 0) + 1) % 2;
@@ -191,7 +191,7 @@ function leap(g, p, aim) {
 }
 
 // ---- Lốc Rìu: xoay liên tục, vừa xoay vừa chạy theo con trỏ.
-const WHIRL = { hit: 0.62, radius: 3.1, time: 2.4, beat: 0.2, turn: 0.36, pace: 7.6, more: 2, axe: 0.9 };
+const WHIRL = { hit: 1.02, radius: 3.1, time: 2.4, beat: 0.2, turn: 0.36, pace: 7.6, more: 2, axe: 0.9 };
 
 function whirl(g, p) {
   const { k } = numsOf(p, CYCLONE);
@@ -231,7 +231,7 @@ function whirl(g, p) {
 }
 
 // ---- Cuồng Sát: một nhát vào một con, đổi máu lấy mạng.
-const BERSERK = { hit: 6.5, range: 8, toll: 0.06, splash: 0.4, wide: 2.8, again: 0.6, blood: 0.12 };
+const BERSERK = { hit: 5.1, range: 8, toll: 0.04, splash: 0.4, wide: 2.8, again: 0.6, blood: 0.12 };
 
 function berserk(g, p, aim) {
   const [m] = near(g, aim, 5).filter((e) => dist(e, p) <= BERSERK.range + e.r);
@@ -318,7 +318,7 @@ function watch(g, p, dt) {
 // ==== BINH KHÍ ====
 
 // ---- Rìu Đôi Bay
-const THROW = { hit: 1.05, length: 11.5, pace: 25, back: 0.6, fan: 0.7, stay: 5, gain: 9, honed: 0.6 };
+const THROW = { hit: 0.85, length: 11.5, pace: 25, back: 0.6, fan: 0.7, stay: 5, gain: 9, honed: 0.6 };
 
 // Một thứ bay thẳng, xuyên bầy; `done(at)` khi hết đường.
 function fly(g, p, from, yaw, { length, width = 1.5, pace = THROW.pace, mult, view = true, arms = false, done = null, home = false }) {
@@ -437,7 +437,7 @@ function hook(g, p, aim) {
 }
 
 // ---- Địa Liệt
-const RIFT = { hit: 3.1, length: 12, width: 2.6, time: 0.4, side: 0.5, lava: 0.3, shut: 1.6 };
+const RIFT = { hit: 2.8, length: 12, width: 2.6, time: 0.4, side: 0.5, lava: 0.3, shut: 1.6 };
 
 // Khe nứt chạy từ `from`; đá đội lên theo đầu khe. `seen` chung thì mỗi quái chỉ trúng một lần.
 function rift(g, p, from, yaw, span, mult, { seen, width = RIFT.width, arms = false }) {
@@ -488,7 +488,7 @@ function fissure(g, p, aim) {
 }
 
 // ---- Động Đất
-const QUAKE = { hit: 0.72, radius: 6.5, time: 5, beat: 0.5, range: 11, rock: 2.2 };
+const QUAKE = { hit: 0.62, radius: 6.5, time: 5, beat: 0.5, range: 11, rock: 2.2 };
 
 function quake(g, p, aim) {
   const { k } = numsOf(p, TREMOR), spot = clampAim(g, p, aim, QUAKE.range), follow = up(p, 'bar_quake_follow');
@@ -520,7 +520,7 @@ function quake(g, p, aim) {
 }
 
 // ---- Đại Phủ Giáng Trần
-const TITAN = { hit: 10, radius: 6, range: 13, delay: 0.75, stay: 5, might: 0.2, split: 3.5, again: 0.6 };
+const TITAN = { hit: 9, radius: 6, range: 13, delay: 0.75, stay: 5, might: 0.2, split: 3.5, again: 0.6 };
 
 function titan(g, p, aim) {
   const { k } = numsOf(p, HEAVEN), spot = clampAim(g, p, aim, TITAN.range), yaw = yawTo(p, aim);
@@ -560,7 +560,7 @@ function titan(g, p, aim) {
 // ==== TIẾNG THÉT ====
 
 // ---- Tiếng Hú: quái quay lưng bỏ chạy.
-const HOWL = { hit: 0.8, radius: 6.5, fear: 2.2, flee: 3.4, weak: 0.25, weakFor: 5 };
+const HOWL = { hit: 3.6, radius: 6.5, fear: 2.2, flee: 3.4, weak: 0.25, weakFor: 5 };
 
 function howl(g, p) {
   const { k } = numsOf(p, TERROR);
@@ -687,7 +687,7 @@ function absorb(g, p, m) {
 }
 
 // ---- Thét Chiến
-const WARCRY = { hit: 4.6, radius: 9, time: 0.4, stun: 1, beam: 1.6, length: 14, echo: 0.5, cool: 0.4, coolMost: 3 };
+const WARCRY = { hit: 3.6, radius: 9, time: 0.4, stun: 1, beam: 1.6, length: 14, echo: 0.5, cool: 0.4, coolMost: 3 };
 
 function warcry(g, p, aim) {
   const { k } = numsOf(p, THUNDER), yaw = yawTo(p, aim), beam = has(p, 'bar_warcry_beam');
@@ -719,7 +719,7 @@ function warcry(g, p, aim) {
 }
 
 // ---- Tổ Tiên Thức Tỉnh: người nhảy, người xoay, người ném.
-const KIN = { time: 12, more: 4, leap: 1.9, leapWide: 2.8, spin: 0.55, spinWide: 2.5, axe: 1.5, range: 13, pace: 8.5, fall: 6, fallWide: 5, blast: 2 };
+const KIN = { time: 12, more: 4, leap: 1.9, leapWide: 2.8, spin: 0.4, spinWide: 2.5, axe: 1.1, range: 13, pace: 8.5, fall: 6, fallWide: 5, blast: 2 };
 
 function kinsman(g, p, e, dt, k, i) {
   const foes = near(g, p, KIN.range), post = ahead(p, p.yaw + Math.PI + (i - 1) * 0.9, 2.4);
