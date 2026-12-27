@@ -13,10 +13,11 @@ export class Projectiles {
   }
 
   // `hit`: tùy chọn chuyển thẳng cho hitEnemy (làm chậm, đẩy lùi).
+  // `onHit(m)`: đạn của phe người vừa làm `m` mất máu.
   // source là người chơi/bot thì đạn trúng địch theo `mult`; ngược lại trúng phe người với `damage`, `owner` là con đã bắn.
-  fire({ x, z, y = 1.1, yaw, speed, color, size = 0.3, source = null, mult = 1, damage = 0, owner = null, life = 2.5, hit = undefined }) {
+  fire({ x, z, y = 1.1, yaw, speed, color, size = 0.3, source = null, mult = 1, damage = 0, owner = null, life = 2.5, hit = undefined, onHit = null }) {
     const p = this.pool.acquire();
-    Object.assign(p, { x, z, y, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, color, size, source, mult, damage, owner, life, hit });
+    Object.assign(p, { x, z, y, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, color, size, source, mult, damage, owner, life, hit, onHit });
     p.visual.set(color, size);
     p.visual.group.visible = true;
     p.visual.group.rotation.y = yaw;
@@ -54,7 +55,7 @@ export class Projectiles {
       const targets = p.source ? g.enemies() : g.heroes;
       for (const t of targets) {
         if (!t.alive || Math.hypot(t.x - p.x, t.z - p.z) > t.r + p.size * 0.6) continue;
-        if (p.source) g.combat.hitEnemy(t, p.source, p.mult, p.hit);
+        if (p.source) { if (g.combat.hitEnemy(t, p.source, p.mult, p.hit)) p.onHit?.(t); }
         else if (t.invulnerable) { t.graze?.(); continue; }
         else g.combat.hurtHero(t, p.damage, p.owner);
         this.burst(p);

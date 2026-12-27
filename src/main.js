@@ -1,3 +1,4 @@
+import { SorceressFx } from './classes/sorceress/fx.js';
 import * as THREE from 'three';
 import './ui/style.css';
 import './ui/tree.css';
@@ -118,6 +119,7 @@ game.effects = new Effects(scene, game.particles);
 game.boneFx = new BoneFx(scene, game.particles);
 game.bloodFx = new BloodFx(scene, game.particles);
 if (hero.id === 'barbarian') game.barFx = new BarFx(game);
+if (hero.id === 'sorceress') game.sorFx = new SorceressFx(game, scene);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
