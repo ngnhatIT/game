@@ -48,7 +48,7 @@ function drain(g, p, aim) {
       }
     }
     for (const { m, to } of links) {
-      g.effects.beam(m, to, { color: BLOOD, duration: DRAIN_TIME });
+      g.effects.beam(m, to, { color: BLOOD, duration: DRAIN_TIME, width: 1 });
       g.particles.emit({ x: m.x, y: 1.1, z: m.z, count: 12, color: 0x9a0a0a, color2: 0x200202, spread: 1, speed: 4, gravity: 12, size: 0.17, life: 0.6, blend: 'normal' });
     }
     const popDead = () => {
@@ -108,7 +108,7 @@ function burst(g, p, aim) {
     const bodies = g.corpses.take(at.x, at.z, range, chain ? 5 : 2);
     if (own && !bodies.length && p.hp > toll + 1) {
       p.hp -= toll;
-      g.effects.beam(p, at, { color: BLOOD, duration: 0.3 });
+      g.effects.beam(p, at, { color: BLOOD, duration: 0.3, width: 0.8 });
       bodies.push(at);
     }
     bodies.forEach((c, i) => later(g, p, i * 0.07, () => blast(g, p, c, BURST_RADIUS, BURST_HIT * k)));
@@ -291,7 +291,7 @@ function impact(g, p, x, z, radius, mult) {
   g.debris?.burst(x, 0.4, z, { kind: 'stone', count: main ? 20 : 5, speed: radius * 1.7, up: main ? 8 : 5, color: 0x54463e });
   if (!main) return;
   glint(g, x, 1.4, z, FIRE, radius);
-  g.lighting.flash(x, 2.5, z, FIRE, 45 * radius, 0.7);
+  g.lighting.flash(x, 2.5, z, FIRE, 26 * radius, 0.5);
   g.combat.hitStop(0.06);
   g.postfx.pulse(0.35);
   g.decals?.add(x, z, { kind: 'crack', radius: radius * 1.45, color: FIRE, life: 7, yaw: z });
