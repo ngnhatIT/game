@@ -48,8 +48,8 @@ export class GuideTrail {
 
   update(dt, game) {
     const { guide, player: p, settings } = game, { stop } = guide, u = this.u, d = game.dungeon;
-    // Sát đích thì không cần chỉ nữa; đang đánh nhau thì nhường chỗ cho vùng cảnh báo.
-    const want = game.running && settings.trail && p.alive && stop && guide.here === game.zones.id && !guide.fighting && Math.hypot(stop.at.x - p.x, stop.at.z - p.z) > 4 && game.time - p.lastHit > 2;
+    // `stop` chỉ tính lại mỗi nhịp nên việc có thể vừa mất trước nó. Sát đích thì không cần chỉ nữa; đang đánh nhau thì nhường chỗ cho vùng cảnh báo.
+    const want = game.running && settings.trail && p.alive && guide.job && stop && guide.here === game.zones.id && !guide.fighting && Math.hypot(stop.at.x - p.x, stop.at.z - p.z) > 4 && game.time - p.lastHit > 2;
     if (this.map !== d) this.n = u.uPower.value = this.wait = 0;
     this.wait -= dt;
     if (want && this.wait <= 0 && (!this.n || this.map !== d || Math.hypot(stop.at.x - this.gx, stop.at.z - this.gz) > 1.5 || this.stray > STRAY || (this.at > 12 && this.cut))) this.build(d, p, stop.at);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hero } from './hero.js';
 import { DT } from './world.js';
+import { GuideTrail } from '../src/fx/guideTrail.js';
 import { Guide, nextStop, stopText } from '../src/rpg/guide.js';
 import { generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { REGIONS } from '../src/world/regions.js';
@@ -215,4 +216,16 @@ test('boss của chương: chỉ tới bãi và dừng ngoài vòng; Malgrath đ
   g.story = tale('crypt3');
   g.boss.alive = false;
   assert.deepEqual([nextStop(g, 'story').region, nextStop(g, 'story').home], ['town', true]);
+});
+
+test('truyện vừa khép giữa hai nhịp tính: vệt sáng tắt dần, không văng lỗi', () => {
+  const { g, p, guide } = setup('swamp'), trail = new GuideTrail({ add() {} });
+  g.story = tale('swamp');
+  p.lastHit = -9;
+  guide.think();
+  trail.update(DT, g);
+  assert.ok(trail.mesh.visible);
+  g.story = { chapter: null, waits: () => false };
+  assert.ok(guide.stop && !guide.job);
+  trail.update(DT, g);
 });
