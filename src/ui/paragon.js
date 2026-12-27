@@ -28,7 +28,8 @@ export class ParagonPanel extends Sheet {
     again.setAttribute('aria-disabled', String(p.points === p.level));
     again.addEventListener('click', () => this.change(() => { if (p.points === p.level) return { ok: false, reason: 'Chưa cộng điểm nào' }; p.reset(); return { ok: true }; }));
     const grid = el('div', 'essence', body);
-    for (const id in PARAGON) this.group(grid, id, p);
+    // Lớp không có lính thì ẩn nhóm Quân Đoàn: cộng vào đó chẳng được gì.
+    for (const id in PARAGON) if (id !== 'legion' || player.cls.minions) this.group(grid, id, p);
   }
 
   group(grid, id, p) {

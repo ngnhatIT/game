@@ -70,6 +70,7 @@ export class Hud {
     this.frames = [];
     this.gold = el('div', 'gold', root);
     this.boon = el('div', 'boon', root);
+    this.buffs = el('div', 'buffs', root);
     this.modeChanged(game.controlMode);
   }
 
@@ -127,6 +128,19 @@ export class Hud {
     this.xp.classList.add('up');
   }
 
+  /** Trạng thái tạm do chiêu: tên kèm số giây; hào quang bật mãi thì chỉ có tên. */
+  showBuffs(p) {
+    let i = 0;
+    for (const id in p.buffs) {
+      const b = p.buffs[id];
+      if (!b.name) continue;
+      const row = this.buffs.children[i++] ?? el('span', '', this.buffs), left = b.until - this.game.time;
+      put(row, Number.isFinite(left) ? `${b.name} ${Math.ceil(left)}` : b.name);
+      cssVar(row, 'color', b.color ?? '');
+    }
+    while (this.buffs.children.length > i) this.buffs.lastChild.remove();
+  }
+
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
@@ -142,6 +156,7 @@ export class Hud {
     const blessed = p.blessing;
     put(this.boon, blessed ? `Phúc lành ${blessed.name}: ${Math.ceil(p.boon.until - g.time)} giây` : '');
     cssVar(this.boon, 'color', blessed?.color ?? '');
+    this.showBuffs(p);
     flag(this.xp, 'on', Boolean(p.level));
     if (p.level) {
       const peak = p.level >= MAX_LEVEL, title = g.feats?.title;
