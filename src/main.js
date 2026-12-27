@@ -510,6 +510,7 @@ if (import.meta.env.DEV) window.__game = game;
 // ?zone=<id vùng>: kịch bản kiểm thử vào thẳng vùng đó; 'dungeon' là tên cũ của tầng 1.
 const firstZone = params.get('zone')?.replace('dungeon', 'crypt1');
 game.zones.enter(firstZone in REGIONS ? firstZone : 'town');
+game.postfx.warm();
 game.ui.showStart(() => {
   game.audio.unlock();
   game.audio.setMusic(game.zones.inTown ? 'town' : 'explore');

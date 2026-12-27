@@ -176,6 +176,24 @@ export class PostFX {
     if (now) this.#tint(1);
   }
 
+  /** Vẽ thử một lượt mọi thứ còn ẩn (hiệu ứng, quái chờ sẵn), để lần tung chiêu đầu không khựng. Chỉ dịch shader thì chưa đủ: card đồ họa còn dựng đường vẽ ở lần vẽ đầu tiên. */
+  warm() {
+    const { renderer: r, scene } = this, undo = [], set = (o, key, v) => { if (o[key] !== v) { undo.push([o, key, o[key]]); o[key] = v; } };
+    const show = (o, seen) => {
+      seen &&= o.visible;
+      if (o.isLight) return void (seen || set(o, 'visible', false)); // thêm bớt đèn là đổi shader của cả cảnh
+      set(o, 'visible', true);
+      set(o, 'frustumCulled', false);
+      if (o.isInstancedMesh && !o.count) set(o, 'count', 1);
+      for (const c of o.children) show(c, seen);
+    };
+    for (const o of scene.children) show(o, true);
+    r.setRenderTarget(this.sceneRT);
+    r.render(scene, this.camera);
+    r.setRenderTarget(null);
+    for (const [o, key, v] of undo) o[key] = v;
+  }
+
   /** Trăng đỏ tới đâu, 0 tới 1. */
   stain(k) { this.blood = k; this.setRegion(this.region); }
 
