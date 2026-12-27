@@ -1,11 +1,11 @@
-"""Nén GLB sau khi xuất. Chạy lẻ: blender --background --python tools/blender/pack.py -- <file.glb>"""
+"""Nén GLB sau khi xuất, chạy lại trên file đã nén cũng không sao. Chạy lẻ: blender --background --python tools/blender/pack.py -- <file.glb>"""
 import json
 import sys
 import numpy as np
 
 
 def pack(path):
-    """Trọng số xương về 8 bit, UV về 16 bit (glTF chuẩn cho phép) để file nhẹ đi khoảng 0,35 MB."""
+    """Trọng số xương về 8 bit, UV và góc xoay của động tác về 16 bit (glTF chuẩn cho phép) để file nhẹ đi khoảng 0,4 MB."""
     raw = open(path, 'rb').read()
     n = int.from_bytes(raw[12:16], 'little')
     g, data = json.loads(raw[20:20 + n]), raw[28 + n:]
@@ -13,10 +13,19 @@ def pack(path):
     for name, top, dtype, code in (('WEIGHTS_0', 255, np.uint8, 5121), ('TEXCOORD_0', 65535, np.uint16, 5123)):
         for i in {p['attributes'][name] for m in g['meshes'] for p in m['primitives'] if name in p['attributes']}:
             a = g['accessors'][i]
+            if a['componentType'] != 5126:
+                continue
             x = np.frombuffer(views[a['bufferView']], np.float32)
-            assert a['componentType'] == 5126 and x.min() >= -1e-4 and x.max() <= 1.0001, name
+            assert x.min() >= -1e-4 and x.max() <= 1.0001, name
             views[a['bufferView']] = np.rint(np.clip(x, 0, 1) * top).astype(dtype).tobytes()
             a.update(componentType=code, normalized=True)
+            a.pop('min', None), a.pop('max', None)
+    for i in {m['samplers'][c['sampler']]['output'] for m in g['animations'] for c in m['channels'] if c['target']['path'] == 'rotation'} if 'animations' in g else ():
+        a = g['accessors'][i]
+        if a['componentType'] == 5126:
+            assert a['count'] * 16 == len(views[a['bufferView']]), 'mỗi kênh xoay phải có bufferView riêng'
+            views[a['bufferView']] = np.rint(np.frombuffer(views[a['bufferView']], np.float32) * 32767).clip(-32767, 32767).astype(np.int16).tobytes()
+            a.update(componentType=5122, normalized=True)
             a.pop('min', None), a.pop('max', None)
     out = b''
     for v, b in zip(g['bufferViews'], views):
