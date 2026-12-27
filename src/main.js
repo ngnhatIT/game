@@ -27,6 +27,7 @@ import { Corpses } from './combat/corpses.js';
 import { BoneFx } from './fx/boneFx.js';
 import { BloodFx } from './fx/bloodFx.js';
 import { BarFx } from './classes/barbarian/fx.js';
+import { HolyFx } from './classes/paladin/fx.js';
 import { Minions } from './entities/minions.js';
 import { Player } from './entities/player.js';
 import { Monsters } from './entities/monsters.js';
@@ -120,6 +121,7 @@ game.boneFx = new BoneFx(scene, game.particles);
 game.bloodFx = new BloodFx(scene, game.particles);
 if (hero.id === 'barbarian') game.barFx = new BarFx(game);
 if (hero.id === 'sorceress') game.sorFx = new SorceressFx(game, scene);
+if (hero.id === 'paladin') game.holyFx = new HolyFx(game, scene);
 game.decals = new Decals(scene);
 game.debris = new Debris(scene);
 game.postfx = new PostFX(renderer, scene, rig.camera);
@@ -515,6 +517,7 @@ function frame(now) {
   game.effects.update(dt, visualTime);
   game.boneFx.update(dt, visualTime);
   game.bloodFx.update(dt, visualTime);
+  game.holyFx?.update(dt, visualTime);
   game.decals.update(visualTime);
   game.debris.update(dt);
   game.particles.setPixelScale(canvas.height); // PostFX đổi độ phân giải lúc chạy

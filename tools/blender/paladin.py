@@ -1,4 +1,4 @@
-"""Thánh Kỵ: giáp tấm bạc viền vàng, áo khoác trắng ngà thêu vàng, áo choàng xanh, kiếm và khiên lớn."""
+"""Thánh Kỵ. Thường: giáp tấm bạc viền vàng, áo choàng xanh, kiếm và khiên. Quý: men trắng viền vàng, vai cánh, hào quang sau gáy, chùy và khiên cánh."""
 import math
 import os
 import sys
@@ -316,6 +316,154 @@ for x, y in outline(0.915)[3:10:2]:  # đinh tán
 shield += [tube([sp(0, y, n) for y, n in ((-0.13, 0.07), (-0.1, 0.0), (0.1, 0.0), (0.13, 0.07))], [0.013, 0.014], LEATHER, 'hand_L', seg=5, n=6)]
 
 
+# ---------- bậc quý: Giáp Sứ Giả Bình Minh ----------
+# Tấm men trắng viền vàng, vai xòe cánh thật, vòng hào quang sau gáy, áo và áo choàng đỏ thẫm (vải sẫm nên ăn được thuốc nhuộm).
+PEARL = material('pearl', (0.62, 0.59, 0.53), (0.44, 0.41, 0.37), 0.32, 0.3, bump='crack', scale=12, strength=0.12, edge=(1, 0.86, 0.55), edge_amt=0.9, rough2=0.44)
+SUNGOLD = material('sungold', (0.9, 0.58, 0.18), (0.62, 0.34, 0.08), 0.3, 0.72, bump='hammer', scale=46, strength=0.18, edge=(1, 0.9, 0.6), edge_amt=0.85)
+CRIMSON = material('crimson', (0.2, 0.014, 0.022), (0.11, 0.008, 0.014), 0.85, bump='weave', scale=46, strength=0.35, edge=(0.5, 0.08, 0.07), edge_amt=0.6)
+
+
+def feather(b, out, up, back, l, r, mat, w, n=5):
+    """Lông vũ thép: gốc b, vươn theo (ngang, lên, sau), dẹt, sống nổi giữa, mũi hơi vểnh."""
+    d = V((out, back, up)).normalized() * l
+    tip = V(b) + d
+    mid = V(b) + d * 0.5 + V((0, -0.02, -0.028 * l / 0.4))
+    return tube([pt(b), pt(mid), pt(tip)], [r * 0.6, r, r * 0.92, r * 0.62, 0.002], mat, w, seg=6, n=n, flat=0.24, up=(0, 1, 0))
+
+
+def wing_pad(k):
+    """Vai cánh bên phải, k là độ lớn: vòm men trắng, ba lớp lông vàng, trắng, vàng."""
+    out = []
+    for i in range(3):
+        c, tilt, g = V((0.215 + i * 0.038, -0.012, 1.497 - i * 0.055)), rad(12 + i * 22), 1.1 * k * (1 - i * 0.08)
+
+        def dome(u, v, c=c, tilt=tilt, g=g):
+            a, b = u * 2 * pi, 0.08 + v * 1.3
+            x, y, z = sin(b) * cos(a) * 0.115 * g, sin(b) * sin(a) * 0.155 * g, cos(b) * 0.1 * g
+            return C((c.x + x * cos(tilt) + z * sin(tilt), c.y + y, c.z + z * cos(tilt) - x * sin(tilt)))
+        w = {'clav_R': 1.0} if i == 0 else {'clav_R': 0.5, 'arm_R': 0.5} if i == 1 else 'arm_R'
+        out += [grid(14, 4, dome, PEARL, w, closed=True), rim(dome, 1.0, 0.011, w, SUNGOLD, n=16, seg=5)]
+    for row, (cnt, l0, l1, r, mat, back, lift) in enumerate(((7, 0.62, 0.3, 0.05, SUNGOLD, -0.42, 0.0), (6, 0.44, 0.22, 0.045, PEARL, -0.3, 0.012), (5, 0.27, 0.15, 0.04, SUNGOLD, -0.2, 0.024))):
+        for i in range(cnt):
+            t = i / (cnt - 1)
+            a = rad(82 - 78 * t)
+            b = (0.205 + 0.055 * t, -0.075 + 0.028 * row, 1.575 - 0.075 * t + lift)
+            out.append(feather(b, cos(a), sin(a), back, (l0 + (l1 - l0) * t) * k, r * k, mat, 'clav_R', n=5))
+    out += [ball((0.225, 0.035, 1.6), (0.042, 0.03, 0.042), SUNGOLD, 'clav_R', seg=10, rings=6), ball((0.228, 0.062, 1.605), (0.02, 0.014, 0.02), LIGHT, 'clav_R', seg=8, rings=5)]
+    return out
+
+
+breast3, b3 = lathe([(1.17, 0.168, 0.13, 0.126, 0), (1.23, 0.188, 0.166, 0.136, 0), (1.32, 0.207, 0.196, 0.144, 0), (1.41, 0.205, 0.18, 0.142, 0), (1.48, 0.178, 0.136, 0.126, 0), (1.53, 0.128, 0.104, 0.104, 0)], PEARL, 'chest', nu=26, keel=0.034)
+belly3, l3 = lathe([(0.99, 0.184, 0.146, 0.136, 0), (1.06, 0.169, 0.133, 0.124, 0), (1.12, 0.161, 0.132, 0.12, 0), (1.19, 0.165, 0.137, 0.122, 0), (1.24, 0.166, 0.137, 0.122, 0)], SUNGOLD, W_BELLY, nu=20, keel=0.014)
+neck3, n3 = lathe([(1.485, 0.176, 0.146, 0.14, 0), (1.525, 0.128, 0.118, 0.116, 0), (1.58, 0.116, 0.118, 0.11, 0.01), (1.655, 0.134, 0.15, 0.128, 0.012)], PEARL, {'chest': 0.7, 'neck': 0.3}, nu=18, keel=0.012)
+NK = {'chest': 0.7, 'neck': 0.3}
+armor3 = [breast3, belly3, neck3, rim(b3, 0, 0.015, 'chest', SUNGOLD, n=26), rim(b3, 0.6, 0.008, 'chest', SUNGOLD, n=26, seg=4), rim(n3, 0, 0.012, NK, SUNGOLD, n=18), rim(n3, 1, 0.012, NK, SUNGOLD, n=18)]
+on3 = lambda x, y, h: C((x, cos(math.asin(max(-1, min(1, x / 0.2)))) * (0.197 - (abs(y) / 0.14) ** 2 * 0.026) + 0.034 * cos(math.asin(max(-1, min(1, x / 0.2)))) ** 10 + h, 1.345 + y))
+armor3 += sunburst(on3, 0.125, 'chest', n=12, gem=0.36, gmat=SUNGOLD)
+armor3 += both([feather((0.05 + i * 0.012, 0.19 - i * 0.016, 1.4 - i * 0.042), 0.93, 0.36 - i * 0.2, -0.55, 0.16 - i * 0.02, 0.024, SUNGOLD, 'chest', n=3) for i in range(4)])  # đôi cánh nhỏ đúc trên ngực
+
+for a0, a1 in ((30, 176), (184, 330)):
+    armor3 += coat(CRIMSON, a0, a1, 0.2, 0.0, 0.03, nu=20, nv=8, trim=SUNGOLD)
+    armor3.append(edge_band(a0, a1, 0.2, 0.06, 0.03, SUNGOLD, 9, 20))
+armor3 += coat(IVORY, -24, 24, 0.24, 0.0, 0.036, nu=6, nv=8, folds=4, trim=SUNGOLD)
+armor3.append(edge_band(-24, 24, 0.24, 0.07, 0.036, SUNGOLD, 4, 6))
+armor3 += sunburst(lambda x, y, h: on_tabard(x, y - 0.02, h + 0.008), 0.13, tab_w, n=12, gem=0.3, gmat=SUNGOLD)
+for a in (40, 74, 108):  # váy giáp: ba phiến lông vũ mỗi bên
+    def tas3(u, v, a=a):
+        deg, z = a + (u - 0.5) * (36 - 16 * v * v), 1.04 - v * 0.3 - 0.07 * v * (1 - abs(u - 0.5) * 2)
+        return C(coat_point(deg, z, 0.052 + 0.012 * (round(v * 4) % 2)))
+    wt3 = lambda u, v, p, a=a: coat_weights(a, min(p.z, 0.97))
+    armor3 += both([grid(6, 4, tas3, PEARL, wt3), tube([tas3(i / 8, 1) for i in range(9)], [0.011, 0.011], SUNGOLD, coat_weights(a, 0.74), seg=4, n=8),
+                    tube([tas3(0.5, i / 4) + C((sin(rad(a)) * 0.006, cos(rad(a)) * 0.006, 0)) for i in range(5)], [0.006, 0.01, 0.005], SUNGOLD, coat_weights(a, 0.82), seg=4, n=4)])
+armor3 += belt(LEATHER, SUNGOLD, 0.042) + [ball((0, 0.195, 1.05), (0.026, 0.014, 0.026), LIGHT, 'hips', seg=8, rings=5)]
+armor3 += cape(CRIMSON, 0.1, 0.03, 1.38, nu=18, nv=11, trim=SUNGOLD)
+# Ống tay, ống chân phủ thêm phiến vàng có cánh.
+limbs = []
+for bone, t0, t1, rows, e in (('fore_R', 0.3, 0.98, [0.082, 0.078, 0.064, 0.078], (0.49, -0.045, 1.2)), ('shin_R', 0.05, 0.72, [0.09, 0.098, 0.088, 0.074], (0.17, 0.02, 0.42))):
+    plate3, pf = cuff(bone, t0, t1, rows, PEARL, seg=12)
+    limbs += [plate3, rim(pf, 0, 0.011, bone, SUNGOLD, n=12, seg=4), rim(pf, 1, 0.011, bone, SUNGOLD, n=12, seg=4)]
+    limbs += [feather((e[0] + 0.01 * i, e[1], e[2] - 0.05 * i), 0.5, 0.8 - 0.25 * i, -0.5, 0.2 - 0.04 * i, 0.03, SUNGOLD, bone, n=3) for i in range(3)]
+limbs += [ball((0.117, 0.07, 0.52), (0.08, 0.066, 0.088), PEARL, {'thigh_R': 0.5, 'shin_R': 0.5}, seg=10, rings=6), spike((0.117, 0.125, 0.5), (0.118, 0.2, 0.64), 0.032, SUNGOLD, {'thigh_R': 0.5, 'shin_R': 0.5}, seg=5, n=3)]
+armor3 += both(limbs)
+armor3 += wing_pad(0.86) + [p.mirrored() for p in wing_pad(1.12)]
+
+# Mũ: vẫn khuôn mũ kín nhưng men trắng, khe mắt sáng, vương miện tia và vòng hào quang.
+helm3 = [Part(h.verts, [f for n, f in enumerate(h.faces) if n not in dark], PEARL, 'head'), Part(h.verts, [h.faces[n] for n in dark], SHADOW, 'head')]
+helm3 += both([tube([hr(rad(x), 4, -0.008) + V((0, 0, 0.018)) for x in (5, 24, 42, 60)], [0.013, 0.018, 0.016, 0.005], LIGHT, 'head', seg=5, n=5)])
+helm3 += [tube([hr(rad(x), 6, 0.007) for x in range(0, 361, 18)], [0.016, 0.016], SUNGOLD, 'head', seg=5, n=20), tube([hr(rad(x), 3, 0.003) for x in range(-78, 79, 13)], [0.009, 0.009], SUNGOLD, 'head', seg=4, n=12),
+          tube([hr(rad(x), 0, 0.003) for x in range(0, 361, 24)], [0.012, 0.012], SUNGOLD, 'head', seg=4, n=15), curve([(0, 0.2, 1.84), (0, 0.212, 1.735), (0, 0.21, 1.665), (0, 0.182, 1.585)], [0.016, 0.02, 0.018, 0.006], SUNGOLD, 'head', seg=5, n=5)]
+for i in range(9):  # tia vương miện, cao nhất ở trán
+    a = rad(-100 + i * 25)
+    b = hr(a, 6, 0.006)
+    o3 = V((b.x, b.y, 0)).normalized()
+    tall = 0.1 + 0.09 * max(0, cos(a)) + (0.03 if i % 2 == 0 else 0)
+    helm3.append(tube([b, b + o3 * 0.03 + V((0, 0, tall * 0.55)), b + o3 * 0.035 + V((0, 0, tall))], [0.017, 0.015, 0.002], SUNGOLD, 'head', seg=5, n=3, flat=0.55))
+HC, HR = (0, -0.17, 1.86), 0.25
+ring = lambda a, r, f=0.0: C((sin(a) * r, HC[1] + f, HC[2] + cos(a) * r))
+helm3 += [tube([ring(i / 32 * 2 * pi, HR) for i in range(33)], [0.0125, 0.0125], LIGHT, 'head', seg=6, n=40), tube([ring(i / 32 * 2 * pi, HR + 0.028, -0.006) for i in range(33)], [0.011, 0.011], SUNGOLD, 'head', seg=5, n=40)]
+for i in range(16):
+    a, l = i / 16 * 2 * pi, 0.13 if i % 2 == 0 else 0.07
+    if cos(a) > -0.75:  # phần dưới khuất sau lưng nên bỏ
+        helm3.append(tube([ring(a, HR + 0.03), ring(a, HR + 0.03 + l * 0.5), ring(a, HR + 0.03 + l)], [0.014, 0.017, 0.002], SUNGOLD, 'head', seg=4, n=3, flat=0.5, up=(0, 1, 0)))
+helm3 += [curve([(0, -0.1, 1.83 + s * 0.02), (0, -0.15, HC[2] + s * 0.1), (0, HC[1], HC[2] + s * HR)], [0.012, 0.009, 0.009], SUNGOLD, 'head', seg=4, n=4) for s in (1, -1)]
+armor3 += helm3
+
+
+# ---------- Chùy Bình Minh và khiên cánh ----------
+def maul():
+    out = [shaft([(0, 0, -0.34), (0, 0, 0.2), (0, 0, 0.9)], [0.019, 0.021, 0.024], LEATHER, seg=8, n=8), ellipsoid(wp((0, 0, -0.37)), (0.036, 0.036, 0.042), SUNGOLD, 'weapon', seg=8, rings=6)]
+    out += [shaft([(sin(k) * 0.026, cos(k) * 0.026, z + 0.012 * k) for k in [x / 6 * 2 * pi for x in range(7)]], [0.007, 0.007], SUNGOLD, seg=4, n=8) for z in (-0.22, -0.1, 0.3, 0.45, 0.6)]
+    out += [bevel_box(wp((0, 0, 0.92)), (0.15, 0.3, 0.19), PEARL, 'weapon', b=0.16)]
+    for s in (1, -1):  # hai mặt búa loe, mặt nện nổi sáng
+        rows = [(0.13, 0.082), (0.17, 0.108), (0.235, 0.116), (0.25, 0.1)]
+        v = [wp((sin(j / 8 * 2 * pi + pi / 8) * r, s * y, 0.92 + cos(j / 8 * 2 * pi + pi / 8) * r)) for y, r in rows for j in range(8)]
+        out.append(Part(v, [(i * 8 + j, i * 8 + (j + 1) % 8, i * 8 + 8 + (j + 1) % 8, i * 8 + 8 + j) for i in range(3) for j in range(8)] + [tuple(range(24, 32))], SUNGOLD, 'weapon'))
+        out.append(Part([wp((sin(j / 8 * 2 * pi) * 0.07, s * 0.2525, 0.92 + cos(j / 8 * 2 * pi) * 0.07)) for j in range(8)], [tuple(range(8))], LIGHT, 'weapon'))
+        out.append(Part([wp((s * 0.0775, y, 0.92 + z)) for y, z in ((0, 0.075), (0.026, 0.018), (0.09, 0), (0.026, -0.018), (0, -0.075), (-0.026, -0.018), (-0.09, 0), (-0.026, 0.018))], [tuple(range(8))], LIGHT, 'weapon'))
+        out += [tube([wp((s * 0.05, 0.02 * i - 0.02, 1.0)), wp((s * (0.1 + 0.03 * i), 0.05 * i - 0.05, 1.1 + 0.02 * i)), wp((s * (0.13 + 0.05 * i), 0.09 * i - 0.09, 1.2 - 0.03 * i))], [0.02, 0.026, 0.002], SUNGOLD, 'weapon', seg=5, n=4, flat=0.4) for i in range(3)]
+    out += [shaft([(0, 0, 1.0), (0, 0, 1.1), (0, 0, 1.24)], [0.034, 0.028, 0.002], SUNGOLD, seg=6, n=3), ellipsoid(wp((0, 0, 0.79)), (0.046, 0.046, 0.026), SUNGOLD, 'weapon', seg=8, rings=5)]
+    return out
+
+
+def wide3(y):
+    return 0.35 + max(0, y - 0.2) * 0.16 if y > 0.0 else 0.35 * max(0, 1 - (-y / 0.66) ** 2.2)
+
+
+top3 = lambda x: 0.47 + 0.15 * abs(x) ** 2.2  # góc trên vểnh như đôi cánh
+dish3 = lambda x, y: 0.12 - x * x * 1.1 - max(0, 0.05 - y) ** 2 * 0.2
+
+
+def plate3s(k, hgt, nu, nv, mat, flip=False):
+    def fn(u, v):
+        x = (u * 2 - 1) * (-1 if flip else 1)
+        y = top3(x) * (1 - v) - 0.655 * v
+        w = wide3(min(y, 0.5)) * x * k
+        return sp(w, y * k, dish3(w, y * k) + hgt)
+    return grid(nu, nv, fn, mat, 'hand_L')
+
+
+def edge3(k, n=26):
+    side = [(wide3(min(y, 0.5)) * k, y * k) for y in (0.62 - 1.27 * (i / 14) for i in range(15))]
+    top = [(wide3(0.5) * x * k, top3(x) * k) for x in (0, 0.25, 0.5, 0.75)]
+    half = top + side + [(0, -0.655 * k)]
+    return half + [(-x, y) for x, y in reversed(half[1:-1])] + [half[0]]
+
+
+line3 = lambda pts, r, mat, h=0.01, **kw: tube([sp(x, y, dish3(x, y) + h) for x, y in pts], r, mat, 'hand_L', **kw)
+shield3 = [plate3s(0.99, -0.016, 6, 9, WOOD, flip=True), plate3s(1.0, 0.0, 10, 11, SUNGOLD), plate3s(0.86, 0.013, 10, 11, PEARL),
+           line3(edge3(1.0), [0.021, 0.021], SUNGOLD, 0.0, seg=6, n=52), line3(edge3(0.86), [0.008, 0.008], LIGHT, 0.014, seg=4, n=48)]
+shield3 += [line3([(0, 0.4), (0, 0.2), (0, -0.2), (0, -0.52)], [0.02, 0.026, 0.024, 0.006], SUNGOLD, 0.02, seg=5, n=8), line3([(0, 0.34), (0, 0.1), (0, -0.2), (0, -0.44)], [0.006, 0.012, 0.011, 0.003], LIGHT, 0.043, seg=4, n=8)]
+shield3 += sunburst(lambda x, y, hh: sp(x, y + 0.08, dish3(x, y + 0.08) + 0.03 + hh), 0.2, 'hand_L', n=12, gem=0.36, gmat=SUNGOLD)
+for s in (1, -1):  # đôi cánh đúc xòe từ mặt trời
+    for i in range(4):
+        a = rad(62 - i * 24)
+        l = 0.27 - i * 0.03
+        p0, p1, p2 = [(s * (0.07 + cos(a) * l * t), 0.09 + sin(a) * l * t + 0.02 * t * t) for t in (0, 0.55, 1)]
+        shield3.append(line3([p0, p1, p2], [0.018, 0.026, 0.002], SUNGOLD, 0.02, seg=5, n=4, flat=0.6))
+    shield3.append(tube([sp(s * 0.36, 0.54, 0.0), sp(s * 0.41, 0.64, 0.0), sp(s * 0.42, 0.76, -0.02)], [0.03, 0.022, 0.002], SUNGOLD, 'hand_L', seg=5, n=4))
+shield3 += [tube([sp(0, y, n) for y, n in ((-0.13, 0.07), (-0.1, 0.0), (0.1, 0.0), (0.13, 0.07))], [0.013, 0.014], LEATHER, 'hand_L', seg=5, n=6)]
+
+
 def outward(parts):
     """Lật các mảnh quay mặt vào trong: để nguyên thì AO nướng từ mặt trong ra tối đen. Lưng khiên (WOOD) cố ý quay vào người."""
     for p in parts:
@@ -336,10 +484,8 @@ def export(path):
         filepath=path, export_format='GLB', export_animation_mode='ACTIONS', export_frame_range=False,
         export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
         export_image_format='JPEG', export_image_quality=80)
+    lib.pack(path)
 
 
 lib.export = export
-_bake = lib.bake
-# Chân nướng khi áo khoác bỏ ra, nếu không đùi và gối thò khỏi vạt áo sẽ đen bẩn.
-lib.bake = lambda objs, size, hide: _bake(objs, size, {**hide, objs[0]: [objs[1]]})
-finish({'body': outward([trousers] + both(leg()) + both(arm_parts())), 'armor0': outward(armor0), 'weapon0': outward(sword() + shield)}, make_clips)
+finish({'body': outward([trousers] + both(leg()) + both(arm_parts())), 'armor0': outward(armor0), 'armor3': outward(armor3), 'weapon0': outward(sword() + shield), 'weapon3': outward(maul() + shield3)}, make_clips)
