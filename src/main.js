@@ -487,8 +487,9 @@ function frame(now) {
   game.particles.update(visualTime);
   rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
-  const sitter = [game.ui.inventory, game.ui.wardrobe].find((p) => p.isOpen); // mỗi khung vẽ nhiều nhất một chân dung: cả hai mượn cùng một góc khung hình
-  sitter?.portrait.draw(renderer, real);
+  // Mỗi khung vẽ nhiều nhất một chân dung: hai bảng mượn cùng một góc khung hình.
+  if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);
+  else if (game.ui.wardrobe.isOpen) game.ui.wardrobe.portrait.draw(renderer, real);
   game.postfx.render(real);
   game.zones.flush();
   game.ui.update(game.paused ? 0 : real);

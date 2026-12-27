@@ -70,7 +70,7 @@ const BUILD = {
 export const KINDS = Object.keys(BUILD);
 
 // Tên món quyết định hình. Món có tên riêng mà không nhắc tới sách, đèn hay lư: ống tủy phát sáng là đèn, bọc trứng ấm là lư; còn lại là sọ.
-const NAMED = [['book', /Sách|Kinh|Sổ/], ['lamp', /Đèn|Ống Tủy/], ['censer', /Lư|Bọc Trứng/]];
+const NAMED = [['book', /Sách|Kinh|Sổ/], ['lamp', /Đèn|Ống Tủy/], ['censer', /Lư Hương|Bọc Trứng/]];
 export const kindOf = (item) => NAMED.find(([, name]) => name.test(item.name))?.[0] ?? 'skull';
 
 const SIDE = 0.95, BACK = 0.3, HEIGHT = 2.05, SIZE = 0.82, JUMP = 9;
@@ -109,8 +109,8 @@ export class Familiar {
 
   update(dt) {
     const { game: g, group, mesh } = this, p = g.player, item = p.inventory.equipment.offhand;
-    if (item && item !== this.item) this.wear(item);
     const goal = item && p.alive ? 1 : 0;
+    if (goal && item !== this.item) this.wear(item);
     this.grown += (goal - this.grown) * Math.min(1, dt * 8);
     if (!goal && this.grown < 0.03) { this.grown = 0; this.item = null; }
     group.visible = this.grown > 0.03;
@@ -129,7 +129,10 @@ export class Familiar {
     mesh.material.userData.u.uTime.value = g.time;
     if (this.kind !== 'censer' || g.time < this.smokeAt) return;
     this.smokeAt = g.time + 0.14;
-    Object.assign(this.smoke, { x: at.x, y: at.y + 0.1, z: at.z });
-    g.particles.emit(this.smoke);
+    const { smoke } = this;
+    smoke.x = at.x;
+    smoke.y = at.y + 0.1;
+    smoke.z = at.z;
+    g.particles.emit(smoke);
   }
 }
