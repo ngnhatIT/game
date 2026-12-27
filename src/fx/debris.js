@@ -43,10 +43,11 @@ const SHAPES = [
   { kind: 'stone', build: () => shard(1.3, 1, 0.13, 0.085, 0.105) },
   { kind: 'stone', build: () => shard(4.1, 0, 0.17, 0.05, 0.1) },
   { kind: 'stone', build: () => shard(7.7, 0, 0.1, 0.075, 0.09) },
+  { kind: 'ice', build: () => shard(2.9, 0, 0.2, 0.04, 0.07) },
 ];
-const PICK = { bone: [0, 0, 1, 1, 1, 2, 2], stone: [4, 4, 5, 6, 6] };
+const PICK = { bone: [0, 0, 1, 1, 1, 2, 2], stone: [4, 4, 5, 6, 6], ice: [7] };
 const SKULL = SHAPES.findIndex((s) => s.skull);
-const BOUNCE = { bone: 0.46, stone: 0.3 };
+const BOUNCE = { bone: 0.46, stone: 0.3, ice: 0.4 };
 
 // Tan theo từng mảnh: thay uniform dùng chung bằng giá trị riêng của instance.
 function debrisMaterial() {

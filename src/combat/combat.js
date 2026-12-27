@@ -107,13 +107,13 @@ export class Combat {
   }
 
   // Đòn của địch có vùng đỏ báo trước `delay` giây.
-  strike(shape, delay, damage, owner, onImpact, silent = false) {
-    const s = { shape, owner, due: this.game.time + delay, view: this.game.effects.telegraph(shape, delay) };
+  strike(shape, delay, damage, owner, onImpact, silent = false, color = undefined) {
+    const s = { shape, owner, due: this.game.time + delay, view: this.game.effects.telegraph(shape, delay, color) };
     this.strikes.push(s);
     if (!silent) this.game.audio.play('telegraph', shape);
     this.after(delay, () => {
       this.strikes.splice(this.strikes.indexOf(s), 1);
-      for (const h of this.game.heroes) if (h.alive && inShape(shape, h.x, h.z, h.r * 0.6)) this.hurtHero(h, damage, owner);
+      if (damage) for (const h of this.game.heroes) if (h.alive && inShape(shape, h.x, h.z, h.r * 0.6)) this.hurtHero(h, damage, owner);
       onImpact?.();
     }, owner);
   }
@@ -150,7 +150,7 @@ export class Combat {
     if (!m.alive || m.invulnerable) return 0;
     const isPlayer = source === g.player, credit = isPlayer || source.owner === g.player; // công của lính tính cho chủ
     const roll = rollDamage(g.rng, source.stats, mult * (isPlayer && mult >= 1 ? source.sharpen?.() ?? 1 : 1) * (source.might?.(m) ?? 1));
-    const amount = Math.max(1, Math.round(mitigate(roll.amount, m.armor) * (m.vulnerable ?? 1) * this.frailty(m)));
+    const force = Math.max(1, Math.round(mitigate(roll.amount, m.armor) * (m.vulnerable ?? 1) * this.frailty(m))), amount = m.parry?.(source, force) ?? force;
     m.hp -= amount;
     m.lastHit = g.time;
     m.rig.flash(roll.crit ? 0.5 : 0.28);

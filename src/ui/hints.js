@@ -71,6 +71,8 @@ const BY_TYPE = {
   hound: 'Chó Săn Xương vòng ra sau lưng rồi lao thẳng. Quay lưng vào tường, thấy dải đỏ thì né sang bên.',
   brute: 'Đồ Tể giơ dao rất lâu. Ra khỏi vòng đỏ cho nó đập trượt, rồi dồn đòn khi vòng xanh hiện dưới chân nó.',
   wraith: 'Oan Hồn đang mờ thì không trúng đòn. Đợi nó hiện hình rồi giết trước, vì nó hồi máu cho cả bầy.',
+  revenant: 'Lữ Khách Chết Cóng xoay người rất chậm. Vòng ra sau lưng, làm nó choáng, hoặc đánh vỡ khiên băng rồi dồn đòn.',
+  shard: 'Mảnh Khóc chết thì vỡ ra vòng băng. Giết từ xa, hoặc hạ xong thì bước lùi ngay.',
 };
 
 /** Gục vì ai, và một điều làm được ngay lần sau; điều cụ thể nhất được chọn trước. */
