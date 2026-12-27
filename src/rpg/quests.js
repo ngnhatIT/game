@@ -4,7 +4,7 @@ import { roster } from '../entities/packs.js';
 import { generateItem, itemPower } from '../loot/items.js';
 
 const MAX_ACTIVE = 3, OFFERS = 2, COLLECT_CHANCE = 0.45;
-const PREY = ['knight', 'archer', 'brute', 'wraith']; // loại quái làm con mồi có tên của việc săn
+const PREY = ['knight', 'archer', 'brute', 'wraith', 'revenant']; // loại quái làm con mồi có tên của việc săn
 const NAMES = ['Grumhold Xé Xác', 'Velsine Không Mắt', 'Thống Lĩnh Karr', 'Ozrik Nuốt Mộ', 'Mẹ Đỏ Ysolde', 'Draskar Gãy Kiếm', 'Hollun Lột Da', 'Đao Phủ Merek'];
 
 // Cùng một việc nhưng mỗi NPC có lý do riêng để nhờ.

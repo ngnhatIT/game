@@ -9,6 +9,7 @@ const LIMITS = {
   ghoul: [6000, 1.2e6], cultist: [7000, 1.2e6], knight: [10000, 1.3e6], boss: [24000, 2.3e6],
   skeleton: [5000, 5e5], skelmage: [5000, 5e5], golem: [9000, 6e5],
   archer: [6000, 5.2e5], hound: [7000, 5.2e5], brute: [9000, 6.2e5], wraith: [6000, 5.4e5],
+  revenant: [6500, 4.8e5], shard: [2500, 1.8e5],
   matron: [25000, 2.6e6], colossus: [21000, 2.6e6], abbess: [25000, 2.6e6],
 };
 let total = 0;

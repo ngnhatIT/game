@@ -25,6 +25,7 @@ const SPEED = 7.4, REACH = 2.5, DASH_TIME = 0.2, WINGS_FLOOR = 0.3, DASH_SPEED =
 const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', RIGHT, 'KeyA'], wasd: [null, null, null, null, RIGHT, 'KeyE'] };
 const POTION_HEAL = 0.45;
 const TRAIL = 0x4dffc0, FIEND = 0xff1408;
+const CHILL = { pace: 0.6, most: 2.5, ice: 0x9ae8ff }; // nhiễm lạnh: phần tốc độ còn lại, số giây tối đa
 const QUEUE = 0.3; // bấm chiêu sớm chừng này giây vẫn được nhận
 // Né sát nút: lướt khi đòn sẽ trúng trong `window` giây.
 export const GRAZE = { window: 0.3, every: 3, slow: 0.4, energy: 15, edge: 1.5, hold: 3 };
@@ -42,9 +43,11 @@ export class Player extends Actor {
     this.tree = new SkillTree();
     this.paragon = new Paragon();
     this.book = Object.fromEntries(SKILLS.map((s) => [s.id, { ...s, cd: 0 }])); // hồi chiêu gắn với chiêu, đổi ô không xóa được
-    this.mistUntil = this.guardUntil = this.sapAt = 0;
+    this.mistUntil = this.guardUntil = this.sapAt = this.chillUntil = 0;
     // `cd` là giờ chờ lượt kế tiếp; đủ lượt thì bằng 0.
     this.dash = { charges: 2, max: 2, cooldown: 2.2, cd: 0, time: 0, x: 0, z: 0 };
+    this.rime = null; // vầng băng dưới chân lúc nhiễm lạnh
+    this.flakeAt = 0;
     this.streak = newStreak();
     this.grazeAt = this.edgeUntil = 0; // lần né sát nút kế tiếp; hạn của đòn mạnh hơn
     this.red = false;
@@ -168,9 +171,18 @@ export class Player extends Actor {
     return GRAZE.edge;
   }
 
+  // Chậm bước trong ít lâu; trúng thêm thì chỉ làm mới, không cộng dồn.
+  chill(seconds) {
+    const g = this.game;
+    if (!this.alive || this.invulnerable) return;
+    if (g.time >= this.chillUntil) g.audio.play('shatter', { x: this.x, z: this.z, volume: 0.4 });
+    this.chillUntil = Math.max(this.chillUntil, g.time + Math.min(CHILL.most, seconds));
+    g.effects.shockwave(this.x, this.z, { radius: 1.8, color: CHILL.ice, duration: 0.35 });
+  }
+
   // Dứt mọi trạng thái tạm: đổi vùng, chết, tẩy điểm.
   calm() {
-    this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
+    this.chillUntil = this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
     this.demon = this.queued = this.act = null;
   }
 
@@ -203,7 +215,7 @@ export class Player extends Actor {
   }
 
   get onIce() { return Boolean(this.game.dungeon?.slick?.(this.x, this.z)); }
-  get pace() { return SPEED * (1 + this.stats.speed) * (this.onIce ? ICE.pace : 1); }
+  get pace() { return SPEED * (1 + this.stats.speed) * (this.onIce ? ICE.pace : 1) * (this.game.time < this.chillUntil ? CHILL.pace : 1); }
 
   // Hình đang mang; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
   get outfit() {
@@ -434,6 +446,7 @@ export class Player extends Actor {
       this.move(dt);
     } else this.anim.t = Math.min(1, this.anim.t + dt / 1.2);
     this.syncForm(dt);
+    this.syncChill();
     this.syncRig();
     this.rig.update(dt, this.anim);
     const swinging = this.act && (this.act.state === 'attack' || this.act.state === 'spin');
@@ -456,6 +469,15 @@ export class Player extends Actor {
     if (this.girth === goal) return;
     this.girth = Math.abs(goal - this.girth) < 0.01 ? goal : this.girth + (goal - this.girth) * Math.min(1, dt * 9);
     this.rig.group.scale.setScalar(this.girth);
+  }
+
+  syncChill() {
+    const g = this.game, cold = g.time < this.chillUntil;
+    if (cold && !this.rime) this.rig.group.add((this.rime = g.effects.createAura(CHILL.ice, 1.5)));
+    if (this.rime) this.rime.visible = cold;
+    if (!cold || g.time < this.flakeAt) return;
+    this.flakeAt = g.time + 0.09;
+    g.particles.emit({ x: this.x, y: 0.3, z: this.z, count: 5, color: 0xdff6ff, color2: 0x2a7aa8, radius: 0.55, spread: 0.6, dir: [0, 1, 0], speed: 1.6, drag: 1.5, size: 0.17, life: 0.7 });
   }
 
   move(dt) {

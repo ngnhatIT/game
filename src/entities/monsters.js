@@ -1,8 +1,9 @@
-import { BoxGeometry, ConeGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
+import { BoxGeometry, Color, ConeGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { CELL, GRID } from '../core/config.js';
 import { Pool } from '../core/pool.js';
+import { inShape } from '../combat/shapes.js';
 import { lineClear, moveCircle, canStand } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
 import { PACKS, mixOf } from './packs.js';
@@ -40,7 +41,18 @@ const SMASH = { reach: 2.4, radius: 2.9, stuck: 2.8, open: 1.6 }; // đồ tể:
 const VEIL = { hide: 2.4, show: 3.2, alpha: 0.2, pace: 1.5 }; // oan hồn: mờ tối đa, hiện tối thiểu (giây); lúc mờ lướt nhanh hơn để hiện ra là đã vào tầm
 const MEND = { range: 9, share: 0.24, most: 5, windup: 1.3, every: 7 };
 const HALO = { inner: 2.6, outer: 6 }, BOND = { range: 9, keep: 0.35 }, RAGE = { below: 0.4, seconds: 7, power: 1.35 };
+// Khiên băng: đỡ trong nửa góc `arc`, chặn `share` sát thương; vỡ thì choáng `stun` giây và hở sườn `open` giây.
+const GUARD = { arc: 1.15, share: 0.88, stun: 1.6, open: 4, stages: 3 };
+const SHIVER = { radius: 2.2, delay: 0.6, chill: 1.6, color: 0x1e90ff }; // vòng băng khi Mảnh Khóc vỡ: xanh để phân biệt với đòn đau
+const ICE = 0x9ae8ff;
 const HEX_RADIUS = 3, BURST_RADIUS = 3.6;
+// Sắc da áo theo vùng, xám 0xcccccc là giữ nguyên; mỗi con lấy một sắc theo chỗ nó sinh ra.
+const HUES = {
+  wild: [0xecd0a8, 0xaec496, 0x9a98a8], swamp: [0x8cd070, 0x5ea090, 0xdcd870], ash: [0xf49060, 0x807478, 0xf8c880], abbey: [0xb8a6ea, 0x88a0d8, 0xf0d4c8], frost: [0xacd6fa, 0xe0f0f8, 0x94b8e4],
+  crypt1: [0xcccccc, 0xf0cc90, 0x909cac], crypt2: [0x98d4c4, 0x8098c8, 0xe8d8b0], crypt3: [0xf08878, 0xa87880, 0xe0ccb8], den: [0xf09058, 0xa88850, 0xdcb0a0], rift: [0xb496f4, 0x8c94e4, 0xeca8e4],
+};
+const TONE = new Color(), MARK = new Color(), SHINE = 1.8; // mắt và lõi tinh anh sáng hơn chừng này lần
+const scatter = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); }; // không đụng tới rng của trận
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const packSize = (area, depth) => Math.min(16, Math.max(10, Math.round(10 + (area - 64) / 26 + (depth - 1) * 0.5)));
@@ -104,7 +116,8 @@ class Monster extends Actor {
     this.elite = elite || Boolean(def.elite);
     this.heavy = this.elite || Boolean(def.heavy);
     const champion = this.elite && !def.elite;
-    this.rig.group.scale.setScalar(champion ? 1.3 : 1);
+    const lot = scatter(x, z);
+    this.rig.group.scale.setScalar((champion ? 1.36 : 0.92 + 0.16 * lot) * (def.elite ? 1.04 : 1));
     this.r = def.r * (champion ? 1.3 : 1);
     this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1) * (1 + DIRE.hp * dire));
     this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (1 + DIRE.damage * dire);
@@ -130,10 +143,14 @@ class Monster extends Actor {
     this.post = rng.range(-1.2, 1.2); // chỗ đứng trên vòng gác của bầy tế lễ
     this.think = Math.random() * 0.4;
     this.yaw = yaw;
-    this.dress();
+    this.shine = this.elite ? SHINE : 1;
+    this.dress((HUES[this.region] ?? HUES.crypt1)[Math.floor(lot * 97) % 3]);
     this.place(x, z);
     Object.assign(this.anim, { state: 'idle', clip: null, t: 0, speed: 1 });
     this.game.rift?.temper(this);
+    this.shield = this.maxShield = this.maxHp * (def.shield ?? 0); // sau khi Khe Nứt chỉnh máu
+    this.guarded = false; // đòn vừa rồi có bị khiên đỡ không
+    this.showGuard();
   }
 
   /** Hệ số sát thương phải chịu, Combat đọc. */
@@ -141,13 +158,65 @@ class Monster extends Actor {
     return (this.game.time < this.openUntil ? SMASH.open : 1) * (this.bonded ? BOND.keep : 1) * (this.pact ?? 1);
   }
 
+  /** Phần sát thương lọt qua khiên băng, Combat gọi trước khi trừ máu. Sau lưng, đang choáng hoặc đang bay thì khiên không đỡ được. */
+  parry(source, force) {
+    const g = this.game;
+    this.guarded = this.shield > 0 && !this.y && g.time >= this.stunUntil && Math.abs(wrap(yawTo(this, source) - this.yaw)) < GUARD.arc;
+    if (!this.guarded) return force;
+    const before = this.guardStage(), x = this.x + Math.sin(this.yaw) * 0.9, z = this.z + Math.cos(this.yaw) * 0.9;
+    this.shield = Math.max(0, this.shield - force * GUARD.share);
+    g.particles.emit({ x, y: 1.4, z, count: 9, color: 0xe4f8ff, color2: 0x2a6a9a, radius: 0.4, spread: 0.9, speed: 5, gravity: 9, drag: 1.5, size: 0.13, life: 0.5 });
+    const lost = before - this.guardStage();
+    if (lost) {
+      g.debris?.burst(x, 1.3, z, { kind: 'ice', count: 7 * lost, speed: 4, up: 3.5, color: 0xa8dcf4 });
+      g.audio.play('shatter', { x, z, volume: 0.5 });
+      this.showGuard();
+    }
+    if (!this.shield) this.unguard();
+    return Math.max(1, Math.round(force * (1 - GUARD.share)));
+  }
+
+  guardStage() {
+    return this.shield > 0 ? Math.ceil((this.shield / this.maxShield) * GUARD.stages) : 0;
+  }
+
+  showGuard() {
+    if (this.def.shield) this.rig.setGuard?.(this.guardStage());
+  }
+
+  // Vỡ khiên: khựng lại, kể cả tinh anh, rồi hở sườn một lúc.
+  unguard() {
+    const g = this.game;
+    this.interrupt();
+    this.stunUntil = Math.max(this.stunUntil, g.time + GUARD.stun);
+    this.expose(GUARD.open);
+    g.effects.shockwave(this.x, this.z, { radius: 3, color: ICE, duration: 0.45 });
+    g.audio.play('shatter', { x: this.x, z: this.z, volume: 1 });
+  }
+
+  // Hở sườn: chịu thêm sát thương, vòng xanh dưới chân báo lúc vào đánh.
+  expose(seconds) {
+    const g = this.game;
+    this.openUntil = g.time + seconds;
+    if (!this.opening) this.rig.group.add((this.opening = g.effects.createAura(0x3dffb0, 2)));
+    this.opening.visible = true;
+  }
+
   has(id) {
     return this.affixes.includes(id);
   }
 
+  // Sắc của vùng; tinh anh ngả hẳn sang màu dấu ấn đầu tiên. `rig.reset` đã trả màu gốc của kiếp trước.
   // Ấn và hào quang của tinh anh; mesh giữ lại theo con để dùng cho kiếp sau.
-  dress() {
-    const { group } = this.rig;
+  dress(hue) {
+    const { group } = this.rig, mark = this.elite ? AFFIXES[this.affixes[0]].color : null;
+    TONE.set(hue);
+    if (mark != null) {
+      TONE.lerp(MARK.set(mark), 0.42);
+      this.rig.setTint(mark);
+    }
+    this.rig.dye?.(TONE);
+    this.rig.setEdge?.(mark ?? hue, mark == null ? 0.16 : 1.1);
     if (this.elite && !this.aura) {
       this.aura = this.game.effects.createAura(0xffffff, 2.2);
       group.add(this.aura);
@@ -164,7 +233,7 @@ class Monster extends Actor {
     });
     if (!this.aura) return;
     this.aura.visible = this.elite;
-    if (this.elite) this.aura.material?.uniforms.uColor.value.set(AFFIXES[this.affixes[0]].color);
+    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark);
   }
 
   hideMarks() {
@@ -242,7 +311,7 @@ class Monster extends Actor {
   }
 
   onHit(source, crit) {
-    if (crit && !this.heavy && !source.owner) { // cả đàn lính chí mạng liên tục sẽ khóa cứng bầy quái
+    if (crit && !this.heavy && !this.guarded && !source.owner) { // cả đàn lính chí mạng liên tục sẽ khóa cứng bầy quái
       this.stunUntil = Math.max(this.stunUntil, this.game.time + 0.4); // không thả sớm quái đang bị giữ chân
       this.interrupt();
     }
@@ -280,7 +349,7 @@ class Monster extends Actor {
     this.rig.setGlow(1);
     Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
     g.audio.play('death', { x: this.x, z: this.z, volume: this.elite ? 1 : 0.6 });
-    g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: this.elite ? 50 : 18, color: 0x7a0c0c, color2: 0x180202, blend: 'normal', radius: 0.4, spread: 1, speed: 5, up: 3, gravity: 14, size: 0.2, life: 1.2 });
+    g.particles.emit({ x: this.x, y: 0.9, z: this.z, count: this.elite ? 50 : 18, color: this.def.blood ?? 0x7a0c0c, color2: this.def.blood ? 0x0c3048 : 0x180202, blend: 'normal', radius: 0.4, spread: 1, speed: 5, up: 3, gravity: 14, size: 0.2, life: 1.2 });
     g.particles.emit({ x: this.x, y: 0.6, z: this.z, count: 10, color: 0x3dffb0, color2: 0x04201a, radius: 0.4, spread: 0.3, dir: [0, 1, 0], speed: 2, size: 0.3, life: 1.3 });
     if (source !== this) g.corpses?.add(this.x, this.z); // tự tan khi boss reset thì không để lại xác
     if (room) {
@@ -288,6 +357,10 @@ class Monster extends Actor {
       if (this.type === 'cultist') room.casters--;
     }
     if (this.has('burst')) this.detonate();
+    if (this.type === 'shard') {
+      this.shatter = true;
+      if (source !== this) this.shiver();
+    }
     if (room?.pack === 'warband' && this.type === 'knight') this.rout();
     if (this.byPlayer) g.drops.fromMonster(this);
     if (this.byPlayer) g.onKill?.(this);
@@ -304,7 +377,8 @@ class Monster extends Actor {
     this.broken = true;
     this.rig.group.visible = false;
     this.deadFor = Math.max(this.deadFor, 2);
-    g.debris.burst(this.x, this.y + 0.9, this.z, { kind: 'bone', count: this.elite ? 30 : 13, speed: 5.5, up: 5, color: 0xe6d9b8 });
+    const ice = this.type === 'shard';
+    g.debris.burst(this.x, this.y + 0.9, this.z, { kind: ice ? 'ice' : 'bone', count: this.elite ? 30 : 13, speed: 5.5, up: 5, color: ice ? 0xa8e4ff : 0xe6d9b8 });
     g.audio.play('shatter', { x: this.x, z: this.z, volume: 0.6 });
   }
 
@@ -319,6 +393,19 @@ class Monster extends Actor {
       g.audio.play('explosion', { x, z, volume: 0.7 });
       g.camera.shake(0.4);
     });
+  }
+
+  // Mảnh Khóc vỡ: vòng băng báo trước rồi mới lạnh, bước lùi là thoát. Chỉ làm chậm, không gây đau: cả đàn vỡ một lúc thì sát thương cộng dồn.
+  // Không gắn chủ, như `detonate`.
+  shiver() {
+    const g = this.game, { x, z } = this, shape = { type: 'circle', x, z, radius: SHIVER.radius };
+    g.combat.strike(shape, SHIVER.delay, 0, null, () => {
+      const p = g.player;
+      g.effects.shockwave(x, z, { radius: SHIVER.radius * 1.2, color: ICE, duration: 0.4 });
+      g.particles.emit({ x, y: 0.2, z, count: 26, color: 0xdff6ff, color2: 0x1a5a8a, radius: SHIVER.radius * 0.7, spread: 0.35, dir: [0, 1, 0], speed: 4.5, gravity: 7, drag: 1.5, size: 0.2, life: 0.6 });
+      if (inShape(shape, p.x, p.z, p.r * 0.6)) p.chill?.(SHIVER.chill);
+    }, true, SHIVER.color);
+    g.particles.emit({ x, y: 0.15, z, count: 16, color: ICE, color2: 0x0c3a5a, radius: SHIVER.radius * 0.8, spread: 0.3, dir: [0, 1, 0], speed: 1.2, size: 0.22, life: 0.7 });
   }
 
   // Mất chỉ huy: quân khựng lại, đúng lúc để dọn.
@@ -392,12 +479,12 @@ class Monster extends Actor {
     if ((this.y > 0 && !this.leap) || now < this.stunUntil) {
       this.anim.state = 'stun';
       this.anim.clip = null;
-      this.rig.setGlow(1);
+      this.rig.setGlow(this.shine);
       return;
     }
     const { act } = this;
     // Mắt và lõi rực dần khi sắp ra đòn.
-    this.rig.setGlow(act && !act.fired ? 1 + (act.time / act.windup) * 3 : 1);
+    this.rig.setGlow(act && !act.fired ? this.shine + (act.time / act.windup) * 3 : this.shine);
     if (this.stepAct(dt)) {
       if (this.leap) this.fly();
       return;
@@ -470,9 +557,9 @@ class Monster extends Actor {
     if (!this.token) return this.surround(t, d, speed, front, dt);
     if (now >= this.coolUntil && now >= front.nextAt && this.sees) {
       if (this.type === 'knight' && this.room?.pack === 'warband' && now >= this.rallyAt && this.room.left > 1) return this.rally();
-      if (this.type === 'hound') {
+      if (this.def.lunge) {
         if (d > LUNGE.near && d < LUNGE.far && this.clear) return this.lunge(t, d, front);
-      } else if (d < this.def.range) return this.strike(t, front);
+      } else if (d < this.def.range && this.faces(t)) return this.strike(t, front);
       if (this.type === 'ghoul' && (this.room?.pack ?? 'swarm') === 'swarm'
         && d > POUNCE.near && d < POUNCE.far && now >= this.pounceAt && this.clear) return this.pounce(t, front);
     }
@@ -482,6 +569,11 @@ class Monster extends Actor {
     }
     if (this.clear && d < 8) return this.steer(t.x, t.z, speed, dt);
     if (!this.travel(t.x, t.z, speed, dt)) this.idle();
+  }
+
+  // Loại xoay chậm phải quay mặt tới nơi mới được vung.
+  faces(t) {
+    return !this.def.pivot || Math.abs(wrap(yawTo(this, t) - this.yaw)) < 0.4;
   }
 
   // Chó chỉ lao khi đã ở sau lưng; mục tiêu cứ quay mặt theo thì hết kiên nhẫn cũng lao.
@@ -538,7 +630,7 @@ class Monster extends Actor {
   // Khóa hướng, tính hồi đòn, nhả lượt cho con khác. Trả về hệ số tốc độ ra đòn.
   commit(t, front, windup, recover) {
     const now = this.game.time, k = this.has('swift') ? 0.85 : 1;
-    this.yaw = yawTo(this, t);
+    if (!this.def.pivot) this.yaw = yawTo(this, t);
     front.nextAt = now + 0.2; // các đòn luôn lệch nhau để còn né được
     this.coolUntil = now + (windup + recover) * k + (this.elite ? 0.3 : 0.7 + Math.random() * 0.8) * this.pause;
     this.tokenUntil = now + (windup + recover) * k;
@@ -546,11 +638,11 @@ class Monster extends Actor {
   }
 
   strike(t, front) {
-    const g = this.game, { windup, recover, range } = this.def, k = this.commit(t, front, windup, recover);
-    if (this.type === 'knight') {
-      const shape = { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius: 4.3, arc: 1.7 };
+    const g = this.game, { windup, recover, range, swing } = this.def, k = this.commit(t, front, windup, recover);
+    if (swing) {
+      const { radius, arc, color } = swing, shape = { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc };
       g.combat.strike(shape, windup * k, this.damage, this, () => {
-        g.effects.slash(shape.x, shape.z, shape.yaw, { radius: 4.3, arc: 1.7, color: 0xff5a2a, duration: 0.3 });
+        g.effects.slash(shape.x, shape.z, shape.yaw, { radius, arc, color, duration: 0.3 });
         g.audio.play('slam', { x: shape.x, z: shape.z, volume: 0.6 });
         g.camera.shake(0.18);
       });
@@ -586,10 +678,8 @@ class Monster extends Actor {
       g.camera.shake(0.35);
       if (this.landed || !this.alive || !this.act) return;
       this.act.recover = SMASH.stuck;
-      this.openUntil = g.time + SMASH.stuck;
+      this.expose(SMASH.stuck);
       this.coolUntil = Math.max(this.coolUntil, this.openUntil);
-      if (!this.opening) this.rig.group.add((this.opening = g.effects.createAura(0x3dffb0, 2)));
-      this.opening.visible = true;
     });
     this.perform('attack', windup, recover, null);
   }
@@ -792,6 +882,7 @@ export class Monsters {
   spawn(type, x, z, room, level, opts) {
     const m = this.pools[type].acquire();
     m.dire = this.dire;
+    m.region = this.map.region;
     m.spawn(x, z, room, level, opts);
     this.active.push(m);
     if (room) {
@@ -926,7 +1017,11 @@ export class Monsters {
       const m = list[i];
       m.awake = !m.alive;
       for (let k = 0; k < g.heroes.length && !m.awake; k++) m.awake = (g.heroes[k].x - m.x) ** 2 + (g.heroes[k].z - m.z) ** 2 < WAKE * WAKE;
-      if (m.awake) m.update(dt);
+      if (m.awake) {
+        const { yaw } = m, { pivot } = m.def;
+        m.update(dt);
+        if (pivot) m.yaw = yaw + Math.max(-pivot * dt, Math.min(pivot * dt, wrap(m.yaw - yaw)));
+      }
       if (!m.alive && m.deadFor > 3.2) {
         this.show(m, false);
         list[i] = list[list.length - 1];

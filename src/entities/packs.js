@@ -62,6 +62,25 @@ export const PACKS = {
       return { type: i % 2 ? 'hound' : 'ghoul', x: (col - 1.5) * 1.6, z: -0.2 - row * 1.5 };
     });
   },
+  // Lữ đoàn chết cóng: hàng khiên băng đi trước, xạ thủ nấp sau, mảnh băng bám hai bên.
+  caravan(size, rng) {
+    const guards = size > 12 ? 3 : 2, archers = guards, champion = rng.chance(0.4);
+    return Array.from({ length: size }, (_, i) => {
+      if (i < guards) return { type: 'revenant', elite: champion && i === 0, x: (i - (guards - 1) / 2) * 2.1, z: 2.4 };
+      if (i < guards + archers) return { type: 'archer', x: (i - guards - (archers - 1) / 2) * 1.8, z: -2.4, yaw: 0 };
+      const n = i - guards - archers, k = n >> 1;
+      return { type: 'shard', x: (n % 2 ? 1 : -1) * (2 + (k % 2) * 1.3), z: 0.8 - k * 1.1 };
+    });
+  },
+  // Vành khóc: mảnh băng xoay quanh một Oan Hồn.
+  weeping(size, rng) {
+    const champion = rng.chance(0.4);
+    return Array.from({ length: size }, (_, i) => {
+      if (!i) return { type: 'wraith', x: 0, z: 0 };
+      const inner = i <= 5, a = inner ? (i / 5) * TAU : ((i - 5) / (size - 6)) * TAU, r = inner ? 1.9 : 3.7;
+      return { type: 'shard', elite: champion && i === 1, x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a };
+    });
+  },
 };
 
 // Bầy của từng vùng; tên lặp lại là hay gặp hơn. Bãi xếp theo thứ tự này từ gần ra xa nên kiểu dễ đọc đứng trước.
@@ -70,7 +89,7 @@ export const MIX = {
   swamp: ['haunt', 'swarm', 'ritual', 'haunt', 'hunt'],
   ash: ['butchery', 'volley', 'warband', 'butchery', 'swarm'],
   abbey: ['ritual', 'volley', 'haunt', 'warband', 'volley'],
-  frost: ['volley', 'haunt', 'warband', 'butchery', 'haunt'],
+  frost: ['weeping', 'caravan', 'hunt', 'weeping', 'warband', 'caravan'],
   crypt1: ['swarm', 'ritual', 'warband', 'volley'],
   crypt2: ['haunt', 'hunt', 'volley', 'warband'],
   crypt3: ['butchery', 'haunt', 'warband', 'volley', 'ritual'],
@@ -81,7 +100,7 @@ const BASE = ['swarm', 'ritual', 'warband']; // bản đồ không thuộc vùng
 export const mixOf = (region) => MIX[region] ?? BASE;
 
 // Hai loại quái của đợt tràn ngoài trời: đông, và xen kẽ.
-const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['hound', 'wraith'] };
+const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['shard', 'revenant'] };
 export const raidOf = (region) => RAIDS[region] ?? ['ghoul', 'cultist'];
 
 /** Các loại quái chắc chắn gặp ở vùng này. */
