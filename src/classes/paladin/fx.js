@@ -34,7 +34,7 @@ const FS_SIGIL = /* glsl */`
     float glow=exp(-abs(r-uR+.1)*2.4)*.13+exp(-r*.9)*.1;
     I=(I*(.6+.6*mist)+spoke*.35+wave+glow)*(.88+.12*sin(uTime*2.));
     I*=smoothstep(uR+.02,uR-.03,r);
-    gl_FragColor=vec4(uColor*I*.8*uFade, (.1+.1*smoothstep(uR*.5,uR,r))*smoothstep(uR,uR-.05,r)*uFade);
+    gl_FragColor=vec4(uColor*I*.5*uFade, (.1+.1*smoothstep(uR*.5,uR,r))*smoothstep(uR,uR-.05,r)*uFade);
   }`;
 
 const FS_PULSE = /* glsl */`
