@@ -123,8 +123,8 @@ export class BloodMoon {
 
   // Người mới, đang có chuyện khác, hoặc đứng cạnh bãi boss thì trăng đợi.
   get clear() {
-    const { player: p, events, bosses } = this.game, boss = bosses?.here;
-    return p.level >= MIN_LEVEL && !events.current && !(boss?.alive && Math.hypot(boss.x - p.x, boss.z - p.z) < 36);
+    const { player: p, events, bosses, scenes } = this.game, boss = bosses?.here;
+    return p.level >= MIN_LEVEL && !events.current && !scenes?.quiet && !(boss?.alive && Math.hypot(boss.x - p.x, boss.z - p.z) < 36);
   }
 
   step(dt) {

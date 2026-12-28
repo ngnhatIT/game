@@ -8,6 +8,7 @@ import { ArenaRing } from './arena.js';
 import { Keepsakes } from './keepsakes.js';
 import { Portal, build, solid } from './portal.js';
 import { Shrines } from './shrines.js';
+import { Stage } from './stage.js';
 import { WaypointStone } from './waypoint.js';
 
 const REACH = 2.6, QUARTER = Math.PI / 2;
@@ -23,7 +24,7 @@ export class Wild {
       const at = { x: toWorld(x), z: toWorld(z) }, name = to === 'town' ? 'Về Thành Valdrak' : REGIONS[to].name;
       return Object.assign(new Portal(game, group, { ...at, yaw: Math.round(yawTo(at, start) / QUARTER) * QUARTER, kind, name, ...(to === 'town' ? HOME : LOOK[kind]) }), { to });
     });
-    this.parts = [new WaypointStone(game, record), new Shrines(game, record), new Keepsakes(game, record)];
+    this.parts = [new WaypointStone(game, record), new Shrines(game, record), new Keepsakes(game, record), new Stage(game, record)];
     if (map.arena) this.parts.push(new ArenaRing(game, record));
     if (map.wild) this.#cursedChest(group);
   }

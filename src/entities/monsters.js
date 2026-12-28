@@ -137,7 +137,7 @@ class Monster extends Actor {
     this.veilUntil = this.showUntil = this.wailAt = this.mendAt = this.haloAt = this.chainAt = 0;
     this.invulnerable = this.bonded = this.raged = this.landed = false;
     if (this.opening) this.opening.visible = false;
-    this.titan = false;
+    this.titan = this.barren = false; // `barren`: không cho kinh nghiệm hay đồ
     this.vy = this.kx = this.kz = this.lag = this.deadFor = this.slot = 0;
     this.slotR = 3.3;
     this.post = rng.range(-1.2, 1.2); // chỗ đứng trên vòng gác của bầy tế lễ
@@ -362,7 +362,7 @@ class Monster extends Actor {
       if (source !== this) this.shiver();
     }
     if (room?.pack === 'warband' && this.type === 'knight') this.rout();
-    if (this.byPlayer) g.drops.fromMonster(this);
+    if (this.byPlayer && !this.barren) g.drops.fromMonster(this);
     if (this.byPlayer) g.onKill?.(this);
     if (this.elite) {
       if (source === g.player) g.camera.shake(0.6);
@@ -1015,7 +1015,7 @@ export class Monsters {
     this.marshal(dt);
     for (let i = list.length - 1; i >= 0; i--) {
       const m = list[i];
-      m.awake = !m.alive;
+      m.awake = !m.alive || Boolean(m.room?.march); // kẻ đi gõ cổng phải tới nơi dù người chơi đứng xa
       for (let k = 0; k < g.heroes.length && !m.awake; k++) m.awake = (g.heroes[k].x - m.x) ** 2 + (g.heroes[k].z - m.z) ** 2 < WAKE * WAKE;
       if (m.awake) {
         const { yaw } = m, { pivot } = m.def;

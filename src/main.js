@@ -54,6 +54,7 @@ import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
 import { Guide } from './rpg/guide.js';
+import { Scenes } from './rpg/scenes.js';
 import { BloodAltar } from './town/bloodAltar.js';
 import { gearActions } from './rpg/gearActions.js';
 import { Familiar } from './entities/familiar.js';
@@ -169,6 +170,7 @@ game.moon = new BloodMoon(game, new BloodAltar(game));
 game.story = new Story(game);
 game.guide = new Guide(game);
 game.patrol = new Patrol(game, wild.map);
+game.scenes = new Scenes(game);
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
   const { wild: r } = game.zones;
@@ -223,7 +225,7 @@ const advanced = (q) => {
 };
 game.onKill = (m) => {
   const { player, quests } = game;
-  if (m.room) player.earn(xpOf(m) * game.rift.xp); // quái boss gọi ra không cho kinh nghiệm
+  if (m.room && !m.barren) player.earn(xpOf(m) * game.rift.xp); // quái boss gọi ra không cho kinh nghiệm
   player.slew(m);
   const look = m.boss && player.wardrobe.slew(m);
   if (look) player.unveil([look]);
@@ -232,6 +234,7 @@ game.onKill = (m) => {
   game.events.kill(m);
   game.moon.kill(m);
   game.den.kill(m);
+  game.scenes.kill(m);
   game.rift.kill(m);
   game.feats.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
@@ -303,6 +306,7 @@ game.actions = {
   interact(target) {
     const { actions } = game;
     if (game.zones.settling && (target.to || target.kind === 'portal' || target.kind === 'exit')) return;
+    if (game.scenes.bars(target)) return;
     if (target.kind === 'portal') actions.enterDungeon();
     else if (target.kind === 'exit') actions.travel(game.zones.outside, 'back');
     else if (target.to) actions.travel(target.to, 'gate');
@@ -371,6 +375,8 @@ game.applySettings = () => {
 };
 game.applySettings();
 game.ui = new UI(game);
+// Hộp thoại nào cũng gỡ khung thoại đang mở; phải tháo đúng cách trước, nếu không game dừng mãi. Nhóm Tạm Dừng thì chừa: nó tự giữ game dừng, và không mở được khi đang đọc.
+game.ui.modal = (cls, ...rest) => { if (!cls.startsWith('pause')) game.ui.tale.drop(); return UI.prototype.modal.call(game.ui, cls, ...rest); };
 game.onZone = () => {
   game.rift.moved();
   game.bosses.settle(game.zones.current);
@@ -463,6 +469,7 @@ function update(dt) {
     game.minions.update(dt);
   }
   game.moon.update(dt);
+  game.scenes.update(dt);
   game.story.update(dt);
   game.feats.update(dt);
   game.combat.update();

@@ -99,6 +99,7 @@ body:has(.modal.tale) #overlay { visibility: hidden; }
 #ui .tale-page .todo { color: #ffd84a; }
 .tale-again { display: block; width: calc(100% + 2.6rem); height: 11rem; margin: -.8rem -1.3rem .7rem; padding: 0; cursor: pointer; border: 0; background: #000; }
 .tale-again:hover { filter: brightness(1.25); }
+.tale-page .encore { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0 0 .9rem; color: var(--bone-dim); }
 .tale-page .verdict { padding-top: .7rem; border-top: 1px solid #3d464c; }
 .scrap-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .8rem; margin-bottom: 1.5rem; align-items: start; }
 .letter-paper.lost { --paper: #1d1914; padding: 1.2rem 1.4rem; color: #8a7d66; background: #15120f; }
