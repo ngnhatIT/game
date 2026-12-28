@@ -62,7 +62,12 @@ function prey({ zones, monsters, player }, test) {
 }
 
 function forTale(game, ways) {
-  const { story, zones, bosses } = game, c = story.chapter, here = zones.id;
+  const { story, zones, bosses, scenes } = game, c = story.chapter, here = zones.id, stage = scenes?.region;
+  if (stage) {
+    if (here !== stage) return lead(game, stage, ways);
+    const to = scenes.goal();
+    return to && { ...to, region: stage };
+  }
   if (!c) return null;
   const talk = story.phase !== 'quest';
   // Malgrath của vòng này đã ngã: hầm mới chỉ mở khi bước vào lại từ thành.
@@ -80,7 +85,7 @@ function forTale(game, ways) {
 /**
  * Chỗ kế tiếp phải tới của một việc, `job` là 'story' hoặc một nhiệm vụ. Vệt dưới đất, bản đồ và tự đi đều hỏi ở đây.
  * Trả về `{kind, at: {x, z}, region: vùng cuối cùng phải tới, to?: vùng ngay sau lối này, home?: nên mở cổng về thành}`,
- * `kind`: gate, stone, rift, npc, foe, camp, loot, boss. Null khi chưa có gì để chỉ.
+ * `kind`: gate, stone, rift, npc, foe, camp, loot, boss, stage (vật bấm F của cảnh), wait (đứng đợi ở đó). Null khi chưa có gì để chỉ.
  */
 export function nextStop(game, job, ways = waysOf(game)) {
   if (job === 'story') return forTale(game, ways);
@@ -114,6 +119,7 @@ export function stopText(game, stop) {
   if (!stop) return '';
   const steps = `${Math.max(1, Math.round(gapOf(stop.at, game.player)))} bước`;
   if (stop.home) return stop.region === 'town' ? 'Về thành Valdrak (T)' : `Về thành (T), rồi tới ${REGIONS[stop.region].name}`;
+  if (stop.kind === 'wait' && gapOf(stop.at, game.player) < REACH) return 'Đợi ở cổng';
   if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}`;
   return stop.kind === 'gate' ? `${stop.at.name}, ${steps}` : `Cách ${steps}`;
 }
@@ -133,8 +139,8 @@ export class Guide {
 
   /** Việc đang theo dõi: việc đã chọn, không thì cốt truyện, không thì việc đầu danh sách. */
   get job() {
-    const { quests, story } = this.game;
-    return quests.active.find((q) => q.id === this.id) ?? (story.chapter ? 'story' : quests.active[0] ?? null);
+    const { quests, story, scenes } = this.game;
+    return quests.active.find((q) => q.id === this.id) ?? (story.chapter || scenes?.replaying ? 'story' : quests.active[0] ?? null);
   }
 
   /** Bấm một việc: theo dõi và đi luôn; bấm lại việc đang đi thì dừng. */
@@ -169,6 +175,14 @@ export class Guide {
     if (text) this.game.ui.toast(text, color);
   }
 
+  /** Cảnh vừa bắt đầu: theo dõi cảnh, thôi tự đi và thôi cả động tác mở cổng mà nó đang niệm. */
+  follow() {
+    const p = this.game.player;
+    if (p.act && p.act === this.spell) p.act = null;
+    if (this.on) this.halt();
+    this.id = 'story';
+  }
+
   // Vào lượt chạy mới: mọi mốc tính lại từ đây.
   ride() {
     const { time, player: p } = this.game;
@@ -177,7 +191,8 @@ export class Guide {
 
   // Lý do không tự đi được lúc này. Rời Khe Nứt dở là mất lượt nên không bao giờ tự làm.
   #barred() {
-    const { activeBoss, rift, zones } = this.game;
+    const { activeBoss, rift, zones, scenes } = this.game;
+    if (scenes?.run && this.stop && this.stop.region !== zones.id) return 'Đang giữ cổng, không tự đi khỏi đây được';
     if (activeBoss) return 'Đang đấu boss, không tự đi được';
     return rift?.inside && !rift.run.done && this.stop && this.stop.region !== zones.id ? 'Đang trong Khe Nứt: khép khe xong mới đi tiếp' : '';
   }
@@ -280,11 +295,13 @@ export class Guide {
   #arrive() {
     const { game: g, stop } = this, { ui, actions } = g, p = g.player;
     p.dest = this.dest = null;
-    if (stop.kind === 'camp' || this.wait > 0) return;
+    if (stop.kind === 'wait') this.still = 0; // đợi bao lâu cũng không phải là kẹt
+    if (stop.kind === 'wait' || stop.kind === 'camp' || this.wait > 0) return;
     this.wait = RETRY;
     p.yaw = Math.atan2(stop.at.x - p.x, stop.at.z - p.z);
     if (stop.kind === 'gate') return actions.interact(stop.at.spot);
     if (stop.kind === 'stone') return void g.waypoints.travel(stop.to);
+    if (stop.kind === 'stage') return this.halt('Tới nơi. Bấm F', SOFT);
     this.halt();
     // Việc phụ thì vào thẳng chỗ trả việc, kể cả khi người đó còn chuyện muốn kể.
     if (stop.kind === 'npc' && !stop.tale) ui.shop.open(stop.npc);

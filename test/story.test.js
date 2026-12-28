@@ -22,7 +22,7 @@ function makeGame({ level = 1 } = {}) {
 }
 // Làm xong việc của từng chương, đúng như trạng thái mà game thật để lại.
 const DEEDS = {
-  knock: (g) => { g.feats.n.kills = 20; }, gate: (g) => { g.den.rewarded = true; }, mire: (g) => { g.feats.n['boss:matron'] = 1; }, kiln: (g) => { g.feats.n['boss:colossus'] = 1; },
+  knock: (g) => { g.story.guarded = true; }, gate: (g) => { g.den.rewarded = true; }, mire: (g) => { g.feats.n['boss:matron'] = 1; }, kiln: (g) => { g.feats.n['boss:colossus'] = 1; },
   bells: (g) => { g.feats.n['boss:abbess'] = 1; g.quests.camps.push({ region: 'abbey' }); }, malgrath: (g) => { g.boss.alive = false; }, debt: (g) => { g.rift.best = 1; },
   winter: (g) => { g.boss.alive = false; }, sleep: (g) => { g.story.buried = true; },
 };
@@ -172,7 +172,7 @@ test('sổ đếm thật ghi đúng thứ cốt truyện đọc; bản lưu cũ 
   for (let i = 0; i < 20; i++) feats.kill({ type: 'skeleton' });
   feats.kill({ boss: true, type: 'matron' });
   const done = (id) => CHAPTERS.find((c) => c.id === id).aim.have(g, g.story);
-  assert.deepEqual([done('knock') >= 20, done('mire'), done('kiln')], [true, 1, 0]);
+  assert.deepEqual([feats.n.kills >= 20, done('knock'), done('mire'), done('kiln')], [true, 0, 1, 0]);
   g.zones.records = { ash: { memo: { boss: true } } };
   assert.equal(done('kiln'), 1);
 });

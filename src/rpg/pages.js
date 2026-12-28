@@ -34,17 +34,18 @@ const GAP = 3; // ô, tới mọi thứ bấm F được khác
 const open = (map, x, z) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (cellAt(map, x + i, z + j) !== 1) return false; return true; };
 const cache = new WeakMap();
 
-/** Chỗ đặt mảnh thư và cái huyệt nhỏ: suy từ bản đồ đã sinh nên không đổi địa hình của ván cũ, và lần nào vào cũng ở đúng chỗ. */
+/** Chỗ đặt mảnh thư, cái huyệt nhỏ và vật của cảnh (`stage`, xem scenes.js): suy từ bản đồ đã sinh nên không đổi địa hình của ván cũ, và lần nào vào cũng ở đúng chỗ. */
 export function spotsOf(map) {
   if (cache.has(map)) return cache.get(map);
   const taken = [...(map.exits ?? []), map.waypoint, map.chest, ...(map.shrines ?? [])].filter(Boolean), lair = map.arena;
-  const clear = (x, z) => open(map, x, z) && taken.every((k) => Math.hypot(k.x - x, k.z - z) >= GAP)
+  const clear = (x, z, gap) => open(map, x, z) && taken.every((k) => Math.hypot(k.x - x, k.z - z) >= gap)
     && !(lair && Math.hypot(toCell(lair.x) - x, toCell(lair.z) - z) < lair.radius / 2 + 2);
-  const near = (cx, cz) => { // ô trống gần điểm cho trước nhất
+  // Ô trống gần điểm cho trước nhất, trong `room` nếu có. Bản đồ chật thì nới dần khoảng cách: thiếu vật là kẹt chương.
+  const near = (cx, cz, room = { x: 2, z: 2, w: map.size - 4, h: map.size - 4 }) => {
     let best = null, bestD = Infinity;
-    for (let z = 2; z < map.size - 2; z++) for (let x = 2; x < map.size - 2; x++) {
+    for (let gap = GAP; !best && gap >= 0; gap--) for (let z = room.z; z < room.z + room.h; z++) for (let x = room.x; x < room.x + room.w; x++) {
       const d = Math.hypot(x - cx, z - cz);
-      if (d < bestD && clear(x, z)) { best = { x, z }; bestD = d; }
+      if (d < bestD && clear(x, z, gap)) { best = { x, z }; bestD = d; }
     }
     taken.push(best);
     return { x: toWorld(best.x), z: toWorld(best.z) };
@@ -55,6 +56,10 @@ export function spotsOf(map) {
     // Góc bãi phía xa camera: thấy từ giữa bãi, không nằm giữa chỗ đánh nhau.
     pages: here.map((page, i) => { const r = rooms[Math.floor(((i + 0.5) * rooms.length) / here.length)]; return { page, ...near(r.x + 1, r.z + 1) }; }),
   };
+  // Xếp sau cùng để huyệt và mảnh thư không dời chỗ. Ba phòng gần, giữa, xa tính từ lối vào.
+  const far = (r) => Math.hypot(r.cx - start.cx, r.cz - start.cz), ranked = [...rooms].sort((a, b) => far(a) - far(b));
+  const three = () => [0, 1, 2].map((i) => ranked[Math.floor(((i + 0.5) * ranked.length) / 3)]), [gate] = map.exits ?? [];
+  spots.stage = { wild: () => [near(gate.x + 2, gate.z + 1)], den: () => three().map((r) => near(r.cx, r.cz, r)), swamp: () => three().map((r) => near(r.cx, r.cz)) }[map.region]?.() ?? [];
   cache.set(map, spots);
   return spots;
 }

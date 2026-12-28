@@ -35,9 +35,9 @@ export class WildEvents {
     this.game.zones.wild.monsters.dismiss((m) => m.room === current.band);
   }
 
-  // Điểm đứng được quanh người chơi; vùng hoang thông nhau nên đứng được là tới được.
-  spot(min, max) {
-    const { player: p, rng, dungeon } = this.game;
+  // Điểm đứng được quanh người chơi, hoặc quanh `p`; vùng hoang thông nhau nên đứng được là tới được.
+  spot(min, max, p = this.game.player) {
+    const { rng, dungeon } = this.game;
     for (let i = 0; i < 60; i++) {
       const a = rng.range(0, TAU), r = rng.range(min, max), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
       if (canStand(dungeon, x, z, 1)) return { x, z };
@@ -119,10 +119,11 @@ export class WildEvents {
     const g = this.game, e = this.current;
     if (!g.player.alive) return;
     if (!e) {
+      if (g.scenes?.quiet) return;
       if ((this.clock -= dt) <= 0) this.start();
       return;
     }
-    if (e.kind === 'moon') return; // Đêm Huyết Nguyệt tự lo ở bloodMoon.js
+    if (e.kind === 'moon' || e.kind === 'scene') return; // tự lo ở bloodMoon.js và scenes.js
     if ((e.left -= dt) <= 0) return this.lose();
     if (e.kind === 'chest') return;
     e.wait -= dt;
@@ -185,6 +186,14 @@ export class Patrol {
   update(dt) {
     // Con đã chết có thể được tái sử dụng ở bãi khác; spawn() xóa `dx` nên nhận ra được.
     const team = (this.team = this.team.filter((m) => m.alive && m.dx !== undefined)), { game: g, map } = this, { player: p } = g;
+    if (g.scenes?.quiet) { // đang có cảnh: tan ngay, kể cả đang đánh nhau, không cho gì
+      if (!team.length) return;
+      this.team = [];
+      g.monsters.dismiss((m) => team.includes(m));
+      for (const m of team) g.combat.cancelOwner(m); // dismiss() bỏ sót bẫy đặt lúc không ra đòn
+      for (const o of [...g.projectiles.pool.active]) if (team.includes(o.owner)) g.projectiles.remove(o);
+      return;
+    }
     if (!team.length) {
       if ((this.rest -= dt) > 0) return;
       this.rest = PATROL_REST;

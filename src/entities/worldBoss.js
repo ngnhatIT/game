@@ -50,14 +50,14 @@ export class Bosses {
   /**
    * Thả boss `id` vào `room` của `map`: phòng của hầm (tính theo ô) hoặc `{cx, cz, radius}`. Bước vào phòng là vào trận.
    * Chờ tải model nên trả Promise: boss, hoặc null nếu trong lúc chờ đã có lệnh khác hoặc đổi vùng.
-   * `onDeath(boss)` gọi đúng một lần sau khi đã cộng kinh nghiệm; nơi thả tự rơi đồ (xem `rewardWorldBoss`).
+   * `onDeath(boss)` gọi đúng một lần sau khi đã cộng kinh nghiệm; nơi thả tự rơi đồ (xem `rewardWorldBoss`). `credit: false`: không kinh nghiệm, không vào sổ đếm.
    */
-  async summon(id, { map = this.game.dungeon, room = map.boss, depth = this.game.zones.depth, tier = map.tier ?? 1, onDeath = () => {} } = {}) {
+  async summon(id, { map = this.game.dungeon, room = map.boss, depth = this.game.zones.depth, tier = map.tier ?? 1, onDeath = () => {}, credit = true } = {}) {
     this.dismiss();
     const { turn } = this;
     const boss = await this.ready(id);
     if (turn !== this.turn) return null;
-    boss.load(map, depth, { room, tier, onDeath: (b) => { this.game.onKill?.(b); onDeath(b); } });
+    boss.load(map, depth, { room, tier, onDeath: (b) => { if (credit) this.game.onKill?.(b); onDeath(b); } });
     return (this.guest = boss);
   }
 
@@ -86,16 +86,17 @@ export class Bosses {
 
   /** Vừa tới vùng `record`: có bãi của boss mà vòng này chưa hạ thì đặt nó vào chỗ. */
   async settle(record) {
-    const { arena, tier } = record.map, { depth } = this.game.zones;
+    const { arena, tier } = record.map, { zones: { depth }, scenes } = this.game, encore = Boolean(scenes?.encore(record));
     this.dismiss();
-    if (!arena || record.memo.boss) return null;
+    if (!arena || scenes?.holds(record) || (record.memo.boss && !encore)) return null;
     const { memo } = record; // sang vòng mới thì `record.memo` là object khác
     const onDeath = (b) => {
       memo.boss = true;
-      rewardWorldBoss(this.game, b, { depth, tier });
+      if (!encore) rewardWorldBoss(this.game, b, { depth, tier });
+      scenes?.felled(record);
     };
     try {
-      return await this.summon(arena.boss, { map: record.map, room: arena, depth, tier, onDeath });
+      return await this.summon(arena.boss, { map: record.map, room: arena, depth, tier, onDeath, credit: !encore });
     } catch (error) { // mất mạng giữa chừng: chơi tiếp được, quay lại vùng là thử tải lại
       console.error(error);
       this.game.ui.toast('Không tải được boss vùng này. Hãy quay lại sau.', '#ff8a6a');

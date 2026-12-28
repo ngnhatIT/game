@@ -15,6 +15,12 @@ export class Den {
       if (left <= HINT) g.ui.toast(`Trong hang còn ${left} con`, '#ffd98a');
       return;
     }
+    if (!g.scenes?.on('gate')) this.close(map); // đang có cảnh thì cảnh tự chốt
+  }
+
+  close(map = this.game.zones.current.map) {
+    const g = this.game;
+    if (map.cleared) return;
     map.cleared = true;
     const first = !this.rewarded;
     this.rewarded = true;

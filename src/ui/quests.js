@@ -118,7 +118,7 @@ export class QuestBook {
     flag(this.event, 'on', Boolean(ev));
     if (ev) {
       put(this.eventTitle, ev.title);
-      put(this.eventLeft, clock(ev.left));
+      put(this.eventLeft, ev.left == null ? '' : clock(ev.left)); // giữ cổng không có giờ
       flag(this.eventLeft, 'soon', ev.left < 10);
       put(this.eventText, ev.text ?? '');
       put(this.eventAim, ev.goal > 1 ? `${ev.have ?? 0}/${ev.goal}` : '');
@@ -158,7 +158,7 @@ export class QuestBook {
       row.setAttribute('aria-pressed', String(on));
       put(this.ways.get(row), on && guide.fighting ? 'Dọn bãi xong sẽ đi tiếp' : stopText(game, mine && guide.here === zones.id ? guide.stop : nextStop(game, job, here)));
     };
-    show(tale, game.story?.chapter && 'story');
+    show(tale, (game.story?.chapter || game.scenes?.replaying) && 'story');
     this.rows.forEach(({ row }, i) => show(row, active[i]));
   }
 

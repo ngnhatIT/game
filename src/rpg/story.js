@@ -30,12 +30,12 @@ const RUINS = { text: 'Tới Tu Viện Đổ Nát', goal: 1, region: 'abbey', ha
 export const CHAPTERS = [
   {
     id: 'knock', name: 'Tiếng Gõ Cửa', giver: 'smith',
-    // Bản lưu cũ không có sổ đếm: từ cấp 4 coi như đã qua.
-    aim: { text: 'Cho người chết ngoài thành nằm yên lại', goal: 20, region: 'wild', have: (g) => (g.player.level >= 4 ? 20 : g.feats?.n.kills ?? 0) },
+    // `before`: bản lưu có trước cốt truyện không biết tới cảnh giữ cổng, từ cấp 4 hoặc 20 quái coi như đã qua.
+    aim: { text: 'Canh cổng thành ở Hoang Dã', goal: 1, region: 'wild', have: (_, story) => Number(story.guarded), before: (g) => g.player.level >= 4 || g.feats?.n.kills >= 20 },
     open: [
       G('Đứng xa lò ra. Lửa này để rèn, không để sưởi cho kẻ nói chuyện với xác.'),
       G('Đêm qua mẹ ta về gõ cửa. Ta chôn bà mười một năm rồi. Bà hỏi sao ta chưa thắp đèn.'),
-      G('Ta không mở. Ra ngoài kia, cho hai mươi kẻ như bà nằm yên lại. Rồi ta sẽ nghe ngươi nói.'),
+      G('Ta không mở. Đêm nay ra cổng đứng canh giúp ta, đừng để chúng gõ bung cả chốt. Nếu thấy bà, cứ để bà gõ.'),
     ],
     memory: [
       'Tối. Mùi gỗ mới, mùi vôi. Trần thấp đến mức ngươi không ngồi dậy được.',
@@ -43,11 +43,11 @@ export const CHAPTERS = [
       'Sợi dây giật một cái. Ở rất xa bên trên, có tiếng chuông.',
     ],
     close: [
-      G('Hai mươi. Ta nằm đếm tiếng gõ, đêm nay bớt đúng hai mươi tiếng.'),
+      G('Đêm nay chỉ còn một tiếng gõ. Ta nhận ra tay bà. Ta thắp đèn rồi.'),
       G('Tay ngươi. Vết hằn đó. Ai buộc dây cho ngươi?'),
       G('Thôi, đừng trả lời. Selvane đang cần một người không sợ hang tối.'),
     ],
-    hush: { smith: 'Hai mươi. Đếm cho kỹ, ta cũng đang đếm.', merchant: 'Khách nào sống qua tuần này, tôi bớt cho một phần mười.', seer: 'Ngươi bước vào mà nến của ta không lay. Lạ thật.' },
+    hush: { smith: 'Đứng gần cổng thôi. Nghe gõ thì đếm, ta cũng đang đếm.', merchant: 'Khách nào sống qua tuần này, tôi bớt cho một phần mười.', seer: 'Ngươi bước vào mà nến của ta không lay. Lạ thật.' },
     reward: { gold: 120, xp: 60, mats: { bone: 6 }, item: 2 },
   },
   {
@@ -298,7 +298,7 @@ export function artOf(text) {
 /** Cốt truyện. `at` là chương đang dở; `met` đã nghe mở chuyện; `done` việc của chương đã xong, còn phải về gặp người kể. */
 export class Story {
   constructor(game) {
-    Object.assign(this, { game, at: 0, met: false, done: false, from: 0, known: [], acc: 0, choice: null, pages: [], buried: false, heard: false });
+    Object.assign(this, { game, at: 0, met: false, done: false, from: 0, known: [], acc: 0, choice: null, pages: [], buried: false, guarded: false, heard: false });
     this.voice = new Voice(game);
   }
 
@@ -311,6 +311,7 @@ export class Story {
     const { chapter: c, phase } = this;
     if (!c) return '';
     if (phase !== 'quest') return `${phase === 'open' ? 'Gặp' : 'Về gặp'} ${FOLK[c.giver]} trong thành`;
+    if (this.game.scenes?.on(c.id)) return this.game.scenes.lineOf(c.id);
     return `${c.aim.text}${c.aim.goal > 1 ? `: ${this.have}/${c.aim.goal}` : ''}`;
   }
 
@@ -413,20 +414,20 @@ export class Story {
     return ways.find((o) => o.to === next) ?? null;
   }
 
-  save() { const { at, met, done, from, known, choice, pages, buried } = this; return { at, met, done, from, known, choice, pages, buried }; }
+  save() { const { at, met, done, from, known, choice, pages, buried, guarded } = this; return { at, met, done, from, known, choice, pages, buried, guarded }; }
 
   /** `won`: Malgrath đã ngã mà chưa sang vòng; main.js sang vòng ngay sau khi nạp nên lần ngã đó phải tính là cũ. */
   load(s, won = false) {
     if (!s) { this.infer(); this.from += Number(won); return; }
     const at = Math.max(0, Math.min(CHAPTERS.length, Math.trunc(s.at) || 0));
     Object.assign(this, { at, met: Boolean(s.met), done: Boolean(s.done), from: Number(s.from) || 0, known: Array.isArray(s.known) ? s.known : [],
-      choice: Object.hasOwn(VERDICTS, s.choice) ? s.choice : null, pages: Array.isArray(s.pages) ? PAGES.map((p) => p.id).filter((id) => s.pages.includes(id)) : [], buried: Boolean(s.buried) });
+      choice: Object.hasOwn(VERDICTS, s.choice) ? s.choice : null, pages: Array.isArray(s.pages) ? PAGES.map((p) => p.id).filter((id) => s.pages.includes(id)) : [], buried: Boolean(s.buried), guarded: Boolean(s.guarded) });
   }
 
   // Bản lưu có trước cốt truyện: vào từ chương đầu tiên chưa làm; chương nào đã làm rồi thì sau này chỉ kể, không thưởng.
   // Riêng Malgrath luôn phải hạ thêm một lần, không ai bị nhảy qua chương lật bài.
   infer() {
-    this.known = CHAPTERS.filter((c) => !['malgrath', 'winter'].includes(c.id) && c.aim.have(this.game, this) >= c.aim.goal).map((c) => c.id);
+    this.known = CHAPTERS.filter((c) => !['malgrath', 'winter'].includes(c.id) && (c.aim.before?.(this.game) ?? c.aim.have(this.game, this) >= c.aim.goal)).map((c) => c.id);
     this.begin(CHAPTERS.findIndex((c) => !this.known.includes(c.id)));
   }
 }

@@ -2,6 +2,7 @@ import './story.css';
 import { artOf, CHAPTERS, FOLK, INTRO, intro, ROMAN, VERDICTS } from '../rpg/story.js';
 import { origin } from '../rpg/origins.js';
 import { PAGES, pagesOf, SETS_OF_PAGES } from '../rpg/pages.js';
+import { REGION } from '../rpg/scenes.js';
 import { RARITIES } from '../loot/items.js';
 import { OUTFITS } from '../loot/outfits.js';
 import { REGIONS } from '../world/regions.js';
@@ -36,7 +37,7 @@ export class Tale {
   constructor(game, root) {
     this.game = game;
     this.root = root;
-    this.node = this.view = null;
+    this.node = this.view = this.leave = null;
   }
 
   /** Góc máy cảnh thoại đang mượn, main.js đưa cho CameraRig mỗi khung; null là trả lại cho nhân vật. */
@@ -56,13 +57,17 @@ export class Tale {
     this.view = null;
     const hold = g.running && !g.paused && !g.zones?.inTown;
     if (hold) g.paused = true;
-    const leave = (then) => {
+    const leave = (this.leave = (then) => {
+      this.leave = null;
       m.remove();
       if (hold) { g.paused = false; g.input?.reset(); }
       then?.();
-    };
+    });
     return { m, leave };
   }
+
+  /** Hộp thoại khác thế chỗ khung đang mở, ví dụ gục đúng khung hình bấm F: trả lại game, không chạy `then` vì chưa ai đọc xong. */
+  drop() { this.leave?.(); }
 
   #look(who) {
     const { town, player: p } = this.game, n = town?.npcs.find((o) => o.id === who);
@@ -235,12 +240,12 @@ export class StoryTrack {
   }
 
   update() {
-    const { story } = this.game, { chapter: c, phase } = story;
-    flag(this.row, 'on', Boolean(c));
-    flag(this.row, 'done', phase === 'close');
+    const { story, scenes } = this.game, { chapter: c, phase } = story, again = CHAPTERS.findIndex((o) => o.id === scenes.replaying);
+    flag(this.row, 'on', Boolean(c) || again >= 0);
+    flag(this.row, 'done', again < 0 && phase === 'close');
     const title = c ? `${ROMAN[story.at]}: ${c.name}` : 'Truyện đã khép', { line } = story;
-    put(this.title, title);
-    put(this.aim, line);
+    put(this.title, again < 0 ? title : `Chơi lại ${ROMAN[again]}: ${CHAPTERS[again].name}`);
+    put(this.aim, again < 0 ? line : scenes.line);
     put(this.name, title);
     put(this.text, line || `${CHAPTERS.length} ký ức nằm lại trong sổ.`);
     if (c && phase !== 'quest') this.quests.marks[c.giver] = 'tale';
@@ -261,7 +266,7 @@ export class StoryBook extends Sheet {
     super.open();
   }
 
-  stamp() { const { story } = this.game; return `${this.page}|${story.at}|${story.phase}|${story.line}|${story.pages.length}|${this.game.feats.title}`; }
+  stamp() { const { story, scenes } = this.game; return `${this.page}|${scenes.replaying}|${scenes.line}|${story.at}|${story.phase}|${story.line}|${story.pages.length}|${this.game.feats.title}`; }
 
   fill(body) {
     const { story } = this.game, c = CHAPTERS[Math.max(0, this.page)], past = this.page < story.at, now = this.page === story.at;
@@ -283,6 +288,7 @@ export class StoryBook extends Sheet {
     const page = el('div', 'tale-page', body), { open, memory, close } = story.telling(c);
     el('small', '', page, ROMAN[this.page]);
     el('h3', '', page, c.name);
+    if (past && Object.hasOwn(REGION, c.id)) this.encore(page, c.id);
     const said = (lines) => { for (const [who, text] of lines) { const p = el('p', 'said', page); el('b', '', p, `${FOLK[who]}. `); p.append(text); } };
     const recall = (lines, name = 'Ký ức') => {
       const quote = el('blockquote', '', page), art = artOf(lines[0]), again = el('button', 'tale-again', quote);
@@ -310,6 +316,17 @@ export class StoryBook extends Sheet {
     const wear = el('button', 'deal', row, `${on ? 'Đang đeo' : 'Đeo'} danh hiệu ${v.title}`);
     wear.disabled = on;
     wear.addEventListener('click', () => { feats.title = v.title; this.game.audio.play('ui'); });
+  }
+
+  /** Hàng nút chơi lại của chương có cảnh. Bị từ chối thì lý do hiện ở chân sổ. */
+  encore(page, id) {
+    const { scenes, ui } = this.game, on = scenes.replaying === id, row = el('div', 'encore', page), b = el('button', 'deal', row, on ? 'Dừng chơi lại' : 'Chơi lại cảnh');
+    el('span', '', row, on ? scenes.line : 'Diễn lại từ đầu, không nhận thưởng chương lần hai');
+    b.addEventListener('click', () => {
+      if (!this.told(on ? scenes.stop() : scenes.replay(id), 'Đã dừng chơi lại') || on) return;
+      this.close();
+      ui.toast(scenes.line, '#f1e7cf');
+    });
   }
 
   scraps(body) {
