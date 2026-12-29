@@ -3,32 +3,47 @@
 
 /**
  * Người giao việc phụ, gộp vào bảng chung ở town/settlers.js (trang phục `look` cũng xem ở đó). Không khai `region`: khách, chỉ hiện ra ở bước nào gọi tên.
- * `hush`: câu bâng quơ lúc không có việc. Ai có việc còn khóa thì câu này phải nghe được cả trước lẫn sau.
+ * `hush`: câu bâng quơ lúc không có việc, chuỗi hoặc hàm của game. Ai có việc còn khóa thì câu này phải nghe được cả trước lẫn sau.
  */
 const end = () => 'end';
+/** Việc `id` đã khép, theo ngả `pick` nếu có hỏi. */
+const over = (g, id, pick) => g.deeds.closed.includes(id) && (!pick || g.deeds.choice[id] === pick);
+const told = (id, now, was, pick) => (g) => (over(g, id, pick) ? now : was); // câu bâng quơ đổi theo việc đã khép
 export const SETTLERS = {
   wend: { name: 'Wend', title: 'Người Bán Nến', region: 'wild', look: { type: 'sorceress', cloth: 0x5a4a5e, trim: 0xc9b27a, hair: 0x4a3428, hood: true, girth: 0.95, held: 'lantern' }, hush: 'Đêm nay tôi chỉ thắp một ngọn, trong nhà.' },
   pell: { name: 'Pell', title: 'Người Bán Đồ Cũ', region: 'wild', look: { type: 'sorceress', cloth: 0x6d5a34, trim: 0x8a3f2a, hair: 0x5a3a20, head: 'cap', beard: 0.06, pack: true, girth: 1.1, held: 'cane' }, hush: 'Hàng tốt, người dùng trước không phàn nàn gì.' },
-  ansel: { name: 'Ansel', title: 'Người Giữ Đồ Lễ', region: 'swamp', look: { type: 'cultist', cloth: 0x3f4a3a, trim: 0x9a9070, hair: 0xb8b4a8, head: 'cap', beard: 0.08, old: true, girth: 0.9, held: 'basket' }, hush: 'Tôi vẫn nấu mười lăm suất. Quen tay rồi.' },
-  mosk: { name: 'Mosk', title: 'Người Đánh Lươn', region: 'swamp', at: end, look: { type: 'sorceress', cloth: 0x37504a, trim: 0x5e4a30, hair: 0x2a221a, head: 'hat', beard: 0.1, girth: 1.15, held: 'pole' }, hush: 'Đi theo cọc thì khỏi lạc. Tôi thề đấy.' },
+  ansel: { name: 'Ansel', title: 'Người Giữ Đồ Lễ', region: 'swamp', look: { type: 'cultist', cloth: 0x3f4a3a, trim: 0x9a9070, hair: 0xb8b4a8, head: 'cap', beard: 0.08, old: true, girth: 0.9, held: 'basket' }, hush: told('fifteenth', 'Hôm nay tôi dọn đủ mười lăm bát. Bát của tôi để cuối, tôi ăn sau.', 'Tôi vẫn nấu mười lăm suất. Quen tay rồi.') },
+  mosk: { name: 'Mosk', title: 'Người Đánh Lươn', region: 'swamp', at: end, when: (g) => !over(g, 'stakes', 'exile'), look: { type: 'sorceress', cloth: 0x37504a, trim: 0x5e4a30, hair: 0x2a221a, head: 'hat', beard: 0.1, girth: 1.15, held: 'pole' }, hush: told('stakes', 'Đủ ba mươi. Bạn đếm từ đầu kia ấy, đếm từ đầu này hay thiếu một.', 'Đi theo cọc thì khỏi lạc. Tôi thề đấy.') },
   hale: { name: 'Hale', title: 'Thợ Khắc Khuôn', region: 'ash', at: end, look: { type: 'sorceress', cloth: 0x4a3a34, trim: 0xb0622e, hair: 0x9a948a, head: 'cap', beard: 0.08, old: true, apron: 0x3a2a20, held: 'hammer' }, hush: 'Giờ tôi khắc bia mộ. Khắc xong là đọc lại ba lần.' },
   nila: { name: 'Nila', title: 'Người Gánh Nước', region: 'ash', look: { type: 'cultist', cloth: 0x7a5a48, trim: 0x4f6a72, hair: 0xa8a49a, head: 'bun', old: true, girth: 1.05, held: 'pole' }, hush: 'Gánh có một thùng, vai cứ lệch. Rồi cũng quen.' },
-  odo: { name: 'Odo', title: 'Em Trai Của Nila', look: { type: 'sorceress', cloth: 0x6a6258, trim: 0x8a7a50, hair: 0x8a8478, head: 'cap', beard: 0.12, old: true } },
-  veil: { name: 'Sơ Áo Xám', title: 'Người Tìm Bạn', region: 'abbey', look: { type: 'cultist', cloth: 0x6f7078, trim: 0x3a3a42, hair: 0xb0aca4, hood: true, old: true, girth: 0.9, beads: true }, hush: 'Có gió là tôi bịt tai. Quen thôi.' },
+  odo: { name: 'Odo', title: 'Em Trai Của Nila', look: { type: 'sorceress', cloth: 0x6a6258, trim: 0x8a7a50, hair: 0x8a8478, head: 'cap', beard: 0.12, old: true }, hush: ['Chị vẫn gửi nước sang. Tôi ra tận giữa đường đón, bảo là có người gánh hộ.', 'Hôm qua tôi đi ngang hàng rào nhà chị. Chị vẫy tay. Tôi quên khập khiễng.'] },
+  veil: { name: 'Sơ Áo Xám', title: 'Người Tìm Bạn', region: 'abbey', when: (g) => !over(g, 'emptyslot', 'dead'), look: { type: 'cultist', cloth: 0x6f7078, trim: 0x3a3a42, hair: 0xb0aca4, hood: true, old: true, girth: 0.9, beads: true }, hush: told('emptyslot', 'Bảng tên nặng hơn tôi tưởng. Ai gọi Agna thì tôi quay lại đấy.', 'Có gió là tôi bịt tai. Quen thôi.') },
   tobin: { name: 'Tobin', title: 'Người Chép Kinh', region: 'abbey', at: end, look: { type: 'cultist', cloth: 0x4a3f34, trim: 0xd0c09a, hair: 0x6a5a44, beard: 0.05, girth: 0.95, held: 'basket' }, hush: 'Hết mực thì tôi viết bằng than. Tên người thì không được viết tắt.' },
   ragn: { name: 'Ragn', title: 'Người Dẫn Đường', region: 'frost', look: { type: 'barbarian', cloth: 0x5c6f80, trim: 0xd8d2c4, hair: 0x9a6a3a, hood: true, beard: 0.16, pack: true, girth: 1.2, held: 'cane' }, hush: 'Giờ tôi buộc dây vào cả hai đầu, rồi mới dắt người đi.' },
   wulf: { name: 'Wulf', title: 'Lính Gác Đèo', region: 'frost', at: end, look: { type: 'paladin', cloth: 0x3c4658, trim: 0x9a8a5c, hair: 0xc8c4bc, beard: 0.18, old: true, girth: 1.1, held: 'halberd' }, hush: 'Đèo thông. Không có gì để báo.' },
   bram: { name: 'Bram', title: 'Người Mất Thuyền', region: 'salt', at: end, look: { type: 'sorceress', cloth: 0x7a6e58, trim: 0x3f6470, hair: 0xd0ccc0, head: 'hat', beard: 0.12, old: true, girth: 1.05, held: 'cane' }, hush: 'Sáng nay tôi ra chào bốn câu. Một câu chào thuyền.' },
-  ines: { name: 'Ines', title: 'Người Đợi Tàu', region: 'harbor', at: end, look: { type: 'sorceress', cloth: 0x6a3f4a, trim: 0xc8b48a, hair: 0x7a6a5a, head: 'bun', girth: 0.95, apron: 0xb7a688, held: 'basket' }, hush: 'Sạp cá tôi để ở đây. Nhìn được cả hai phía.' },
+  ines: { name: 'Ines', title: 'Người Đợi Tàu', region: 'harbor', at: (g) => (over(g, 'letters', 'tell') ? 'start' : 'end'), look: { type: 'sorceress', cloth: 0x6a3f4a, trim: 0xc8b48a, hair: 0x7a6a5a, head: 'bun', girth: 0.95, apron: 0xb7a688, held: 'basket' }, hush: told('letters', 'Ông ấy vẫn chưa quay mặt lại. Kệ. Cá thì tôi bán cả ở phía này.', 'Sạp cá tôi để ở đây. Nhìn được cả hai phía.', 'tell') },
   marta: { name: 'Marta', title: 'Chủ Quán Neo Gãy', region: 'harbor', look: { type: 'sorceress', cloth: 0x5e3a2a, trim: 0xd0a860, hair: 0x74371c, head: 'bun', girth: 1.3, apron: 0xc8bca0 }, hush: 'Quán mở. Khách nhỏ nước thì ngồi ghế gỗ.' },
   corvin: { name: 'Thầy Corvin', title: 'Người Dạy Chữ', region: 'coral', look: { type: 'cultist', cloth: 0x4a4a5e, trim: 0xe0a0a0, hair: 0xd8d4cc, head: 'hat', beard: 0.14, old: true, held: 'cane', glow: 0xffb0c8 }, hush: 'Đứng thẳng. Đứng đợi cũng phải đứng thẳng.' },
+  // Người chỉ có mặt sau khi việc đã khép, xem `stay` của từng việc.
+  ada: { name: 'Ada', title: 'Đeo Nhẫn Quấn Chỉ', look: { type: 'cultist', cloth: 0x8a5a4a, trim: 0xc9b27a, hair: 0x4a2f1c, scale: 0.62 }, hush: ['Chú Pell cho em cái nhẫn. Rộng quá, em quấn chỉ.', 'Trong nhẫn có chữ. Em chưa biết đọc.'] },
+  jory: { name: 'Jory', title: 'Cầm Muôi', look: { type: 'sorceress', cloth: 0x5a6a4a, trim: 0x8a7a50, hair: 0x7a4a24, head: 'cap', scale: 0.7 }, hush: ['Mỗi đứa một muôi. Em chia, em đếm.', 'Bốn đứa kia đi rửa bát rồi. Thật đấy, bảy đứa.'] },
+  mina: { name: 'Mina', title: 'Đứa Bé Nhất', look: { type: 'cultist', cloth: 0x6a6a8a, trim: 0xb8a890, hair: 0x2a1a14, head: 'bun', scale: 0.52 }, hush: ['Cháo có thịt.', 'Bạn ăn chưa?'] },
+  shift: { name: 'Lính Tổ Hai', title: 'Lên Đổi Gác', look: { type: 'paladin', cloth: 0x4a5a6c, trim: 0x9ab0c0, hair: 0x6a6258, beard: 0.06, held: 'halberd', ghost: 0.55, glow: 0x9fd8ff }, hush: ['Ca này của tôi. Ông Wulf cứ ngồi.', 'Tôi tới trễ hai mươi lăm năm. Ông ấy chỉ hỏi đường có trơn không.'] },
+  elsbet: { name: 'Elsbet', title: 'Trang Thứ Ba, Dòng Đầu', look: { type: 'cultist', cloth: 0x7a8288, trim: 0xb8b2a2, hair: 0x9a948a, head: 'bun', ghost: 0.5, glow: 0xc8d8ff }, hush: ['Ông ấy đọc tên tôi hai lần. Lần sau đúng dấu.'] },
+  joren: { name: 'Joren', title: 'Trang Thứ Năm, Dòng Cuối', look: { type: 'sorceress', cloth: 0x6b6f62, trim: 0x8a8a7a, hair: 0x4a4440, head: 'cap', beard: 0.08, ghost: 0.5, glow: 0xc8d8ff }, hush: ['Tôi ở dòng cuối. Tôi đợi được, có người đọc là được.'] },
+  hanna: { name: 'Hanna', title: 'Còn Nhớ Tên Mình', look: { type: 'cultist', cloth: 0x9a5f6c, trim: 0xe0b0b8, hair: 0x3a2a24, ghost: 0.75, glow: 0xffb0c8 }, hush: ['Hanna. Hai chữ N. Tôi vẫn còn viết được.'] },
+  berta: { name: 'Bà Berta', title: 'Đang Mềm Lại', look: { type: 'cultist', cloth: 0x6a5a7a, trim: 0xc8a8c0, hair: 0xd8d4cc, head: 'bun', old: true, held: 'cane', ghost: 0.75, glow: 0xffb0c8 }, hush: ['Con trai tôi thắp đèn rồi. Đứng đây nhìn thấy đấy.', 'Tôi đọc được tên tôi. Đọc được cả tên bà bên cạnh, bà ấy viết sai.'] },
 };
 
 const say = (id) => (text) => [id, text];
 const [We, Pe, An, Mo, Ha, Ni, Od, Ve, To, Ra, Wu, Br, In, Bc, Ma, Co] = ['wend', 'pell', 'ansel', 'mosk', 'hale', 'nila', 'odo', 'veil', 'tobin', 'ragn', 'wulf', 'bram', 'ines', 'brannoc', 'marta', 'corvin'].map(say);
 const G = say('smith');
 
-/** `after`: chương phải khép trước, để không việc nào nói ra chuyện mà truyện chính chưa kể. */
+/**
+ * `stay`: hệ quả nhìn thấy sau khi khép việc, mỗi mục một người hay một vật bấm F đọc được; `pick`: chỉ ở ngả ấy; `at`: gần lối vào ('start', mặc định) hay cuối vùng; `on`: đúng chỗ các vật của bước ấy.
+ * `after`: chương phải khép trước, để không việc nào nói ra chuyện mà truyện chính chưa kể.
+ */
 export const DEEDS = [
   {
     id: 'latehome', name: 'Đèn Cho Người Về Muộn', giver: 'wend', region: 'wild', after: null,
@@ -51,11 +66,12 @@ export const DEEDS = [
       We('Tôi không dám để anh ấy đứng một mình trong tối. Tôi cũng không dám mở cửa. Anh ấy có nói gì không?'),
       We('Thôi, đừng kể. Cái còi này anh ấy đẽo cho tôi, phòng khi lạc. Bạn cầm đi. Bạn hay đi xa.'),
     ],
+    stay: [{ region: 'wild', prop: 'grave', name: 'Mộ Người Đốn Củi', say: ['Gỗ còn thơm nhựa. Trên bia Wend khắc bằng dao bếp: Đèn ở đây, đừng đi đâu nữa. Trên mộ có một ngọn đèn, chỉ cách cửa nhà bốn bước.'] }],
     hush: 'Treo chưa? Trời sắp tối rồi. Anh ấy đúng giờ lắm.',
     reward: { gold: 120, xp: 90, mats: { bone: 5 }, item: 1, gift: { points: 1 } },
   },
   {
-    id: 'rings', name: 'Túi Nhẫn Của Pell', giver: 'pell', region: 'wild', after: null,
+    id: 'rings', name: 'Túi Nhẫn Của Pell', giver: 'pell', region: 'wild', after: 'knock',
     why: 'Pell bị chó xương tha mất túi hàng.',
     open: [
       Pe('Bạn ơi, khách ơi. Có con chó xương tha mất túi hàng của tôi. Cả gia tài đấy.'),
@@ -80,6 +96,10 @@ export const DEEDS = [
     close: [
       Pe('Mà này. Tôi cạy sáu cái hòm, bốn cái trống không. Có người đào trước tôi. Đào xong còn lấp lại, phẳng phiu.'),
       Pe('Tôi ăn trộm mười năm, chưa thấy thằng trộm nào lịch sự thế. Tôi sợ đấy. Ngồi xuống ăn bát cháo đã.'),
+    ],
+    stay: [
+      { region: 'town', pick: 'give', npc: 'jory' }, { region: 'town', pick: 'give', npc: 'ada' }, { region: 'town', pick: 'give', npc: 'mina' },
+      { region: 'wild', pick: 'bury', on: 1, prop: 'grave', name: 'Mộ có tên', say: ['Hilde Varn. Chiếc nhẫn đồng nằm dưới lớp đất mới. Có ai đã đặt thêm một nhánh cỏ khô.', 'Osric, thợ thuộc da. Hòm trống, nhưng giờ trên bia có tên và dưới đất có nhẫn.', 'Marga và Tolm, một nhẫn hai tên. Đất được vỗ phẳng, phẳng hơn chỗ ngươi vỗ.'] },
     ],
     hush: 'Túi da nâu, dây đỏ. Đừng lắc, nó kêu.',
     reward: { gold: 100, xp: 110, mats: { cloth: 4 }, gift: { life: 20 } },
@@ -108,6 +128,7 @@ export const DEEDS = [
       An('Tôi chỉ muốn biết hôm ấy chúng nó có đói không.'),
       'Ngươi đưa ông gói khăn. Ông mở ra, đứng ăn hết phần của mình, không để rơi một vụn.',
     ],
+    stay: [{ region: 'swamp', prop: 'bowls', name: 'Mười lăm cái bát', say: ['Mười bốn cái bát nhỏ xếp ba hàng, cháo còn bốc khói. Cái thứ mười lăm lớn hơn, đặt cuối cùng, đã ăn sạch.'] }],
     hush: 'Cái chén ở bàn thờ. Bạn không vào gian bên đấy chứ?',
     reward: { gold: 280, xp: 240, mats: { soul: 2, emerald1: 1 }, item: 2, gift: { points: 1 } },
   },
@@ -120,7 +141,7 @@ export const DEEDS = [
       Mo('Lần theo dấu chân họ mà xem. Rồi đuổi con ma ấy đi giúp tôi, tôi còn phải làm ăn.'),
     ],
     steps: [
-      { do: 'use', region: 'swamp', text: 'Lần theo dấu chân người mất tích', prop: 'footprint', name: 'Dấu chân trong bùn', n: 3, say: [
+      { do: 'use', region: 'swamp', text: 'Lần theo dấu chân người mất tích', prop: 'footprint', name: 'Dấu chân trong bùn', n: 3, ambush: { foes: ['ghoul', 'wraith'], n: 5 }, say: [
         'Dấu chân đi sát hàng cọc của Mosk, không lệch bước nào. Tới chỗ bùn sâu thì hết.',
         'Người này bỏ hàng cọc, rẽ theo những giọt sáp nến. Dấu chân nông dần. Đất cứng.',
         'Lại một người đi theo sáp nến, lại lên được đất cứng. Người ấy còn quay lại buộc dải vải: đừng theo cọc.',
@@ -138,6 +159,10 @@ export const DEEDS = [
     close: [
       Mo('Còn cái đèn thì đừng hỏi tôi, tôi không biết của ai. Tôi thấy có một lần. Người cầm nó lội bùn tới ngực, giơ đèn cao hơn đầu.'),
       Mo('Bà ấy hỏi vọng sang: có mấy đứa? Tôi chạy. Lọ này bà ấy treo trên cọc nhà tôi. Bạn uống đi, tôi không dám.'),
+    ],
+    stay: [
+      { region: 'swamp', at: 'end', pick: 'stay', prop: 'stakes', name: 'Hàng cọc cắm lại', say: ['Ngươi đếm. Hai mươi tám, hai mươi chín. Ngươi đếm lại từ đầu kia. Vẫn hai mươi chín.'] },
+      { region: 'swamp', at: 'end', pick: 'exile', prop: 'lantern', name: 'Đèn treo trên cọc nhà Mosk', say: ['Lều của Mosk bỏ trống, nồi lươn đã nguội. Đêm nào cũng có người tới châm dầu cho ngọn đèn này. Dấu chân nhỏ, lội bùn tới ngực.'] },
     ],
     hush: 'Theo dấu chân, đừng theo đèn. Tôi dặn rồi đấy.',
     reward: { gold: 220, xp: 220, mats: { cloth: 6 }, item: 2, gift: { life: 20 } },
@@ -165,6 +190,7 @@ export const DEEDS = [
       Ha('Ông ấy không nhìn thấy. Tôi cũng không nói. Tới hôm nó ra đường bế người, tôi vẫn còn nghĩ là để mai.'),
       Ha('Tấm này tôi rèn từ chỗ khuôn chảy ra. Trong lòng có khắc một chữ thôi: hỏi.'),
     ],
+    stay: [{ region: 'ash', at: 'end', prop: 'grave', name: 'Bia Hale vừa khắc', say: ['Người thứ nhất nó bế. Không rõ tên, chưa hỏi được ai. Dưới chữ hỏi có chừa một khoảng trống, vừa một cái tên.'] }],
     hush: 'Khuôn ngực ấy. Mà bạn xem mặt chữ thôi, đừng xem mép.',
     reward: { gold: 420, xp: 380, mats: { steel: 10, soul: 2 }, item: 2, gift: { armor: 0.06 } },
   },
@@ -193,6 +219,10 @@ export const DEEDS = [
       Ni('Tôi biết từ năm thứ ba. Người liệt mà đế giày mòn vẹt, ai chẳng biết.'),
       Ni('Nó mà biết tôi biết thì nó xấu hổ, nó bỏ đi mất. Tôi gánh một thùng nước mà giữ được đứa em. Rẻ quá.'),
       Ni('Bình này của nó. Tôi nhét thêm quai rồi. Bạn đeo đi.'),
+    ],
+    stay: [
+      { region: 'ash', at: 'end', npc: 'odo' },
+      { region: 'ash', prop: 'well', name: 'Giếng Odo đào', say: ['Giếng mới, thành còn ướt vữa, cách cửa nhà Nila tám bước. Bà bảo chắc hàng xóm đào. Bên thành giếng có một đôi giày mòn đế, để quên.'] },
     ],
     hush: 'Bạn nhớ đỡ dưới nách. Nó hay ngượng.',
     reward: { gold: 380, xp: 360, mats: { bone: 12 }, item: 2, gift: { potions: 1 } },
@@ -225,6 +255,7 @@ export const DEEDS = [
       Ve('Cái chuông nhỏ đêm ấy, giờ có gió tôi vẫn nghe. Tôi đếm được bảy mươi tư tiếng rồi mới bắt đầu kéo. Tôi đã đợi nó tự thôi.'),
       Ve('Kinh thì tôi quên cả. Chỉ còn nhớ cách nắm dây. Để tôi chỉ cho: nắm lỏng thôi, để nó kéo mình.'),
     ],
+    stay: [{ region: 'abbey', pick: 'dead', prop: 'grave', name: 'Mộ Sơ Agna', say: ['Tên khắc đúng vần, không có xương. Đất còn dấu đầu gối ai vừa quỳ. Dấu chân đi ra phía cổng, không ngoái lại.'] }],
     hush: 'Ngăn chữ A, hàng đầu. Tôi đoán vậy, vì tên sơ ấy là Agna.',
     reward: { gold: 520, xp: 480, mats: { soul: 3 }, item: 2, gift: { points: 1 } },
   },
@@ -239,12 +270,17 @@ export const DEEDS = [
     steps: [
       { do: 'gather', region: 'abbey', text: 'Lấy lại trang sổ từ Tà Giáo Đồ', item: { id: 'struckpage', name: 'Trang Bị Gạch', color: '#e8dcc0' }, from: 'cultist', n: 5 },
       { do: 'use', region: 'abbey', text: 'So nét chữ với bàn chép kinh', prop: 'ledger', name: 'Bàn chép kinh', n: 1, hold: 3, say: ['Nét gạch kẻ bằng thước, mực nâu, hơi chếch về bên trái. Trên bàn chép có một cây thước mẻ, mẻ về bên trái. Trên thước khắc: Tobin.'] },
-      { do: 'guard', region: 'abbey', text: 'Đứng canh cho Tobin đọc tên', prop: 'altar', name: 'Bàn thờ ngoài trời', waves: 3, foes: ['ghoul', 'wraith', 'archer'], size: 7 },
+      { do: 'guard', region: 'abbey', text: 'Đứng canh cho Tobin đọc tên', prop: 'altar', name: 'Bàn thờ ngoài trời', npc: 'tobin', waves: 3, foes: ['ghoul', 'wraith', 'archer'], size: 7,
+        hail: ['Elsbet, thợ nhuộm. Mùa dịch, ngày thứ ba.', 'Joren, gánh nước. Đọc lại: Joren.', 'Hai chị em nhà Pask. Cả hai tên.', 'Bà lão ở cửa nam. Bà tên Wynne.', 'Oswy, bốn tuổi.', 'Còn một dòng nữa. Tôi đọc được.'] },
     ],
     close: [
       To('Tay tôi gạch. Viện trưởng bảo sổ phải gọn, trên thành hỏi thì đưa ra ít tên thôi. Tôi có cái thước, nên bà giao cho tôi.'),
       To('Tôi gạch rất thẳng. Hồi ấy tôi còn hãnh diện vì gạch thẳng.'),
       To('Vừa rồi tôi đọc tên nào thì có kẻ dừng tay lại tên ấy, bạn có thấy không? Họ đến nghe gọi tên thôi. Lẽ ra tôi phải đọc to hơn.'),
+    ],
+    stay: [
+      { region: 'abbey', at: 'end', prop: 'ledger', name: 'Sổ người chết', say: ['Năm trang chép lại bằng than, chữ to, đứng cách ba bước vẫn đọc được. Cây thước mẻ kẹp ở giữa, đã bẻ đôi.'] },
+      { region: 'abbey', at: 'end', npc: 'elsbet' }, { region: 'abbey', at: 'end', npc: 'joren' },
     ],
     hush: 'Năm trang. Trang nào cũng có vết gạch, thẳng lắm. À, tôi đoán thế.',
     reward: { gold: 480, xp: 460, mats: { cloth: 12, sapphire1: 1 }, item: 2, gift: { energy: 20 } },
@@ -272,6 +308,7 @@ export const DEEDS = [
       Ra('Họ leo lên được à. Họ còn đợi tôi à.'),
       Ra('Áo lót lông này Hild may, cho người đi đầu. Đi đầu thì gió nhiều nhất. Tôi mặc không được nữa.'),
     ],
+    stay: [{ region: 'frost', prop: 'nameplate', name: 'Bảng chín cái tên', say: ['Chín tên, xếp theo thứ tự trên dây. Tên Hild ở cuối. Phía trên cùng có một cái tên bị cạo đi, vẫn đọc ra: Ragn.'] }],
     hush: 'Băng cứa đấy. Bạn xem đầu dây làm gì.',
     reward: { gold: 700, xp: 650, mats: { cloth: 14, soul: 3 }, item: 2, gift: { life: 20 } },
   },
@@ -300,6 +337,7 @@ export const DEEDS = [
       Wu('Đứng lâu thì học được một thứ: đừng nhìn cái đang động. Nhìn cái đáng lẽ phải động mà lại không.'),
       Wu('Mắt ngươi còn tốt. Tập đi.'),
     ],
+    stay: [{ region: 'frost', at: 'end', pick: 'came', npc: 'shift' }, { region: 'frost', at: 'end', pick: 'none', prop: 'altar', name: 'Chỗ gác của Wulf', say: ['Ba ngọn nến, một bát tuyết đun chảy, sổ gác mở sẵn. Dòng cuối ghi hôm nay: Đèo thông. Có một người qua, người ấy thêm củi.'] }],
     hush: 'Thấy khói là họ lên ngay. Ngày trước chỉ mất nửa buổi.',
     reward: { gold: 650, xp: 640, mats: { steel: 14, soul: 3 }, gift: { crit: 0.03 } },
   },
@@ -312,19 +350,23 @@ export const DEEDS = [
       Br('Chắc chúng cũng chẳng đi được xa. Tìm hộ xem chúng chết chỗ nào, để tôi ra đấy chửi cho tận mặt.'),
     ],
     steps: [
-      { do: 'use', region: 'salt', text: 'Tìm ba người lấy thuyền', prop: 'statue', name: 'Tượng muối', n: 3, ambush: { foes: ['salter'], n: 5 }, say: [
+      { do: 'use', region: 'salt', text: 'Tìm ba người lấy thuyền', prop: 'saltman', name: 'Tượng muối', n: 3, ambush: { foes: ['salter'], n: 5 }, say: [
         'Một người đàn ông hóa muối, đang khom lưng kéo. Dây thừng vắt qua vai. Ông ta kéo về phía làng, ngược phía biển.',
         'Người thứ hai đẩy đằng đuôi. Trên lưng ông ta buộc một cái chăn và một ấm thuốc.',
         'Người thứ ba đi trước dò đường, tay khum quanh miệng. Đang gọi ai đó.',
       ] },
       { do: 'gather', region: 'salt', text: 'Lấy lại mái chèo từ lũ Xác Muối', item: { id: 'oarpiece', name: 'Mái Chèo Khắc Tên', color: '#d8c0a0' }, from: 'salter', n: 4 },
-      { do: 'guard', region: 'salt', text: 'Giữ chiếc thuyền cho Bram kéo về', prop: 'wreckage', name: 'Thuyền bốn chỗ', waves: 3, foes: ['salter', 'hound'], size: 7 },
+      { do: 'guard', region: 'salt', text: 'Giữ chiếc thuyền cho Bram kéo về', prop: 'wreckage', name: 'Thuyền bốn chỗ', npc: 'bram', waves: 3, foes: ['salter', 'hound'], size: 7 },
     ],
     close: [
       Br('Bốn mái chèo. Cái thứ tư khắc tên tôi. Chúng nó chạy trốn thì đem theo mái chèo của tôi làm gì?'),
       Br('Chăn. Ấm thuốc. Chúng nó đi tìm nước để đẩy thuyền ra trước, rồi quay lại đón tôi. Muối đuổi kịp.'),
       Br('Hai mươi lăm năm, sáng nào tôi cũng chửi. Gió ở đây thổi ra đúng phía ấy.'),
       Br('Lưới này bốn thằng đan chung. Quăng xuống đâu cũng dính thứ gì đó. Bạn cầm lấy. Tôi phải ra ngồi với chúng nó.'),
+    ],
+    stay: [
+      { region: 'salt', on: 0, prop: 'saltman', name: 'Tượng muối được phủ chăn', say: ['Có người đã gỡ sợi thừng khỏi vai ông ta, cuộn lại gọn gàng. Dưới chân có một bát cháo.', 'Cái chăn đã mở ra, phủ lên lưng tượng. Ấm thuốc còn nóng.', 'Trước mặt người dò đường, trên muối có dòng chữ viết bằng gậy: nghe thấy rồi.'] },
+      { region: 'salt', at: 'end', prop: 'wreckage', name: 'Thuyền bốn chỗ', say: ['Bốn mái chèo gác ngang be thuyền. Ba cái bám muối, cái thứ tư vừa lau.'] },
     ],
     hush: 'Ba thằng. Một thằng cao, một thằng lùn, một thằng nói to. Thấy thằng nào thì đá giúp tôi một cái.',
     reward: { gold: 1200, xp: 1100, mats: { soul: 5, topaz1: 2 }, item: 3, gift: { find: 0.15 } },
@@ -360,6 +402,7 @@ export const DEEDS = [
       In('Lá thứ tư tôi viết là đừng đi chuyến này, tôi thấy sợ. Gửi xong thì tàu đã nhổ neo.'),
       In('Bốn lá đều có dấu tay người đọc. Vậy là được rồi. Quyển vở này tôi định chép công thức nấu ăn, bạn học được gì thì ghi vào.'),
     ],
+    stay: [{ region: 'harbor', at: 'end', pick: 'keep', prop: 'crate', name: 'Phần cá để dành', say: ['Một xâu cá buộc sẵn, thừa đúng một con. Mẩu giấy ghi: cho ông mót ván, trả thừa tôi không nhận nữa. I.'] }, { region: 'harbor', pick: 'tell', prop: 'crate', name: 'Sạp cá dời chỗ', say: ['Sạp cá kê sát chỗ Brannoc nhặt ván. Trên thùng có hai cái cốc. Một cốc uống dở, một cốc chưa ai dám đụng.'] }],
     hush: 'Tom tóc đỏ, cười to. Mà giờ chắc cũng chẳng còn thế.',
     reward: { gold: 1400, xp: 1300, mats: { soul: 5 }, item: 3, gift: { points: 1 } },
   },
@@ -377,13 +420,14 @@ export const DEEDS = [
       ] },
       { do: 'slay', region: 'harbor', text: 'Nói chuyện với kẻ cầm đầu', name: 'Thủy Thủ Trưởng Oswin', type: 'drowned', guards: 5, at: 'far', say: 'Chầu ấy... bọn này trả trước rồi mà.' },
       { do: 'use', region: 'harbor', text: 'Lật quyển sổ nợ cũ của quán', prop: 'ledger', name: 'Sổ nợ quán Neo Gãy', n: 1, hold: 2, say: ['Trang cuối, chữ của bà Marta: tàu nhổ neo sáng mai. Bốn mươi người trả trước một chầu, uống khi về. Nhớ rót.'] },
-      { do: 'guard', region: 'harbor', text: 'Giữ bàn rượu trong lúc Marta rót', prop: 'altar', name: 'Bàn bốn mươi cốc', waves: 2, foes: ['siren', 'hound'], size: 8 },
+      { do: 'guard', region: 'harbor', text: 'Giữ bàn rượu trong lúc Marta rót', prop: 'bowls', name: 'Bàn bốn mươi cốc', npc: 'marta', waves: 2, foes: ['siren', 'hound'], size: 8 },
     ],
     close: [
       Ma('Hóa ra nhà tôi nợ họ. Bốn mươi cốc, tôi rót tràn, không thiếu cốc nào.'),
       Ma('Họ uống xong thì úp cốc xuống, xếp hàng ra cửa. Có thằng còn lau bàn.'),
       Ma('Còn dư một cốc. Tôi đếm mãi, bốn mươi mốt. Chắc rót nhầm. Bạn uống đi, cầm luôn cái bình, đừng trả tiền.'),
     ],
+    stay: [{ region: 'harbor', prop: 'bowls', name: 'Bàn cốc úp', say: ['Bốn mươi cốc úp ngay hàng. Cốc thứ bốn mươi mốt để ngửa, rót đầy. Marta bảo đừng ai dọn.'] }],
     hush: 'Quán không bán chịu. Bạn cứ nói đúng câu ấy.',
     reward: { gold: 1300, xp: 1200, mats: { soul: 4, cloth: 14 }, item: 3, gift: { potions: 1 } },
   },
@@ -418,6 +462,7 @@ export const DEEDS = [
       Co('Mười mấy người đọc lại được tên mình rồi. Có người còn cãi ta viết sai dấu. Tốt. Cãi được là còn mềm.'),
       Co('Quyển mẫu thì ngươi cứ giữ. Trang cuối còn trống. Tự viết tên mình vào đó, nắn nót vào.'),
     ],
+    stay: [{ region: 'coral', npc: 'hanna' }, { region: 'coral', npc: 'berta' }],
     hush: 'Viết ngay hàng. Người ta đọc tên mình lần cuối thì đừng để chữ xiêu.',
     reward: { gold: 1800, xp: 1700, mats: { soul: 8, emerald2: 1 }, item: 3, gift: { points: 1, life: 30 } },
   },

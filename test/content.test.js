@@ -9,7 +9,7 @@ import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
 import { ACT2, CHAPTER_STEPS, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
 import { REGIONS } from '../src/world/regions.js';
 
-const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint shavings lantern crate altar statue well chest bones herb wreckage nameplate'.split(' ');
+const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
 // Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.
@@ -83,9 +83,9 @@ test('việc phụ: đủ mười hai, phủ mọi vùng, dẫn vào mọi hầm
   assert.ok(!items.some((id) => Object.values(TYPES).some((t) => t.relic?.id === id)), 'trùng vật của việc vặt');
 });
 
-test('hai việc đầu game nhận được ngay, thưởng điểm kỹ năng và máu', () => {
+test('hai việc đầu game: Wend nhờ ngay, Pell đợi khép chương I cho người mới khỏi ngợp; thưởng điểm kỹ năng và máu', () => {
   const near = DEEDS.filter((d) => d.region === 'wild');
-  assert.ok(near.length === 2 && near.every((d) => d.after === null && d.steps.every((s) => s.region === 'wild')));
+  assert.ok(near.length === 2 && near.every((d) => d.after === { wend: null, pell: 'knock' }[d.giver] && d.steps.every((s) => s.region === 'wild')));
   assert.deepEqual(near.map((d) => Object.keys(d.reward.gift)[0]).sort(), ['life', 'points']);
 });
 
@@ -134,10 +134,11 @@ test('chữ: không gạch ngang dài, không lẫn nghề của lớp khác, id
   const { necromancer, ...rest } = WEAVE2, all = JSON.stringify([ACT2, CHAPTER_STEPS, FATES, FATE_ASK, rest, DEEDS, GIVERS, PAGES, SETS_OF_PAGES]);
   assert.ok(necromancer);
   assert.doesNotMatch(all, /[–—]| - |\.\.\.\.|tử linh sư|nói chuyện với xác/i);
+  const fresh = { deeds: { closed: [], choice: {} } };
   for (const [id, s] of Object.entries(GIVERS)) {
     assert.ok(s.name && s.title && s.look.cloth && s.look.trim && s.look.hair, id);
     assert.ok(!s.region || (REGIONS[s.region] && s.hush), id);
-    assert.ok([undefined, 'end'].includes(s.at?.()), id);
+    assert.ok([undefined, 'end'].includes(s.at?.(fresh)), id);
     assert.ok(!('id' in s) && !(id in FOLK), id);
   }
 });

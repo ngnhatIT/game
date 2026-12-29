@@ -93,6 +93,15 @@ test('gather: quái của vùng rơi vật, nhặt đủ thì qua bước, vật
   assert.equal(relics().length, 0);
 });
 
+test('gather ngoài trời: hết sạch loài phải săn thì bầy mới trồi lên, người chơi luôn có chỗ để tới', async () => {
+  const g = await play([{ do: 'gather', region: 'frost', text: 'Nhặt', item: { id: 'x', name: 'Vật', color: '#fff' }, from: 'revenant', n: 4 }, END], { zone: 'frost', keepPacks: true });
+  g.monsters.dismiss((m) => m.type === 'revenant');
+  assert.ok(alive(g).length, 'loài khác thì vẫn còn');
+  run(g, 0.3);
+  assert.ok(alive(g).some((m) => m.type === 'revenant'));
+  assert.ok(g.deeds.stop('story') ?? g.deeds.stop(g.deeds.jobs[0].id));
+});
+
 test('gather trong hang đã dọn sạch vẫn làm được', async () => {
   const g = await play([{ do: 'gather', region: 'den', text: 'Nhặt', item: { id: 'x', name: 'Vật', color: '#fff' }, from: 'ghoul', n: 1 }, END]);
   g.monsters.dismiss(() => true);
@@ -147,11 +156,13 @@ test('escort: đi theo đường, đợi khi người chơi ở xa, tới nơi t
   assert.equal(g.deeds.speak('malgrath'), true);
   const w = g.deeds.held.ward, from = { x: w.x, z: w.z };
   assert.ok(g.heroes.includes(w));
+  const told = [], { toast } = g.ui;
+  g.ui.toast = (t, ...rest) => { told.push(t); toast?.call(g.ui, t, ...rest); };
   const far = away(g, w, 16);
   g.player.place(far.x, far.z);
   run(g, 2);
   assert.ok(gap(w, from) < 1, 'người chơi ở xa thì đứng đợi');
-  assert.ok(g.toasts.some((t) => /đang đợi ngươi/.test(t.text ?? t)), 'đứng đợi thì phải có lời nhắc');
+  assert.ok(told.some((t) => /đang đợi ngươi/.test(t)), 'đứng đợi thì phải có lời nhắc');
   for (let i = 0; i < 400 && at(g) === 0; i++) { g.player.place(w.x, w.z); run(g, 0.5); cull(g); }
   assert.equal(at(g), 1);
   assert.deepEqual(g.says.filter((s) => s.name === 'Malgrath').map((s) => s.text), ['Một.', 'Hai.']);

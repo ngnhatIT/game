@@ -294,6 +294,7 @@ test('AC-36: đi quá 20 đơn vị thì được gọi về, đủ 5 giây li�
     is(g.events.current, null, `${stage}: đủ 5 giây`);
     assert.equal(alive(g).length, 0, stage);
     assert.ok(lampOn(g), stage);
+    g.player.level = 4; // dưới cấp 4 ở chương I thì chưa có chuyện bất ngờ
     g.events.clock = 0.5;
     run(g, 1);
     assert.ok(g.events.current && g.events.current.kind !== 'scene', `${stage}: sự kiện ngoài trời phải chạy lại`);

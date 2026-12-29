@@ -76,6 +76,18 @@ test('thẻ vùng: đủ độ khó, quái, boss, hầm phụ, mảnh thư; nơi
   assert.match(rows('swamp')['Kẻ giữ đất'], /Mẹ Đầm Lầy, đã từng hạ/);
   assert.match(rows('swamp')['Hầm phụ'], /Nhà Thờ Chìm \(chưa vào\)/);
   assert.equal(rows('swamp')['Mảnh thư'], '1 trên 2');
+  const marks = () => cardOf(g, 'swamp').marks.map((m) => `${m.key} ${m.have}/${m.all}`);
+  assert.deepEqual(marks(), ['stone 0/1', 'cave 0/1', 'boss 1/1', 'page 1/2']);
+  g.waypoints.unlock('swamp');
+  g.been.add('sunken');
+  assert.equal(rows('sunken')['Kẻ giữ hầm'], 'chưa gặp');
+  assert.doesNotMatch(rows('swamp')['Hầm phụ'], /Osmund/);
+  g.feats.n['met:sunken'] = 1;
+  assert.match(rows('swamp')['Hầm phụ'], /Osmund còn giữ/);
+  g.feats.n['warden:sunken'] = 1;
+  assert.match(rows('sunken')['Kẻ giữ hầm'], /Osmund.*đã từng hạ/);
+  assert.deepEqual(marks(), ['stone 1/1', 'cave 1/1', 'boss 1/1', 'page 1/2']);
+  assert.deepEqual(cardOf(g, 'ash').marks, []);
   assert.deepEqual(cardOf(g, 'swamp').jobs.map((j) => j.name), ['Việc thử']);
   assert.equal(rows('ash')['Lối tới'], 'từ Đầm Lầy Sương Độc');
   assert.equal(cardOf(g, 'frost').name, 'Chưa rõ');

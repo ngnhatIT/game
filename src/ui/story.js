@@ -197,6 +197,7 @@ export class Tale {
     const ready = find('ready'), offer = !ready && find('offer');
     if (ready) this.play(ready.close, () => {
       const r = deeds.claim(ready.id);
+      if (r.ok && ready.stay) ui.blink?.(); // người và vật đổi chỗ trong một cái chớp mắt
       if (!r.ok) return ui.toast(r.reason, '#ff8a6a');
       ui.inventory.refresh();
       g.audio.play('legendary', g.player);
@@ -208,7 +209,7 @@ export class Tale {
       ui.feat('tale', offer.name, deeds.line(offer.id));
     });
     else if (SETTLERS[npc]) {
-      const own = deeds?.defs.find((d) => d.giver === npc && deeds.state(d.id) === 'active')?.hush ?? story.hush(npc) ?? SETTLERS[npc].hush ?? '...', list = [own].flat();
+      const own = deeds?.defs.find((d) => d.giver === npc && deeds.state(d.id) === 'active')?.hush ?? story.hush(npc) ?? SETTLERS[npc].hush ?? '...', list = [typeof own === 'function' ? own(g) : own].flat();
       this.play([[npc, list[(this.turn = (this.turn ?? -1) + 1) % list.length]]]);
     } else return false;
     return true;
