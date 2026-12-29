@@ -207,7 +207,7 @@ export class Overlay {
     // Biểu ngữ nằm trên canvas: tên rơi vào đó thì xuống ngay dưới mép, kèm cả dòng nhắc phím.
     if (b?.isConnected && v.y + 19 * k > b.offsetTop && v.y - 14 * k < b.offsetTop + b.offsetHeight) v.y = b.offsetTop + b.offsetHeight + 16 * k;
     this.text(o.name, v.x, v.y, color);
-    if (o === this.nearest) this.text(`F: ${USE[o.kind] ?? 'Dùng'}`, v.x, v.y + 15 * k, '#fff2d0');
+    if (o === this.nearest) this.text(`F: ${o.verb ?? USE[o.kind] ?? 'Dùng'}`, v.x, v.y + 15 * k, '#fff2d0');
   }
 
   drawTown() {
@@ -217,6 +217,7 @@ export class Overlay {
     this.place(town.exit, '#b9d79a');
     this.place(town.tear, '#d3a2ff');
     this.place(town.stone.targets[0], '#8fe4ff');
+    for (const o of town.streets.targets) this.place(o, '#ffdca8');
     if (this.nearest?.kind === 'deed') this.place(this.nearest, '#ffd84a');
   }
 

@@ -28,7 +28,7 @@ export class Shop {
   }
 
   price(item) {
-    return Math.ceil((item.value * 4) / 5) * 5;
+    return Math.ceil((item.value * 4 * (this.favor ?? 1)) / 5) * 5; // `favor`: phần bớt sau khi giấu kín chuyện, xem streets.js
   }
 
   buy(player, npcId, index) {

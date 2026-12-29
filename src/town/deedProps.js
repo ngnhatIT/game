@@ -382,7 +382,7 @@ const BEAM = new THREE.CylinderGeometry(0.16, 2.6, 15, 18, 1, true).translate(0,
 class DeedProp extends Relic {
   constructor(game, record, thing) {
     const id = Object.hasOwn(DEED_PROPS, thing.prop) ? thing.prop : 'crate', def = DEED_PROPS[id];
-    super(game, record.group, { x: toCell(thing.x), z: toCell(thing.z) }, def.color, { kind: 'deed', name: thing.name, use: () => this.thing.use() });
+    super(game, record.group, { x: toCell(thing.x), z: toCell(thing.z) }, def.color, { kind: 'deed', name: thing.name, verb: thing.rope && 'Buộc dây', use: () => this.thing.use() });
     Object.assign(this, { def, thing, k: 0 });
     this.body = solid(shape(id, 'body', def.make), this.mat, this.root);
     if (def.size) this.body.scale.setScalar(def.size);

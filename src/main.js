@@ -124,6 +124,7 @@ const game = {
   enemies: () => game.enemyList,
   enemyList: [],
   actShown: saved?.actShown,
+  marked: saved?.marked, // dáng thành đã mở ra cho người chơi xem, xem town/streets.js
   been: new Set(saved?.been), // vùng đã từng đặt chân tới, cho hải đồ
   settings,
 };
@@ -188,6 +189,7 @@ game.scenes = new Scenes(game);
 game.deeds = new Deeds(game);
 game.nail = new Nail(game);
 game.wayside = new Wayside(game);
+game.look = (x, z, then) => (calm() || threatened() ? then() : rig.visit(x, z, then)); // ngắm một chỗ rồi về với nhân vật
 game.free = params.has('zone'); // vào thẳng một vùng để thử thì cổng khóa cũng mở
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {

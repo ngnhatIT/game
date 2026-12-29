@@ -7,6 +7,7 @@ import { Portal, billboard, build, solid } from './portal.js';
 import { VerdictMark } from './keepsakes.js';
 import { DeedProps } from './deedProps.js';
 import { Settlers } from './settlers.js';
+import { Streets } from './streets.js';
 import { WaypointStone } from './waypoint.js';
 import { REGIONS } from '../world/regions.js';
 import { NPCS, Person, TALKERS, WALKERS, nearestTarget, walkSpots } from './folk.js';
@@ -82,6 +83,7 @@ export class Town {
     this.verdict = new VerdictMark(game, group, { grave: { x: start.x - 10.8, z: start.z - 0.4 }, well: { x: start.x - 1.6, z: start.z - 1.4 }, stall: { x: smith.x - 1.9, z: smith.z + 0.4 }, oar: { x: start.x + 1.5, z: start.z - 1.5 } });
     this.bellAt = { x: start.x - 1.6, z: start.z - 1.4 };
     this.toll = this.rung = 0;
+    this.streets = new Streets(game, group, map, { x: start.x, z: start.z - 2 }); // tâm là miệng giếng
     this.fixed = [...this.npcs, this.portal, this.exit, this.tear, ...this.stone.targets];
     this.guests = new Settlers(game, group); // khách và người được cứu, có mặt theo truyện
     this.props = new DeedProps(game, game.zones.town);
@@ -89,9 +91,12 @@ export class Town {
   }
 
   /** Về thành mà chuông nhỏ đã treo: chuông kêu ba tiếng thật, cả phố ngẩng lên. */
-  chime() { if (this.game.story?.choice === 'bell') Object.assign(this, { toll: TOLL.n * TOLL.gap + 1, rung: 0 }); }
+  chime() {
+    this.streets.welcome();
+    if (this.game.story?.choice === 'bell') Object.assign(this, { toll: TOLL.n * TOLL.gap + 1, rung: 0 });
+  }
 
-  get targets() { return [...this.fixed, ...this.guests.targets, ...this.props.targets]; }
+  get targets() { return [...this.fixed, ...this.streets.targets, ...this.guests.targets, ...this.props.targets]; }
 
   // `range` nhỏ hơn dùng khi hỏi theo điểm trỏ chuột.
   interactAt(x, z, range = REACH) { return nearestTarget(this.targets, x, z, range); }
@@ -190,5 +195,8 @@ export class Town {
     if (!this.game.rift?.open) this.tear.uGate.uPower.value = 0.18;
     this.stone.update(dt, nearest);
     this.verdict.update(dt, this.toll);
+    this.streets.update(dt, this.game.player ?? this.stone.targets[0]);
+    const hush = this.streets.choice === 'keeper'; // giấu kín thì phố vắng: nhóm tán gẫu về nhà, chỉ còn người đi tuần
+    for (const p of this.people) if (hush && p.kind !== 'npc' && p.def.held !== 'halberd') p.rig.group.visible = false;
   }
 }

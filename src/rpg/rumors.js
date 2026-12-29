@@ -82,4 +82,12 @@ const ANY = [
   ['Lính gác tường', 'Đêm yên. Tôi ghi vào sổ như thế, và lần này là thật.'],
 ];
 
-export const rumorsOf = (chapter) => RUMORS[chapter] ?? ANY;
+// Lời đồn riêng của mỗi ngả đã chọn, chen vào trước lời đồn của chương.
+const TAKEN = {
+  keeper: [['Lính gác tường', 'Phố vắng sớm. Hỏi thì ai cũng bảo buồn ngủ, mà cửa sổ nào cũng có người ngồi.'], ['Bà hàng nến', 'Tôi bán hết nến trắng. Người mua không nói để làm gì, tôi cũng không hỏi.']],
+  bell: [['Cô hàng bánh', 'Đêm nào quanh giếng cũng đông. Ngủ không được thì ra đó, có người đứng cùng.'], ['Người gánh nước', 'Trẻ con giăng cờ kín phố. Tôi gánh nước phải cúi đầu mà đi.']],
+  father: [['Thợ đóng hòm', 'Cái bàn giữa phố là tôi đóng. Dài thế mà tối nào cũng thiếu chỗ.'], ['Lính gác tường', 'Đèn giấy lên trời, tôi đếm được bảy mươi tư. Đếm hai lần.']],
+  ferry: [['Người gánh nước', 'Sáng nào giữa phố cũng có vệt nước, từ con đò ra tới cổng.'], ['Bà hàng nến', 'Khách đợi đò lễ phép lắm. Họ đứng tránh sang bên, khỏi làm ai lạnh.']],
+};
+
+export const rumorsOf = (chapter, choice, fate) => [...(TAKEN[fate] ?? []), ...(TAKEN[choice] ?? []), ...(RUMORS[chapter] ?? ANY)];
