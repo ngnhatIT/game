@@ -1,10 +1,12 @@
 import { REGIONS } from '../world/regions.js';
+import { HALL_LOOKS } from '../world/themes/halls.js';
 
 // Sắc thái từng vùng: chỉnh màu (PostFX), thời tiết (Weather) và lớp phủ mặt đất (Level). Đỏ để dành cho vùng cảnh báo.
 // grade: nhân vào bóng và vào chỗ sáng; exposure, contrast (quanh xám giữa), sat, vig, bloom.
 // ground: pool là phần đất ngập nước, wet độ ẩm, dirt và dust là [màu, độ phủ], sky là màu trời soi trong vũng, rain có gợn mưa.
 const DIRT = [0.09, 0.07, 0.05];
 export const LOOKS = {
+  ...HALL_LOOKS,
   town: {
     grade: { shadow: [0.82, 0.92, 1.24], light: [1.01, 1, 0.97], exposure: 1.08, contrast: 1.18, sat: 0.88, vig: 0.72, bloom: 0.5 },
     weather: ['motes'],
