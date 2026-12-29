@@ -5,8 +5,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from _halls import *
 
 # ---------- Nhà Thờ Chìm ----------
-NAVE = material('nave', (0.25, 0.29, 0.24), (0.15, 0.19, 0.16), edge=(0.5, 0.54, 0.44), wear=0.6, moss=0.5, crack=0.6, bump=0.026)
-SLIME = material('slime', (0.13, 0.18, 0.13), (0.07, 0.11, 0.085), edge=(0.3, 0.36, 0.26), wear=0.5, moss=0.75, crack=0.4, bump=0.03)
+NAVE = material('nave', (0.25, 0.29, 0.24), (0.15, 0.19, 0.16), edge=(0.5, 0.54, 0.44), wear=0.6, moss=0.3, crack=0.6, bump=0.026)
+SLIME = material('slime', (0.13, 0.18, 0.13), (0.07, 0.11, 0.085), edge=(0.3, 0.36, 0.26), wear=0.5, moss=0.42, crack=0.4, bump=0.03)
 ROOT = material('root', (0.17, 0.125, 0.085), (0.08, 0.06, 0.045), 'log', 0.88, edge=(0.36, 0.29, 0.2), wear=0.5, bump=0.02, moss=0.45)
 PEW = material('pew', (0.16, 0.12, 0.08), (0.07, 0.055, 0.04), 'wood', 0.7, edge=(0.34, 0.27, 0.18), wear=0.5, bump=0.014, moss=0.35)
 GLASS = material('teal', (0.05, 0.5, 0.36), (0.5, 0.4, 0.1), 'glass', 0.3, scale=1.0, grime=0, wear=0)
@@ -76,7 +76,7 @@ def nave_pillar(k):
         a, t = i * PI / 4, h if k == 0 else h + 0.35 * math.sin(i * 1.7)
         out.append(tube([(math.cos(a) * 0.42, 0.5, math.sin(a) * 0.42), (math.cos(a) * 0.41, t / 2, math.sin(a) * 0.41), (math.cos(a) * 0.42, t, math.sin(a) * 0.42)], [0.13, 0.12, 0.13], NAVE, seg=7, n=3))
     if k == 0:
-        out += [lathe([(0.56, 1.7), (0.62, 1.75), (0.56, 1.82)], NAVE, seg=16, caps=(False, False)), lathe([(0.55, 3.2), (0.66, 3.28), (0.62, 3.36), (0.82, 3.66), (0.9, 3.7), (0.9, 3.84)], NAVE, seg=16), root([(0.5, 3.8, 0.4), (0.75, 2.4, 0.15), (0.3, 1.3, 0.62), (0.75, 0, 0.55)], 0.1, ROOT)]
+        out += [lathe([(0.56, 1.7), (0.62, 1.75), (0.56, 1.82)], NAVE, seg=16, caps=(False, False)), lathe([(0.55, 3.2), (0.66, 3.28), (0.62, 3.36), (0.8, 3.62), (0.84, 3.66), (0.84, 3.74)], NAVE, seg=8, turn=PI / 8)] + [box((math.cos(a) * q, 3.8 + 0.1 * (i % 3), math.sin(a) * q), (0.5, 0.26, 0.44), NAVE, (0.08 * (i % 2), a, 0.1), j=0.05, b=0.05) for i, (a, q) in enumerate(((0.3, 0.42), (1.7, 0.45), (3.0, 0.4), (4.2, 0.46), (5.3, 0.4)))] + [ball((0, 3.74, 0), (0.6, 0.1, 0.6), SLIME, seg=10, rings=5, j=0.05), root([(0.5, 3.8, 0.4), (0.75, 2.4, 0.15), (0.3, 1.3, 0.62), (0.75, 0, 0.55)], 0.1, ROOT)]
         for i in range(8):
             a = i * PI / 4 + PI / 8
             out.append(tube([(math.cos(a) * 0.58, 3.26, math.sin(a) * 0.58), (math.cos(a) * 0.72, 3.46, math.sin(a) * 0.72), (math.cos(a) * 0.86, 3.6, math.sin(a) * 0.86), (math.cos(a) * 0.74, 3.62, math.sin(a) * 0.74)], [0.07, 0.07, 0.05, 0.02], NAVE, seg=5, n=5))

@@ -19,6 +19,7 @@ export const HALLS = {
     },
     mood: { fog: 0x04150f, density: 0.02, sky: 0x9cc4b8, ground: 0x34443c, ambient: 0.7, moon: 0xa8dccc, moonPower: 1.9, lamp: 300 },
     mist: [0.05, 0.11, 0.09, 0.8], shaft: [0.34, 0.95, 0.72], arch: [0.7, 0.95, 0.75],
+    glow: 0x58d8b8, // ánh sáng quanh vật mốc
     floor: ['tile', 'mud'], tint: [0.8, 0.95, 0.84], stone: [0.68, 0.76, 0.68],
     brazier: { y: 1.42, scale: 0.8 }, litter: ['candles', 'candles', 'candles', 'hymnal', 'lily', 'lily', 'rubble'], loose: 0.05,
   },
@@ -29,6 +30,7 @@ export const HALLS = {
     },
     mood: { fog: 0x140b07, density: 0.019, sky: 0x9a8f8c, ground: 0x6e4426, ambient: 0.66, moon: 0xffd2a8, moonPower: 1.3, lamp: 300 },
     mist: [0.13, 0.085, 0.06, 0.8], shaft: [0.8, 0.5, 0.3], arch: [0.5, 0.46, 0.46],
+    glow: 0xff7a22, // ánh sáng quanh vật mốc
     floor: ['paver', 'ash'], tint: [0.86, 0.8, 0.78], stone: [0.5, 0.42, 0.38],
     fire: { color: 0xff8a34 }, brazier: { y: 1.2, scale: 1.5 }, litter: ['ingot', 'ingot', 'slag', 'slag', 'chain', 'rubble'], loose: 0.05,
   },
@@ -39,6 +41,7 @@ export const HALLS = {
     },
     mood: { fog: 0x0e0f14, density: 0.0165, sky: 0xc9cede, ground: 0x6a6258, ambient: 0.86, moon: 0xdfe6ff, moonPower: 1.9, lamp: 260 },
     mist: [0.12, 0.12, 0.14, 0.7], shaft: [0.72, 0.78, 1], arch: [1.25, 1.2, 1.1],
+    glow: 0xffe0b0, // ánh sáng quanh vật mốc
     floor: ['knuckle', 'flag'], tint: [1, 0.97, 0.92], stone: [1.15, 1.05, 0.88],
     fire: { witch: 3, color: 0xffe6c0 }, brazier: { y: 1.38, scale: 0.75 }, litter: ['candles', 'candles', 'skulls', 'skulls', 'bones', 'skeleton'], loose: 0.05,
   },
@@ -49,6 +52,7 @@ export const HALLS = {
     },
     mood: { fog: 0x0d2a40, density: 0.0165, sky: 0x9fdcff, ground: 0x35587a, ambient: 0.72, moon: 0xb4e0ff, moonPower: 1.6, lamp: 130 },
     mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.4, 0.85, 1], arch: [0.75, 1, 1.35],
+    glow: 0x58c0ff, // ánh sáng quanh vật mốc
     floor: ['ice', 'snow'], tint: [0.62, 0.72, 0.8], stone: [0.72, 1.1, 1.5],
     fire: { witch: 2, color: 0x58b4ff }, brazier: { y: 1.12, scale: 1.2 }, litter: ['shards', 'shards', 'shards', 'drift', 'drift', 'bones'], loose: 0.06,
   },
@@ -59,6 +63,7 @@ export const HALLS = {
     },
     mood: { fog: 0x06100f, density: 0.0195, sky: 0x9cb8b4, ground: 0x5c4026, ambient: 0.74, moon: 0x9fd8dc, moonPower: 1.8, lamp: 320 },
     mist: [0.06, 0.085, 0.085, 0.7], shaft: [0.36, 0.8, 0.86], arch: [0.8, 0.72, 0.6],
+    glow: 0x58d0d8, // ánh sáng quanh vật mốc
     floor: ['deck', 'mud'], tint: [0.95, 0.86, 0.76], stone: [0.62, 0.42, 0.27],
     fire: { color: 0xffb050 }, brazier: { y: 1.27, scale: 0.7 }, litter: ['rope', 'rope', 'staves', 'staves', 'luggage', 'luggage', 'bones'], loose: 0.05,
   },
@@ -70,6 +75,7 @@ export const HALLS = {
     mood: { fog: 0x07060b, density: 0.0165, sky: 0x9d9cb8, ground: 0x37323c, ambient: 0.82, moon: 0xc6c4e4, moonPower: 1.7, lamp: 320 },
     mist: [0.085, 0.08, 0.105, 0.9], shaft: [0.5, 0.48, 0.66], arch: [0.4, 0.4, 0.48],
     floor: ['slate', 'slate'], tint: [1.05, 1.05, 1.15], stone: [0.36, 0.36, 0.43],
+    glow: 0xffb050, mark: { scale: 1, y: -0.75, out: -3.6 }, // đò đậu ngoài bờ
     open: true, // bờ thấp quanh sông, không có tường cao
     deck: 'deck', plank: [0.8, 0.72, 0.66], // phòng cuối là sàn đò
     fire: { color: 0xffc070, flame: false }, brazier: { y: 1.3, scale: 0.9 }, litter: ['pebbles', 'pebbles', 'reeds', 'reeds', 'candles'], loose: 0.03,
@@ -145,27 +151,34 @@ export function dryCells(d, free) {
 export function hallLights(d) {
   const out = [];
   for (const c of channels(d)) for (let k = 0; k < c.len; k += 3) out.push({ x: toWorld(c.x), y: k ? 0.25 : 1.1, z: c.z * CELL + 0.6 + k * CELL, nx: 0, nz: 0, scale: k ? 0.55 : 1.1, color: 0xff7a22, flame: false });
+  const site = HALLS[d.region]?.glow && markSite(d); // vật mốc có ánh sáng riêng
+  if (site) out.push({ x: site.x + site.nx * 1.5, y: 1.9, z: site.z + site.nz * 1.5, nx: 0, nz: 0, scale: 1.2, color: HALLS[d.region].glow, flame: false });
   return out;
 }
 
-/** Vật mốc sau góc xa của phòng cuối: [x, z] world, hoặc null. Mọi ô dưới chân phải là vách đặc. */
+/**
+ * Vật mốc giữa một vách xa của phòng cuối, gần tâm phòng nhất để lọt khung hình: {x, z} chân vách (world), `yaw` quay ra phòng, `cells` ba ô vách nó che.
+ * Ba ô vách phải đặc hai lớp, trước mặt trống, không đuốc, xa cổng; null nếu phòng không còn chỗ.
+ */
 export function markSite(d) {
-  const r = d.end;
+  const r = d.end, spots = [], runs = channels(d);
   if (!r) return null;
-  const solid = (x, z) => { for (let j = -2; j <= 0; j++) for (let i = -2; i <= 0; i++) if (cellAt(d, x + i, z + j)) return false; return true; };
-  // Góc xa trước, kẹt hành lang thì trượt dọc hai vách xa.
-  for (let k = 0; k < r.w; k++) for (const [x, z] of [[r.x - 1 + k, r.z - 1], [r.x - 1, r.z - 1 + k]]) {
-    if (solid(x, z)) return { x: x * CELL + 0.3, z: z * CELL + 0.3, cx: x, cz: z };
+  for (const [nx, nz] of [[0, 1], [1, 0]]) for (let k = 1; k < (nz ? r.w : r.h) - 1; k++) {
+    const x = nz ? r.x + k : r.x - 1, z = nz ? r.z - 1 : r.z + k, cells = [-1, 0, 1].map((i) => ({ x: x + i * nz, z: z + i * nx }));
+    if (!cells.every((c) => !cellAt(d, c.x, c.z) && !cellAt(d, c.x - nx, c.z - nz) && cellAt(d, c.x + nx, c.z + nz) === 1)) continue;
+    if (d.torches.some((t) => cells.some((c) => Math.hypot(t.x - toWorld(c.x + nx), t.z - toWorld(c.z + nz)) < 1.2)) || d.exits.some((e) => Math.hypot(e.x - x, e.z - z) < 4)) continue;
+    if (nz && runs.some((c) => c.z === r.z && Math.abs(c.x - x) < 2)) continue; // chỗ của miệng rót
+    spots.push({ x: toWorld(x) + nx, z: toWorld(z) + nz, nx, nz, yaw: nx * Math.PI / 2, cells, far: Math.hypot(x - r.cx, z - r.cz) });
   }
-  return null;
+  return spots.sort((p, q) => p.far - q.far)[0] ?? null;
 }
 
 /** Chỗ đặt rương lớn của phòng cuối: sát hai vách xa, cách mọi cổng và tâm phòng từ 3 ô. */
 export function chestSite(d) {
-  const r = d.end, spots = [];
+  const r = d.end, mark = markSite(d), spots = [];
   for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) {
     if (cellAt(d, x, z) !== 1 || Math.min(x - r.x, z - r.z) !== 1 || [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => cellAt(d, x + i, z + j) !== 1)) continue;
-    if ([...d.exits, { x: r.cx, z: r.cz }].every((e) => Math.hypot(e.x - x, e.z - z) >= 3)) spots.push({ x, z });
+    if ([...d.exits, { x: r.cx, z: r.cz }, ...(mark ? [mark.cells[1]] : [])].every((e) => Math.hypot(e.x - x, e.z - z) >= 3)) spots.push({ x, z });
   }
   // Gần góc xa nhất nhưng chừa góc cho vật mốc.
   return spots.sort((a, b) => Math.abs(a.x + a.z - r.x - r.z - 4) - Math.abs(b.x + b.z - r.x - r.z - 4) || a.x - b.x)[0] ?? null;
@@ -175,12 +188,13 @@ export function chestSite(d) {
 export function dressHall(d, chunkAt, wallHeight) {
   const id = d.region, hall = HALLS[id], torches = new Set(d.torches.map((t) => `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`));
   const walls = models(id, 'wall'), lows = models(id, 'low'), art = models(id, 'art'), spout = models(id, 'spout'), runs = channels(d);
+  const site = markSite(d), mark = models(id, 'mark'), hidden = new Set(mark.length && site ? site.cells.map((c) => `${c.x},${c.z},${site.nx}`) : []);
   let bag = [];
   for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
     const h = wallHeight(d, x, z);
     if (h <= 0) continue;
     for (const [nx, nz] of [[1, 0], [0, 1], ...(hall.open ? [[-1, 0], [0, -1]] : [])]) {
-      if (!cellAt(d, x + nx, z + nz)) continue;
+      if (!cellAt(d, x + nx, z + nz) || (!hall.open && hidden.has(`${x},${z},${nx}`))) continue;
       const r = hash(x * 2 + nx, z * 2 + nz, 1), b = chunkAt(x + nx, z + nz).trim.at(toWorld(x) + nx, 0, toWorld(z) + nz, Math.atan2(nx, nz));
       if (h < 2) { if (lows.length) b.prop(r.pick(lows)); continue; }
       if (nz && spout.length && runs.some((c) => c.x === x && c.z === z + 1)) { b.prop(spout[0]); continue; }
@@ -192,8 +206,10 @@ export function dressHall(d, chunkAt, wallHeight) {
       } else if (walls.length) b.prop(r.pick(walls));
     }
   }
-  const site = markSite(d), mark = models(id, 'mark');
-  if (site && mark.length) chunkAt(site.cx, site.cz).trim.at(site.x, 0, site.z, Math.PI / 4).prop(mark[0]);
+  if (site && mark.length) {
+    const { scale = 0.7, y = -2.35, out = 0 } = hall.mark ?? {};
+    chunkAt(site.cells[1].x, site.cells[1].z).trim.at(site.x + site.nx * out, 0, site.z + site.nz * out, site.yaw).prop(mark[0], [0, y, 0], 0, scale);
+  }
   const inlay = models(id, 'inlay');
   if (inlay.length) chunkAt(d.end.cx, d.end.cz).trim.at(toWorld(d.end.cx), 0, toWorld(d.end.cz), Math.PI / 4).prop(inlay[0]);
   const trough = models(id, 'trough');

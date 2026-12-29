@@ -47,11 +47,12 @@ test('chủ đề không đụng lưới bản đồ, dựng hai lần ra cùng 
   }
 });
 
-test('vật mốc đứng trên vách đặc, rương lớn tránh cổng, tâm phòng và vật cản', () => {
+test('vật mốc tựa vách đặc, rương lớn tránh cổng, tâm phòng và vật cản', () => {
   for (const id of SIDE) for (const seed of SEEDS) {
     const d = make(id, seed), at = `${id}/${seed}`, mark = markSite(d), chest = chestSite(d);
     assert.ok(mark && chest, at);
-    for (const [i, j] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) assert.equal(cellAt(d, mark.cx + i, mark.cz + j), 0, at);
+    for (const c of mark.cells) assert.ok(!cellAt(d, c.x, c.z) && cellAt(d, c.x + mark.nx, c.z + mark.nz) === 1, at);
+    assert.ok(Math.hypot(chest.x - mark.cells[1].x, chest.z - mark.cells[1].z) >= 3, at);
     assert.equal(cellAt(d, chest.x, chest.z), 1, at);
     for (const e of [...d.exits, { x: d.end.cx, z: d.end.cz }]) assert.ok(Math.hypot(e.x - chest.x, e.z - chest.z) >= 3, at);
   }

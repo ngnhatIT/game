@@ -174,9 +174,9 @@ def blast():
 # ---------- Hang Gió Khóc ----------
 ICE = material('ice', (0.2, 0.42, 0.55), (0.075, 0.22, 0.34), 'slate', 0.2, edge=(0.72, 0.88, 0.96), wear=0.9, crack=0.7, bump=0.014, grime=0, vary=0.25, glow=(0.012, 0.06, 0.095), scale=0.6, radius=0.04)
 DEEP = material('deepice', (0.05, 0.16, 0.26), (0.022, 0.085, 0.16), 'slate', 0.18, edge=(0.4, 0.62, 0.74), wear=0.5, crack=0.8, bump=0.012, grime=0, vary=0.2, glow=(0.012, 0.075, 0.12), scale=0.6)
-SNOW = material('snowcap', (0.64, 0.71, 0.8), (0.52, 0.6, 0.72), 'flat', 0.95, wear=0, bump=0.02, vary=0.1, grime=0)
-FROZEN = material('frozen', (0.1, 0.17, 0.23), (0.05, 0.09, 0.14), 'cloth', 0.5, edge=(0.32, 0.46, 0.56), wear=0.6, bump=0.01, vary=0.4, grime=0)
-FACE = material('face', (0.34, 0.47, 0.55), (0.24, 0.35, 0.44), 'flat', 0.4, wear=0.2, bump=0.006, grime=0)
+SNOW = material('snowcap', (0.4, 0.49, 0.6), (0.3, 0.39, 0.51), 'flat', 0.95, wear=0, bump=0.02, vary=0.1, grime=0)
+FROZEN = material('frozen', (0.05, 0.075, 0.11), (0.025, 0.04, 0.065), 'cloth', 0.5, edge=(0.26, 0.4, 0.5), wear=0.6, bump=0.01, vary=0.4, grime=0)
+FACE = material('face', (0.5, 0.62, 0.68), (0.36, 0.48, 0.56), 'flat', 0.4, wear=0.2, bump=0.006, grime=0)
 
 
 def crystal(c, r, h, lean=(0, 0, 0), mat=ICE, seg=6):
@@ -221,7 +221,7 @@ def captive(k):
     out.append(sculpt(b, FROZEN, voxel=0.035, smooth=1, tris=620))
     head = [ball(p(0, 1.86, 0.42), (0.135, 0.18, 0.15), FACE, seg=12, rings=9), ball(p(0, 1.92, 0.34), (0.165, 0.19, 0.15), FROZEN, seg=10, rings=7), ball(p(0, 1.78, 0.55), (0.035, 0.05, 0.03), VOID, seg=6, rings=4)] + [ball(p(s * 0.055, 1.9, 0.55), (0.026, 0.018, 0.02), VOID, seg=6, rings=4) for s in (-1, 1)]
     out += head + [ball(h, (0.055, 0.09, 0.025), FACE, seg=8, rings=5) for h in hands]
-    return out + drips(2.86, 0.55, 7, -0.65, 0.65, (0.2, 0.55)) + [ball((0, 0.02, 0.45), (0.95, 0.24, 0.34), SNOW, seg=12, rings=6, j=0.05)]
+    return out + drips(2.86, 0.55, 3, -0.68, -0.38, (0.2, 0.5)) + drips(2.86, 0.55, 3, 0.38, 0.68, (0.2, 0.5)) + [ball((0, 0.0, 0.45), (0.95, 0.13, 0.34), SNOW, seg=12, rings=6, j=0.05)]
 
 
 def ice_low():
