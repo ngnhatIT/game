@@ -125,3 +125,15 @@ test('Thợ Rèn gõ búa: đầu búa chạm mặt đe đúng lúc nảy tia l�
   assert.ok(strikes.length >= 4, `chỉ ${strikes.length} nhát`);
   for (const [x, y, z] of strikes) assert.ok(Math.hypot(x, z) < 0.06 && Math.abs(y) < 0.05, `búa lệch đe ${[x, y, z].map((n) => n.toFixed(2))}`);
 });
+
+test('chọn chuông: mỗi lần về thành chuông kêu đủ ba tiếng; chọn người gác mộ thì im', () => {
+  for (const [choice, n] of [['bell', 3], ['keeper', 0]]) {
+    const g = fakeGame(generateTown()), heard = [];
+    g.story = { choice };
+    g.audio.play = (id) => { if (id === 'chime') heard.push(g.time); };
+    const town = new Town(g);
+    town.chime();
+    for (let i = 0; i < 480; i++) { g.time += 1 / 60; town.update(1 / 60); }
+    assert.equal(heard.length, n, choice);
+  }
+});

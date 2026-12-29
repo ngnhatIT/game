@@ -36,7 +36,7 @@ test('lớp nào cũng có gốc gác riêng, chữ vừa khung, không lời n�
       for (const c of CHAPTERS) {
         const { open, memory, close } = story.telling(c);
         for (const [who, text] of [...open, ...close]) { assert.ok(nameOf(who) !== who && text.length < 170, text); all.push(text); }
-        for (const text of [...memory, ...(c.coda ?? [])]) { assert.ok(typeof text === 'string' && text.length < 190, text); assert.ok(artOf(text) && (c.act === 2 || PLATE_IDS.includes(artOf(text).id)), `thiếu tranh: ${text}`); all.push(text); }
+        for (const text of [...memory, ...(c.coda ?? [])]) { assert.ok(typeof text === 'string' && text.length < 190, text); assert.ok(artOf(text) && PLATE_IDS.includes(artOf(text).id), `thiếu tranh: ${text}`); all.push(text); }
       }
     }
     for (const text of intro()) assert.equal(artOf(text).id, 'intro');
