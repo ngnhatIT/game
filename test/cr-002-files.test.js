@@ -39,7 +39,7 @@ test('AC-14: bốn ảnh cộng bốn gói lưới dưới 10.000.000 byte; mỗ
     tris.push(...Object.entries(meshes(pack)));
   }
   assert.ok(size < 1e7, `${size} byte`);
-  assert.equal(tris.length, 213);
+  assert.equal(tris.length, 217);
   assert.deepEqual(tris.filter(([, n]) => !(n > 0 && n <= 700)), []);
   const mean = tris.reduce((sum, [, n]) => sum + n, 0) / tris.length;
   assert.ok(mean <= 450, `trung bình ${mean.toFixed(0)} tam giác`);

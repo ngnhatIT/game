@@ -17,7 +17,7 @@ from kit import *
 from captain_clips import make_clips
 
 RUST = (0.3, 0.36, 0.27)
-COAT_M = material('sea_coat', (0.016, 0.062, 0.075), (0.028, 0.098, 0.108), 0.5, bump='weave', scale=36, strength=0.5, edge=(0.17, 0.29, 0.28), edge_amt=0.6, rough2=0.3)
+COAT_M = material('sea_coat', (0.034, 0.130, 0.158), (0.059, 0.206, 0.227), 0.5, bump='weave', scale=36, strength=0.5, edge=(0.17, 0.29, 0.28), edge_amt=0.6, rough2=0.3)
 FACING = material('facing', (0.26, 0.21, 0.125), (0.15, 0.13, 0.085), 0.7, bump='weave', scale=44, strength=0.4, edge=(0.46, 0.4, 0.26), edge_amt=0.5)
 LINEN = material('linen', (0.4, 0.43, 0.38), (0.24, 0.29, 0.26), 0.75, bump='weave', scale=60, strength=0.4, edge=(0.6, 0.64, 0.56), edge_amt=0.4)
 BRASS = material('brass', (0.6, 0.38, 0.13), (0.16, 0.3, 0.22), 0.4, 0.85, bump='hammer', scale=46, strength=0.35, edge=(0.95, 0.74, 0.36), edge_amt=0.8, rough2=0.55)  # đồng thau lên ten

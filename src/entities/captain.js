@@ -1,6 +1,6 @@
 import { BossCore } from './boss.js';
 import { turn, yawTo } from './actor.js';
-import { nearestFree } from '../world/pathfinding.js';
+import { moveCircle, nearestFree } from '../world/pathfinding.js';
 
 const TAU = Math.PI * 2, CHAIN = 4;
 const LAMP = 0xffd98a, FOAM = 0xcfe9e4, DEEP = 0x0e3a44;
@@ -104,7 +104,7 @@ export class Captain extends BossCore {
 
   // Bà đứng quay lưng, vẫy đèn; ngoài khơi mũi tàu hiện ra rồi mới tới lượt người chơi.
   engage() {
-    const g = this.game, { title, sub, aggro } = this.def, far = this.reach;
+    const g = this.game, { title, sub, aggro } = this.def;
     this.engaged = true;
     this.facing = g.time + 1; // từ lúc này bà mới quay lại
     this.next = g.time + 3.1;
@@ -119,7 +119,8 @@ export class Captain extends BossCore {
     g.audio.play('shipHorn', this);
     g.combat.after(0.5, () => g.audio.play('shipBell', this), this);
     const back = yawTo(g.player, this), sin = Math.sin(back), cos = Math.cos(back);
-    this.fx.prow(this.x + sin * (far + 16), this.z + cos * (far + 16), this.x + sin * (far + 3.5), this.z + cos * (far + 3.5), 2.6, 1.4);
+    // Tàu lướt ngang ngay sau lưng bà để máy quay nào cũng thấy.
+    this.fx.prow(this.x + sin * 4.5 - cos * 17, this.z + cos * 4.5 + sin * 17, this.x + sin * 4.5 + cos * 1.5, this.z + cos * 4.5 - sin * 1.5, 2.2, 1.6);
     g.combat.after(1.5, () => { g.audio.play('hull', this); g.camera.shake(0.5); }, this);
     g.ui.banner(title, sub);
     g.ui.chat.event('bossAggro', { text: aggro });
@@ -171,6 +172,11 @@ export class Captain extends BossCore {
     this.muster(dt);
     if (g.time > this.facing && g.time < this.facing + 1.6) turn(this, yawTo(this, g.player), 5, dt);
     super.fight(dt);
+    const dx = this.x - this.homeX, dz = this.z - this.homeZ, l = Math.hypot(dx, dz), far = this.reach - 0.5;
+    if (l > far) { // cú lao dừng ở mép bãi, không văng ra ngoài vòng đá
+      this.rush = null;
+      moveCircle(g.dungeon, this, dx * (far / l - 1), dz * (far / l - 1));
+    }
   }
 
   chooseAttack(t, d) {
@@ -199,7 +205,7 @@ export class Captain extends BossCore {
 
   // ---- Tàu vào bến: bãi chia bốn luồng, ba luồng có tàu. Luồng trống luôn kề luồng người chơi đang đứng.
   dock(t, k) {
-    const g = this.game, n = this.phase === 2 ? 3 : 2, every = DOCK.warn * k + DOCK.pass * 0.8;
+    const g = this.game, n = this.phase === 2 ? 3 : 2, every = DOCK.warn * k + DOCK.pass; // đợt trước chạy hết mới báo đợt sau, vạch không chồng nhau
     this.perform('cast', 0.7, (n - 1) * every + DOCK.warn * k + DOCK.pass - 0.4, () => g.audio.play('shipBell', this), 'hail');
     g.audio.play('shipHorn', this);
     let yaw = this.yaw + g.rng.pick([-1, 1]) * Math.PI / 2;

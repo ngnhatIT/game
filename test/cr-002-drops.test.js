@@ -34,7 +34,7 @@ test('AC-10: vòng sáng và cột sáng của Huyền Thoại, Thần Thoại t
   assert.ok(seal.material.fragmentShader.match(/\buPow\b/g)?.length >= 2, 'shader của vòng phải khai và nhân uPow, đặt số không thì vòng không dịu');
 });
 
-test('AC-8: thả đủ 204 món xuống đất, món nào cũng là đúng lưới của món đó', async () => {
+test('AC-8: thả đủ 208 món xuống đất, món nào cũng là đúng lưới của món đó', async () => {
   const { artOf, prop } = await loadMeshes(), g = await table(), drops = new Drops(g);
   for (const item of catalog()) {
     const d = drops.spawn(C, C, 0, item);

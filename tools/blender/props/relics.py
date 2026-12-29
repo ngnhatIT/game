@@ -1,4 +1,4 @@
-"""Gói relics: 16 món đồ bộ và 8 món riêng của boss. Cùng bộ thì chung nét màu, khớp `color` ở src/rpg/sets.js."""
+"""Gói relics: 16 món đồ bộ và 12 món riêng của boss. Cùng bộ thì chung nét màu, khớp `color` ở src/rpg/sets.js."""
 import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -387,6 +387,70 @@ def moon_eye():
     return o + both(lambda s: [tube([(s * 0.3, -0.12, 0.02), (s * 0.4, 0.06, 0.03), (s * 0.3, 0.2, 0.05)], [0.012, 0.045, 0.02], GOLDI, seg=7, n=12)]) + [lathe([(0.003, -0.09), (0.036, -0.045), (0.04, -0.01), (0.003, 0.08)], RUBY, (0, 0.08, 0.13), 10, caps=(False, False))]
 
 
+# ---------- Hồi Hai: đồ của Vorr và Người Lái Đò ----------
+FELT = M('felt', (0.035, 0.085, 0.1), (0.014, 0.036, 0.045), 'cloth', rough=0.7, edge=(0.22, 0.4, 0.42), wear=0.6, bump=0.01, vary=0.25)
+WEEDI = M('weed', (0.09, 0.2, 0.07), (0.035, 0.09, 0.03), rough=0.25, edge=(0.4, 0.55, 0.2), wear=0.5, bump=0.01, vary=0.3)
+SHELLI = M('shell', (0.66, 0.62, 0.52), (0.4, 0.37, 0.32), 'stone', rough=0.7, edge=(0.95, 0.92, 0.82), wear=0.7, bump=0.01, vary=0.3)
+LAMPI = M('lampglow', (1.0, 0.75, 0.32), (1.0, 0.5, 0.12), rough=0.12, wear=0.2, edge=(1, 0.95, 0.75), glow=(0.9, 0.45, 0.1), vary=0.2)
+BRASSI = M('seabrass', (0.5, 0.34, 0.12), (0.13, 0.27, 0.22), 'metal', rough=0.34, metal=0.85, edge=(1, 0.8, 0.45), wear=1.0, bump=0.008, radius=0.012)
+CAPE = M('cape', (0.46, 0.33, 0.14), (0.2, 0.13, 0.055), 'straw', rough=0.95, edge=(0.78, 0.62, 0.34), wear=0.5, bump=0.02, vary=0.35)
+
+
+def barnacles(points, r=0.035):
+    """Hà biển bám: nón cụt miệng tối."""
+    return [q for i, (p, d) in enumerate(points) for s in [r * (0.7 + 0.5 * (i * 7 % 5) / 4)] for q in (lathe([(s, 0), (s * 0.62, s * 0.8), (s * 0.4, s * 0.84)], SHELLI, p, 9, turn_to(d), caps=(True, False)), ball(V(p) + V(d).normalized() * s * 0.7, s * 0.4, VOID, 7, 5))]
+
+
+def tricorn():
+    """Mũ ba góc sũng nước: vành viền đồng, rong vắt qua, hà bám một bên."""
+    brim = lambda u, v: V((math.sin(u * 2 * PI) * (0.27 + v * (0.27 + 0.11 * math.cos(u * 6 * PI))), -0.1 + v ** 1.5 * 0.36 * (0.5 - 0.5 * math.cos(u * 6 * PI)) - 0.07 * v * (0.5 + 0.5 * math.cos(u * 6 * PI)), math.cos(u * 2 * PI) * (0.27 + v * (0.27 + 0.11 * math.cos(u * 6 * PI)))))
+    o = [lathe([(0.285, -0.12), (0.28, 0.0), (0.26, 0.13), (0.19, 0.22), (0.08, 0.26), (0.003, 0.265)], FELT, seg=32), sheet(72, 8, brim, FELT, thick=0.03), ring((0, -0.055, 0), 0.287, 0.026, LEATHER, seg=36, n=7, sq=1.4)]
+    o += [tube([brim(i / 48, 1) for i in range(49)], [0.021] * 49, GOLDI, seg=7, n=96)]
+    o += [lathe([(0.075, 0), (0.07, 0.022), (0.03, 0.03), (0.003, 0.03)], BRASSI, brim(1 / 6 + 0.02, 0.72) + V((0.03, 0.02, 0.05)), 18, turn_to((0.75, 0.1, 0.65)))]
+    # rong vắt từ chóp xuống trước trán
+    o += [tube([(x * 0.4, 0.25, 0.04), (x, 0.17, 0.24), (x * 1.3, 0.0, 0.38), (x * 1.4, -0.16, 0.56), (x * 1.2, -0.16 - h, 0.55)], [0.02, 0.034, 0.03, 0.036, 0.006], WEEDI, seg=6, n=24, flat=0.4) for x, h in ((-0.14, 0.3), (-0.05, 0.2), (0.07, 0.34))]
+    return o + barnacles([((-0.2, 0.1, 0.17), (-1, 0.4, 0.8)), ((-0.25, 0.02, 0.12), (-1, 0.2, 0.5)), ((-0.17, 0.02, 0.23), (-0.6, 0.2, 1)), ((-0.14, 0.17, 0.16), (-0.6, 0.8, 0.7)), ((-0.24, 0.09, 0.07), (-1, 0.4, 0.2))], 0.042)
+
+
+def pier_lamp():
+    """Đèn hiệu cầu tàu: chụp đồng ám xanh, bốn thanh chắn, ngọn lửa vẫn cháy sau kính."""
+    o = [lathe([(0.24, -0.5), (0.27, -0.47), (0.25, -0.4), (0.2, -0.36)], BRASSI, seg=28, caps=(True, True)), lathe([(0.17, -0.36), (0.2, -0.1), (0.19, 0.14), (0.15, 0.24)], LAMPI, seg=26)]
+    o += [lathe([(0.25, 0.22), (0.26, 0.26), (0.16, 0.36), (0.12, 0.38), (0.12, 0.46), (0.15, 0.48), (0.04, 0.55), (0.003, 0.55)], BRASSI, seg=28), ring((0, 0.68, 0), 0.13, 0.022, IRONI, (PI / 2, 0, 0), 28, 8)]
+    o += round_(6, lambda c, s, i: tube([(c * 0.235, -0.42, s * 0.235), (c * 0.25, -0.08, s * 0.25), (c * 0.235, 0.24, s * 0.235)], [0.017] * 3, IRONI, seg=6, n=10), 0.3)
+    o += [ring((0, y, 0), 0.25, 0.018, BRASSI, seg=32, n=7) for y in (-0.2, 0.06)]
+    # con số chín bằng đồng treo trước kính
+    o += [ring((0, 0.0, 0.285), 0.062, 0.017, GOLDI, (PI / 2, 0, 0), 22, 7), tube([(0.062, 0.0, 0.285), (0.058, -0.1, 0.288), (-0.01, -0.17, 0.286)], [0.017, 0.017, 0.01], GOLDI, seg=7, n=12)]
+    o += [tube([(-0.2, 0.3, 0.14), (-0.27, 0.12, 0.13), (-0.25, -0.14, 0.12), (-0.29, -0.34, 0.1)], [0.02, 0.034, 0.028, 0.005], WEEDI, seg=6, n=18, flat=0.4)]
+    return at(o + barnacles([((0.2, -0.45, 0.17), (0.8, 0, 0.6)), ((0.13, -0.45, 0.23), (0.4, 0.1, 1)), ((0.25, -0.44, 0.07), (1, 0.2, 0.2)), ((0.17, 0.3, 0.12), (0.6, 0.8, 0.5))], 0.045), rot=R(0, 0, 0.14))
+
+
+def straw_cape():
+    """Áo tơi lá ba tầng, cổ quấn thừng, một bên vai sờn hẳn."""
+    o = [ball((0, 0.42, 0), (0.13, 0.05, 0.1), VOID, 16, 8)]
+    for y, r0, r1, n, h in ((-0.12, 0.3, 0.44, 46, 0.55), (0.14, 0.27, 0.45, 40, 0.42), (0.38, 0.15, 0.43, 34, 0.32)):  # tầng dưới dựng trước để tầng trên phủ ra ngoài
+        o += drape([y - h * 0.86, y - h * 0.4, y], [r1, (r0 + r1) / 2 + 0.03, r0], CAPE, gap=0.16, fold=0.05, ragged=0.05, squash=0.72)[1]
+        for i in range(n):
+            a, q = (i + 0.5) / n * 2 * PI + ri(-0.03, 0.03), h * ri(0.9, 1.14)
+            f = lambda r, yy: V((math.sin(a) * r, yy, math.cos(a) * r * 0.72))
+            o.append(tube([f(r0 + 0.01, y), f((r0 + r1) / 2 + 0.055, y - q * 0.42), f(r1 + 0.03, y - q)], [0.02, 0.026, 0.006], CAPE, seg=5, n=8, flat=0.5))
+    o += folds(0.42, 0.13, CORD, 3) + [tube([(x, 0.34, 0.15), (x * 1.8, 0.18, 0.31), (x * 1.3, -0.04, 0.4)], [0.02, 0.02, 0.012], CORD, seg=7, n=14) for x in (-0.03, 0.035)]
+    return o + [ball((s * 0.045, -0.06, 0.4), 0.034, CORD, 9, 7) for s in (-1, 1)]
+
+
+def three_coins():
+    """Ba đồng xu lỗ vuông xâu chỉ đỏ, mòn nhẵn vì nằm lâu dưới lưỡi."""
+    o = [tube(loop(0.38, 0.5, 0.36, 41), [0.017] * 41, SCARLET, seg=7, n=110), ball((0, -0.13, 0.02), (0.05, 0.045, 0.045), SCARLET, 12, 8)]
+
+    def coin(x, y, z, a, mat):
+        p = [cyl((0, 0, 0), 0.165, 0.03, mat, 34, (PI / 2, 0, 0)), box((0, 0, 0.004), (0.075, 0.075, 0.034), VOID)]
+        p += [ring((0, 0, k * 0.014), 0.155, 0.014, mat, (PI / 2, 0, 0), 36, 7) for k in (1, -1)] + [box((sx * 0.046, sy * 0.046, 0.018), (0.016 if sx else 0.108, 0.016 if sy else 0.108, 0.014), mat) for sx, sy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        p += [box((math.sin(k * PI / 2) * 0.105, math.cos(k * PI / 2) * 0.105, 0.018), (0.042, 0.016, 0.01), mat, (0, 0, k * 0.8)) for k in range(4)] + [box((math.sin(k * PI / 2) * 0.105, math.cos(k * PI / 2) * 0.105 - 0.022, 0.018), (0.016, 0.04, 0.01), mat, (0, 0, k * 0.8)) for k in range(4)]
+        return at(p, (x, y, z), rot=R(0.05, 0.12, a))
+    o += [tube([(0, -0.13, 0.02), (x * 0.6, -0.24, 0.05), (x, y + 0.03, 0.05)], [0.013] * 3, SCARLET, seg=6, n=10) for x, y in ((-0.2, -0.36), (0.2, -0.36), (0, -0.55))]
+    o += coin(-0.2, -0.38, 0.0, 0.25, BRASSI) + coin(0.2, -0.38, 0.015, -0.2, GOLDI) + coin(0, -0.58, 0.05, 0.05, GOLDI)
+    return o + [tube([(x, -0.72, 0.05), (x * 2, -0.86, 0.06), (x * 3, -1.0, 0.04)], [0.011, 0.013, 0.004], SCARLET, seg=5, n=8) for x in (-0.03, 0, 0.03)]
+
+
 item('Đại Hái Canh Mộ', grave_scythe, view=(0, 0.3, 0), roll=-0.5, tris=440)
 item('Lưỡi Hái Huyết Nguyệt', moon_scythe, view=(0, 0.25, 0), roll=-0.35, tris=440)
 item('Cột Sống Malgrath', spine_staff, view=(0, 0.3, 0), roll=-0.62, tris=580)
@@ -394,13 +458,16 @@ item('Tù Và Không Tiếng', silent_horn, view=(0.1, -0.35, 0), tris=415)
 item('Ống Tủy Đông', marrow_tube, view=(0.1, 0.2, 0))
 item('Bọc Trứng Chưa Nở', egg_sac, view=(0.1, 0.25, 0))
 item('Chuông Nguyện Câm', mute_bell, view=(0.18, 0.2, 0), tris=415)
+item('Đèn Hiệu Cầu Tàu Số Chín', pier_lamp, view=(0.12, 0.25, 0), tris=450)
 item('Mũ Trụ Quân Đoàn', legion_helm, view=(0.1, 0.42, 0), tris=415)
 item('Mặt Nạ Sương Cốt', frost_mask, view=(0.08, -0.28, 0), tris=450)
 item('Vương Miện Chúa Tể Hài Cốt', bone_king_crown, view=(0.3, 0.2, 0), tris=680)
 item('Mặt Nạ Khóc Của Isolde', weeping_mask, view=(0.03, 0.22, 0), tris=450)
+item('Mũ Ba Góc Của Vorr', tricorn, view=(0.24, 0.35, 0), tris=450)
 item('Áo Choàng Canh Mộ', grave_cloak, view=(0.1, 0.3, 0), tris=450)
 item('Huyết Bào', blood_robe, view=(0.08, 0.18, 0), tris=440)
 item('Lõi Lò Nung', furnace, view=(0.1, 0.25, 0), tris=450)
+item('Áo Tơi Người Chèo', straw_cape, view=(0.08, 0.2, 0), tris=450)
 item('Găng Người Cầm Cờ', standard_bearer, view=(0.06, -0.15, 0))
 item('Vuốt Tủy Lạnh', marrow_claws, view=(0.05, -0.25, 0), roll=0.1, tris=490)
 item('Nắm Đấm Than Hồng', ember_fist, view=(0.12, -0.35, 0), roll=-0.1)
@@ -409,6 +476,7 @@ item('Giày Băng Mộ', ice_boots, **SHOE, tris=450)
 item('Thẻ Bài Vô Danh', nameless_tags, view=(0.05, 0.25, 0), tris=415)
 item('Đốt Sống Buốt', cold_spine, view=(0.1, 0.2, 0), tris=580)
 item('Dây Rốn Đầm Lầy', bog_cord, view=(0.05, 0.2, 0), tris=415)
+item('Ba Đồng Dưới Lưỡi', three_coins, view=(0.05, 0.25, 0), tris=450)
 item('Nhẫn Canh Mộ', warden_ring, view=(0.1, 0.42, 0))
 item('Mắt Huyết Nguyệt', moon_eye, view=(0.1, 0.42, 0))
 

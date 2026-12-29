@@ -102,8 +102,8 @@ const FS_MIST = /* glsl */`
       lamp+=vec3(1.,.74,.34)*(exp(-abs(d-2.1)*9.)*(.35+.25*sin(uTime*5.)+1.1*step(ang,k))*(1.-lit)+exp(-d*.55)*lit*.4);
     }
     float cover=smoothstep(uR*(1.-uRise)-3.,uR*(1.-uRise)+2.,r+(n-.5)*6.)*smoothstep(uR,uR-5.,r)*hole;
-    vec3 col=mix(vec3(.05,.1,.115),vec3(.2,.29,.3),n*n+m*.25);
-    gl_FragColor=vec4(col*cover+lamp*uRise, cover*(.72+.2*n));
+    vec3 col=mix(vec3(.02,.034,.042),vec3(.15,.18,.19),smoothstep(.25,.75,n)*.75+m*.25);
+    gl_FragColor=vec4(col*cover+lamp*uRise, cover*(.42+.5*smoothstep(.2,.7,n)));
   }`;
 // Chỗ ngồi trên đò: chỗ có người thì xám lạnh và gạch chéo, chỗ trống sáng đèn, vòng sáng khép lại đúng lúc sào gõ.
 const FS_SEAT = /* glsl */`
@@ -210,7 +210,7 @@ export class BossFx {
     this.icicles = kind(() => solid(spear, 0x9fd8ff));
 
     // Ysmay Vorr: mũi tàu Hi Vọng, đèn hiệu bến, mỏ neo.
-    const OAK = mat(0x16302f, 0, 0.6), PLANK = mat(0x24494a, 0, 0.55, 0.06), BRINE = mat(0x5fd8d0, 0, 0.5, 0.8), RUSTY = mat(0x3a3230, 0.7, 0.6), GLIM = mat(0xffe6b0, 0, 0.4, 1), SHELLS = mat(0x9a9a8a, 0, 0.8);
+    const OAK = mat(0x14211f, 0, 0.8), PLANK = mat(0x2c3630, 0, 0.9, 0.02), BRINE = mat(0x5fd8d0, 0, 0.5, 0.8), RUSTY = mat(0x3a3230, 0.7, 0.6), GLIM = mat(0xffe6b0, 0, 0.4, 1), SHELLS = mat(0x9a9a8a, 0, 0.8);
     const hull = build((k) => {
       const wide = (t, h) => 2.75 * (1 - Math.max(0, t) ** 2.4) * (0.28 + 0.72 * h ** 0.55), deck = (t) => 2.7 + 1.5 * Math.max(0, t) ** 2, long = (t, h) => t * 4.6 + (t > 0 ? t * t * h * 1.5 : 0);
       for (const s of [-1, 1]) {
@@ -221,6 +221,8 @@ export class BossFx {
         for (let i = 0; i < 9; i++) k.add(ball(0.13 + 0.05 * (i % 3), 6, 5), SHELLS, [s * wide(-0.7 + i * 0.15, 0.25), 0.55 + 0.25 * (i % 4), (-0.7 + i * 0.15) * 4.6]);
       }
       k.add(surf(10, 2, (u, v) => { const t = u * 2 - 1; return [(v * 2 - 1) * wide(t, 0.93), deck(t) * 0.93, long(t, 0.93)]; }, true), PLANK);
+      for (let i = 0; i < 11; i++) k.add(box(0.42, 0.09, 0.9 + ((i * 7) % 5) * 0.42), PLANK, [(i - 5) * 0.47, 2.5 - ((i * 3) % 4) * 0.05, -4.7 - ((i * 7) % 5) * 0.16], [0.1 * ((i % 3) - 1), 0, 0.05 * ((i % 4) - 1.5)]); // đuôi tàu gãy ngang, ván còn chìa ra
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add(box(0.1, 0.36, 0.8 + ((i * 5) % 4) * 0.45), OAK, [s * wide(-1, (i + 0.5) / 5), 0.35 + i * 0.5, -4.8 - ((i * 5) % 4) * 0.15], [0, s * 0.06, 0]);
       k.add(tube([[0, 3.9, 5.2], [0, 4.8, 7], [0, 5.3, 8.6]], [0.2, 0.14, 0.05], 7), OAK);
       k.add(tube([[0, 2.6, 5.9], [0, 3.3, 6.5], [0, 4.1, 6.6]], [0.3, 0.26, 0.12], 7), SHELLS); // tượng mũi tàu đã mòn mặt
       k.add(ball(0.19, 8), SHELLS, [0, 4.35, 6.65]);
@@ -560,7 +562,7 @@ export class BossFx {
         if (age > o.wait && t < 1) for (const s of [-1, 1]) this.particles.emit({ x: p.x + Math.sin(r.y) * 4 + Math.cos(r.y) * s * 1.6, y: 0.3, z: p.z + Math.cos(r.y) * 4 - Math.sin(r.y) * s * 1.6, count: 5, color: 0xdff4f0, color2: 0x12444c, radius: 0.6, spread: 0.8, dir: [Math.cos(r.y) * s, 0.8, -Math.sin(r.y) * s], speed: 6, gravity: 9, size: 0.42, life: 0.7 });
       } else if (pool === this.mists) o.u.uRise.value = ease(age / 1.1) * ease(left / 0.5);
       else if (pool === this.beacons) {
-        o.u.uGlow.value += ((o.lit ? 2.1 + 0.25 * Math.sin(time * 13 + o.obj.rotation.y) : 0.12 + o.k) - o.u.uGlow.value) * 0.2;
+        o.u.uGlow.value += ((o.lit ? 1.3 + 0.25 * Math.sin(time * 13 + o.obj.rotation.y) : 0.12 + o.k) - o.u.uGlow.value) * 0.2;
       } else if (pool === this.anchors) {
         const t = age / o.seconds;
         o.obj.position.y = t < 1 ? -0.3 + 15 * (1 - t ** 3) : -0.3 + 14 * ease((age - o.seconds - 0.45) / 0.45) ** 2; // cắm một nhịp rồi được kéo lên
