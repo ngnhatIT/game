@@ -127,3 +127,16 @@ test('bản lưu thiếu ô đồ, nguyên liệu, ô túi, ô chiêu thì phầ
   assert.equal(g.player.inventory.bag.length, full);
   assert.equal(g.player.tree.slots.length, 6);
 });
+
+test('mở lại thì vẫn theo dõi đúng việc cũ; bản lưu cũ không có thì về mặc định', () => {
+  const store = disk(), a = played();
+  a.guide = { id: 'latehome' };
+  new SaveSlot(store).write(a);
+  const { data } = new SaveSlot(store), b = makeGame(data);
+  b.guide = { id: 'story' };
+  restore(b, data);
+  assert.equal(b.guide.id, 'latehome');
+  delete data.track;
+  restore(b, data);
+  assert.equal(b.guide.id, null);
+});
