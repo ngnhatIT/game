@@ -5,6 +5,7 @@ import { toWorld } from '../world/dungeon.js';
 import { billboard, build, solid } from './portal.js';
 
 const COLOR = 0x4fd8ff, DEEP = 0x0b4a86;
+const WAKE = 7; // đi ngang trong khoảng này thì trụ tự thức
 const BACK = -0.95, TOP = 2.75; // trụ lùi về phía xa camera để người đứng trên bệ không bị che
 
 // Trụ dịch chuyển của vùng đang dựng: ngủ thì đá tối, viên đá nằm trên đỉnh; thức thì chữ sáng, viên đá bay lên, bệ có vòng phép.
@@ -64,19 +65,24 @@ export class WaypointStone {
   }
 
   use() {
+    this.wake();
+    this.game.ui.waypoints.open();
+  }
+
+  wake() {
     const { game, record } = this;
-    if (game.waypoints.unlock(record.id)) {
-      game.particles.emit(this.burst);
-      game.audio.play('reveal');
-      game.ui.toast('Trụ dịch chuyển đã thức giấc', '#8fe4ff');
-    }
-    game.ui.waypoints.open();
+    if (!game.waypoints.unlock(record.id)) return;
+    game.particles.emit(this.burst);
+    game.audio.play('reveal');
+    game.ui.toast('Trụ dịch chuyển đã thức giấc', '#8fe4ff');
   }
 
   update(dt, near) {
     if (!this.targets.length) return;
     // Thành được dựng trước `game.waypoints`.
-    const { game } = this, awake = game.waypoints?.open.has(this.record.id) ? 1 : 0, time = (this.time += dt);
+    const { game, targets: [at] } = this;
+    if (game.running && Math.hypot(game.player.x - at.x, game.player.z - at.z) < WAKE) this.wake(); // theo vệt dẫn đi ngang cũng tính, khỏi phải đi bộ lại cả vùng
+    const awake = game.waypoints?.open.has(this.record.id) ? 1 : 0, time = (this.time += dt);
     this.power = this.power === null ? awake : this.power + (awake - this.power) * (1 - Math.exp(-dt * 3));
     const { power } = this, hot = near === this.targets[0] ? 1.35 : 1, u = this.stoneMat.userData.u;
     u.uTime.value = this.uTime.value = time;

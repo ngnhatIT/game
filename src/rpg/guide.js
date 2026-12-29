@@ -280,7 +280,7 @@ export class Guide {
   #drive(dt) {
     const { game: g, stop } = this, p = g.player;
     if (this.#taken) return this.halt(`Đã dừng tự đi. ${AGAIN}`, SOFT);
-    if (this.#arrived) return this.yield('Tới nơi. Dọn xong sẽ tự đi tiếp');
+    if (this.#arrived) return this.yield(stop?.kind === 'boss' ? 'Tới bãi đấu. Tự bước vào khi đã sẵn sàng' : 'Tới nơi. Dọn xong sẽ tự đi tiếp');
     if (p.lastHit > this.since) return this.halt(`Bị đánh, dừng tự đi. ${AGAIN}`);
     const barred = this.#barred();
     if (barred) return this.halt(barred);

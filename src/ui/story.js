@@ -18,6 +18,7 @@ const TITLES = { smith: 'Thợ Rèn', merchant: 'Thương Nhân', seer: 'Bà Đ�
 const TOLLS = { knock: 2, bells: 1, debt: 2, 'own-paladin': 1 }; // tranh nào có chuông rung ở câu thứ mấy
 /** Tranh của một câu; chương chưa có tranh thì chỉ có lời. */
 const artOf = (text) => { const art = artFor(text); return art && PLATE_IDS.includes(art.id) ? art : null; };
+const EARLY = 350; // ms: đang đánh dở mà cảnh hiện ra thì cú bấm ấy là đánh, không phải qua câu
 const NEXT = ['Enter', ' ', 'f', 'F', 'ArrowRight'];
 const spoils = ({ item, outfit, ...rest }) => [
   ...rewardList(rest), ...(item ? [{ text: `1 món ${RARITIES[item].name}`, color: RARITIES[item].color }] : []),
@@ -91,6 +92,7 @@ export class Tale {
     const foot = el('div', 'tale-foot', box), pips = el('span', 'tale-pips', foot), skip = el('button', 'tale-skip', foot, 'Bỏ qua (Esc)'), next = el('button', 'tale-next', foot);
     for (const _ of lines) el('i', '', pips);
     let at = -1, shown = null;
+    const born = performance.now(), early = (e) => at === 0 && e.timeStamp - born < EARLY;
     const end = () => leave(then);
     const paint = (art) => {
       if (art?.id !== shown) {
@@ -114,7 +116,7 @@ export class Tale {
       if (art && TOLLS[art.id] === art.beat) g.audio.play('bell', { volume: 0.5 });
       else if (at) g.audio.play('ui');
     };
-    m.addEventListener('click', (e) => (e.target === skip ? end() : step()));
+    m.addEventListener('click', (e) => { if (!early(e)) e.target === skip ? end() : step(); });
     m.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === next ? skip : next).focus(); return; }
@@ -122,7 +124,7 @@ export class Tale {
       if (e.target === skip && (e.key === 'Enter' || e.key === ' ')) return; // để nút tự bấm
       if (!NEXT.includes(e.key)) return;
       e.preventDefault();
-      if (!e.repeat) step();
+      if (!e.repeat && !early(e)) step();
     });
     step();
     next.focus({ preventScroll: true });
@@ -135,11 +137,12 @@ export class Tale {
   #choose(who, options, then) {
     const { m, leave } = this.#stage('choice', 'Lựa chọn'), row = el('div', 'tale-choices', m);
     this.#look(who);
+    const born = performance.now();
     for (const { id, ...v } of options) {
       const b = el('button', '', row);
       el('b', '', b, v.name);
       if (v.sub) el('span', '', b, v.sub);
-      b.addEventListener('click', () => leave(() => then(id)));
+      b.addEventListener('click', (e) => { if (!(e.timeStamp - born < EARLY)) leave(() => then(id)); }); // chọn rồi không đổi được: cú bấm qua câu không được trúng nút
     }
     const all = [...row.children];
     m.addEventListener('keydown', (e) => {
