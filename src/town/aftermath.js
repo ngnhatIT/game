@@ -220,12 +220,12 @@ const rampart = (k) => { // một quãng tường: gạch so le, lối đi trên
 };
 
 const HULL = 1.3, BENCH = 1.1; // `BENCH`: ván ngồi còn trống, sáng đèn, trong hình con đò
-/** Sang Sông: giữ được dây rồi thì đò đậu cạnh chỗ người chơi phải nhìn vào, khách ngồi kín hai đầu, chừa đúng một tấm ván. */
+/** Sang Sông: giữ được dây rồi thì đò đậu cạnh chỗ người chơi phải nhìn vào, khách ngồi kín hai đầu, chừa đúng một tấm ván. Cầm lái rồi thì đò của mình đậu đó, còn trống. */
 export class Moored {
   constructor(game, record) { Object.assign(this, { game, group: record.group, map: record.map, root: null, time: 0 }); }
 
   get targets() { return []; }
-  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')); }
+  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')))); }
 
   #make() {
     const { game: g, group, map } = this, { x, z } = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`][0], at = nearestFree(map, x - 2.4, z - 2.4);
@@ -250,6 +250,7 @@ export class Moored {
     if (this.root) this.root.visible = on;
     if (!on) return;
     if (!this.root) this.#make();
+    this.folk.visible = !this.game.story.fate;
     this.time += dt;
     this.root.position.y = 0.04 + Math.sin(this.time * 1.1) * 0.05;
     this.root.rotation.z = Math.sin(this.time * 0.8) * 0.02;

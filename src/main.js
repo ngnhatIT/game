@@ -56,6 +56,7 @@ import { renewDungeon } from './rpg/renew.js';
 import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
+import { BERTH } from './rpg/story2.js';
 import { Nail } from './rpg/nail.js';
 import { Guide, nextStop, stopText } from './rpg/guide.js';
 import { Scenes } from './rpg/scenes.js';
@@ -399,7 +400,7 @@ game.onZone = () => {
   game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
   if (game.zones.inTown) game.town.chime();
-  const { id } = game.zones, { name, sub } = REGIONS[id], { run } = game.rift, first = !game.been.has(id);
+  const { id } = game.zones, { name } = REGIONS[id], sub = (id === 'ferry' && BERTH[game.story.fate]) || REGIONS[id].sub, { run } = game.rift, first = !game.been.has(id);
   game.been.add(id);
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
   else if (first) game.ui.arrival(id, sub);

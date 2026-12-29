@@ -5,6 +5,9 @@
 const G = (text) => ['smith', text], S = (text) => ['merchant', text], M = (text) => ['seer', text];
 const O = (text) => ['orsel', text], B = (text) => ['brannoc', text], N = (text) => ['man', text], F = (text) => ['ferryman', text], D = (text) => ['malgrath', text];
 
+/** Lời dưới biển tên Bến Đò Vong sau khi đã chọn: lúc ấy ghế không còn trống. */
+export const BERTH = { father: 'Bến vắng. Dây còn ướt, đò vừa sang bên kia.', ferry: 'Con đò neo sát ván, đợi khách chuyến tối.' };
+
 /** Hai ngả cuối truyện, cùng dạng VERDICTS. `coda`: lời kể sau `end`. */
 export const FATES = {
   father: {
