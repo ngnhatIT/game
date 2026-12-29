@@ -463,8 +463,7 @@ export class Deeds {
       h.leg++;
     }
     const scared = g.monsters.active.some((m) => m.alive && m.target && dist(m, w) < WARD.scare);
-    if (alone && !h.alone) g.ui.toast(`${w.name} đang đợi ngươi`, SOFT);
-    h.alone = alone;
+    if (alone && !(g.time < h.nagAt)) { h.nagAt = g.time + 8; g.ui.toast(`${w.name} đang đợi ngươi`, SOFT); }
     if (!scared) w.hp = Math.min(w.maxHp, w.hp + w.maxHp * WARD.mend * dt);
     if (scared || alone || (!behind && apart > WARD.lead) || !w.travel(h.to.x, h.to.z, behind ? WARD.rush : WARD.pace, dt)) w.idle();
     w.syncRig();
