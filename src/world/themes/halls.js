@@ -25,10 +25,10 @@ export const HALLS = {
   },
   foundry: {
     look: {
-      grade: grade([0.96, 0.92, 0.98], [1.12, 0.98, 0.82], 1.1, 1.26, 1, 0.84, 0.66), weather: ['ember', 'dust'],
+      grade: grade([0.96, 0.92, 0.98], [1.08, 0.99, 0.88], 1.04, 1.24, 0.9, 0.84, 0.55), weather: ['ember', 'dust'],
       ground: { pool: 0, wet: 0, dirt: [[0.035, 0.03, 0.03], 0.75], dust: [[0.075, 0.07, 0.07], 0.35], sky: [0, 0, 0], rain: 0 },
     },
-    mood: { fog: 0x140b07, density: 0.019, sky: 0x9a8f8c, ground: 0x6e4426, ambient: 0.66, moon: 0xffd2a8, moonPower: 1.3, lamp: 300 },
+    mood: { fog: 0x140b07, density: 0.019, sky: 0x7c8ea8, ground: 0x5a3e2c, ambient: 0.7, moon: 0xffd2a8, moonPower: 1.3, lamp: 300 },
     mist: [0.13, 0.085, 0.06, 0.8], shaft: [0.8, 0.5, 0.3], arch: [0.5, 0.46, 0.46],
     glow: 0xff7a22, // ánh sáng quanh vật mốc
     floor: ['paver', 'ash'], tint: [0.86, 0.8, 0.78], stone: [0.5, 0.42, 0.38],
@@ -36,12 +36,12 @@ export const HALLS = {
   },
   ossuary: {
     look: {
-      grade: grade([0.92, 0.95, 1.12], [1.02, 1.01, 1], 1.08, 1.2, 0.8, 0.8, 0.5), weather: ['dust'],
+      grade: grade([0.92, 0.95, 1.12], [1.02, 1.01, 1], 0.94, 1.24, 0.8, 0.8, 0.5), weather: ['dust'],
       ground: { pool: 0, wet: 0.2, dirt: [[0.12, 0.1, 0.08], 0.4], dust: [[0.32, 0.29, 0.25], 0.3], sky: [0.1, 0.1, 0.12], rain: 0 },
     },
-    mood: { fog: 0x0e0f14, density: 0.0165, sky: 0xc9cede, ground: 0x6a6258, ambient: 0.86, moon: 0xdfe6ff, moonPower: 1.9, lamp: 260 },
+    mood: { fog: 0x0e0f14, density: 0.0165, sky: 0xc9cede, ground: 0x6a6258, ambient: 0.66, moon: 0xdfe6ff, moonPower: 1.7, lamp: 190 },
     mist: [0.12, 0.12, 0.14, 0.7], shaft: [0.72, 0.78, 1], arch: [1.25, 1.2, 1.1],
-    glow: 0xffe0b0, // ánh sáng quanh vật mốc
+    glow: 0x9a7648, mark: { scale: 0.7, y: -2.35, behind: true }, // sau tượng vẫn thấy tường sọ
     floor: ['knuckle', 'flag'], tint: [1, 0.97, 0.92], stone: [1.15, 1.05, 0.88],
     fire: { witch: 3, color: 0xffe6c0 }, brazier: { y: 1.38, scale: 0.75 }, litter: ['candles', 'candles', 'skulls', 'skulls', 'bones', 'skeleton'], loose: 0.05,
   },
@@ -52,7 +52,7 @@ export const HALLS = {
     },
     mood: { fog: 0x0d2a40, density: 0.0165, sky: 0x9fdcff, ground: 0x35587a, ambient: 0.72, moon: 0xb4e0ff, moonPower: 1.6, lamp: 130 },
     mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.4, 0.85, 1], arch: [0.75, 1, 1.35],
-    glow: 0x58c0ff, // ánh sáng quanh vật mốc
+    glow: 0x58c0ff, wash: [0.5, 0.62, 0.74], mark: { scale: 0.8, y: -2.7 }, // tường tối hơn vật mốc và khối băng
     floor: ['ice', 'snow'], tint: [0.62, 0.72, 0.8], stone: [0.72, 1.1, 1.5],
     fire: { witch: 2, color: 0x58b4ff }, brazier: { y: 1.12, scale: 1.2 }, litter: ['shards', 'shards', 'shards', 'drift', 'drift', 'bones'], loose: 0.06,
   },
@@ -75,7 +75,7 @@ export const HALLS = {
     mood: { fog: 0x07060b, density: 0.0165, sky: 0x9d9cb8, ground: 0x37323c, ambient: 0.82, moon: 0xc6c4e4, moonPower: 1.7, lamp: 320 },
     mist: [0.085, 0.08, 0.105, 0.9], shaft: [0.5, 0.48, 0.66], arch: [0.4, 0.4, 0.48],
     floor: ['slate', 'slate'], tint: [1.05, 1.05, 1.15], stone: [0.36, 0.36, 0.43],
-    glow: 0xffb050, mark: { scale: 1, y: -0.75, out: -3.6 }, // đò đậu ngoài bờ
+    glow: 0xffb050, mark: { scale: 0.95, y: -0.75, out: -2.7 }, // đò đậu ngoài bờ
     open: true, // bờ thấp quanh sông, không có tường cao
     deck: 'deck', plank: [0.8, 0.72, 0.66], // phòng cuối là sàn đò
     fire: { color: 0xffc070, flame: false }, brazier: { y: 1.3, scale: 0.9 }, litter: ['pebbles', 'pebbles', 'reeds', 'reeds', 'candles'], loose: 0.03,
@@ -113,7 +113,7 @@ export function hallCap(d, b, px, y, pz, light) {
   if (!list.length) return false;
   const r = hash(Math.round(px * 2), Math.round(pz * 2), 3);
   b.at(px, 0, pz);
-  return b.prop(r.pick(list), [0, y, 0], r.int(0, 3) * Math.PI / 2, 1, [light, light, light]);
+  return b.prop(r.pick(list), [0, y, 0], r.int(0, 3) * Math.PI / 2, 1, (HALLS[d.region].wash ?? [1, 1, 1]).map((k) => k * light));
 }
 
 /** Vật nhỏ rải nền: tên cũ trong DECOR hoặc đạo cụ riêng của hầm. */
@@ -188,22 +188,27 @@ export function chestSite(d) {
 export function dressHall(d, chunkAt, wallHeight) {
   const id = d.region, hall = HALLS[id], torches = new Set(d.torches.map((t) => `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`));
   const walls = models(id, 'wall'), lows = models(id, 'low'), art = models(id, 'art'), spout = models(id, 'spout'), runs = channels(d);
-  const site = markSite(d), mark = models(id, 'mark'), hidden = new Set(mark.length && site ? site.cells.map((c) => `${c.x},${c.z},${site.nx}`) : []);
+  const site = markSite(d), mark = models(id, 'mark'), hidden = new Set(mark.length && site && !hall.mark?.behind ? site.cells.map((c) => `${c.x},${c.z},${site.nx}`) : []);
   let bag = [];
   for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
     const h = wallHeight(d, x, z);
     if (h <= 0) continue;
     for (const [nx, nz] of [[1, 0], [0, 1], ...(hall.open ? [[-1, 0], [0, -1]] : [])]) {
+      const beside = wallHeight(d, x + nx, z + nz);
+      if (h >= 2 && beside > 0 && beside < 2 && walls.length) { // vách cao ló lên sau vách thấp, không giáp sàn
+        chunkAt(x + nx, z + nz).trim.at(toWorld(x) + nx, 0, toWorld(z) + nz, Math.atan2(nx, nz)).prop(hash(x * 2 + nx, z * 2 + nz, 1).pick(walls), undefined, 0, 1, hall.wash);
+        continue;
+      }
       if (!cellAt(d, x + nx, z + nz) || (!hall.open && hidden.has(`${x},${z},${nx}`))) continue;
       const r = hash(x * 2 + nx, z * 2 + nz, 1), b = chunkAt(x + nx, z + nz).trim.at(toWorld(x) + nx, 0, toWorld(z) + nz, Math.atan2(nx, nz));
-      if (h < 2) { if (lows.length) b.prop(r.pick(lows)); continue; }
+      if (h < 2) { if (lows.length) b.prop(r.pick(lows), undefined, 0, 1, hall.wash); continue; }
       if (nz && spout.length && runs.some((c) => c.x === x && c.z === z + 1)) { b.prop(spout[0]); continue; }
       const flat = cellAt(d, x + nx + nz, z + nz + nx) === 1 && cellAt(d, x + nx - nz, z + nz - nx) === 1 && !cellAt(d, x + nz, z + nx) && !cellAt(d, x - nz, z - nx);
       const busy = torches.has(`${x + nx},${z + nz}`) || d.exits?.some((e) => Math.abs(e.x - x) + Math.abs(e.z - z) < 3);
       if (art.length && flat && !busy && (nx ? z : x) % 2 && r.chance(0.5)) {
         if (!bag.length) bag = [...art];
-        b.prop(bag.splice(r.int(0, bag.length - 1), 1)[0]);
-      } else if (walls.length) b.prop(r.pick(walls));
+        b.prop(bag.splice(r.int(0, bag.length - 1), 1)[0], undefined, 0, 1, hall.wash);
+      } else if (walls.length) b.prop(r.pick(walls), undefined, 0, 1, hall.wash);
     }
   }
   if (site && mark.length) {
@@ -296,7 +301,7 @@ export function pourHall(scene, d, uniforms) {
   if (d.region === 'foundry') scene.add(quads(channels(d).map((c) => [toWorld(c.x) - 0.42, c.z * CELL - 0.1, toWorld(c.x) + 0.42, (c.z + c.len) * CELL]), 0.07,
     liquid(uniforms, { low: [0.2, 0.03, 0.008], high: [1.7, 0.6, 0.1], cut: [0.42, 0.7], scale: 0.24, flow: [0, 0.75] })));
   if (!hall?.open) return null;
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.004, 0.004, 0.007], high: [0.03, 0.03, 0.042], cut: [0.5, 0.72], scale: 0.05, flow: [0.5, 0.35], fade: hall.mood.fog }));
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.008, 0.009, 0.016], high: [0.075, 0.08, 0.115], cut: [0.46, 0.7], scale: 0.05, flow: [0.5, 0.35], fade: hall.mood.fog }));
   river.position.y = RIVER;
   river.frustumCulled = false;
   scene.add(river);

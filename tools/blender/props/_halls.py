@@ -1,12 +1,20 @@
 """Khối dùng chung của ba gói hầm phụ.
 
 Mảnh tường rộng 2, gốc ở chân tường, mặt tường z = 0, quay về +Z; tấm lưng dày 0,16 che kín tường gạch của level.js.
-Mũ tường 1x1, y = 0 là tâm phiến. Vật mốc đứng sau góc xa của phòng cuối, chân y = 0, phần dưới 3,4 bị tường che.
+Mũ tường 1x1, y = 0 là tâm phiến. Vật mốc tựa vách xa của phòng cuối, chân y = 0; halls.js thu nhỏ và hạ nó xuống nên phần dưới chừng 3,3 chìm dưới sàn.
 """
 from _kit import *
 
 HALF = PI / 2
 TALL = 3.4
+_inward = ball
+
+
+def ball(*a, **k):
+    """ball của _kit có mặt quay vào trong nên AO nướng ra đen; lật lại."""
+    p = _inward(*a, **k)
+    p.f = [tuple(reversed(f)) for f in p.f]
+    return p
 
 
 def many(p, pos, yaw=0.0, k=1.0, rot=None):
