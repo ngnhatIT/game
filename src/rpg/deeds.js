@@ -16,6 +16,7 @@ const TAU = Math.PI * 2, GROWN = 5; // từ cấp này thì bầy đông hơn
 const NEAR = 2.8, DRAIN = 0.7; // đứng trong khoảng này thì vật được giữ; rời ra thì tụt, mỗi giây chừng này
 const ARRIVE = 4, PITY = 3; // tới nơi; bao nhiêu con không rơi thì con kế chắc chắn rơi
 const GUARD = { ring: [13, 17], far: 22, grace: 6, rest: 3, every: 0.9, gap: 30, hp: 100, hit: 3, hunters: 3 }; // hunters: cứ ba con thì một con tìm người chơi
+const MOOR = { pull: 36, slack: 26, low: 0.35, hold: 1.2, rap: 0.07 }; // ba dây cùng căng thì chừng `pull` giây đò vào bến; một dây tự chùng hết sau `slack` giây, nước dâng thì nhanh hơn; rap: một cú gặm
 const WARD = { pace: 3.4, rush: 5.6, leash: 8.5, lead: 4.5, scare: 6, hp: 1.6, mend: 0.04, reach: 2.6, ring: [10, 13], legs: [0.2, 0.5, 0.78] }; // legs: đoạn đường bị phục; lead: đi trước xa hơn thì khuất dưới thanh kỹ năng nên đứng chờ; rush: tụt sau người chơi thì chạy theo; mend: phần máu hồi mỗi giây lúc yên
 const REST = 60; // giây không sự kiện nào nổ sau khi giữ hay đưa xong
 const CAMP = 9; // quanh người đứng ngoài bãi thì quái không tới
@@ -31,7 +32,7 @@ const resume = (s, half) => {
   const n = s?.n ?? 1, run = fresh(), int = (v, most) => Math.max(0, Math.min(most, Math.trunc(v) || 0));
   if (s?.do === 'use' && Array.isArray(half?.hit)) run.hit = new Set(half.hit.filter((i) => Number.isInteger(i) && i >= 0 && i < n));
   if (s?.do === 'gather') run.have = int(half?.have, n - 1);
-  if (s?.do === 'guard') run.wave = int(half?.wave, s.waves ?? 1);
+  if (['guard', 'moor'].includes(s?.do)) run.wave = int(half?.wave, s.waves ?? 1);
   return run;
 };
 export const LOCK = 'Đèo còn kín tuyết. Selvane chưa mở cổng bắc.';
@@ -67,7 +68,7 @@ export class Deeds {
   get quiet() { return Boolean(this.held) || this.jobs.some((j) => j.run.hold); }
 
   /** Chương truyện đang làm còn một bước giữ, đưa người hay đánh boss ở chính vùng này. */
-  get looming() { const { tale: j } = this; return Boolean(j?.steps.slice(j.at).some((s) => s.region === this.game.zones.id && ['guard', 'escort', 'boss'].includes(s.do))); }
+  get looming() { const { tale: j } = this; return Boolean(j?.steps.slice(j.at).some((s) => s.region === this.game.zones.id && ['guard', 'moor', 'escort', 'boss'].includes(s.do))); }
 
   /** 'locked' chưa tới lúc, 'offer' đang chờ người nhận, 'active' đang làm, 'ready' về nhận thưởng, 'done' đã khép. */
   state(id) {
@@ -87,6 +88,7 @@ export class Deeds {
     if (!j) return '';
     if (!s) return `Về gặp ${whereIs(d?.giver)}`;
     if (this.held?.job === j && s.do === 'guard') return `${s.text}: đợt ${this.held.wave}/${s.waves ?? 1}`;
+    if (this.held?.job === j && s.do === 'moor') return `${s.text}: ${Math.floor(this.held.pull * 100)}%`;
     if (s.do === 'boss' && this.game.nail?.live && this.#here(j)) return `Rút chiếc đinh khỏi tim thành: ${Math.floor(this.game.nail.k * 100)}%`;
     if (run.hold) return `${s.text}: ${Math.floor(run.hold.k * 100)}%`;
     const n = s.n ?? 1, have = s.do === 'use' ? run.hit.size : run.have;
@@ -235,13 +237,13 @@ export class Deeds {
       const j = this.jobs.find((o) => o.key === key), tale = key.startsWith('tale:');
       const done = tale ? story.at > CHAPTERS.findIndex((c) => `tale:${c.id}` === key) : this.closed.includes(key);
       steps.forEach((s, i) => {
-        if (s.region !== zones.id || !(['use', 'guard'].includes(s.do) || (s.do === 'reach' && s.prop)) || !(this.lingers.has(`${key}:${i}`) || (done ? s.keep : j && (j.at === i || (j.at > i && s.keep))))) return;
+        if (s.region !== zones.id || !(['use', 'guard', 'moor'].includes(s.do) || (s.do === 'reach' && s.prop)) || !(this.lingers.has(`${key}:${i}`) || (done ? s.keep : j && (j.at === i || (j.at > i && s.keep))))) return;
         (this.places.steps[`${key}:${i}`] ?? []).forEach((at, k) => {
           const now = !done && j.at === i, spent = now && j.run.hit.has(k);
           if (spent && s.keep === false) return;
           const state = !now || s.do === 'reach' ? 'kept' : spent ? 'spent' : 'on';
           const id = `${key}:${s.prop}:${at.x},${at.z}`; // lắp đèn rồi giữ đèn là cùng một cái đèn, bước sau thế bước trước
-          out.set(id, { id, prop: s.prop, name: s.name ?? 'Đồ vật', ...at, state, job: j, i: k, use: () => this.use(j, k) });
+          out.set(id, { id, prop: s.prop, name: s.name ?? 'Đồ vật', ...at, state, job: j, i: k, use: () => this.use(j, k), ...(s.do === 'moor' && { rope: () => (state === 'kept' ? 1 : this.held?.job === j ? this.held.ropes[k].t : 0) }) });
         });
       });
     }
@@ -265,12 +267,16 @@ export class Deeds {
   }
 
   /** Vật thứ `i` của bước đang làm còn bấm được. */
-  ready(j, i) { return !this.held && Boolean(this.#here(j)) && !j.run.hit.has(i) && j.run.hold?.i !== i; }
+  ready(j, i) {
+    if (this.held?.ropes) return this.held.job === j && this.held.ropes[i].t < 0.7 && j.run.hold?.i !== i;
+    return !this.held && Boolean(this.#here(j)) && !j.run.hit.has(i) && j.run.hold?.i !== i;
+  }
 
   use(j, i) {
     const s = this.#here(j), { run } = j;
     if (!s || !this.ready(j, i)) return;
     if (s.do === 'guard') return this.#watch(j);
+    if (s.do === 'moor') return this.#tie(j, i);
     const at = this.spots(j)[i];
     if (s.hold) {
       if (run.hold) run.hold = null;
@@ -390,6 +396,8 @@ export class Deeds {
     if (!h) return;
     this.held = null;
     if (g.events.current === h) g.events.current = null;
+    if (h.wave) h.job.run.wave = h.wave; // vỡ, gục hay bỏ đi thì lần sau làm tiếp từ đợt đang dở
+    if (h.ropes) h.job.run.hold = null;
     if (h.ward) { h.ward.alive = false; g.heroes = g.heroes.filter((o) => o !== h.ward); }
     this.sweep();
     this.rev++;
@@ -412,11 +420,7 @@ export class Deeds {
 
   #stepGuard(j, s, dt) {
     const g = this.game, h = this.held, { player: p } = g, waves = s.waves ?? 1, foes = this.foes();
-    if (dist(p, h) <= GUARD.far) h.away = 0;
-    else {
-      if (!h.away) g.ui.toast('Đi xa quá. Quay lại!', WARN);
-      if ((h.away += dt) >= GUARD.grace) { g.ui.toast('Đã bỏ dở. Bấm lại để giữ từ đầu.', SOFT); return this.drop(); }
-    }
+    if (this.#strayed(h, dt)) return;
     if (s.hail && (h.call = (h.call ?? 3) - dt) <= 0) {
       h.call = HAIL.every;
       this.say(nameOf(s.npc), s.hail[(h.told = (h.told ?? -1) + 1) % s.hail.length]);
@@ -430,29 +434,88 @@ export class Deeds {
     } else if (h.wave < waves && (!h.wave || !foes.length || h.rest <= 0)) {
       if (h.size && !foes.length && !h.pause) { h.pause = true; h.wait = GUARD.rest; }
       if (h.wait > 0) return;
-      Object.assign(h, { wave: h.wave + 1, out: 0, pause: false, rest: s.seconds ?? GUARD.gap, size: Math.max(2, Math.round((s.size ?? 5) * (p.level < GROWN ? 0.7 : 1))) });
+      Object.assign(h, { wave: h.wave + 1, out: 0, pause: false, rest: s.seconds ?? GUARD.gap, size: this.#many(s) });
       g.audio.play('roar', h);
     } else if (h.wave >= waves && !foes.length) return this.#win(j);
-    for (const m of foes) {
-      if (!m.raider) continue;
-      if (!m.target) m.calmUntil = Infinity; // chỉ đánh trả khi bị đánh
-      if (m.target || dist(m, h) > NEAR + 0.4 || m.act || m.anim.state !== 'idle') continue;
-      m.yaw = yawTo(m, h);
-      m.perform('attack', 0.55, 0.85, () => { if (this.held === h) { h.hp -= GUARD.hit; g.audio.play('bone', m); } });
-    }
+    this.#gnaw(h, foes, () => h, () => { h.hp -= GUARD.hit; });
     if (h.hp > 0) return;
     g.audio.play('shatter', h);
     g.camera.shake(0.4);
-    g.ui.toast(`${s.name} vỡ mất rồi. Dựng lại, giữ từ đầu.`, WARN);
+    g.ui.toast(`${s.name} vỡ mất rồi. Bấm lại để dựng lên, giữ tiếp từ đợt ${h.wave}.`, WARN);
     this.drop();
   }
 
+  #many(s) { return Math.max(2, Math.round((s.size ?? 5) * (this.game.player.level < GROWN ? 0.7 : 1))); }
+
+  // Đi xa chỗ đang giữ quá lâu thì bỏ dở.
+  #strayed(h, dt) {
+    const { player, ui } = this.game;
+    if (dist(player, h) <= GUARD.far) { h.away = 0; return false; }
+    if (!h.away) ui.toast('Đi xa quá. Quay lại!', WARN);
+    if ((h.away += dt) < GUARD.grace) return false;
+    ui.toast('Đã bỏ dở. Bấm lại để làm tiếp.', SOFT);
+    this.drop();
+    return true;
+  }
+
+  // Quái phá: `at(m)` là vật nó nhắm, `bite(m)` là một cú trúng.
+  #gnaw(h, foes, at, bite) {
+    for (const m of foes) {
+      if (!m.raider) continue;
+      const o = at(m);
+      if (!m.target) m.calmUntil = Infinity; // chỉ đánh trả khi bị đánh
+      if (m.target || dist(m, o) > NEAR + 0.4 || m.act || m.anim.state !== 'idle') continue;
+      m.yaw = yawTo(m, o);
+      m.perform('attack', 0.55, 0.85, () => { if (this.held === h) { bite(m); this.game.audio.play('bone', m); } });
+    }
+  }
+
+  // ---- Buộc đò: ba cọc, dây tự chùng dần, đò chỉ vào khi dây còn căng. Không có gì vỡ, chỉ chậm lại.
+
+  #tie(j, i) {
+    const s = this.#now(j), g = this.game, spots = this.spots(j), waves = s.waves ?? 1, from = Math.max(0, (j.run.wave ?? 0) - 1);
+    if (!this.held) {
+      const mid = (k) => spots.reduce((sum, o) => sum + o[k], 0) / spots.length;
+      if (!this.#hold(j, { x: mid('x'), z: mid('z'), ropes: spots.map((o) => ({ ...o, t: 0 })), pull: from / waves, wave: from, out: 0, size: 0, wait: 0, text: 'Dây nào chùng thì chạy tới buộc lại' })) return;
+      g.audio.play('bell', g.player);
+      g.ui.banner(j.def.name.toUpperCase(), 'Ba cọc, ba sợi dây. Dây còn căng thì đò còn vào.');
+    }
+    j.run.hold = { i, k: 0.01 };
+    this.rev++;
+  }
+
+  #stepMoor(j, s, dt) {
+    const g = this.game, h = this.held, { hold } = j.run, waves = s.waves ?? 1, foes = this.foes();
+    if (this.#strayed(h, dt)) return;
+    h.ropes.forEach((o, i) => {
+      const was = o.t;
+      if (hold?.i !== i) o.t = Math.max(0, o.t - (dt / MOOR.slack) * (1 + h.pull));
+      if (was > 0 && !o.t) { g.audio.play('shatter', o); g.ui.toast('Một sợi dây tuột rồi. Chạy tới buộc lại!', WARN); }
+    });
+    if (hold) {
+      const o = h.ropes[hold.i];
+      hold.k += (dist(g.player, o) <= NEAR ? dt : -dt * DRAIN) / MOOR.hold;
+      if (hold.k >= 1) { o.t = 1; g.audio.play('equip', o); g.effects.shockwave(o.x, o.z, { radius: 3, color: 0x9fe8dc, duration: 0.5 }); }
+      if (hold.k >= 1 || hold.k <= 0) { j.run.hold = null; this.rev++; }
+    }
+    h.pull += (dt / MOOR.pull) * (h.ropes.filter((o) => o.t > 0).length / h.ropes.length) ** 1.5; // hai dây thì chỉ còn hơn nửa sức kéo
+    if (h.pull >= 1) return this.#win(j);
+    if (h.wave <= h.pull * waves) { // đò nhích được một đoạn là một bầy mới lên bờ
+      Object.assign(h, { wave: h.wave + 1, out: 0, size: this.#many(s), wait: 1.5 });
+      if (s.calls?.[h.wave - 1]) this.say(...s.calls[h.wave - 1]);
+      g.audio.play('roar', h);
+    }
+    if (h.out < h.size && (h.wait -= dt) <= 0) { this.#raider(s, h, h.out++, h.out % h.ropes.length); h.wait = GUARD.every; }
+    this.#gnaw(h, foes, (m) => h.ropes[m.post], (m) => { const o = h.ropes[m.post]; if (o.t) o.t = Math.max(0.01, o.t - MOOR.rap); });
+  }
+
   // Mỗi con một bãi riêng để đánh một con không kéo cả đợt.
-  #raider(s, h, i) {
-    const g = this.game, foes = s.foes ?? raidOf(g.zones.id), at = g.events.spot(...GUARD.ring, h), a = i * 2.4;
+  #raider(s, h, i, post = 0) {
+    const g = this.game, foes = s.foes ?? raidOf(g.zones.id), o = h.ropes?.[post] ?? h, at = g.events.spot(...GUARD.ring, h), a = i * 2.4;
     const m = this.raise(foes[i % foes.length], at, { march: true });
     m.raider = i % GUARD.hunters !== GUARD.hunters - 1;
-    if (m.raider) Object.assign(m, nearHome(g.dungeon, h.x + Math.sin(a) * 1.5, h.z + Math.cos(a) * 1.5));
+    m.post = post;
+    if (m.raider) Object.assign(m, nearHome(g.dungeon, o.x + Math.sin(a) * 1.5, o.z + Math.cos(a) * 1.5));
     else m.target = g.player;
   }
 
@@ -532,6 +595,7 @@ export class Deeds {
       else if (free && run.hit.size >= Math.min(s.n ?? 1, this.spots(j).length)) this.#pass(j);
     } else if (s.do === 'slay') { if (!run.foe?.alive) this.#prey(j, s); }
     else if (s.do === 'guard') { if (this.held?.job === j) this.#stepGuard(j, s, dt); }
+    else if (s.do === 'moor') { if (this.held?.job === j) this.#stepMoor(j, s, dt); }
     else if (s.do === 'escort') { if (this.held?.job === j) this.#stepEscort(j, s, dt); }
     else if (s.do === 'reach') {
       if (!run.said && dist(p, this.spots(j)[0]) > ARRIVE) return;
@@ -592,10 +656,15 @@ export class Deeds {
     const near = (list) => list.reduce((a, b) => (a && dist(a, p) <= dist(b, p) ? a : b), null), to = (kind, at, more) => at && { kind, at, region, ...more };
     const h = this.held?.job === j ? this.held : null, spots = s ? this.spots(j) : [];
     if (h?.ward) return to('wait', h.ward, { text: `Đi cùng ${h.ward.name}` });
+    if (h?.ropes) {
+      const loose = h.ropes.reduce((a, b) => (b.t < a.t ? b : a)), { hold } = j.run;
+      return hold ? to('wait', h.ropes[hold.i], { text: 'Đứng yên mà buộc' }) : loose.t < MOOR.low * 1.5 ? to('stage', loose) : to('foe', near(this.foes())) ?? to('wait', loose, { text: 'Đứng gần dây sắp chùng' });
+    }
     if (h) { const foes = this.foes(), raps = foes.filter((m) => m.raider && dist(m, h) < NEAR + 1); return to('foe', near(raps.length ? raps : foes)) ?? to('wait', h, { text: 'Đợi đợt kế' }); }
     if (npc && s?.do !== 'guard') return to('npc', this.target(npc), { npc, tale: true });
     if (s.do === 'use') return j.run.hold ? to('wait', spots[j.run.hold.i], { text: 'Đứng yên ở đây' }) : to('stage', near(spots.filter((_, i) => !j.run.hit.has(i))));
     if (s.do === 'guard') return to('stage', spots[0]);
+    if (s.do === 'moor') return to('stage', near(spots));
     if (s.do === 'slay') return j.run.foe?.alive ? to('foe', j.run.foe) : to('camp', spots[0]);
     if (s.do === 'reach') return to('camp', spots[0]);
     if (s.do === 'boss') {

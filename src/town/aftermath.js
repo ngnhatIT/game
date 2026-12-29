@@ -226,7 +226,7 @@ export class Moored {
   constructor(game, record) { Object.assign(this, { game, group: record.group, map: record.map, root: null, time: 0 }); }
 
   get targets() { return []; }
-  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (!story?.fate && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')))); }
+  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (!story?.fate && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'moor')))); }
 
   #make() {
     const { game: g, group, map } = this, { x, z } = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`][0], at = nearestFree(map, x - 0.8, z - 0.8); // cảnh mở khi người chơi còn cách chỗ này vài bước, đò phải nằm giữa khung

@@ -246,6 +246,14 @@ export class Overlay {
       this.text('Chiếc đinh', v.x, v.y - 8 * k, '#ffe2b8');
     }
     if (!h) return;
+    if (h.ropes) { // ba dây buộc đò: dây nào sắp chùng thì đỏ lên trước
+      for (const { x, z, t } of h.ropes) {
+        if (!this.project(x, 2.5, z)) continue;
+        this.bar(v.x, v.y, 78 * k, 7 * k, t, t < 0.35 ? '#ff6a50' : '#8fd0a0');
+        this.text(t ? 'Dây' : 'Tuột dây', v.x, v.y - 7 * k, t < 0.35 ? '#ffb0a0' : '#dff2e2');
+      }
+      return;
+    }
     const o = h.ward ?? h, [hp, most, name] = h.ward ? [o.hp, o.maxHp, o.name] : [h.hp, 100, h.job.steps[h.job.at]?.name];
     if (!this.project(o.x, h.ward ? 1.9 * (SETTLERS[h.npc]?.look?.scale ?? 1) + 0.4 : 3.1, o.z)) return;
     this.bar(v.x, v.y, 92 * k, 7 * k, hp / most, hp / most < 0.35 ? '#ff6a50' : '#8fd0a0');

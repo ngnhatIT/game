@@ -3,6 +3,7 @@ import { ball, box, cyl, mat, ring, robe, rock, surf, tube } from '../entities/m
 import { ribs, rune, skull } from '../entities/models/parts.js';
 import { fxMaterial } from '../fx/particles.js';
 import { toCell } from '../world/dungeon.js';
+import { canStand } from '../world/pathfinding.js';
 import { build, solid } from './portal.js';
 import { Relic } from './shrines.js';
 
@@ -292,6 +293,23 @@ export const DEED_PROPS = {
       k.add(ring(0.2, 0.05, 16), ROPE, [0.85, 0.1, 0.3], FLAT); k.add(ball(0.07), LIT, [0.02, 0.26, 0.05]);
     },
   },
+  mooring: { // cọc bến to, dây căng ra phía nước; chùng thì võng xuống đất
+    color: 0x9fe8dc, halo: 1.5,
+    make(k) {
+      pebbles(k, 7, 0.62);
+      k.add(cyl(0.2, 0.27, 1.5, 9), DARKWOOD, [0, 0.75, 0], [0.04, 0, -0.05], 1, true);
+      k.add(cyl(0.27, 0.23, 0.14, 9), IRON, [0, 1.5, 0], [0.04, 0, -0.05], 1, true);
+      k.add(cyl(0.06, 0.06, 0.9, 7), IRON, [0, 1.12, 0], [HALF, 0, 0]);
+      for (let i = 0; i < 4; i++) k.add(ring(0.27, 0.055, 16), ROPE, [0, 0.72 + i * 0.1, 0], [HALF + (i % 2 ? 0.08 : -0.08), 0, 0]);
+      k.add(ring(0.34, 0.05, 18), ROPE, [0.5, 0.07, 0.42], FLAT); k.add(ring(0.26, 0.05, 16), ROPE, [0.52, 0.15, 0.4], FLAT);
+      k.add(ball(0.07), LIT, [0, 1.6, 0]);
+    },
+    move: {
+      at: [0, 0.9, 0],
+      make(k) { k.add(tube([[0, 0, 0.2], [0, 0.55, 1.6], [0, 0.72, 3.2], [0, 0.55, 4.8], [0, 0, 6.4]], [0.05, 0.05, 0.05, 0.05, 0.05], 6), ROPE); k.add(ball(0.1), LIT, [0, 0.72, 3.2]); }, // cong lên trong hình, `pose` lật xuống thành võng
+      pose(m, k, t) { m.scale.y = -0.06 - (1 - k) * 1.1; m.rotation.x = 0.1 + (k > 0.05 ? Math.sin(t * 9) * 0.008 * k : 0); },
+    },
+  },
   grave: { // mộ có người chăm: đất vun gọn, bia gỗ khắc tên, một ngọn nến
     color: 0xffd9a0, halo: 0.9,
     make(k) {
@@ -392,6 +410,12 @@ class DeedProp extends Relic {
       this.beam.position.set(0, def.move.at[1], 0);
       this.root.add(this.beam);
     }
+    if (thing.rope) { // dây chĩa ra chỗ không đi được gần nhất, tức là mặt nước
+      const { map } = record, off = (a) => { let l = 1; while (l < 12 && canStand(map, thing.x + Math.sin(a) * l, thing.z + Math.cos(a) * l, 0.2)) l++; return l; };
+      const ways = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
+      this.part.rotation.order = 'YXZ';
+      this.part.rotation.y = ways.reduce((a, b) => (off(b) < off(a) ? b : a)) - this.root.rotation.y;
+    }
     this.snap = true;
   }
 
@@ -400,7 +424,7 @@ class DeedProp extends Relic {
 
   update(dt, near) {
     const { def, thing: { job, i, state }, game: { deeds, player: p, running } } = this, { held } = deeds, holding = state === 'on' && job?.run.hold?.i === i, guarding = held?.prop && held.job === job && state === 'on';
-    const goal = Number(this.used || Boolean(def.lamp && guarding));
+    const tight = this.thing.rope?.(), goal = tight ?? Number(this.used || Boolean(def.lamp && guarding));
     this.k = this.snap ? goal : this.k + (goal - this.k) * (1 - Math.exp(-dt * 5));
     this.snap = false;
     this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
@@ -411,14 +435,41 @@ class DeedProp extends Relic {
     this.root.visible = !(def.take && this.used && this.k > 0.97);
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);
     def.move?.pose(this.part, this.k, this.time);
-    this.ring.visible = holding;
-    if (holding) this.uRing.uK.value = job.run.hold.k;
+    this.ring.visible = holding || (tight !== undefined && held?.ropes !== undefined);
+    if (tight !== undefined) this.uRing.uColor.value.set(!holding && tight < 0.35 ? 0xff5a3c : def.color);
+    if (this.ring.visible) this.uRing.uK.value = holding ? job.run.hold.k : tight;
     if (this.beam) {
       this.beam.rotation.y = this.time * 0.7;
       this.beam.rotation.x = 0.13;
       this.uBeam.uPower.value = this.k;
       this.beam.visible = this.k > 0.02 && (!running || Math.hypot(p.x - this.target.x, p.z - this.target.z) < 40);
     }
+  }
+}
+
+// Nước dâng quanh ba cọc buộc đò: đò càng vào gần thì nước càng cao và càng rộng.
+const TIDE = 26, SHEET = new THREE.PlaneGeometry(TIDE * 2, TIDE * 2).rotateX(-HALF);
+class Tide {
+  constructor({ group }) {
+    this.u = { uTime: { value: 0 }, uRise: { value: 0 } };
+    this.mesh = new THREE.Mesh(SHEET, fxMaterial(this.u, 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', `uniform float uTime, uRise; varying vec2 vP;
+      void main(){
+        float r = length(vP), n = fbm(vP*.35+vec2(uTime*.12, -uTime*.2)), m = fbm(vP*1.1-vec2(uTime*.25, uTime*.1)), front = ${TIDE}.*(1.-uRise);
+        float wet = smoothstep(front-2., front+2., r+(n-.5)*9.)*smoothstep(${TIDE}., ${TIDE - 7}., r), crest = exp(-abs(r+(n-.5)*9.-front)*1.1);
+        vec3 col = vec3(.02,.1,.12)*(.5+n)+vec3(.4,.72,.7)*(pow(1.-abs(m*2.-1.), 9.)*.17+crest*.24);
+        gl_FragColor = vec4(col*wet, .5*wet);
+      }`));
+    this.mesh.renderOrder = 1;
+    group.add(this.mesh);
+  }
+
+  update(dt, held) {
+    const on = held?.ropes, { uRise, uTime } = this.u;
+    uTime.value += dt;
+    uRise.value += ((on ? 0.35 + held.pull * 0.6 : 0) - uRise.value) * (1 - Math.exp(-dt * 0.9));
+    this.mesh.visible = uRise.value > 0.02;
+    if (on) this.mesh.position.set(held.x, 0, held.z);
+    this.mesh.position.y = 0.05 + uRise.value * 0.22;
   }
 }
 
@@ -443,5 +494,7 @@ export class DeedProps {
       }
     }
     for (const o of list.values()) o.update(dt, near);
+    if (deeds.held?.ropes) this.tide ??= new Tide(this.record);
+    this.tide?.update(dt, deeds.held);
   }
 }

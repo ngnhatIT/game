@@ -384,7 +384,11 @@ export const CHAPTER_STEPS = {
       'Đi chậm thôi con. Để ta chào từng người.', 'Bà Hanna. Mùa thứ hai. Bánh của bà ta vẫn nhớ.', 'Thầy Corvin. Mùa thứ chín. Nó viết chữ đẹp lắm thầy ạ.',
       'Bà Berta, mùa thứ mười lăm. Con trai bà vẫn thức khuya.', 'Kéo cổ áo lên con. Giờ con biết lạnh rồi.',
     ] },
-    { do: 'guard', region: 'ferry', text: 'Giữ dây cho đò vào bến', prop: 'wreckage', name: 'Cọc buộc đò', waves: 3, foes: ['drowned', 'wraith'], size: 8 },
+    { do: 'moor', region: 'ferry', text: 'Kéo đò vào bến', prop: 'mooring', name: 'Cọc buộc đò', n: 3, waves: 3, foes: ['drowned', 'wraith'], size: 8, calls: [
+      ['Malgrath', 'Nước đang lên. Dây nào chùng thì con chạy tới dây ấy. Đừng đứng một chỗ.'],
+      ['Malgrath', 'Đò nhích rồi. Ta nghe họ gõ mạn, gõ theo nhịp con kéo.'],
+      ['Malgrath', 'Đoạn cuối nặng nhất. Bảy mươi ba người, mà không ai kêu nặng.'],
+    ] },
     { do: 'reach', region: 'ferry', text: 'Nhìn vào lòng đò', at: 'end', say: 'Bảy mươi ba người ngồi kín, không ai nói gì. Họ nhích vào nhau, dù chỗ trống vẫn đủ rộng.' },
   ],
 };
