@@ -172,8 +172,9 @@ def blast():
 
 
 # ---------- Hang Gió Khóc ----------
-ICE = material('ice', (0.2, 0.42, 0.55), (0.075, 0.22, 0.34), 'slate', 0.2, edge=(0.72, 0.88, 0.96), wear=0.9, crack=0.7, bump=0.014, grime=0, vary=0.25, glow=(0.012, 0.06, 0.095), scale=0.6, radius=0.04)
-DEEP = material('deepice', (0.05, 0.16, 0.26), (0.022, 0.085, 0.16), 'slate', 0.18, edge=(0.4, 0.62, 0.74), wear=0.5, crack=0.8, bump=0.012, grime=0, vary=0.2, glow=(0.012, 0.075, 0.12), scale=0.6)
+ICE = material('ice', (0.2, 0.42, 0.55), (0.075, 0.22, 0.34), 'slate', 0.2, edge=(0.72, 0.88, 0.96), wear=0.9, crack=0.7, bump=0.014, grime=0, vary=0.25, glow=(0.004, 0.022, 0.036), scale=0.6, radius=0.04)
+DEEP = material('deepice', (0.05, 0.16, 0.26), (0.022, 0.085, 0.16), 'slate', 0.18, edge=(0.4, 0.62, 0.74), wear=0.5, crack=0.8, bump=0.012, grime=0, vary=0.2, glow=(0.004, 0.026, 0.044), scale=0.6)
+PIPE = material('icepipe', (0.3, 0.56, 0.68), (0.14, 0.34, 0.47), 'slate', 0.18, edge=(0.8, 0.94, 1.0), wear=0.9, crack=0.3, bump=0.01, grime=0, vary=0.2, glow=(0.03, 0.15, 0.22), scale=0.6)
 SNOW = material('snowcap', (0.4, 0.49, 0.6), (0.3, 0.39, 0.51), 'flat', 0.95, wear=0, bump=0.02, vary=0.1, grime=0)
 FROZEN = material('frozen', (0.05, 0.075, 0.11), (0.025, 0.04, 0.065), 'cloth', 0.5, edge=(0.26, 0.4, 0.5), wear=0.6, bump=0.01, vary=0.4, grime=0)
 FACE = material('face', (0.5, 0.62, 0.68), (0.36, 0.48, 0.56), 'flat', 0.4, wear=0.2, bump=0.006, grime=0)
@@ -302,12 +303,12 @@ def organ():
         h = 5.2 + 3.6 * (0.25 + 0.75 * abs(math.cos(k * PI * 1.0))) * (1 - k * 0.25) + ri(-0.1, 0.1)
         z = 0.45 - 0.5 * k * k
         r = 0.2 - 0.03 * (i % 2)
-        out += [lathe([(r * 0.5, 3.6), (r, 4.1), (r, h - 0.05), (r * 1.18, h), (r * 0.9, h + 0.05), (r * 0.8, h - 0.15)], ICE if i % 2 else DEEP, (x, 0, z), 9, caps=(False, True)), box((x, 4.45, z + r * 0.9), (r * 1.0, 0.22, 0.09), VOID)]
+        out += [lathe([(r * 0.5, 3.6), (r, 4.1), (r, h - 0.05), (r * 1.18, h), (r * 0.9, h + 0.05), (r * 0.8, h - 0.15)], PIPE if i % 2 else ICE, (x, 0, z), 9, caps=(False, True)), box((x, 4.45, z + r * 0.9), (r * 1.0, 0.22, 0.09), VOID)]
         out += many(drips(0, 0, 2, -0.1, 0.1, (0.2, 0.5), 0.045), (x, 4.32, z + r))
     # Cánh băng hai bên
     for s in (-1, 1):
         for i in range(6):
-            out.append(tube([(s * 3.6, 3.4 + i * 0.35, 0), (s * (4.2 + i * 0.12), 5.4 + i * 0.5, 0.1), (s * (4.0 + i * 0.3), 7.0 + i * 0.42, 0.2)], [0.26, 0.2, 0.02], ICE if i % 2 else DEEP, seg=5, n=6, j=0.04))
+            out.append(tube([(s * 3.6, 3.4 + i * 0.35, 0), (s * (4.2 + i * 0.12), 5.4 + i * 0.5, 0.1), (s * (4.0 + i * 0.3), 7.0 + i * 0.42, 0.2)], [0.26, 0.2, 0.02], PIPE if i % 2 else ICE, seg=5, n=6, j=0.04))
     # Bàn phím, người đàn
     out += [rough(box((0, 3.6, 1.05), (3.0, 0.5, 0.9), ICE, j=0.03, b=0.06), 0.03, 1.2), box((0, 3.92, 1.2), (2.4, 0.08, 0.5), SNOW, (0.15, 0, 0), b=0.02)] + [box((-1.05 + i * 0.3, 3.97, 1.24), (0.12, 0.06, 0.3), VOID, (0.15, 0, 0)) for i in range(8)]
     b = [ball((0, 3.75, 1.95), (0.42, 0.3, 0.36), FROZEN), lathe([(0.4, 3.6), (0.3, 4.2), (0.33, 4.62), (0.15, 4.85)], FROZEN, (0, 0, 1.9), 16, squash=0.7, caps=(True, True)), ball((0, 5.02, 1.72), (0.19, 0.23, 0.2), FROZEN)] + [tube([(s * 0.3, 4.6, 1.85), (s * 0.55, 4.2, 1.6), (s * 0.5, 4.05, 1.25)], [0.11, 0.09, 0.05], FROZEN, seg=7, n=5) for s in (-1, 1)]
