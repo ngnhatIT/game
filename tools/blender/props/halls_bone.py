@@ -10,28 +10,36 @@ CRYPT = material('mortar', (0.12, 0.1, 0.085), (0.075, 0.062, 0.054), wear=0.1, 
 LINEN = material('linen', (0.5, 0.48, 0.44), (0.34, 0.32, 0.3), 'cloth', 0.95, edge=(0.62, 0.6, 0.55), wear=0.3, bump=0.01, vary=0.2)
 WAX = material('wax', (0.68, 0.64, 0.55), (0.52, 0.48, 0.4), 'flat', 0.45, wear=0.3, bump=0.006, vary=0.15, grime=0, glow=(0.34, 0.27, 0.17))
 
-SKULLS = [skull_piece((0, 0, 0), 0.5, tris=t, mat=IVORY) for t in (150, 130, 130)]  # nửa bề cao 0,5: nhân cỡ khi đặt
 BIG = skull_piece((0, 0, 0), 0.5, tris=420, mat=IVORY)
 
 
+def tiny():
+    """Sọ xếp tường: chỉ mặt trước, chừng 45 tam giác, hốc mắt là mảng tối. Nửa bề cao 0,5."""
+    dome = ball((0, 0.1, 0), (0.33, 0.36, 0.38), IVORY, seg=7, rings=5)
+    dome.f = [f for f in dome.f if any(dome.v[i].z > -0.02 or dome.v[i].y > 0.3 for i in f)]
+    jaw = box((0, -0.27, 0.13), (0.3, 0.3, 0.32), IVORY, skip='z')
+    hole = lambda x, y, r, z: Piece([(x + math.cos(i * 1.257 + 0.3) * r, y + math.sin(i * 1.257 + 0.3) * r, z - abs(x) * 0.25) for i in range(5)], [(0, 1, 2, 3, 4)], VOID)
+    return [dome, jaw, hole(-0.15, 0.02, 0.105, 0.42), hole(0.15, 0.02, 0.105, 0.42), hole(0, -0.16, 0.05, 0.31)]
+
+
 def skull(c, s, yaw=0.0, pitch=0.0, src=None):
-    return many(src or rng.choice(SKULLS), c, rot=R(0, yaw, 0) @ R(pitch, 0, 0), k=s * 2)
+    return many(src or tiny(), c, rot=R(0, yaw, 0) @ R(pitch, 0, 0), k=s * 2)
 
 
 def knob(c, r=0.05):
-    """Đầu xương ống nhìn thẳng: hai lồi cầu dính nhau."""
-    a = ri(0, 3)
-    d = V((math.cos(a), math.sin(a), 0)) * r * 0.55
-    return [ball(V(c) + d, (r * 0.75, r * 0.75, r * 0.6), IVORY, seg=6, rings=4), ball(V(c) - d, (r * 0.7, r * 0.7, r * 0.6), IVORY, seg=6, rings=4)]
+    """Đầu xương ống nhìn thẳng: nắp vồng hai múi, tám tam giác."""
+    a, c = ri(0, 3), V(c)
+    rim = [c + V((math.cos(t) * k, math.sin(t) * k, -r * 0.2)) for t in [i * PI / 4 for i in range(8)] for k in (r * (1.0 + 0.35 * math.cos(2 * (t - a))),)]
+    return [Piece(rim + [c + V((0, 0, r * 0.4))], [(i, (i + 1) % 8, 8) for i in range(8)], IVORY)]
 
 
 def femur(a, b, r=0.035):
     a, b = V(a), V(b)
     d = (b - a).normalized()
     side = d.cross(V((0.01, 0.1, 1))).normalized() * r * 0.9
-    out = [tube([a, a.lerp(b, 0.5), b], [r * 1.15, r * 0.75, r * 1.15], IVORY, seg=6, n=3)]
+    out = [tube([a, a.lerp(b, 0.5), b], [r * 1.15, r * 0.75, r * 1.15], IVORY, seg=5, n=2)]
     for p in (a, b):
-        out += [ball(p + side, r * 1.5, IVORY, seg=6, rings=4), ball(p - side, r * 1.4, IVORY, seg=6, rings=4)]
+        out += [ball(p + side * k, r * 1.5, IVORY, seg=5, rings=3) for k in (1, -1)]
     return out
 
 
@@ -44,7 +52,7 @@ def skull_row(y, s=0.17, z=0.2, x0=-1.0, x1=1.0, skip=None):
     return out
 
 
-def knob_rows(y0, y1, z=0.2, x0=-1.0, x1=1.0, skip=None, p=0.125):
+def knob_rows(y0, y1, z=0.2, x0=-1.0, x1=1.0, skip=None, p=0.15):
     out, rows = [], max(1, round((y1 - y0) / (p * 0.88)))
     for j in range(rows):
         y = y0 + (y1 - y0) * (j + 0.5) / rows
@@ -52,7 +60,7 @@ def knob_rows(y0, y1, z=0.2, x0=-1.0, x1=1.0, skip=None, p=0.125):
         for i in range(n):
             x = x0 + (x1 - x0) * (i + 0.5 * (j % 2) + 0.25) / n
             if not skip or not skip(x, y):
-                out += knob((x, y, z), p * 0.5)
+                out += knob((x, y, z), p * 0.47)
     return out
 
 
@@ -77,7 +85,7 @@ def loculus(k):
     out += knob_rows(0.5, 3.12, skip=inside) + skull((0, 2.98, 0.4), 0.17)
     if k == 0:
         y = 0.48
-        b = [lathe([(0.36, y), (0.3, y + 0.3), (0.22, y + 0.8), (0.27, y + 1.2), (0.14, y + 1.4)], LINEN, (0, 0, 0.38), 24, shape=lambda a, q: 1 + 0.09 * math.sin(a * 6) + 0.04 * math.sin(a * 11), squash=0.62)]
+        b = [lathe([(0.36, y), (0.3, y + 0.3), (0.22, y + 0.8), (0.27, y + 1.2), (0.14, y + 1.4)], LINEN, (0, 0, 0.38), 24, shape=lambda a, q: 1 + 0.09 * math.sin(a * 6) + 0.04 * math.sin(a * 11), squash=0.62, caps=(True, True))]
         for s in (-1, 1):
             b += [tube([(s * 0.24, y + 1.2, 0.38), (s * 0.3, y + 0.9, 0.44), (s * 0.05, y + 0.85, 0.58)], [0.09, 0.085, 0.05], LINEN, seg=8, n=6), tube([(s * 0.12, y + 1.75, 0.36), (s * 0.23, y + 1.4, 0.37), (s * 0.3, y + 0.8, 0.34)], [0.05, 0.07, 0.04], LINEN, seg=6, n=5)]
         out += [sculpt(b + [ball((0, y + 1.6, 0.32), (0.19, 0.24, 0.13), LINEN)], LINEN, voxel=0.03, smooth=1, tris=800)] + skull((0, y + 1.55, 0.46), 0.15, 0.1, 0.3) + femur((-0.08, y + 0.9, 0.62), (0.12, y + 0.78, 0.62), 0.02)
@@ -110,9 +118,9 @@ def bone_pillar(k):
             a = i * 2 * PI / 9 + y
             out += skull((math.cos(a) * 0.5, y, math.sin(a) * 0.5), 0.155, HALF - a, ri(-0.05, 0.1))
         if y + 0.95 < h:
-            for i in range(15):
-                a = i * 2 * PI / 15
-                out += femur((math.cos(a) * 0.5, y + 0.22, math.sin(a) * 0.5), (math.cos(a) * 0.5, y + 0.76, math.sin(a) * 0.5), 0.042)
+            for i in range(11):
+                a = i * 2 * PI / 11
+                out += femur((math.cos(a) * 0.5, y + 0.22, math.sin(a) * 0.5), (math.cos(a) * 0.5, y + 0.76, math.sin(a) * 0.5), 0.052)
         y += 1.0
     if k == 0:
         out += [lathe([(0.55, 3.45), (0.72, 3.6), (0.88, 3.68), (0.88, 3.82)], LIME, seg=8, turn=PI / 8)]
@@ -172,7 +180,7 @@ def mother():
     """Mẹ Bề Trên bằng xương: khung xương trùm khăn dang tay, hào quang ghép sọ và xương đùi, bầy sọ dưới chân."""
     out = [box((0, 1.7, -0.3), (6.4, 3.4, 1.2), CRYPT, skip='y'), box((0, 3.45, 0.1), (6.6, 0.26, 1.9), LIME, j=0.02, b=0.05)]
     y = 3.55
-    b = [lathe([(1.15, y), (1.0, y + 0.6), (0.68, y + 1.7), (0.62, y + 2.5), (0.72, y + 2.95), (0.34, y + 3.3)], LINEN, (0, 0, 0.2), 36, shape=lambda a, q: 1 + (0.1 * math.sin(a * 7) + 0.05 * math.sin(a * 12 + 1)) * max(0.15, 1 - (q - y) / 2.6), squash=0.66), ball((0, y + 3.72, 0.05), (0.5, 0.62, 0.36), LINEN)]
+    b = [lathe([(1.15, y), (1.0, y + 0.6), (0.68, y + 1.7), (0.62, y + 2.5), (0.72, y + 2.95), (0.34, y + 3.3)], LINEN, (0, 0, 0.2), 36, shape=lambda a, q: 1 + (0.1 * math.sin(a * 7) + 0.05 * math.sin(a * 12 + 1)) * max(0.15, 1 - (q - y) / 2.6), squash=0.66, caps=(True, True)), ball((0, y + 3.72, 0.05), (0.5, 0.62, 0.36), LINEN)]
     for s in (-1, 1):
         b += [tube([(s * 0.6, y + 2.95, 0.2), (s * 1.3, y + 2.6, 0.35), (s * 1.95, y + 3.0, 0.5)], [0.3, 0.27, 0.34], LINEN, seg=9, n=8), tube([(s * 1.9, y + 2.95, 0.5), (s * 1.8, y + 2.2, 0.45), (s * 1.65, y + 1.5, 0.4)], [0.3, 0.22, 0.04], LINEN, seg=8, n=6), tube([(s * 0.36, y + 3.95, 0.1), (s * 0.62, y + 3.1, 0.25), (s * 0.75, y + 1.8, 0.35)], [0.14, 0.2, 0.08], LINEN, seg=7, n=6)]
     out.append(sculpt(b, LINEN, voxel=0.07, smooth=1, tris=1700, cut=[ball((0, y + 3.7, 0.5), (0.32, 0.46, 0.36), LINEN)]))
@@ -205,9 +213,9 @@ def mother():
 
 
 # ---------- Hang Quỷ Đói ----------
-EARTH = material('earth', (0.185, 0.125, 0.078), (0.105, 0.072, 0.048), 'stone', 0.95, edge=(0.3, 0.22, 0.15), wear=0.35, moss=0.12, crack=0.55, bump=0.045)
-CLAY = material('clay', (0.14, 0.09, 0.056), (0.075, 0.05, 0.034), 'stone', 0.95, edge=(0.25, 0.18, 0.12), wear=0.25, crack=0.4, bump=0.05)
-COBBLE = material('denrock', (0.22, 0.2, 0.18), (0.13, 0.12, 0.112), edge=(0.42, 0.39, 0.35), wear=0.6, moss=0.3, crack=0.5, bump=0.03)
+EARTH = material('earth', (0.185, 0.125, 0.078), (0.105, 0.072, 0.048), 'stone', 0.95, edge=(0.3, 0.22, 0.15), wear=0.35, moss=0.0, crack=0.12, bump=0.045)
+CLAY = material('clay', (0.14, 0.09, 0.056), (0.075, 0.05, 0.034), 'stone', 0.95, edge=(0.25, 0.18, 0.12), wear=0.25, crack=0.1, bump=0.05)
+COBBLE = material('denrock', (0.22, 0.2, 0.18), (0.13, 0.12, 0.112), edge=(0.42, 0.39, 0.35), wear=0.6, moss=0.12, crack=0.4, bump=0.03)
 ROOT = material('root', (0.2, 0.145, 0.095), (0.095, 0.068, 0.048), 'log', 0.88, edge=(0.4, 0.31, 0.21), wear=0.5, bump=0.02)
 
 

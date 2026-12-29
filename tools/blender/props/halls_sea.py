@@ -44,7 +44,7 @@ def nave_saint():
     out = back(SLIME) + [plate(0.6, 0.5, 1.9, 2.95, 0.17, VOID), arch_line(0.68, 0.4, 1.9, 3.05, 0.24, 0.12, NAVE, seg=8), box((0, 0.3, 0.34), (1.5, 0.6, 0.42), NAVE, j=0.015, b=0.05, skip='z')]
     fold = lambda a, h: 1 + (0.1 * math.sin(a * 6) + 0.04 * math.sin(a * 11 + 2)) * max(0, 1 - h / 1.2)
     y = 0.6
-    b = [lathe([(0.36, y), (0.33, y + 0.15), (0.24, y + 0.75), (0.25, y + 1.15), (0.27, y + 1.32), (0.12, y + 1.46)], NAVE, (0, 0, 0.36), 30, shape=lambda a, q: fold(a, q - y), squash=0.6), ball((0, y + 1.58, 0.4), (0.15, 0.19, 0.16), NAVE), ball((0, y + 1.42, 0.34), (0.25, 0.16, 0.14), NAVE)]
+    b = [lathe([(0.36, y), (0.33, y + 0.15), (0.24, y + 0.75), (0.25, y + 1.15), (0.27, y + 1.32), (0.12, y + 1.46)], NAVE, (0, 0, 0.36), 30, shape=lambda a, q: fold(a, q - y), squash=0.6, caps=(True, True)), ball((0, y + 1.58, 0.4), (0.15, 0.19, 0.16), NAVE), ball((0, y + 1.42, 0.34), (0.25, 0.16, 0.14), NAVE)]
     for s in (-1, 1):
         b += [tube([(s * 0.25, y + 1.28, 0.36), (s * 0.29, y + 0.98, 0.42), (s * 0.03, y + 1.12, 0.56)], [0.085, 0.08, 0.05], NAVE, seg=8, n=6), tube([(s * 0.13, y + 1.72, 0.36), (s * 0.22, y + 1.4, 0.36), (s * 0.3, y + 0.7, 0.32)], [0.05, 0.07, 0.05], NAVE, seg=6, n=5)]
     out.append(sculpt(b, NAVE, voxel=0.028, smooth=1, tris=800, cut=[ball((0, y + 1.54, 0.56), (0.09, 0.13, 0.1), NAVE)]))
@@ -99,7 +99,7 @@ def pews(k):
         out += at(g, (0, 0, z), rot=R(0, tilt, tilt * 0.6))
     if k == 0:  # người cúi đầu, khăn trùm mục
         x, z = 0.35, -0.36
-        b = [lathe([(0.3, 0.45), (0.24, 0.7), (0.22, 1.0), (0.12, 1.12)], ROOT, (x, 0, z), 16, squash=0.8), ball((x, 1.24, z + 0.1), (0.14, 0.17, 0.15), ROOT), ball((x, 0.5, z + 0.26), (0.26, 0.12, 0.24), ROOT)]
+        b = [lathe([(0.3, 0.45), (0.24, 0.7), (0.22, 1.0), (0.12, 1.12)], ROOT, (x, 0, z), 16, squash=0.8, caps=(True, True)), ball((x, 1.24, z + 0.1), (0.14, 0.17, 0.15), ROOT), ball((x, 0.5, z + 0.26), (0.26, 0.12, 0.24), ROOT)]
         out += [sculpt(b, SLIME, voxel=0.035, tris=380)] + skull_piece((x, 1.2, z + 0.18), 0.1, 0.1, pitch=0.5, tris=110)
     return out
 
