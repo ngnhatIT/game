@@ -389,7 +389,7 @@ game.onZone = () => {
   game.ui.zoneChanged();
   game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
-  if (game.zones.inTown) game.town.ring();
+  if (game.zones.inTown) game.town.chime();
   const { name, sub } = REGIONS[game.zones.id], { run } = game.rift;
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
   else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);

@@ -89,7 +89,7 @@ export class Town {
   }
 
   /** Về thành mà chuông nhỏ đã treo: chuông kêu ba tiếng thật, cả phố ngẩng lên. */
-  ring() { if (this.game.story?.choice === 'bell') Object.assign(this, { toll: TOLL.n * TOLL.gap + 1, rung: 0 }); }
+  chime() { if (this.game.story?.choice === 'bell') Object.assign(this, { toll: TOLL.n * TOLL.gap + 1, rung: 0 }); }
 
   get targets() { return [...this.fixed, ...this.guests.targets, ...this.props.targets]; }
 

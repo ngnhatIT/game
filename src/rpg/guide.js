@@ -79,6 +79,7 @@ function forTale(game, ways) {
     return lead(game, region, ways);
   }
   if (talk) return { kind: 'npc', at: story.mark(ways), npc: c.giver, region, tale: true };
+  if (story.digging) return { kind: 'stage', at: story.mark(ways), region };
   const boss = bosses?.here, lair = boss ? boss.alive && boss.room : zones.current?.map.arena;
   if (lair && !zones.current.memo.boss) return { kind: 'boss', at: { x: toWorld(lair.cx), z: toWorld(lair.cz) }, lair, region };
   return prey(game, (m) => m.room);

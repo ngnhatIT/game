@@ -311,7 +311,7 @@ class DeedProp extends Relic {
       this.part = solid(shape(id, 'part', def.move.make), this.mat, this.root);
       this.part.position.set(...def.move.at);
     }
-    this.halo.position.y = def.halo;
+    this.halo.position.y = Math.max(1.3, def.halo); // thấp hơn thì mép quầng cắm xuống đất, hiện thành vạch ngang
     this.uRing = { uK: { value: 0 }, uColor: { value: new THREE.Color(def.color) } };
     this.ring = new THREE.Mesh(RING, fxMaterial(this.uRing, 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
       'uniform float uK; uniform vec3 uColor; varying vec2 vP; void main(){ float a = atan(vP.x, vP.y)/6.2832+.5; gl_FragColor = vec4(uColor*(step(a, uK)*1.5+.16), .3); }'));

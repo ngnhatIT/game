@@ -20,7 +20,7 @@ function clods(geo, amount = 0.09) {
   geo.computeVertexNormals();
   return geo;
 }
-const heap = () => clods(ball(1, 30, 16));
+export const heap = () => clods(ball(1, 30, 16));
 
 function candle(k, x, z, h) {
   k.add(cyl(0.05, 0.06, h, 8), WAX, [x, h / 2, z]);
