@@ -135,6 +135,12 @@ export function channels(d) {
   return out;
 }
 
+/** Ô rải được vật nhỏ: không rải lên máng đang chảy. */
+export function dryCells(d, free) {
+  const runs = channels(d);
+  return runs.length ? free.filter(({ x, z }) => runs.every((c) => c.x !== x || z < c.z || z >= c.z + c.len)) : free;
+}
+
 /** Nguồn sáng thêm của hầm, dùng chung cho đèn thật, quầng và ánh nướng. */
 export function hallLights(d) {
   const out = [];

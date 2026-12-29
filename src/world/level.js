@@ -8,7 +8,7 @@ import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcoph
 import { TOWN, paving, postern } from './townProps.js';
 import { instanceProps } from './propModels.js';
 import { WILD, buildBorder, landmarkSite, scatterWild, sigil } from './wildProps.js';
-import { HALLS, dressHall, hallCap, hallHalos, hallLitter, hallProp, pourHall } from './themes/halls.js';
+import { HALLS, dressHall, hallCap, hallHalos, hallLitter, hallProp, dryCells, pourHall } from './themes/halls.js';
 import { GROUND, GROUND_SPAN, SURFACES, TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flameSources } from './torches.js';
 
@@ -509,7 +509,7 @@ export function buildLevel(scene, dungeon, rng) {
   if (d.wild) {
     for (const s of d.sigils) sigil(extra.glow, rng, s);
     scatterWild(d, rng, free, chunkAt, extra);
-  } else for (const i of (d.town ? scatterTown : scatterDecor)(d, rng, free)) {
+  } else for (const i of (d.town ? scatterTown : scatterDecor)(d, rng, hall ? dryCells(d, free) : free)) {
     const b = chunkAt(toCell(i.x), toCell(i.z)).trim.at(i.x, 0, i.z, rng.range(0, 6.28));
     if (hall) hallLitter(d, b, rng, flames, i.kind);
     else DECOR[i.kind](b, rng, flames);
