@@ -3,6 +3,7 @@ import { itemPower } from '../loot/items.js';
 import { matDrop } from '../loot/drops.js';
 import { rollGem } from '../loot/gems.js';
 import { canStand, findPath, nearestFree } from '../world/pathfinding.js';
+import { CELL } from '../core/config.js';
 import { toWorld } from '../world/dungeon.js';
 import { Hoard } from '../town/hoard.js';
 import { levelAt, newBand } from './events.js';
@@ -10,6 +11,7 @@ import { levelAt, newBand } from './events.js';
 const TAU = Math.PI * 2;
 // `hp`: máu ở cấp 1, thay hẳn máu của loài để con nào cũng trụ đủ lâu cho chiêu riêng ra hai ba lần.
 const BIG = { level: 1.1, hp: 2500, scale: 1.55 }, ROVER = { level: 1.15, hp: 1350, scale: 1.45 };
+const CLEAR = 24; // bãi riêng không nằm sát lối vào
 const APART = 8; // cổng giữa phòng cuối: người vừa bước qua có chừng này chỗ trống
 const ASIDE = 5; // kẻ giữ hầm đứng lệch khỏi tâm phòng, không đè lên cổng
 const SEEN = 26, LEISURE = 1.5, AWAY = 40;
@@ -26,8 +28,28 @@ export const WARDENS = {
   wreck: { type: 'siren', name: 'Bà Khách Khoang Ba', title: 'Người Giữ Chỗ', affixes: ['bond', 'burst'], guards: ['drowned', 'salter', 'salter', 'salter', 'salter'], trick: 'swell', every: 8, line: 'Chỗ này có người rồi. Chỗ nào cũng có người rồi.' },
 };
 
-/** Kẻ có tên đi lang ngoài trời Hồi Hai, mỗi vùng hai, đi từ bãi này sang bãi khác. */
+/** Kẻ có tên ngoài trời, mỗi vùng hai. Hồi một đứng ở bãi riêng (`camp`: bãi xa thứ mấy, 0 gần nhất, 1 xa nhất); Hồi Hai đi lang từ bãi này sang bãi khác. */
 export const ROVERS = {
+  wild: [
+    { type: 'ghoul', camp: 0.35, hp: 1200, name: 'Người Thứ Sáu Mươi Hai', title: 'Kẻ Tới Cổng Muộn', affixes: ['rage'], guards: ['ghoul', 'ghoul', 'ghoul'], trick: 'knock', every: 7, line: 'Selvane đếm được sáu mươi mốt. Ông đứng sau gốc cây.' },
+    { type: 'brute', camp: 0.8, hp: 900, name: 'Chín Móng', title: 'Kẻ Nhổ Đinh Hòm', affixes: ['iron'], guards: ['archer', 'archer', 'ghoul'], trick: 'bones', every: 8, line: 'Hắn nhổ đinh ở nắp hòm, đem đóng lại vào thân cây.' },
+  ],
+  swamp: [
+    { type: 'cultist', camp: 0.4, hp: 1700, name: 'Bà Vú Hạnh', title: 'Người Ru Dưới Nước', affixes: ['halo'], guards: ['ghoul', 'ghoul', 'ghoul', 'ghoul'], trick: 'lull', every: 9, line: 'Bao nhiêu cái nôi thả xuống, bà ru đủ bấy nhiêu.' },
+    { type: 'ghoul', camp: 0.85, hp: 1700, name: 'Cậu Lặn', title: 'Kẻ Đi Tìm Bà Đỡ', affixes: ['swift', 'leech'], guards: ['hound', 'hound', 'ghoul'], trick: 'trail', every: 7, line: 'Cậu lội xuống kéo bà đỡ lên. Đầm giữ luôn cả cậu.' },
+  ],
+  ash: [
+    { type: 'knight', camp: 0.4, hp: 1700, name: 'Tổ Trưởng Oda', title: 'Người Gọi Tên Vào Lò', affixes: ['burst'], guards: ['cultist', 'ghoul', 'ghoul', 'ghoul'], trick: 'embers', every: 8, line: 'Ông gọi từng tên. Tới tên mình, ông cũng bước vào.' },
+    { type: 'hound', camp: 0.85, hp: 1900, name: 'Mạt Sắt', title: 'Con Chó Dưới Đe', affixes: ['ember', 'swift'], guards: ['hound', 'hound'], trick: 'dash', every: 6, line: 'Nó ngủ được khi Gorrim đập búa. Búa đã dừng lâu rồi.' },
+  ],
+  abbey: [
+    { type: 'cultist', camp: 0.4, hp: 1700, name: 'Sơ Beda', title: 'Người Giật Dây Chuông', affixes: ['bond'], guards: ['cultist', 'archer', 'archer'], trick: 'toll', every: 9, line: 'Sơ giật chuông tới sáng. Không ai bảo sơ thôi.' },
+    { type: 'brute', camp: 0.85, hp: 1500, name: 'Ông Fenn Điếc', title: 'Người Đứng Dưới Tháp', affixes: ['rage'], guards: ['knight', 'ghoul', 'ghoul'], trick: 'cargo', every: 8, line: 'Cả thành nghe chuông nhỏ. Ông hỏi, không ai chịu đáp.' },
+  ],
+  frost: [
+    { type: 'shard', camp: 0.4, hp: 2100, name: 'Sơ Tilde', title: 'Người Quỳ Sau Cùng', affixes: ['halo'], guards: ['shard', 'shard', 'shard', 'shard'], trick: 'gale', every: 8, line: 'Các sơ khác đứng dậy cả rồi. Không ai lay vai sơ.' },
+    { type: 'revenant', camp: 0.85, hp: 1350, name: 'Phu Khiêng Dag', title: 'Người Khiêng Hòm Rỗng', affixes: ['iron'], guards: ['wraith', 'archer', 'archer'], trick: 'chains', every: 9, line: 'Cỗ hòm nhẹ quá. Ông không dám mở ra xem.' },
+  ],
   salt: [
     { type: 'salter', name: 'Bà Tám Gánh', title: 'Người Gánh Muối Đêm', affixes: ['leech'], guards: ['salter', 'salter', 'salter'], trick: 'spill', every: 7, line: 'Đôi quang gánh không còn, vai bà vẫn lệch.' },
     { type: 'hound', name: 'Vện', title: 'Con Chó Đợi Chủ', affixes: ['swift', 'rage'], guards: ['hound', 'hound', 'hound'], trick: 'dash', every: 6, line: 'Nó ngửi từng người đi qua. Chưa phải ai cả.' },
@@ -50,6 +72,49 @@ const boom = (g, at, color, n = 14) => {
 };
 const along = (g, s, color) => { for (let d = 1; d < s.length; d += 1.6) g.particles.emit({ x: s.x + Math.sin(s.yaw) * d, y: 0.15, z: s.z + Math.cos(s.yaw) * d, count: 5, color, color2: 0x181420, radius: s.width * 0.4, spread: 0.3, dir: [0, 1, 0], speed: 3.5, gravity: 7, size: 0.2, life: 0.6 }); };
 const TRICKS = {
+  // Gõ ba tiếng: trái, phải, rồi thẳng mặt.
+  knock(g, m, t) {
+    const yaw = yawTo(m, t);
+    [0.75, -0.75, 0].forEach((a, i) => {
+      const s = { type: 'cone', x: m.x, z: m.z, yaw: yaw + a, radius: 6, arc: 1.3 };
+      g.combat.strike(s, 1 + i * 0.55, m.damage * 0.8, m, () => { boom(g, { x: m.x + Math.sin(s.yaw) * 3, z: m.z + Math.cos(s.yaw) * 3 }, 0x9a8468, 18); g.camera.shake(0.15); }, i > 0);
+    });
+    return 1;
+  },
+  // Ru: hai đứa dưới bùn ngồi dậy ngoài một vòng nước bao quanh bà.
+  lull(g, m) {
+    const s = { type: 'circle', x: m.x, z: m.z, radius: 4 };
+    g.combat.strike(s, 1.3, m.damage, m, () => {
+      boom(g, s, 0x6fae7a, 30);
+      if (g.monsters.active.filter((o) => o.alive && !o.room).length < 4) for (const a of [1.6, -1.6]) g.monsters.summon(m.x + Math.sin(m.yaw + a) * 3, m.z + Math.cos(m.yaw + a) * 3, m.level * 0.8);
+    });
+    return 1.3;
+  },
+  // Bùn sôi chạy một hàng tới chân người rồi vượt quá.
+  trail(g, m, t) {
+    const yaw = yawTo(m, t);
+    for (let i = 0; i < 6; i++) {
+      const s = { type: 'circle', x: m.x + Math.sin(yaw) * (1.8 + i * 2), z: m.z + Math.cos(yaw) * (1.8 + i * 2), radius: 1.5 };
+      g.combat.strike(s, 0.8 + i * 0.2, m.damage * 0.9, m, () => boom(g, s, 0x7fae4a), i > 0);
+    }
+    return 1;
+  },
+  // Than rơi rải rác quanh người, không cụm nào đè lên cụm nào.
+  embers(g, m, t) {
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4, r = i ? 1.9 * Math.sqrt(i * 1.6) : 0, s = { type: 'circle', x: t.x + Math.sin(a) * r, z: t.z + Math.cos(a) * r, radius: 1.35 };
+      g.combat.strike(s, 1 + (i % 3) * 0.4, m.damage * 0.8, m, () => { boom(g, s, 0xff9a3a); if (i < 3) g.audio.play('explosion', { x: s.x, z: s.z, volume: 0.4 }); }, i > 0);
+    }
+    return 1.2;
+  },
+  // Chuông đánh từ ngoài vào trong: đợi vành ngoài tắt rồi lùi ra.
+  toll(g, m) {
+    [[6, 9], [3, 6], [0, 3]].forEach(([inner, outer], i) => {
+      const s = { type: 'ring', x: m.x, z: m.z, inner, outer };
+      g.combat.strike(s, 1.2 + i * 0.7, m.damage * 0.85, m, () => { g.effects.shockwave(m.x, m.z, { radius: outer, color: 0xe8d8a0, duration: 0.35 }); g.audio.play('bell', { x: m.x, z: m.z, volume: 0.6 }); }, i > 0);
+    });
+    return 1.6;
+  },
   // Ba đường xích xòe quạt: đứng giữa hai đường là thoát.
   chains(g, m, t) {
     const yaw = yawTo(m, t);
@@ -149,15 +214,15 @@ export class Wardens {
     if (record.memo.hoard && !record.memo.looted) this.#leave(record);
     if (!record.monsters || record.map.region !== record.id) return;
     const def = WARDENS[record.id];
-    if (def && !record.memo.warden && !this.foes.length) this.#guard(record, def);
-    ROVERS[record.id]?.forEach((d, i) => { if (!record.memo[`rover${i}`] && !this.foes.some((m) => m.warden === d)) this.#rove(record, d); });
+    if (def && !record.memo.warden && !this.foes.length) this.#guard(record, record.map.end, def, BIG);
+    ROVERS[record.id]?.forEach((d, i) => { if (!record.memo[`rover${i}`] && !this.foes.some((m) => m.warden === d)) (d.camp == null ? this.#rove(record, d) : this.#stand(record, d)); });
   }
 
   // Bầy của phòng cuối nhường chỗ cho kẻ giữ hầm và hộ vệ.
-  #guard({ map, monsters }, def) {
-    const room = map.end, p = this.game.player, cx = toWorld(room.cx), cz = toWorld(room.cz);
+  #guard({ map, monsters }, room, def, size) {
+    const p = this.game.player, cx = toWorld(room.cx), cz = toWorld(room.cz);
     monsters.dismiss((m) => m.room === room && !m.quest);
-    Object.assign(room, { left: 0, casters: 0, clearedAt: null, pack: 'warden' });
+    Object.assign(room, { clearedAt: null, pack: 'warden' });
     const near = Math.hypot(p.x - cx, p.z - cz) < APART, keep = near ? APART : 2.5;
     const back = Math.atan2(cx - toWorld(map.start.cx), cz - toWorld(map.start.cz));
     // Quét vòng từ phía xa cửa hầm: chỗ đầu tiên đứng được và không sát người vừa tới.
@@ -171,11 +236,19 @@ export class Wardens {
     const reach = near ? APART + 1 : ASIDE, at = seat(1, back, reach) ?? { x: cx + Math.sin(back) * 3, z: cz + Math.cos(back) * 3 };
     room.px = at.x;
     room.pz = at.z;
-    this.#crown(monsters.spawn(def.type, at.x, at.z, room, room.level * BIG.level, { elite: true, yaw: back + Math.PI, affixes: def.affixes }), def, BIG);
+    this.#crown(monsters.spawn(def.type, at.x, at.z, room, room.level * size.level, { elite: true, yaw: back + Math.PI, affixes: def.affixes }), def, size);
     def.guards.forEach((type, i) => {
       const q = seat(0.6, back + (i - (def.guards.length - 1) / 2) * 0.55, reach + (i % 2 ? 1.6 : -0.6));
       if (q) monsters.spawn(type, q.x, q.z, room, room.level, { yaw: back + Math.PI });
     });
+  }
+
+  // Bãi cố định: bản đồ vùng cũ không đổi cả ván nên lần nào nó cũng đứng đúng chỗ ấy.
+  #stand(record, def) {
+    const { map, monsters } = record, doors = [{ x: map.start.cx, z: map.start.cz }, map.waypoint, ...map.exits].filter(Boolean);
+    const camps = monsters.rooms.filter((r) => doors.every((d) => Math.hypot(r.cx - d.x, r.cz - d.z) * CELL > CLEAR));
+    const room = camps[Math.floor(def.camp * camps.length)];
+    if (room) this.#guard(record, room, def, ROVER);
   }
 
   #rove({ map, monsters }, def) {
@@ -190,7 +263,8 @@ export class Wardens {
     this.bands.push(band);
   }
 
-  #crown(m, def, { hp, scale }) {
+  #crown(m, def, { hp: base, scale }) {
+    const hp = def.hp ?? base;
     m.warden = def;
     m.name = `${def.name}, ${def.title}`;
     m.maxHp = m.hp = Math.round((m.maxHp / (m.def.hp * (m.def.elite ? 1 : m.def.champ ?? 7))) * hp);

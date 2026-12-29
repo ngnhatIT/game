@@ -6,12 +6,11 @@ import { Pool } from '../core/pool.js';
 import { inShape } from '../combat/shapes.js';
 import { lineClear, moveCircle, canStand } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
+import { eliteName } from './eliteNames.js';
 import { PACKS, mixOf } from './packs.js';
 import { TYPES } from './types.js';
 
 export { PACKS, TYPES };
-
-const TITLES = ['Vorgath', 'Azmorr', 'Skarn', 'Ulthrek', 'Morvane', 'Drazhul', 'Keth', 'Ormund'];
 
 // Mỗi thuộc tính của tinh anh có màu và hình riêng, bay quanh thân thành ấn.
 export const AFFIXES = {
@@ -50,7 +49,7 @@ export const HOOK = { near: 3, far: 7, length: 8, width: 1.2, windup: 1.2, recov
 const BRITTLE = { from: 0.22, more: 1.6 }; // muối giòn: một đòn từ `from` máu tối đa trở lên thì vỡ thêm
 const BRINE = { radius: 2.3, life: 5, chill: 0.3 }; // vũng muối Xác Muối để lại: chỉ chậm khi còn đứng trong
 // Bài ca của San Hô Hát: từng vành nối nhau lan ra. Đứng ở vành ngoài, đợi vành trong tắt rồi bước vào là thoát.
-export const SONG = { from: 1.1, band: 1.25, count: 6, step: 0.3, every: 2.6 };
+export const SONG = { from: 1.1, band: 1.25, count: 6, step: 0.3, lead: 0.8, every: 2.6 };
 const CORAL = 0x5affe0, ROSE = 0xffb8c4, WATER = 0x7fc4cc;
 const HEX_RADIUS = 3, BURST_RADIUS = 3.6;
 // Sắc da áo theo vùng, xám 0xcccccc là giữ nguyên; mỗi con lấy một sắc theo chỗ nó sinh ra.
@@ -134,7 +133,7 @@ class Monster extends Actor {
     this.affixes = affixes ? [...affixes] : this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
     this.armor = def.armor + (this.has('iron') ? 60 : 0);
     this.level = level;
-    this.name = this.elite ? `${rng.pick(TITLES)} ${this.affixes.map((id) => AFFIXES[id].name).join(', ')}` : def.name;
+    this.name = this.elite ? [this.affixes.length ? eliteName(rng, this.region, this.affixes[0]) : def.name, ...this.affixes.slice(1).map((id) => AFFIXES[id].name)].join(', ') : def.name;
     this.alive = true;
     this.byPlayer = this.shatter = this.broken = this.token = this.sees = this.clear = this.settled = false;
     this.target = this.act = this.leap = this.tell = null;
@@ -237,7 +236,7 @@ class Monster extends Actor {
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);
-    this.rig.setEdge?.(mark ?? hue, mark == null ? 0.16 : 1.1);
+    this.rig.setEdge?.(mark ?? hue, mark == null ? 0.55 : 1.1);
     if (this.elite && !this.aura) {
       this.aura = this.game.effects.createAura(0xffffff, 2.2);
       group.add(this.aura);
@@ -817,7 +816,7 @@ class Monster extends Actor {
 
   // Từng vành nổ nối nhau từ trong ra ngoài; một bài chỉ trúng mỗi người một lần.
   sing(t, front, voices = this.elite ? 2 : 1) {
-    const g = this.game, { windup, recover } = this.def, { from, band, count, step, every } = SONG, long = (voices - 1) * step * 4;
+    const g = this.game, { windup, recover } = this.def, { from, band, count, step, lead, every } = SONG, long = (voices - 1) * step * 4;
     const k = this.commit(t, front, windup, recover + long), { x, z } = this;
     this.coolUntil += every;
     front.songAt = g.time + windup + count * step * 0.5 + long;
@@ -825,10 +824,14 @@ class Monster extends Actor {
       const heard = new Set();
       for (let i = 0; i < count; i++) {
         const shape = { type: 'ring', x, z, inner: from + i * band, outer: from + (i + 1) * band };
-        g.combat.strike(shape, windup * k + (i + v * 4) * step, 0, this, () => {
+        // Mỗi vành chỉ hiện `lead` giây trước khi nổ: trên sàn luôn có hai ba vành, nhìn ra ngay vành nào tới trước.
+        const due = windup * k + (i + v * 4) * step, wait = Math.max(0, due - lead);
+        const show = () => g.combat.strike(shape, due - wait, 0, this, () => {
           for (const h of g.heroes) if (h.alive && !heard.has(h) && inShape(shape, h.x, h.z, h.r * 0.6) && g.combat.hurtHero(h, this.damage, this)) heard.add(h);
           this.ripple(shape.outer);
         }, i + v > 0);
+        if (wait) g.combat.after(wait, show, this);
+        else show();
       }
     }
     this.perform('cast', windup * k, (recover + long) * k, () => g.audio.play('spirit', { x, z, volume: 0.9 }));

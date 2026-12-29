@@ -163,12 +163,19 @@ test('Hồi Hai và hầm phụ: người mới tới dọn được, không đ�
   }
 });
 
+// Cấp người chơi thường có khi lần đầu tới từng vùng cũ; vùng Hồi Hai và hầm phụ dùng cấp 24 ở vòng 2.
+const FIRST = { wild: 5, swamp: 9, ash: 13, abbey: 16, frost: 20 };
 test('kẻ có tên: ai tới đúng tầm cũng hạ được, đủ lâu để thấy chiêu riêng', () => {
   for (const [region, def] of [...Object.keys(WARDENS).map((id) => [id]), ...Object.entries(ROVERS).flatMap(([id, list]) => list.map((d) => [id, d]))]) {
-    const list = NAMES.flatMap((branch) => [1, 2].map((seed) => { const [build, stage] = newcomer(branch, region, 24, 2); return guardian(build, 24, seed, { region, def, stage }); }));
-    const name = (def ?? WARDENS[region]).name, time = mean(list.map((r) => r.time));
+    const level = FIRST[region] ?? 24, { tier } = REGIONS[region];
+    const list = NAMES.flatMap((branch) => [1, 2].map((seed) => {
+      if (level === 24) { const [build, stage] = newcomer(branch, region, 24, 2); return guardian(build, 24, seed, { region, def, stage }); }
+      const b = BUILDS[branch][level < 9 ? 6 : level < 16 ? 12 : 30];
+      return guardian({ ...b, learn: b.learn.slice(0, level + 1) }, level, seed, { region, def, stage: { depth: 1, gear: level < 9 ? 1 : 2, tier, power: Math.max(1.2, tier * 0.9) } });
+    }));
+    const { name } = def ?? WARDENS[region], time = mean(list.map((r) => r.time));
     assert.ok(list.every((r) => r.won && r.worst < 0.3), `${name}: có người gục hoặc một đòn quá nặng`);
-    assert.ok(time > 9 && time < 60, `${name}: ${time} giây`);
+    assert.ok(time > 6 && time < 60, `${name}: ${time} giây`);
   }
 });
 

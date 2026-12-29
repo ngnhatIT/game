@@ -29,7 +29,7 @@ function stage(id, seed = 7, gate = false) {
 }
 const slay = (g, m) => { m.byPlayer = true; m.die(g.player); };
 
-test('bảng kẻ có tên: loài, phụ tố, hộ vệ đều có thật, tên không trùng, mỗi vùng Hồi Hai ngoài trời đủ hai', () => {
+test('bảng kẻ có tên: loài, phụ tố, hộ vệ đều có thật, tên không trùng, vùng ngoài trời nào cũng đủ hai', () => {
   const all = [...Object.values(WARDENS), ...Object.values(ROVERS).flat()];
   for (const d of all) {
     for (const t of [d.type, ...d.guards]) assert.ok(TYPES[t], t);
@@ -39,7 +39,7 @@ test('bảng kẻ có tên: loài, phụ tố, hộ vệ đều có thật, tên
   assert.equal(new Set(all.map((d) => d.name)).size, all.length);
   for (const [id, r] of Object.entries(REGIONS)) {
     if (r.side && !r.lair && id !== 'den') assert.ok(WARDENS[id], `${id} chưa có kẻ giữ hầm`);
-    if (r.act === 2 && r.gen === 'wild') assert.equal(ROVERS[id]?.length, 2, id);
+    if (r.gen === 'wild') assert.equal(ROVERS[id]?.length, 2, id);
   }
 });
 
@@ -96,7 +96,25 @@ test('xác kẻ có tên dùng lại cho con thường thì không còn tên, kh
   assert.equal(g.loot.length, n);
 });
 
-for (const id of Object.keys(ROVERS)) {
+const roams = (id) => ROVERS[id][0].camp == null;
+for (const id of Object.keys(ROVERS).filter((x) => !roams(x))) {
+  test(`${id}: hai kẻ có tên đứng hai bãi khác nhau, vào lại vẫn đúng chỗ, hạ rồi thì bãi trả về bầy thường`, () => {
+    const a = stage(id), b = stage(id);
+    assert.equal(a.bosses.length, 2);
+    assert.notEqual(a.bosses[0].room, a.bosses[1].room);
+    a.bosses.forEach((m, i) => {
+      assert.deepEqual([m.room.cx, m.room.cz], [b.bosses[i].room.cx, b.bosses[i].room.cz]);
+      assert.equal(m.room.left, 1 + m.warden.guards.length, m.name);
+      assert.ok(Math.hypot(m.x - a.g.player.x, m.z - a.g.player.z) > 15);
+    });
+    slay(a.g, a.bosses[0]);
+    a.g.monsters.load(a.map, 1);
+    a.g.wardens.settle(a.record);
+    assert.deepEqual(a.g.monsters.active.filter((m) => m.warden).map((m) => m.warden), [ROVERS[id][1]]);
+  });
+}
+
+for (const id of Object.keys(ROVERS).filter(roams)) {
   test(`${id}: hai kẻ có tên đi lang, ở xa lúc mới tới, có đi thật, hạ con nào nhớ con ấy`, () => {
     const { g, record, bosses } = stage(id), p = g.player;
     assert.equal(bosses.length, 2);
