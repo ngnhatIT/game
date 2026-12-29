@@ -15,6 +15,7 @@ import { Captain } from '../src/entities/captain.js';
 import { Colossus } from '../src/entities/colossus.js';
 import { DEFS } from '../src/entities/defs/index.js';
 import { Ferryman } from '../src/entities/ferryman.js';
+import { debut } from '../src/entities/worldBoss.js';
 import { Matron } from '../src/entities/matron.js';
 import { CLASSES } from '../src/classes/index.js';
 import { Minions } from '../src/entities/minions.js';
@@ -259,12 +260,13 @@ export function horde(build, level, seed, { seconds = 40, stage = STAGES[level],
 }
 
 // Đánh boss thật tới khi một bên gục hoặc hết giờ. Boss vùng thả vào phòng boss của hầm, ở bậc gốc của nó.
-export function duel(build, level, seed, { limit = 240, stage = STAGES[level], boss = 'malgrath' } = {}) {
+export function duel(build, level, seed, { limit = 240, stage = STAGES[level], boss = 'malgrath', first = false } = {}) {
   return seeded(seed, () => {
     const map = generateDungeon(seed), g = makeGame(seed, map, { level, ...stage }, build), p = g.player;
     g.monsters = new Monsters(g, makeRig, { map: { ...map, rooms: [] }, depth: stage.depth });
     g.boss = BOSSES[boss](g);
     g.boss.load(map, stage.depth, { onDeath: boss === 'malgrath' ? null : g.onKill });
+    if (first) debut(g, g.boss);
     const at = nearestFree(map, g.boss.x, g.boss.z + 7);
     p.place(at.x, at.z);
     fill(g);

@@ -11,7 +11,7 @@ export const HAUL = { time: 3.4, pull: 3.6, r: 4.4, damage: 46 }; // `pull` ch�
 const PHASE2 = { title: 'NƯỚC LÊN', sub: 'Đò kéo dây. Đi ngược dòng!', text: 'Người Lái Đò: Khách đứng xa quá. Để ta kéo đò lại gần.' };
 
 export const FERRYMAN = {
-  type: 'ferryman', name: 'Người Lái Đò', radius: 0.9, tier: 5.5, rank: 5.5, hp: 8400, late: 1, leash: 25, color: 0x7fd6cc, dying: 5.4,
+  type: 'ferryman', name: 'Người Lái Đò', radius: 0.9, tier: 5.5, rank: 5.5, hp: 8400, late: 1, debut: { hp: 3.5, power: 1.8 }, leash: 25, color: 0x7fd6cc, dying: 5.4,
   phases: [0.5], title: 'NGƯỜI LÁI ĐÒ', sub: 'Ông không giận ai. Ông chỉ đếm', hint: 'Đủ tiền đò! Ông ngừng đếm, dồn sát thương ngay!',
   aggro: 'Người Lái Đò: Còn một chỗ.', fall: 'Người Lái Đò gác sào ngồi xuống. Ngoài sông không còn ai đếm nữa.',
 };

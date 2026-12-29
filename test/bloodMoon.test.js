@@ -8,6 +8,7 @@ import { Actor } from '../src/entities/actor.js';
 import { Monsters } from '../src/entities/monsters.js';
 import { Wardrobe } from '../src/rpg/wardrobe.js';
 import { AGAIN, BloodMoon, CHEST, FIRST, goalsFor, lateTier, MIN_LEVEL, NIGHT, RETRY } from '../src/rpg/bloodMoon.js';
+import { Deeds } from '../src/rpg/deeds.js';
 import { WildEvents } from '../src/rpg/events.js';
 import { REGIONS } from '../src/world/regions.js';
 import { toWorld } from '../src/world/dungeon.js';
@@ -78,7 +79,7 @@ test('lịch: ai từ cấp 5 cũng gặp trong 25 phút ngoài trời; dưới 
   run(g, 1);
   assert.equal(g.moon.run, null, 'không nổi lên cạnh bãi boss');
   g.bosses.here.alive = false;
-  run(g, 1);
+  run(g, 32); // boss vừa gục thì còn yên nửa phút
   assert.equal(g.events.current, g.moon.run);
   assert.equal(g.moon.run.kind, 'moon');
 });
@@ -181,4 +182,32 @@ test('lưu giờ hẹn; bản lưu cũ không có thì giữ giờ của ván m�
   assert.equal(g.moon.clock, clock);
   g.moon.load({ clock: 77 });
   assert.deepEqual(g.moon.save(), { clock: 77 });
+});
+
+test('cảnh truyện, boss và đoạn kết: sự kiện lẫn Huyết Nguyệt đều đợi, xong rồi vẫn yên thêm một lát', () => {
+  const steps = [{ do: 'use', region: 'wild' }, { do: 'guard', region: 'wild' }];
+  const busy = {
+    'đang giữ chỗ hay đưa người': { deeds: { quiet: true } },
+    'sắp phải giữ chỗ ở vùng này': { deeds: Object.create(Deeds.prototype, { active: { value: [] }, tale: { value: { at: 0, steps: steps.map((s) => ({ ...s })), run: {} } } }) },
+    'cạnh boss': { bosses: { here: { alive: true, x: 0, z: 0 } } },
+    'Vĩ thanh': { story: { met: true, chapter: { id: 'sleep' } } },
+    'Sang Sông': { story: { met: true, chapter: { id: 'crossing' } } },
+  };
+  for (const [name, more] of Object.entries(busy)) {
+    const g = makeGame();
+    if (more.bosses) Object.assign(more.bosses.here, { x: g.player.x + 5, z: g.player.z });
+    if (more.deeds?.tale) more.deeds.game = g;
+    Object.assign(g, more);
+    g.events.clock = g.moon.clock = 0;
+    run(g, 5);
+    assert.equal(g.events.current, null, name);
+    Object.assign(g, { deeds: null, bosses: null, story: null });
+    run(g, 20);
+    assert.equal(g.events.current, null, `${name}: vừa xong đã nổ`);
+    run(g, 15);
+    assert.ok(g.events.current, `${name}: xong hẳn thì phải có lại`);
+  }
+  const g = makeGame();
+  g.deeds = Object.create(Deeds.prototype, { tale: { value: { at: 0, steps: [{ do: 'use', region: 'wild' }, { do: 'boss', region: 'ash' }], run: {} } }, active: { value: [] }, game: { value: g } });
+  assert.ok(!g.events.barred, 'cảnh lớn ở vùng khác thì vùng này vẫn bình thường');
 });

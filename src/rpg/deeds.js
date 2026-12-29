@@ -65,6 +65,9 @@ export class Deeds {
   get jobs() { return this.tale ? [this.tale, ...this.active] : this.active; }
   get quiet() { return Boolean(this.held) || this.jobs.some((j) => j.run.hold); }
 
+  /** Chương truyện đang làm còn một bước giữ, đưa người hay đánh boss ở chính vùng này. */
+  get looming() { const { tale: j } = this; return Boolean(j?.steps.slice(j.at).some((s) => s.region === this.game.zones.id && ['guard', 'escort', 'boss'].includes(s.do))); }
+
   /** 'locked' chưa tới lúc, 'offer' đang chờ người nhận, 'active' đang làm, 'ready' về nhận thưởng, 'done' đã khép. */
   state(id) {
     const d = this.def(id), job = this.active.find((j) => j.id === id);

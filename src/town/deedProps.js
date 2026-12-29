@@ -22,6 +22,16 @@ const bellShape = (k, m, y, s) => {
   k.add(ring(0.1 * s, 0.035 * s, 12), m, [0, y + 1.0 * s, 0]);
 };
 
+const steps = (k) => {
+  for (const [x, z, a] of [[-0.2, 0.62, 0.1], [0.22, 0.08, -0.05], [-0.18, -0.48, 0.12]]) { // sâu và cách nhau ngắn: người vác nặng
+    k.add(ball(1, 14, 8), PIT, [x, 0.02, z], [0, a, 0], [0.15, 0.022, 0.23]);
+    k.add(ball(1, 10, 6), PIT, [x, 0.02, z - 0.3], [0, a, 0], [0.11, 0.022, 0.12]);
+    k.add(ring(0.2, 0.026, 18), LIT, [x, 0.03, z - 0.06], FLAT, [0.85, 1.55, 0.6]);
+    for (let i = 0; i < 6; i++) { const t = i * 1.05; k.add(rock(0.06 + hash(i) * 0.03), LOAM, [x + Math.sin(t) * 0.24, 0.03, z - 0.08 + Math.cos(t) * 0.4], [i, i, 0], 1, true); }
+  }
+  k.add(box(0.05, 0.02, 1.7), LOAM, [0.62, 0.03, 0.1], [0, 0.04, 0], 1, true); // vệt góc quan tài kéo lê
+};
+
 /**
  * Hình của các vật trong bước. `make` dựng phần đứng yên, `move` phần cử động: `{make, at, pose(mesh, k, t)}` với k từ 0 (chưa dùng) tới 1 (đã dùng).
  * `bare`: vật nằm sát đất, bỏ quầng sáng kẻo che mất hình. `take`: dùng xong thì cầm đi, không còn ở đó. `lamp`: ngược với vật khác, dùng xong mới sáng.
@@ -158,16 +168,14 @@ export const DEED_PROPS = {
       k.add(box(0.22, 0.32, 0.035), IRON, [-1.02, 0.12, 1.02], [1.1, 0.5, 0], 1, true);
     },
   },
-  footprint: {
+  footprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, make: steps },
+  snowprint: { // dấu giẫm trên một vạt tuyết còn sót: nền sáng thì hố chân mới nổi lên
     color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35,
     make(k) {
-      for (const [x, z, a] of [[-0.2, 0.62, 0.1], [0.22, 0.08, -0.05], [-0.18, -0.48, 0.12]]) { // sâu và cách nhau ngắn: người vác nặng
-        k.add(ball(1, 14, 8), PIT, [x, 0.02, z], [0, a, 0], [0.15, 0.022, 0.23]);
-        k.add(ball(1, 10, 6), PIT, [x, 0.02, z - 0.3], [0, a, 0], [0.11, 0.022, 0.12]);
-        k.add(ring(0.2, 0.026, 18), LIT, [x, 0.03, z - 0.06], FLAT, [0.85, 1.55, 0.6]);
-        for (let i = 0; i < 6; i++) { const t = i * 1.05; k.add(rock(0.06 + hash(i) * 0.03), LOAM, [x + Math.sin(t) * 0.24, 0.03, z - 0.08 + Math.cos(t) * 0.4], [i, i, 0], 1, true); }
-      }
-      k.add(box(0.05, 0.02, 1.7), LOAM, [0.62, 0.03, 0.1], [0, 0.04, 0], 1, true); // vệt góc quan tài kéo lê
+      const SNOW = mat(0xc4cede, 0, 0.95), CRUST = mat(0x9aa6bc, 0, 1);
+      k.add(ball(1, 22, 6), CRUST, [0.1, -0.01, 0.05], [0, 0.2, 0], [1.25, 0.03, 1.6]);
+      for (let i = 0; i < 9; i++) { const a = i * 0.7 + hash(i) * 0.5; k.add(ball(1, 14, 5), SNOW, [0.1 + Math.sin(a) * 0.62, -0.012, 0.05 + Math.cos(a) * 0.95], [0, a, 0], [0.42 + hash(i + 2) * 0.22, 0.035 + hash(i + 5) * 0.012, 0.5]); }
+      steps(k);
     },
   },
   shavings: { // vụn gỗ thông và một mảnh ván hòm gãy
@@ -398,6 +406,7 @@ class DeedProp extends Relic {
     this.snap = false;
     this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
     this.aura.scale.multiplyScalar(def.wide ?? 0.62); // vật nhỏ: vòng sáng chỉ được viền quanh, không được át hình
+    if (def.bare) this.aura.visible = false; // vòng phép trên đất phủ đúng lên dấu
     this.halo.scale.setScalar(def.wide ? 1 : 0.6);
     this.halo.visible &&= !def.bare && !(def.take && this.used) && !this.thing.say && !this.game.ui.hasModal; // vật nằm sát đất, vật để đọc lại, hay đang xem cảnh: có quầng thì hình và chữ chìm mất
     this.root.visible = !(def.take && this.used && this.k > 0.97);

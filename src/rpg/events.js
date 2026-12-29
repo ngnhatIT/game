@@ -16,6 +16,8 @@ const TITAN = { warn: 7, time: 150, hp: 5, scale: 1.55 };
 const TITANS = ['Gorvak, Kẻ Gác Nghĩa Địa', 'Ulmar Nghìn Xiềng', 'Thống Soái Bất Tử Varn'];
 const FRESH = 4; // dưới cấp này mà chương đầu chưa khép thì chưa có chuyện bất ngờ: người mới đã đủ việc để hiểu
 const KINDS = ['horde', 'chest', ...Object.keys(ENCOUNTERS)], MEMORY = 4; // bốn chuyện gần nhất không lặp lại
+const CALM = 30; // vừa hết bị giữ lại thì còn yên chừng này giây, không nổ ngay vào mặt
+const FINALE = { sleep: ['wild'], crossing: ['wild', 'coral', 'ferry'] }; // đoạn kết của hai hồi: suốt chặng này không chuyện gì khác chen vào
 const FAR = 30; // ngoài khoảng này người chơi không thấy
 
 export const newBand = (x, z, level) => ({ left: 0, casters: 0, rallyUntil: 0, hexAt: 0, pack: 'swarm', px: x, pz: z, level });
@@ -30,6 +32,12 @@ export class WildEvents {
     this.recent = [];
     this.quiet = 0; // số sự kiện liền trước không phải boss
     this.view = null; // hình của gặp gỡ gần nhất, xong chuyện vẫn nằm lại cho tới chuyện sau hoặc đổi vùng
+  }
+
+  /** Cảnh truyện đang diễn hoặc sắp diễn ở vùng này, hay đứng cạnh boss còn sống: sự kiện, gặp gỡ và Đêm Huyết Nguyệt đều đợi. */
+  get barred() {
+    const { scenes, deeds, story, zones, bosses, player: p } = this.game, boss = bosses?.here;
+    return Boolean(scenes?.quiet || deeds?.quiet || deeds?.looming || (story?.met && FINALE[story.chapter?.id]?.includes(zones.id)) || (boss?.alive && Math.hypot(boss.x - p.x, boss.z - p.z) < 36));
   }
 
   clear() {
@@ -161,7 +169,8 @@ export class WildEvents {
     this.view?.update(dt);
     if (!g.player.alive) return;
     if (!e) {
-      if (g.scenes?.quiet || g.deeds?.quiet || g.moon?.run || (g.story?.at === 0 && g.player.level < FRESH)) return;
+      if (this.barred) return void (this.clock = Math.max(this.clock, CALM));
+      if (g.moon?.run || (g.story?.at === 0 && g.player.level < FRESH)) return;
       if ((this.clock -= dt) <= 0) this.start();
       return;
     }
