@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { fxMaterial } from './particles.js';
+import { dropMaterial, prop } from '../world/propModels.js';
 import { Kit, makeMaterial, mat, ball, cyl, rock, ring, blade, tube, robe } from '../entities/models/kit.js';
 
 const QUAD = new THREE.PlaneGeometry(2, 2);
@@ -168,6 +169,21 @@ const geoFor = (kind, legend) => {
 const LAND = 0.45; // khớp thời gian món đồ bay vòng cung trong drops.js
 const FACE = { weapon: -Math.PI / 4, offhand: Math.PI / 4, helm: Math.PI / 4, armor: Math.PI / 4, gloves: Math.PI / 4, boots: Math.PI / 4, amulet: Math.PI / 4, ring: Math.PI / 4, mat: 0 };
 const HOVER = { weapon: 0.55, offhand: 0.42, helm: 0.42, armor: 0.42, gloves: 0.42, boots: 0.42, amulet: 0.5, ring: 0.42, mat: 0.2 };
+const TILT = 0.35; // vũ khí nằm nghiêng
+const STEEP = 1.7; // tan góc nhìn xuống của CameraRig với món ở gần mép dưới màn hình (giữa màn hình là 1)
+
+/** Lưới gốc ở giữa phải nâng thêm bao nhiêu để phần chìa về phía máy quay, bị chiếu thấp xuống, không rơi vào nhãn tên dù món xoay hướng nào. */
+function overhang({ userData, boundingBox, attributes: { position } }, tilt) {
+  if (userData.overhang === undefined) {
+    const p = new THREE.Vector3(), axis = new THREE.Vector3(0, 0, 1);
+    userData.overhang = 0;
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).applyAxisAngle(axis, tilt);
+      userData.overhang = Math.max(userData.overhang, Math.hypot(p.x, p.z) * STEEP - p.y - boundingBox.max.y);
+    }
+  }
+  return userData.overhang;
+}
 
 const VS_BEAM = /* glsl */`
   uniform float uH, uW, uAge; varying vec2 vP;
@@ -180,7 +196,7 @@ const VS_BEAM = /* glsl */`
     gl_Position = projectionMatrix*viewMatrix*vec4(w.xyz+side*vP.x+vec3(0.,vP.y*uH*up,0.), 1.);
   }`;
 const FS_BEAM = /* glsl */`
-  uniform vec3 uColor; uniform float uTime, uAge, uPow, uH, uW, uShaft, uLegend; varying vec2 vP;
+  uniform vec3 uColor; uniform float uTime, uAge, uPow, uH, uW, uShaft, uLegend, uRaise; varying vec2 vP;
   void main(){
     float x = abs(vP.x)/uShaft, y = vP.y, h = y*uH, t = max(uAge-${LAND}, 0.);
     float n = fbm(vec2(vP.x/uShaft*3.+uTime*.25, h*.7-uTime*1.3));
@@ -190,7 +206,7 @@ const FS_BEAM = /* glsl */`
     float flare = exp(-t*3.2)*step(.0001,t);
     vec3 c = (uColor*(core*2.6+shaft*.8+motes*1.6)+core*.35)*f*(1.+flare*1.4);
     if (uLegend > .5) {
-      c *= mix(.12, 1., smoothstep(1., 2.2, h)); // chừa chỗ cho món đồ, không nung trắng nó
+      c *= mix(.12, 1., smoothstep(1.7, 3., h-uRaise)); // chừa chỗ cho món đồ, không nung trắng nó
       // Hai dải lửa xoắn quanh cột; nửa vòng phía sau mờ đi để thấy chiều sâu.
       for (float s=0.; s<2.; s++) {
         float a = h*1.9-uTime*3.2+s*3.14159, rad = .5*smoothstep(0.,.12,y)*(1.-y*.45);
@@ -198,7 +214,7 @@ const FS_BEAM = /* glsl */`
         c += (uColor*1.7+.25*back)*exp(-d*d)*(.18+.95*back)*f*smoothstep(.04,.16,y);
       }
       // Tia hào quang xòe sau món đồ.
-      vec2 q = vec2(vP.x, h-.85); float r = length(q), g = atan(q.y,q.x);
+      vec2 q = vec2(vP.x, h-uRaise-1.8); float r = length(q), g = atan(q.y,q.x);
       float rays = pow(.5+.5*sin(g*9.+uTime*.7),6.)*.9+pow(.5+.5*sin(g*5.-uTime*.45+2.),5.);
       c += uColor*(rays*.5*smoothstep(.18,.4,r)+.16)*exp(-r*2.3)*(1.+flare*2.);
       // Tàn lửa nhỏ bay lên, lắc lư.
@@ -221,7 +237,7 @@ const FS_GLOW = /* glsl */`
   }`;
 // Ấn mặt trời đen: chỉ Huyền Thoại trở lên, tự khắc ra khi món đồ chạm đất.
 const FS_SEAL = /* glsl */`
-  uniform vec3 uColor; uniform float uTime, uAge; varying vec2 vP;
+  uniform vec3 uColor; uniform float uTime, uAge, uPow; varying vec2 vP;
   float line(float x, float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e, w-e*.2, abs(x)); }
   void main(){
     float r=length(vP), t=max(uAge-${LAND},0.), a=atan(vP.y,vP.x), I=0.;
@@ -237,7 +253,7 @@ const FS_SEAL = /* glsl */`
     float shock=exp(-pow((r-(1.-exp(-t*4.2)))*16.,2.))*exp(-t*2.6)*2.6;
     float haze=smoothstep(.75,.1,r)*(.1+.16*n);
     float m=smoothstep(1.,.9,r);
-    gl_FragColor=vec4(uColor*(I*(.72+.2*sin(uTime*2.2))+pulse+shock+haze)*m, smoothstep(.75,.3,r)*.38*grow);
+    gl_FragColor=vec4(uColor*(I*(.72+.2*sin(uTime*2.2))+pulse+shock+haze)*m*uPow, smoothstep(.75,.3,r)*.38*grow);
   }`;
 
 export function createDropVisual() {
@@ -247,47 +263,53 @@ export function createDropVisual() {
   item.castShadow = true;
   const val = (value) => ({ value });
   const u = {
-    uTime: val(0), uAge: val(0), uColor: val(new THREE.Color()), uH: val(1), uW: val(0.3), uShaft: val(0.3), uPow: val(1), uLegend: val(0),
+    uTime: val(0), uAge: val(0), uColor: val(new THREE.Color()), uH: val(1), uW: val(0.3), uShaft: val(0.3), uPow: val(1), uLegend: val(0), uRaise: val(0),
   };
   const beam = new THREE.Mesh(QUAD, fxMaterial(u, VS_BEAM, FS_BEAM));
   const glow = new THREE.Mesh(FLAT, fxMaterial({ uTime: u.uTime, uColor: u.uColor, uPow: u.uPow }, VS_GROUND, FS_GLOW));
-  const seal = new THREE.Mesh(FLAT, fxMaterial({ uTime: u.uTime, uAge: u.uAge, uColor: u.uColor }, VS_GROUND, FS_SEAL));
+  const seal = new THREE.Mesh(FLAT, fxMaterial({ uTime: u.uTime, uAge: u.uAge, uColor: u.uColor, uPow: val(0.7) }, VS_GROUND, FS_SEAL));
   beam.name = 'beam';
   seal.name = 'seal';
   glow.position.y = 0.05;
   seal.position.y = 0.04;
-  seal.scale.setScalar(2.4);
   glow.renderOrder = seal.renderOrder = 1;
   beam.renderOrder = 3;
   beam.frustumCulled = false;
   group.add(item, beam, glow, seal);
-  let kindNow = 'gold', born = NaN, size = 1, lift = 0;
-  const seed = Math.random() * 10;
+  let kindNow = 'gold', born = NaN, size = 1, lift = 0, foot = 0, face = 0;
+  const seed = Math.random() * 10, skins = new Map(); // vật liệu của gói -> bản có viền theo màu món này; mỗi gói dựng một lần, lấy lại từ pool thì dùng tiếp
   return {
     group,
-    set(kind, color, rarity = 0) {
-      const gold = kind === 'gold', legend = !gold && rarity >= 3;
+    /** `art`: mã hình của món; không có, hoặc gói lưới tải hỏng, thì hiện hình dựng bằng code theo `kind`. */
+    set(kind, color, rarity = 0, art = null) {
+      const own = prop(`item_${art}`), gold = kind === 'gold', legend = !gold && rarity >= 3;
       kindNow = kind;
       born = NaN; // lấy lại từ pool: diễn lại màn chạm đất ở lần cập nhật đầu
       u.uAge.value = 0;
-      item.geometry = geoFor(kind, legend);
+      item.geometry = own?.geometry ?? geoFor(kind, legend);
+      if (own && !skins.has(own.material)) skins.set(own.material, dropMaterial(own.material, u.uColor));
+      item.material = own ? skins.get(own.material) : itemMat;
+      foot = own ? own.geometry.boundingBox.max.y : 0; // lưới mới có gốc ở giữa, hình cũ có gốc ở chân
+      face = own ? Math.PI / 4 : FACE[kind];
       u.uColor.value.set(gold ? 0xffb52e : color);
       iu.uGlowColor.value.copy(u.uColor.value);
       iu.uGlow.value = gold ? 0 : [0.4, 0.6, 0.8, 1.15, 1.35][rarity];
       beam.visible = !gold;
       seal.visible = legend;
-      seal.scale.setScalar(rarity > 3 ? 3.4 : 2.4);
+      seal.scale.setScalar(rarity > 3 ? 2.05 : 1.45);
       u.uLegend.value = legend ? 1 : 0;
-      u.uH.value = [1.6, 3, 5, 9.5, 15][rarity];
+      u.uH.value = [1.6, 3, 5, 6.2, 9.5][rarity];
       u.uShaft.value = [0.22, 0.34, 0.48, 0.75, 1][rarity];
       u.uW.value = legend ? 2 * u.uShaft.value : u.uShaft.value;
-      u.uPow.value = gold ? 0.25 : [0.35, 0.7, 1, 1.05, 1.2][rarity];
-      glow.scale.setScalar(gold ? 0.55 : [0.6, 0.85, 1.1, 1.7, 2.3][rarity]);
+      u.uPow.value = gold ? 0.25 : [0.35, 0.7, 1, 1, 1.1][rarity];
+      glow.scale.setScalar(gold ? 0.55 : [0.6, 0.85, 1.1, 1.2, 1.5][rarity]);
       size = gold ? 1.2 : [1.15, 1.15, 1.2, 1.5, 1.7][rarity];
-      lift = gold ? 0 : HOVER[kind] + (legend ? 0.25 : 0);
+      u.uRaise.value = own ? overhang(own.geometry, kind === 'weapon' ? TILT : 0) * size : 0;
+      // Lưới mới: đáy nằm trên mép trên của nhãn tên (overlay.js đặt nhãn từ độ cao 0,7), nhãn bậc cao thì dày hơn.
+      lift = own ? (kind === 'mat' ? 1.1 : legend ? 1.4 : 1.2) + u.uRaise.value : gold ? 0 : HOVER[kind] + (legend ? 0.25 : 0);
       item.scale.setScalar(size);
       item.rotation.set(0, seed, 0);
-      item.position.y = 0;
+      item.position.y = foot * size;
     },
     update(time) {
       if (Number.isNaN(born)) born = time;
@@ -298,9 +320,9 @@ export function createDropVisual() {
       const rise = 1 - Math.exp(-t * 6);
       item.scale.setScalar(size * (1 + 0.35 * Math.exp(-t * 7) * Math.sin(t * 16)));
       // Đưa mặt đẹp về phía camera rồi chỉ đung đưa: xoay tròn thì lưỡi hái có nửa vòng chỉ còn là một nét.
-      item.rotation.y = FACE[kindNow] + Math.sin(time * 1.1 + seed) * 0.75 + (1 - rise) * 9;
-      item.rotation.z = kindNow === 'weapon' ? 0.35 : 0;
-      item.position.y = lift * rise + Math.sin(time * 2 + seed) * 0.07 * rise;
+      item.rotation.y = face + Math.sin(time * 1.1 + seed) * 0.75 + (1 - rise) * 9;
+      item.rotation.z = kindNow === 'weapon' ? TILT : 0;
+      item.position.y = foot * size + lift * rise + Math.sin(time * 2 + seed) * 0.07 * rise;
     },
   };
 }

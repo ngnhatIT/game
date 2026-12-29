@@ -1,6 +1,6 @@
 # Hầm Mộ Malgrath
 
-Vertical slice ARPG isometric dark fantasy: Three.js + Web Audio, không dùng asset của bên thứ ba. Hình ảnh và âm thanh sinh bằng code; model nhân vật do script trong `tools/blender` dựng ra.
+Vertical slice ARPG isometric dark fantasy: Three.js + Web Audio, không dùng asset của bên thứ ba. Hình ảnh và âm thanh sinh bằng code; model nhân vật và hình vật phẩm (trong túi lẫn khi rơi) do script trong `tools/blender` dựng ra.
 
 ```bash
 npm install

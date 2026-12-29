@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // Đạo cụ nướng sẵn trong public/models/props; thêm gói mới thì ghi tên file (không đuôi) vào đây. Tên lưới trong mọi gói không được trùng nhau.
-const PACKS = ['town', 'crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost'];
+const PACKS = ['town', 'crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost', 'gear', 'trinkets', 'arms', 'relics'];
 const GAIN = 1.7; // nâng sáng vân đã nướng cho hợp ánh đèn, cùng mức với model nhân vật
 const props = {}, loader = new GLTFLoader();
 
@@ -11,6 +11,10 @@ export async function loadProps() {
     try {
       const { scene } = await loader.loadAsync(`${import.meta.env.BASE_URL}models/props/${pack}.glb`);
       scene.updateMatrixWorld(true);
+      // Ảnh trong gói không giải mã được thì GLTFLoader chỉ để trống vân: xét hết gói trước khi ghi lưới nào, để cả gói cùng lùi.
+      scene.traverse((o) => {
+        if (o.isMesh && o.name.startsWith('item_') && !['map', 'normalMap', 'emissiveMap', 'roughnessMap'].every((k) => o.material[k])) throw new Error(`${o.name} thiếu vân`);
+      });
       scene.traverse((o) => {
         if (!o.isMesh) return;
         // Tọa độ trong file nén 16 bit kèm tỉ lệ ở nút; bung ra số thực trước khi áp tỉ lệ.
@@ -20,6 +24,8 @@ export async function loadProps() {
         // Mọi vùng dùng chung: rời một vùng, Zones hủy cảnh của nó thì lưới và ảnh ở đây vẫn phải còn.
         for (const shared of [o.geometry, ...Object.values(o.material).filter((v) => v?.isTexture)]) shared.dispose = () => {};
         o.material.map.anisotropy = 4;
+        // Món rơi và món bay cạnh vai dùng thẳng vật liệu này, không khoác vật liệu của vùng. Đèn theo người chiếu gần vai rất mạnh: để GAIN thì giấy và xương cháy trắng.
+        if (o.name.startsWith('item_')) { o.material.color.setScalar(0.7); o.material.emissiveIntensity = 0.5; }
       });
     } catch (error) {
       console.warn(`Thiếu gói đạo cụ ${pack}, dùng hình dựng bằng code.`, error); // cảnh vẫn chơi được
@@ -29,6 +35,20 @@ export async function loadProps() {
 
 /** {geometry, material} của một đạo cụ, hoặc null khi chưa nạp (Node, thiếu file): nơi gọi phải có hình thay. */
 export const prop = (name) => props[name] ?? null;
+
+/** Vật liệu của món nằm dưới đất: thêm viền sáng màu `uEdge` để món sẫm không chìm vào nền tối. Món cạnh vai dùng thẳng vật liệu gốc, không viền. */
+export function dropMaterial(source, uEdge) {
+  const m = source.clone();
+  m.customProgramCacheKey = () => 'drop';
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uEdge = uEdge;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uEdge;')
+      .replace('#include <opaque_fragment>', `outgoingLight += uEdge * pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
+        #include <opaque_fragment>`);
+  };
+  return m;
+}
 
 /** Vật liệu của đạo cụ trong một vùng: nhận ánh lửa đã nướng, bám đất, phủ tro tuyết và thủng lỗ khi che người chơi như tường đá trong level.js. */
 function propMaterial(source, uniforms) {

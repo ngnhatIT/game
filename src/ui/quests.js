@@ -2,6 +2,7 @@ import { stopText, nextStop, waysOf } from '../rpg/guide.js';
 import { MATERIALS } from '../rpg/materials.js';
 import { clock, el, flag, num, panelKey, put, questLine, rebuild, rewardList } from './dom.js';
 import { ICONS } from './icons.js';
+import { paintMat } from './itemArt.js';
 
 const TICK = 0.2, ROWS = 3;
 
@@ -69,6 +70,7 @@ export class QuestBook {
     this.mats = Object.entries(MATERIALS).map(([id, m]) => {
       const cell = el('div', 'mat', store);
       cell.style.setProperty('--m', m.color);
+      paintMat(el('span', '', cell), id);
       el('span', '', cell, m.name);
       return [id, el('b', '', cell)];
     });

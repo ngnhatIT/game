@@ -4,7 +4,7 @@ import { BAG_SIZE, GROUPS, itemScore, MYTHIC, potentialOf, RARITIES, SLOTS, STAT
 import { POWERS } from '../loot/powers.js';
 import { RECIPES, SETS, setCounts } from '../rpg/sets.js';
 import { compareStats, el, flag, fullName, itemColor, num, put } from './dom.js';
-import { ICONS } from './icons.js';
+import { paintItem } from './itemArt.js';
 import { Portrait } from './portrait.js';
 
 // Bảng chỉ số; `worn` là undefined thì không so sánh.
@@ -152,7 +152,8 @@ export class Inventory {
       entry.look = look;
       if (plus) b.dataset.plus = `+${plus}`;
       else delete b.dataset.plus;
-      b.innerHTML = item ? ICONS[item.slot] : ref.slot ? ICONS[ref.slot] : '';
+      if (item || ref.slot) paintItem(b, item, item?.slot ?? ref.slot);
+      else b.replaceChildren();
       flag(b, 'empty', !item);
       if (item?.locked) el('i', 'lock', b);
       if (item?.sockets) { const holes = el('span', 'holes', b); for (const id of item.sockets) el('i', '', holes).style.setProperty('--g', GEMS[id]?.color ?? ''); }
