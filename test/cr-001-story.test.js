@@ -5,7 +5,7 @@ import { hero } from '../src/classes/index.js';
 import { SaveSlot } from '../src/core/save.js';
 import { ORIGINS } from '../src/rpg/origins.js';
 import { CHAPTERS } from '../src/rpg/story.js';
-import { alive, bossUp, chapterAt, CLUES, EGG, guardAll, killBoss, lampOn, leaders, makeGame, nextWave, props, readClue, run, settled, slay, slayAll, smash, startWatch, wire } from './cr-001-world.js';
+import { alive, bossUp, chapterAt, CLUES, EGG, guardAll, killBoss, lampOn, leaders, makeGame, nextWave, winWave, props, readClue, run, settled, slay, slayAll, smash, startWatch, wire } from './cr-001-world.js';
 
 const text = (lines) => lines.map((l) => (Array.isArray(l) ? l[1] : l));
 const spoken = (g) => g.says.filter((s) => s.text).map((s) => s.text);
@@ -210,33 +210,39 @@ test('giữ như cũ: chín chương hồi một, đúng thứ tự cũ', () => 
   assert.deepEqual(CHAPTERS.slice(0, 9).map((c) => c.id), ['knock', 'gate', 'mire', 'kiln', 'bells', 'malgrath', 'debt', 'winter', 'sleep']);
 });
 
-test('AC-31: lưu rồi nạp lại giữa cảnh thì làm lại từ đầu, bản lưu không có gì của cảnh dở', async () => {
+test('AC-31 (đổi theo Hồi Hai): lưu rồi nạp lại giữa cảnh thì làm tiếp, không mất vật đã chạm và đợt đã qua', async () => {
   const den = await makeGame({ chapter: 'gate' }), blank = wire(den);
+  assert.ok(!('scenes' in blank), 'chưa động vào cảnh thì bản lưu y như cũ');
   den.zones.enter('den');
   readClue(den, CLUES[0]);
   readClue(den, CLUES[1]);
   const mid = wire(den);
-  assert.deepEqual(Object.keys(mid).sort(), Object.keys(blank).sort());
   assert.deepEqual([mid.story, mid.den, mid.memos], [blank.story, blank.den, blank.memos]);
   const again = await makeGame({ saved: mid });
   again.zones.enter('den');
-  assert.equal(left(again).length, 3);
+  assert.equal(left(again).length, 1);
   const mire = await makeGame({ chapter: 'mire', zone: 'swamp' });
   await smash(mire, 2);
   const swamp = await makeGame({ saved: wire(mire) });
-  assert.deepEqual(wire(mire).memos, {});
   swamp.zones.enter('swamp');
   await settled(swamp);
-  assert.deepEqual([props(swamp, EGG).length, Boolean(bossUp(swamp))], [3, false]);
+  assert.deepEqual([props(swamp, EGG).length, Boolean(bossUp(swamp))], [1, false]);
   const gate = await makeGame({ zone: 'wild' }), idle = wire(gate).story;
   startWatch(gate);
   nextWave(gate);
-  assert.deepEqual(wire(gate).story, idle);
-  const wild = await makeGame({ saved: wire(gate) });
-  wild.zones.enter('wild');
-  assert.ok(lampOn(wild));
-  guardAll(wild);
-  assert.equal(wild.story.have, 1);
+  winWave(gate);
+  nextWave(gate);
+  const saved = wire(gate);
+  assert.deepEqual([saved.story, saved.scenes], [idle, { id: 'knock', wave: 2 }]);
+  const back = await makeGame({ saved });
+  back.zones.enter('wild');
+  assert.equal(back.scenes.run, null);
+  startWatch(back);
+  assert.equal(back.scenes.run.wave, 2);
+  back.scenes.drop();
+  startWatch(back);
+  assert.equal(back.scenes.run.wave, 1, 'tự bỏ canh thì vẫn từ đầu');
+  for (const junk of [null, 5, { id: 'mire', hit: 'x' }, { id: 'gate', hit: [9, -1] }, { id: 'constructor', hit: [1] }]) (await makeGame({ saved: { ...mid, scenes: junk } })).zones.enter('den');
 });
 
 test('AC-38: câu của mẹ Gorrim, ba câu kể ở hang và câu cuối của người dẫn đầu đúng nguyên văn; câu của bà tự tắt', async () => {

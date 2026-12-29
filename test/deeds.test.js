@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alive, away, chapterAt, gap, killBoss, makeGame, press, run, settled, slay, wire } from './cr-001-world.js';
+import { alive, away, chapterAt, gap, killBoss, makeGame, press, props, run, settled, slay, wire } from './cr-001-world.js';
 import { nextStop, stopText } from '../src/rpg/guide.js';
 import { LOCK } from '../src/rpg/deeds.js';
 import { CHAPTERS, ROMAN, artOf } from '../src/rpg/story.js';
@@ -9,6 +9,9 @@ import * as data from '../src/rpg/deedsData.js';
 import { DEED_PROPS } from '../src/town/deedProps.js';
 import { SETTLERS } from '../src/town/settlers.js';
 import { placesOf } from '../src/rpg/places.js';
+import { plotsOf } from '../src/town/aftermath.js';
+import { Wild } from '../src/town/wild.js';
+import { generateWild } from '../src/world/wild.js';
 import { toWorld } from '../src/world/dungeon.js';
 import { findPath } from '../src/world/pathfinding.js';
 import { nextRegion, REGIONS } from '../src/world/regions.js';
@@ -405,4 +408,95 @@ test('chỗ yên quanh người ngoài bãi chỉ dọn bầy thường', async 
   own.target = g.player;
   run(g, 1);
   assert.ok(own.alive && own.target === g.player && !(own.calmUntil > g.time));
+});
+
+test('lưu giữa bước: vật đã chạm, số đã nhặt, đợt đang giữ đều còn; bản lưu bẩn thì cắt về mức', async () => {
+  const def = { deeds: [of([USE, { do: 'gather', region: 'wild', text: 'Nhặt', item: { name: 'Lá' }, n: 4 }, { do: 'guard', region: 'wild', text: 'Giữ', prop: 'lantern', name: 'Đèn', waves: 3, size: 2, foes: ['ghoul'] }])], chapters: {} };
+  const g = await makeGame({ chapter: 'end', zone: 'wild', deeds: def }), again = async () => { const o = await makeGame({ saved: wire(g), deeds: def }); o.zones.enter('wild'); run(o, 0.2); return o; };
+  g.deeds.accept('thu');
+  run(g, 0.2);
+  assert.deepEqual(wire(g).deeds.jobs, [['thu', 0]]);
+  press(g, things(g)[0]);
+  closeTales(g);
+  const a = await again();
+  assert.deepEqual([a.deeds.line('thu'), things(a).length], ['Xem đồ: 1/2', 1]);
+  press(g, things(g)[0]);
+  closeTales(g);
+  for (let i = 0; i < 3; i++) g.deeds.collect('deed:thu');
+  assert.equal((await again()).deeds.line('thu'), 'Nhặt: 3/4');
+  g.deeds.collect('deed:thu');
+  run(g, 0.2);
+  press(g, things(g)[0]);
+  assert.ok(run(g, 60, () => { cull(g); return g.deeds.held?.wave === 2; }));
+  const c = await again();
+  press(c, things(c)[0]);
+  assert.ok(run(c, 5, () => c.deeds.held.wave === 2), 'giữ tiếp từ đợt hai');
+  const dirty = wire(g);
+  for (const half of [null, 7, { hit: 'x', have: 99, wave: -4 }, { hit: [5, -1, 'a'], have: NaN, wave: 1e9 }]) for (const i of [0, 1, 2]) {
+    const o = await makeGame({ saved: { ...dirty, deeds: { ...dirty.deeds, jobs: [['thu', i, half]] } }, deeds: def });
+    assert.equal(o.deeds.active[0].at, i);
+    assert.ok(o.deeds.active[0].run.have < 4 && o.deeds.active[0].run.hit.size === 0);
+  }
+});
+
+/** Phòng Malgrath có đủ vật, như lúc vùng lên cảnh thật. */
+async function throne(chapter, deeds) {
+  const g = await makeGame({ chapter, zone: 'wild', ...(deeds && { deeds }) }), r = g.zones.record('crypt3');
+  r.site = new Wild(g, r);
+  g.zones.enter('crypt3');
+  run(g, 0.2);
+  return g;
+}
+
+test('Mùa Đông: còn 35% máu thì ông buông tay, một nhát mạnh tới đâu cũng không giết; rút đinh xong trận khép bằng lời', async () => {
+  const g = await throne('winter', { deeds: [], chapters: { winter: [{ do: 'boss', region: 'crypt3', text: 'Giằng đinh', boss: 'boss' }] } }), { boss: b, nail, player: p } = g;
+  run(g, 0.2);
+  p.place(b.homeX + 5, b.homeZ);
+  run(g, 0.5);
+  assert.deepEqual([b.grip, b.phases], ['held', [0.5, 0.35]]);
+  const hit = () => { b.invulnerable = false; g.combat.hitEnemy(b, p, 1e6); };
+  hit();
+  assert.deepEqual([b.grip, b.alive, b.invulnerable], ['open', true, true]);
+  assert.equal(nextStop(g, 'story').kind, 'stage');
+  const target = props(g, 'Rút chiếc đinh')[0];
+  assert.ok(target);
+  p.hp = p.maxHp = 1e9;
+  p.place(target.x + 1.5, target.z);
+  g.actions?.interact ? g.actions.interact(target) : target.use();
+  run(g, 4);
+  assert.ok(nail.k > 0.15 && g.monsters.active.some((m) => m.alive && !m.room), 'quái phải tràn vào');
+  const { k } = nail, far = { x: p.x, z: p.z };
+  p.place(b.homeX + 11, b.homeZ);
+  run(g, 1);
+  assert.ok(nail.k < k, 'rời ra thì đinh lún lại');
+  p.place(far.x, far.z);
+  assert.ok(run(g, 40, () => b.grip === 'done'));
+  run(g, 0.1);
+  assert.ok(b.alive && g.tales.at(-1)[0].startsWith('Chiếc đinh bật'));
+  closeTales(g);
+  run(g, 0.3);
+  assert.deepEqual([b.alive, b.grip, g.deeds.through('winter')], [false, null, true]);
+});
+
+test('Malgrath ở chương khác vẫn gục như cũ, và bỏ trận giằng đinh thì đánh lại từ đầu', async () => {
+  const old = await throne('malgrath');
+  killBoss(old);
+  assert.equal(old.boss.alive, false);
+  const g = await throne('winter'), { boss: b, player: p } = g;
+  p.place(b.homeX + 5, b.homeZ);
+  run(g, 0.5);
+  b.invulnerable = false;
+  g.combat.hitEnemy(b, p, 1e6);
+  g.zones.enter('town');
+  assert.deepEqual([b.grip, b.hp === b.maxHp, b.invulnerable], [null, true, false]);
+});
+
+test('hai mươi bốn nấm mồ có đủ chỗ ngoài cổng ở mọi hạt giống', () => {
+  for (const seed of [1, 7, 42, 99, 1234]) {
+    const map = generateWild(seed, { ...REGIONS.wild, region: 'wild' }), at = plotsOf(map);
+    assert.equal(at.length, 24);
+    assert.equal(new Set(at.map((o) => `${o.x},${o.z}`)).size, 24);
+    const gate = { x: toWorld(map.exits[0].x), z: toWorld(map.exits[0].z) };
+    assert.ok(Math.max(...at.map((o) => gap(o, gate))) < 50, `hạt ${seed}`);
+  }
 });

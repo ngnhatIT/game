@@ -7,7 +7,7 @@ const padded = (list, n) => [...list, ...Array(Math.max(0, n - list.length)).fil
 const filled = (o) => Object.keys(o).length > 0;
 
 /** Tiến trình cần giữ. Địa hình sinh lại từ seed; quái, lính và đồ dưới đất thì không lưu. */
-export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop, rift, feats, story, moon, deeds }) {
+export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop, rift, feats, story, moon, deeds, scenes }) {
   const { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts, inventory, tree } = p, { records } = zones;
   return {
     v: VERSION, time, seed: zones.seed, wildSeed: zones.wildSeed, depth: zones.depth, won: !boss.alive,
@@ -22,12 +22,12 @@ export function snapshot({ time, player: p, zones, boss, den, waypoints, quests,
       regions: [...new Set(quests.camps.map((c) => c.region))],
     },
     shop: { stock: shop.stock, pity: shop.pity },
-    paragon: p.paragon?.save(), rift: rift?.save(), feats: feats?.save(), wardrobe: p.wardrobe?.save(), story: story?.save(), moon: moon?.save(), deeds: deeds?.save(),
+    paragon: p.paragon?.save(), rift: rift?.save(), feats: feats?.save(), wardrobe: p.wardrobe?.save(), story: story?.save(), moon: moon?.save(), deeds: deeds?.save(), scenes: story && scenes?.save(),
   };
 }
 
 /** Đặt tiến trình vào game vừa dựng; `time`, `seed`, `wildSeed`, `depth` đã dùng lúc dựng, `won` do main.js lo. */
-export function restore({ player: p, zones, den, waypoints, quests, shop, rift, feats, story, moon, deeds }, s) {
+export function restore({ player: p, zones, den, waypoints, quests, shop, rift, feats, story, moon, deeds, scenes }, s) {
   // Bản lưu cũ thiếu ô đồ, nguyên liệu, ô túi, ô chiêu mới: phần thiếu giữ giá trị của ván mới.
   const { bag, equipment, mats, gifts, ...rest } = s.player, { slots, ...tree } = s.tree;
   Object.assign(p, rest);
@@ -60,6 +60,7 @@ export function restore({ player: p, zones, den, waypoints, quests, shop, rift, 
   moon?.load(s.moon);
   deeds?.load(s.deeds); // trước truyện: truyện hỏi bước đã đi tới đâu
   story?.load(s.story, s.won); // sau cùng: bản lưu cũ suy ra chương từ những thứ vừa nạp ở trên
+  scenes?.load?.(s.scenes);
 }
 
 /** Mỗi lớp một ô lưu; Tử Linh Sư giữ khóa cũ nên bản lưu trước khi có lớp vẫn chơi tiếp được. */

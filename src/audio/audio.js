@@ -392,6 +392,10 @@ export const SOUNDS = {
     v.tone({ f: 49, to: 46, dur: 3.2, gain: 0.5, attack: 0.02 });
     thump(v, 120, 40, 0.4, 0.5);
   }],
+  chime: [0.7, 0.6, 1, (v) => { // cái chuông nhỏ treo giữa thành: cao và ấm, tan chậm
+    v.metal(523, 3.4, 0.34, 0, [1, 2, 2.76, 4.07]);
+    v.tone({ f: 262, to: 261, dur: 2.4, gain: 0.16, attack: 0.01 });
+  }],
   // Tụ lực: dâng tới đỉnh rồi tắt ngay trước lúc chiêu tung.
   charge: [0.9, 0.35, 0.1, (v) => { // đỉnh ở 0,45 giây
     v.noise({ f: 240, to: 2600, dur: 0.56, q: 2.4, gain: 0.55, attack: 0.44 });

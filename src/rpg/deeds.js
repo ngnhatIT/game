@@ -25,6 +25,14 @@ const SOFT = '#c9a86a', WARN = '#ff8a6a', GOOD = '#ffd98a';
 const no = (reason) => ({ ok: false, reason });
 const lines = (say) => (Array.isArray(say) && Array.isArray(say[0]) ? say : [say]); // một lời hay cả đoạn đều được
 const fresh = () => ({ hit: new Set(), have: 0, dry: 0, hold: null, foe: null, said: false });
+/** Chuyện dở dang của bước `s` đọc từ bản lưu; số lạ hay quá mức thì cắt về mức của bước. */
+const resume = (s, half) => {
+  const n = s?.n ?? 1, run = fresh(), int = (v, most) => Math.max(0, Math.min(most, Math.trunc(v) || 0));
+  if (s?.do === 'use' && Array.isArray(half?.hit)) run.hit = new Set(half.hit.filter((i) => Number.isInteger(i) && i >= 0 && i < n));
+  if (s?.do === 'gather') run.have = int(half?.have, n - 1);
+  if (s?.do === 'guard') run.wave = int(half?.wave, s.waves ?? 1);
+  return run;
+};
 export const LOCK = 'Đèo còn kín tuyết. Selvane chưa mở cổng bắc.';
 
 /** Người đi cùng: có máu, quái đánh được, tự đi theo đường. Hình do `town/settlers.js` khoác lên sau. */
@@ -74,6 +82,7 @@ export class Deeds {
     if (!j) return '';
     if (!s) return `Về gặp ${whereIs(d?.giver)}`;
     if (this.held?.job === j && s.do === 'guard') return `${s.text}: đợt ${this.held.wave}/${s.waves ?? 1}`;
+    if (s.do === 'boss' && this.game.nail?.live && this.#here(j)) return `Rút chiếc đinh khỏi tim thành: ${Math.floor(this.game.nail.k * 100)}%`;
     if (run.hold) return `${s.text}: ${Math.floor(run.hold.k * 100)}%`;
     const n = s.n ?? 1, have = s.do === 'use' ? run.hit.size : run.have;
     if (['use', 'gather'].includes(s.do) && n > 1) return `${s.text}: ${have}/${n}`;
@@ -365,9 +374,11 @@ export class Deeds {
 
   #watch(j) {
     const s = this.#now(j), [at] = this.spots(j), g = this.game;
-    if (!this.#hold(j, { ...at, hp: GUARD.hp, wave: 0, out: 0, size: 0, wait: 1.5, left: null, text: 'Đừng để chúng phá', prop: true })) return;
+    const from = Math.max(0, (j.run.wave ?? 0) - 1); // tắt trang giữa chừng thì giữ tiếp từ đợt đang dở
+    if (!this.#hold(j, { ...at, hp: GUARD.hp, wave: from, out: 0, size: 0, wait: 1.5, left: null, text: 'Đừng để chúng phá', prop: true })) return;
+    j.run.wave = 0;
     g.audio.play('bell', g.player);
-    g.ui.banner(j.def.name.toUpperCase(), `${s.name}: giữ qua ${s.waves ?? 1} đợt.`);
+    g.ui.banner(j.def.name.toUpperCase(), `${s.name}: ${from ? `giữ tiếp từ đợt ${from + 1}/${s.waves ?? 1}` : `giữ qua ${s.waves ?? 1} đợt`}.`);
   }
 
   #stepGuard(j, s, dt) {
@@ -382,7 +393,7 @@ export class Deeds {
     if (h.out < h.size) {
       if (h.wait <= 0) { this.#raider(s, h, h.out++); h.wait = GUARD.every; }
     } else if (h.wave < waves && (!h.wave || !foes.length || h.rest <= 0)) {
-      if (h.wave && !foes.length && !h.pause) { h.pause = true; h.wait = GUARD.rest; }
+      if (h.size && !foes.length && !h.pause) { h.pause = true; h.wait = GUARD.rest; }
       if (h.wait > 0) return;
       Object.assign(h, { wave: h.wave + 1, out: 0, pause: false, rest: s.seconds ?? GUARD.gap, size: Math.max(2, Math.round((s.size ?? 5) * (p.level < GROWN ? 0.7 : 1))) });
       g.audio.play('roar', h);
@@ -542,6 +553,7 @@ export class Deeds {
     if (s.do === 'slay') return j.run.foe?.alive ? to('foe', j.run.foe) : to('camp', spots[0]);
     if (s.do === 'reach') return to('camp', spots[0]);
     if (s.do === 'boss') {
+      if (g.nail?.live) return to(g.nail.pulling ? 'wait' : 'stage', g.nail.at, { text: 'Đứng yên mà kéo' });
       const boss = g.bosses?.here, lair = boss ? boss.alive && boss.room : zones.current.map.arena;
       return lair ? to('boss', { x: toWorld(lair.cx), z: toWorld(lair.cz) }, { lair }) : null;
     }
@@ -553,12 +565,20 @@ export class Deeds {
   /** Người để bấm F: người trong thành, người đang đứng ngoài bãi, không thì chỉ là chỗ đứng. */
   target(npc) {
     const { zones, town } = this.game;
-    return (zones.inTown && town.npcs.find((n) => n.id === npc)) || zones.current.site?.targets.find((o) => o.id === npc) || town?.guests?.targets.find((o) => o.id === npc) || this.stand(npc);
+    return (zones.inTown && town.npcs.find((n) => n.id === npc)) || zones.current.site?.targets.find((o) => o.id === npc) || town?.guests?.targets.find((o) => o.id === npc) || (npc === 'malgrath' && this.game.boss?.grip ? this.game.boss : this.stand(npc));
   }
 
   // ---- Lưu
 
-  save() { const { active, tale, closed, choice } = this; return { jobs: active.map((j) => [j.id, j.at]), tale: tale && [tale.id, tale.at], done: closed, choice }; }
+  // Đang dở bước thì ghi cả vật đã chạm, số đã nhặt, đợt đang giữ; bước chưa có gì thì chỉ hai số như cũ.
+  save() {
+    const { active, tale, closed, choice, held } = this;
+    const row = (j) => {
+      const { hit, have } = j.run, wave = held?.job === j && held.wave > 1 ? held.wave : j.run.wave ?? 0;
+      return [j.id, j.at, ...(hit.size || have || wave ? [{ hit: [...hit], have, wave }] : [])];
+    };
+    return { jobs: active.map(row), tale: tale && row(tale), done: closed, choice };
+  }
 
   /** Bản lưu cũ không có trường này; việc đã bỏ khỏi dữ liệu thì bỏ qua, bước quá số thì coi như xong. */
   load(s) {
@@ -566,9 +586,9 @@ export class Deeds {
     this.closed = list(s?.done).filter((id) => this.def(id));
     this.choice = { ...s?.choice };
     this.active = list(s?.jobs).filter(([id]) => this.def(id) && !this.closed.includes(id))
-      .map(([id, at]) => { const def = this.def(id); return { id, tale: false, key: id, def, steps: def.steps, at: clip(at, def.steps), run: fresh() }; });
-    const [id, at] = list(s?.tale), steps = id && this.stepsOf(id);
-    this.tale = steps ? { id, tale: true, key: `tale:${id}`, def: CHAPTERS.find((c) => c.id === id), steps, at: clip(at, steps), run: fresh() } : null;
+      .map(([id, at, half]) => { const def = this.def(id); return { id, tale: false, key: id, def, steps: def.steps, at: clip(at, def.steps), run: resume(def.steps[clip(at, def.steps)], half) }; });
+    const [id, at, half] = list(s?.tale), steps = id && this.stepsOf(id);
+    this.tale = steps ? { id, tale: true, key: `tale:${id}`, def: CHAPTERS.find((c) => c.id === id), steps, at: clip(at, steps), run: resume(steps[clip(at, steps)], half) } : null;
     this.rev++;
   }
 }

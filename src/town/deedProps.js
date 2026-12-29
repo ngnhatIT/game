@@ -47,7 +47,7 @@ export const DEED_PROPS = {
     },
   },
   beacon: {
-    color: 0xffd98a, lamp: true, halo: 4.1, wide: 5,
+    color: 0xffd98a, lamp: true, halo: 4.1, wide: 0.9,
     make(k) {
       pebbles(k, 9, 1.25, PALE);
       for (const [r0, r1, y, h, m] of [[1.02, 1.14, 0.2, 0.4, DARK], [0.78, 0.98, 1.1, 1.4, PALE], [0.64, 0.78, 2.4, 1.2, PALE]]) k.add(cyl(r0, r1, h, 10), m, [0, y, 0], [0, 0, 0], 1, true);
@@ -311,7 +311,6 @@ class DeedProp extends Relic {
       this.part = solid(shape(id, 'part', def.move.make), this.mat, this.root);
       this.part.position.set(...def.move.at);
     }
-    if (def.wide) this.aura.scale.setScalar(def.wide);
     this.halo.position.y = def.halo;
     this.uRing = { uK: { value: 0 }, uColor: { value: new THREE.Color(def.color) } };
     this.ring = new THREE.Mesh(RING, fxMaterial(this.uRing, 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
@@ -334,10 +333,12 @@ class DeedProp extends Relic {
 
   update(dt, near) {
     const { def, thing: { job, i, state }, game: { deeds, player: p, running } } = this, { held } = deeds, holding = state === 'on' && job?.run.hold?.i === i, guarding = held?.prop && held.job === job && state === 'on';
-    const goal = Number(this.used || (def.lamp && guarding));
+    const goal = Number(this.used || Boolean(def.lamp && guarding));
     this.k = this.snap ? goal : this.k + (goal - this.k) * (1 - Math.exp(-dt * 5));
     this.snap = false;
     this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used, holding || guarding || near === this.target);
+    this.aura.scale.multiplyScalar(def.wide ?? 0.62); // vật nhỏ: vòng sáng chỉ được viền quanh, không được át hình
+    this.halo.scale.setScalar(def.wide ? 1 : 0.6);
     this.halo.visible &&= !(def.take && this.used);
     this.root.visible = !(def.take && this.used && this.k > 0.97);
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);

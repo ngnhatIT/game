@@ -253,8 +253,12 @@ export class Person extends Actor {
   update(dt, time, town) {
     const { player } = this.game, d = dist(this, player);
     this.idle();
-    let watch = d < 5 ? player : null;
-    if (this.kind === 'npc') turn(this, d < 5.5 ? yawTo(this, player) : this.home.yaw, 5, dt);
+    const bell = town?.toll > 0 ? town.bellAt : null; // chuông đang kêu: ai cũng dừng tay ngẩng lên
+    let watch = bell ?? (d < 5 ? player : null);
+    if (bell && this.kind === 'walker') this.wait = Math.max(this.wait, 0.6);
+    this.heed = (this.heed ?? 0) + (Number(Boolean(bell)) - (this.heed ?? 0)) * (1 - Math.exp(-dt * 3));
+    if (bell) turn(this, yawTo(this, bell), 3, dt);
+    else if (this.kind === 'npc') turn(this, d < 5.5 ? yawTo(this, player) : this.home.yaw, 5, dt);
     else if (this.kind === 'talker') watch = this.chat(dt, time, d, town.talkers) ?? watch;
     else this.stroll(dt, d, town);
 
@@ -318,6 +322,7 @@ export class Person extends Actor {
     if (this.def.upright) j.weapon.rotation.x -= this.def.upright;
     if (this.def.smith) this.hammering(dt, d, j);
     j.head.rotation.y += this.look;
+    j.head.rotation.x -= (this.heed ?? 0) * 0.42;
     j.head.rotation.x += g * 0.09 * Math.sin(t * 7);
     j.armL.rotation.x -= g * (0.5 + 0.22 * Math.sin(t * 4.3));
     j.armL.rotation.z += g * 0.22;
@@ -334,7 +339,7 @@ export class Person extends Actor {
   }
 
   hammering(dt, d, j) {
-    this.work += ((d < 5.5 ? 0 : 1) - this.work) * (1 - Math.exp(-dt * 5));
+    this.work += ((d < 5.5 || this.heed > 0.05 ? 0 : 1) - this.work) * (1 - Math.exp(-dt * 5));
     const before = this.beat % 1;
     this.beat = (this.beat + dt / 1.05) % 6;
     const c = this.beat % 1, rest = this.beat >= 5; // năm nhát rồi nghỉ một nhịp ngắm phôi

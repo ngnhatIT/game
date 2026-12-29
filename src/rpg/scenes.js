@@ -30,12 +30,12 @@ const blank = () => ({ hit: new Set(), last: 0, dead: false }); // vật đã ch
 const band = (at, level, more) => ({ ...newBand(at.x, at.z, level), scene: true, ...more });
 
 /**
- * Cảnh lớn của ba chương đầu, diễn ngay ngoài bãi. Truyện chỉ hỏi kết quả; tiến độ ở đây không vào bản lưu nên tải lại trang là làm lại từ đầu.
+ * Cảnh lớn của ba chương đầu, diễn ngay ngoài bãi. Truyện chỉ hỏi kết quả; vật đã chạm và đợt đang giữ của chương dở vào bản lưu, lượt chơi lại thì không.
  * `replaying`: chương đang chơi lại. `run`: lượt giữ cổng, cũng là `events.current` nên sự kiện khác tự đợi. `mother`: mẹ Gorrim, chỉ là hình diễn.
  */
 export class Scenes {
   constructor(game) {
-    Object.assign(this, { game, replaying: null, run: null, mother: null, mute: 0, part: { gate: blank(), mire: blank() } });
+    Object.assign(this, { game, replaying: null, run: null, mother: null, mute: 0, from: 1, part: { gate: blank(), mire: blank() } });
   }
 
   /** Cảnh của chương `id` đang chờ làm hoặc đang diễn; chương không có cảnh thì không bao giờ. */
@@ -49,7 +49,7 @@ export class Scenes {
   get region() { return REGION[this.main] ?? null; }
   get line() { return this.main ? this.lineOf(this.main) : ''; }
   /** Sự kiện, toán tuần tra và Đêm Huyết Nguyệt phải đợi. */
-  get quiet() { return Boolean(this.run || this.game.deeds?.quiet) || (this.game.zones.id === REGION.mire && this.on('mire')); }
+  get quiet() { return Boolean(this.run || this.game.deeds?.quiet || (this.game.story.digging && this.game.zones.id === REGION.knock)) || (this.game.zones.id === REGION.mire && this.on('mire')); }
 
   lineOf(id) {
     if (id === 'knock') return !this.run ? 'Ra cổng thành ở Hoang Dã, thắp đèn canh cổng' : this.mother ? 'Có người đang tới cổng' : `Giữ cổng: đợt ${this.run.wave}/${WATCH.waves}`;
@@ -114,7 +114,8 @@ export class Scenes {
     if (g.events.current) return g.player.deny(`Đang có chuyện khác: ${g.events.current.title}. Đợi xong đã.`);
     this.farewell();
     this.run = g.events.current = { kind: 'scene', title: 'Đêm Gõ Cửa', text: 'Đừng để quá nhiều kẻ cùng gõ cổng', ...this.gate, away: 0 };
-    this.begin(1);
+    this.begin(this.from); // tắt trang giữa chừng thì canh tiếp từ đợt đang dở
+    this.from = 1;
     g.guide?.follow();
     g.audio.play('bell', g.player);
     g.ui.banner('ĐÊM GÕ CỬA', 'Giữ cổng qua ba đợt. Đừng để quá nhiều kẻ cùng gõ.');
@@ -267,6 +268,23 @@ export class Scenes {
     const { story, deeds } = this.game, { id } = record;
     deeds?.felled(record);
     if (id === REGION.mire && (this.replaying === 'mire' || (story.chapter?.id === 'mire' && story.phase === 'quest'))) this.finish('mire');
+  }
+
+  // ---- Lưu: chỉ cảnh của chương đang dở
+
+  save() {
+    const id = this.game.story.chapter?.id, { hit, last, dead } = this.part[id] ?? {};
+    if (this.replaying === id || !this.on(id)) return undefined;
+    if (id === 'knock') { const wave = this.run?.wave ?? this.from; return wave > 1 ? { id, wave } : undefined; }
+    return hit.size ? { id, hit: [...hit], last, dead } : undefined;
+  }
+
+  load(s) {
+    if (s?.id === 'knock') this.from = Math.max(1, Math.min(WATCH.waves, Math.trunc(s.wave) || 1));
+    else if (Object.hasOwn(this.part, s?.id ?? '') && Array.isArray(s.hit)) {
+      const hit = s.hit.filter((i) => [0, 1, 2].includes(i));
+      this.part[s.id] = { hit: new Set(hit), last: hit.includes(s.last) ? s.last : hit[0] ?? 0, dead: Boolean(s.dead) };
+    }
   }
 
   // ---- Xong cảnh, chơi lại

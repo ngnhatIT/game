@@ -18,6 +18,7 @@ import { Den } from '../src/rpg/den.js';
 import { Patrol, WildEvents } from '../src/rpg/events.js';
 import { Feats } from '../src/rpg/feats.js';
 import { Guide } from '../src/rpg/guide.js';
+import { Nail } from '../src/rpg/nail.js';
 import { xpOf } from '../src/rpg/level.js';
 import { Quests } from '../src/rpg/quests.js';
 import { CHAPTERS, Story } from '../src/rpg/story.js';
@@ -196,6 +197,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
   g.patrol = new Patrol(g, g.zones.wild.map);
   g.events.clock = g.moon.clock = FAR_OFF;
   if (Scenes) g.scenes = new Scenes(g);
+  g.nail = new Nail(g);
   g.deeds = new Deeds(g, deeds); // mặc định không có việc nào và chương chạy theo `aim`, như trước khi có bước
   Object.defineProperty(g, 'gates', { get: () => g.zones.current.site?.gates ?? [] });
   g.interactAt = (x, z, range) => (g.zones.inTown ? null : g.zones.current.site.interactAt(x, z, range));

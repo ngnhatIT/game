@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ball, box, cyl, makeMaterial, mat, ring, rock, surf, tube } from '../entities/models/kit.js';
+import { ball, box, cyl, makeMaterial, mat, ring, robe, rock, surf, tube } from '../entities/models/kit.js';
 import { PAGES, spotsOf } from '../rpg/pages.js';
 import { build, solid } from './portal.js';
 import { Relic } from './shrines.js';
@@ -152,6 +152,13 @@ export class VerdictMark {
       k.add(box(0.95, 0.08, 0.6), WOOD, [0, 0.72, 0], [0, 0, 0.01], 1, true);
       for (const [x, z] of [[-0.4, -0.22], [0.4, -0.22], [-0.4, 0.22], [0.4, 0.22]]) k.add(cyl(0.035, 0.045, 0.7, 6), DARK, [x, 0.35, z]);
       for (const x of [-0.2, 0.2]) { k.add(ball(0.15, 16, 9), WAX, [x, 0.76, 0.04], [0, 0, 0], [1, 0.72, 1]); k.add(ring(0.148, 0.014, 20), IRON, [x, 0.775, 0.04], [Math.PI / 2, 0, 0]); k.add(cyl(0.055, 0.06, 0.04, 12), WAX, [x, 0.875, 0.04]); }
+      // Áo dài và cái xẻng của ông treo lại trên cọc, đèn của ông vẫn thắp: thấy từ giữa quảng trường.
+      k.add(cyl(0.05, 0.07, 2.5, 7), WOOD, [-0.95, 1.25, -0.1], [0, 0, 0], 1, true); k.add(box(0.95, 0.07, 0.07), WOOD, [-0.95, 2.18, -0.1], [0, 0, 0.03], 1, true);
+      k.add(robe([[2.2, 0.3, 0.08], [2.02, 0.36, 0.15], [1.4, 0.33, 0.17], [0.55, 0.44, 0.22]], { depth: 0.12, tatter: 0.1, folds: 8, sway: 0.5, gap: 0.5 }), mat(0x3a3630, 0, 0.95), [-0.95, 0, -0.06]);
+      for (const s of [-1, 1]) k.add(tube([[-0.95 + s * 0.34, 2.14, -0.04], [-0.95 + s * 0.46, 1.75, 0], [-0.95 + s * 0.47, 1.35, 0.03]], [0.09, 0.085, 0.09], 7), mat(0x3a3630, 0, 0.95));
+      shovel(k, [-1.5, 0.75, -0.02], [-0.06, 0.4, 0.1]);
+      k.add(cyl(0.13, 0.15, 0.05, 6), IRON, [-0.44, 1.72, -0.1]); k.add(cyl(0.03, 0.13, 0.09, 6), IRON, [-0.44, 2.04, -0.1]); k.add(ball(0.1, 9, 7), FLAME, [-0.44, 1.87, -0.1], [0, 0, 0], [1, 1.4, 1]);
+      for (let i = 0; i < 6; i++) k.add(cyl(0.01, 0.01, 0.28, 4), IRON, [-0.44 + Math.sin(i * 1.047) * 0.12, 1.88, -0.1 + Math.cos(i * 1.047) * 0.12]);
       k.add(cyl(0.05, 0.06, 0.16, 8), WAX, [0.4, 0.84, -0.18]); k.add(ball(0.035, 7, 6), FLAME, [0.4, 0.98, -0.18], [0, 0, 0], [1, 2.1, 1]);
     }), this.mat, this.marks.father);
     solid(build((k) => {
@@ -165,12 +172,12 @@ export class VerdictMark {
     this.bell.scale.setScalar(1.5);
   }
 
-  update(dt) {
+  update(dt, toll = 0) {
     const { choice, fate } = this.game.story ?? {}, { uTime, uGlow } = this.mat.userData.u;
     for (const id in this.marks) this.marks[id].visible = id === choice || id === fate;
     if (!choice && !fate) return;
     uTime.value = this.time += dt;
     uGlow.value = 0.9 + Math.sin(this.time * 7) * 0.08;
-    this.bell.rotation.z = Math.sin(this.time * 1.9) * 0.16 * (1 + Math.sin(this.time * 0.37));
+    this.bell.rotation.z = toll > 0 ? Math.sin(toll * 3.7) * 0.62 : Math.sin(this.time * 1.9) * 0.08;
   }
 }

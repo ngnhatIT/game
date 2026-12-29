@@ -237,7 +237,11 @@ export class Overlay {
 
   // Máu của người đang đi cùng, hoặc của vật đang giữ.
   drawCharge() {
-    const h = this.game.deeds?.held, { k } = this;
+    const h = this.game.deeds?.held, { nail } = this.game, { k } = this;
+    if (nail?.live && nail.pulling && this.project(nail.at.x, 2.6, nail.at.z)) {
+      this.bar(v.x, v.y, 120 * k, 9 * k, nail.k, '#ffb060');
+      this.text('Chiếc đinh', v.x, v.y - 8 * k, '#ffe2b8');
+    }
     if (!h) return;
     const o = h.ward ?? h, [hp, most, name] = h.ward ? [o.hp, o.maxHp, o.name] : [h.hp, 100, h.job.steps[h.job.at]?.name];
     if (!this.project(o.x, h.ward ? 1.9 * (SETTLERS[h.npc]?.look?.scale ?? 1) + 0.4 : 3.1, o.z)) return;

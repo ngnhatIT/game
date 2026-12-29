@@ -117,14 +117,24 @@ export function nextStop(game, job, ways = waysOf(game)) {
   return region && lead(game, region, ways);
 }
 
+/** Trụ đã mở gần vùng `region` nhất, tính theo số cổng. */
+export function nearestPost({ waypoints }, region) {
+  let best = null;
+  for (const id of waypoints?.open ?? []) if (id !== 'town' && !(HOPS[best]?.[region] <= HOPS[id][region])) best = id;
+  return best;
+}
+
 /** Dòng chỉ đường dưới tên việc: còn bao xa, hoặc phải sang vùng nào. */
 export function stopText(game, stop) {
   if (!stop) return '';
   const steps = `${Math.max(1, Math.round(gapOf(stop.at, game.player)))} bước`;
   if (stop.home) return stop.region === 'town' ? 'Về thành Valdrak (T)' : `Về thành (T), rồi tới ${REGIONS[stop.region].name}`;
   if (stop.kind === 'wait' && gapOf(stop.at, game.player) < REACH) return stop.text ?? 'Đợi ở cổng';
-  if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}`;
-  return stop.kind === 'gate' ? `${stop.at.name}, ${steps}` : `Cách ${steps}`;
+  const beyond = stop.region !== stop.to && stop.region !== 'town' ? `, rồi tới ${REGIONS[stop.region].name}` : '';
+  if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}${beyond}`;
+  if (stop.kind !== 'gate') return `Cách ${steps}`;
+  const post = game.zones.inTown && nearestPost(game, stop.region); // trụ không bớt đường nhưng người chơi vẫn cần biết nó ở đâu
+  return `${stop.at.name}, ${steps}${beyond}${post ? `. Trụ gần nhất: ${REGIONS[post].name}` : ''}`;
 }
 
 const REACH = 2.4, SEE = 10, NEAR = 10; // chạm được cổng hay người; thấy quái cần diệt; quái đã để ý mình
@@ -144,6 +154,14 @@ export class Guide {
   get job() {
     const { quests, story, scenes, deeds } = this.game;
     return quests.active.find((q) => q.id === this.id) ?? deeds?.active.find((j) => j.id === this.id) ?? (story.chapter || scenes?.replaying ? 'story' : quests.active[0] ?? deeds?.active[0] ?? null);
+  }
+
+  /** Tên việc đang theo dõi và bước đang dở của nó, null nếu không có việc. */
+  get brief() {
+    const { job, game: { story, scenes, deeds } } = this;
+    if (!job) return null;
+    if (job === 'story') return [story.chapter?.name ?? 'Diễn lại cảnh', scenes?.replaying ? scenes.line : story.line];
+    return job.steps ? [job.def.name, deeds.line(job.id)] : [job.title, ''];
   }
 
   /** Bấm một việc: theo dõi và đi luôn; bấm lại việc đang đi thì dừng. */

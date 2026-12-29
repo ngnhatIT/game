@@ -29,13 +29,19 @@ export const SETTLERS = {
     look: { type: 'cultist', cloth: 0x9c5a78, trim: 0xd9a9bd, hair: 0x2a1a14, glow: 0x9ff0ff, scale: 0.56, ghost: 0.62, gear: 'child' },
     hush: ['Tớ đếm được tới hai mươi. Sau hai mươi là nhiều.'],
   },
-  malgrath: { name: 'Malgrath', title: 'Người Gác Mộ', look: { type: 'cultist', cloth: 0x3a3630, trim: 0x59503f, hair: 0xb9b4a8, beard: 0.18, old: true, girth: 1.3, sleeve: 1.3, scale: 1.16, glow: 0xffc890, gear: 'shovel' } },
+  malgrath: { name: 'Malgrath', title: 'Người Gác Mộ', region: 'coral', at: () => 'end', when: (g) => g.story.fate === 'ferry', look: { type: 'cultist', cloth: 0x3a3630, trim: 0x59503f, hair: 0xb9b4a8, beard: 0.18, old: true, girth: 1.3, sleeve: 1.3, scale: 1.16, glow: 0xffc890, gear: 'shovel' }, hush: ['Con chèo về rồi đấy à. Ngồi xuống, bánh còn ấm.', 'Áo này ta giữ hộ. Lạnh thì mặc vào.'] }, // ngả cầm lái: ông cụ ra bến đợi đò về
   ferryman: { name: 'Người Lái Đò', title: 'Chèo từ trước khi có bến', look: { type: 'cultist', cloth: 0x2c3a40, trim: 0x5a6a68, hair: 0x8a9490, hood: true, peak: 0.07, girth: 1.15, sleeve: 1.4, scale: 1.2, glow: 0x9fe8d8, gear: 'oar' }, hush: ['Ta đợi giỏi lắm.'] },
   captain: { name: 'Ysmay Vorr', title: 'Thuyền Trưởng' }, // chỉ có tiếng: hình là boss ở cảng
   // Ba người mở lồng sắt trên Cao Nguyên Tro Tàn, về ở trong thành từ đó.
   tibor: { name: 'Tibor', title: 'Thợ Lò Cũ', region: 'town', when: (g) => g.story.saved, look: { type: 'sorceress', cloth: 0x6a4a36, trim: 0x8a7a62, hair: 0x4a3a30, head: 'cap', beard: 0.05, girth: 1.12, apron: 0x3a2a20 }, hush: ['Ta ngủ dưới sàn. Giường êm quá, không quen.', 'Lồng ấy vừa một người ngồi. Đứng thì không.'] },
   tilda: { name: 'Tilda', title: 'Người Sống Sót', region: 'town', when: (g) => g.story.saved, look: { type: 'cultist', cloth: 0x7a8288, trim: 0xb8b2a2, hair: 0x9a948a, head: 'bun', old: true, held: 'basket' }, hush: ['Tôi giặt áo ba lần rồi. Vẫn còn tro.', 'Cảm ơn thì nói rồi. Giờ ăn đi.'] },
-  petru: { name: 'Petru', title: 'Cậu Bé Tro', region: 'town', when: (g) => g.story.saved, look: { type: 'cultist', cloth: 0x5c6a48, trim: 0x9a7a4a, hair: 0x7a4a24, scale: 0.72 }, hush: ['Ông thợ rèn cho tôi kéo bễ rồi!', 'Lửa ở đây nhỏ hơn. Tôi thích lửa nhỏ.'] },
+  petru: { name: 'Petru', title: 'Cậu Bé Tro', region: 'town', when: (g) => g.story.saved, look: { type: 'cultist', cloth: 0x5c6a48, trim: 0x9a7a4a, hair: 0x7a4a24, head: 'cap', scale: 0.72 }, hush: ['Ông thợ rèn cho tôi kéo bễ rồi!', 'Lửa ở đây nhỏ hơn. Tôi thích lửa nhỏ.'] },
+  // Ngả cầm lái: khách đợi chuyến tối, đứng ngay trong thành.
+  granny: { name: 'Bà Lò Gạch', title: 'Đợi Chuyến Tối', region: 'town', when: (g) => g.story.fate === 'ferry', look: { type: 'cultist', cloth: 0x7a5a4a, trim: 0xb8a890, hair: 0xd0ccc0, head: 'bun', old: true, held: 'cane', ghost: 0.55 }, hush: ['Cứ chèo từ từ. Bà không vội.', 'Nó hỏi bên kia có lò gạch không. Bà bảo có.'] },
+  brickboy: { name: 'Cháu Bà Lò Gạch', title: 'Đợi Chuyến Tối', region: 'town', when: (g) => g.story.fate === 'ferry', look: { type: 'cultist', cloth: 0x6a6a8a, trim: 0xa8a8b8, hair: 0x3a2a20, scale: 0.58, ghost: 0.55, gear: 'child' }, hush: ['Tối nay cháu được ngồi mũi đò!', 'Bà bảo ai chèo cũng phải đếm. Cháu đếm giúp được.'] },
+  // Hai người chỉ có mặt trong cảnh vật (town/aftermath.js), không thuộc vùng nào.
+  warden: { name: 'Người Gác Đêm', title: 'Đi tuần hàng mộ mới', look: { type: 'cultist', cloth: 0x4a4438, trim: 0x6a5c44, hair: 0x6a6258, beard: 0.1, old: true, hood: true, held: 'lantern', glow: 0xffb45a, gear: 'shovel' }, hush: ['Hai mươi bốn. Tối nào ta cũng đếm lại.', 'Ai hỏi thì ta bảo đất mới lật để trồng củ cải.', 'Xẻng ngươi để đó, ta lau rồi.'] },
+  lampwoman: { name: 'Selvane', title: 'Trên Tường', look: { type: 'sorceress', cloth: 0x2f5f5a, trim: 0xa8772e, hair: 0x2a1a12, head: 'hat', girth: 1.22, pack: true, held: 'lantern', glow: 0xffc061 } },
   ...data.SETTLERS,
 };
 
@@ -97,7 +103,7 @@ const defOf = (id) => {
   return { id, kind: 'npc', type, name, title, held, glow: glow ?? 0xffc061, upright: held === 'pole' ? 0.2 : 0, wear: { ...wear, cloth: dye(cloth), trim: dye(trim), hair: mat(hair, 0, 0.9), ...(apron && { apron: dye(apron) }) } };
 };
 
-class Settler extends Person {
+export class Settler extends Person {
   constructor(game, group, id, { x, z }) {
     super(game, group, defOf(id), x, z, Math.PI / 4);
     const { look = {} } = SETTLERS[id] ?? {}, j = this.rig.animator?.j, { group: body, material } = this.rig;
@@ -186,7 +192,7 @@ export class Settlers {
     if (!deeds) return;
     if (this.rev !== deeds.rev || this.story !== g.story.at) this.#sync();
     const ward = deeds.held?.ward;
-    for (const [id, p] of this.people) if (ward && id === deeds.held.npc) p.shadow(ward, dt, g.time); else p.update(dt, g.time, null);
+    for (const [id, p] of this.people) if (ward && id === deeds.held.npc) p.shadow(ward, dt, g.time); else p.update(dt, g.time, g.zones.inTown ? g.town : null);
     this.fire?.update(dt);
   }
 }

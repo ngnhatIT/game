@@ -12,6 +12,7 @@ import { REGIONS } from '../world/regions.js';
 import { NPCS, Person, TALKERS, WALKERS, nearestTarget, walkSpots } from './folk.js';
 
 const REACH = 2.6;
+const TOLL = { n: 3, gap: 1.7 }; // mấy tiếng, cách nhau bao lâu
 const HAMMER_TIP = [0, 0.47, 0.165];
 const ANVIL = { x: -0.08, y: 0.8, z: 1 }; // mặt đe trong hệ của Thợ Rèn, khớp nhát búa ở folk.js
 
@@ -79,11 +80,16 @@ export class Town {
     this.stone = new WaypointStone(game, game.zones.town);
     const smith = this.npcs.find((n) => n.id === 'smith');
     this.verdict = new VerdictMark(game, group, { grave: { x: start.x - 10.8, z: start.z - 0.4 }, well: { x: start.x - 1.6, z: start.z - 1.4 }, stall: { x: smith.x - 1.9, z: smith.z + 0.4 }, oar: { x: start.x + 1.5, z: start.z - 1.5 } });
+    this.bellAt = { x: start.x - 1.6, z: start.z - 1.4 };
+    this.toll = this.rung = 0;
     this.fixed = [...this.npcs, this.portal, this.exit, this.tear, ...this.stone.targets];
     this.guests = new Settlers(game, group); // khách và người được cứu, có mặt theo truyện
     this.props = new DeedProps(game, game.zones.town);
     this.update(0); // đặt mọi thứ vào chỗ trước khi màn hình bắt đầu được vẽ
   }
+
+  /** Về thành mà chuông nhỏ đã treo: chuông kêu ba tiếng thật, cả phố ngẩng lên. */
+  ring() { if (this.game.story?.choice === 'bell') Object.assign(this, { toll: TOLL.n * TOLL.gap + 1, rung: 0 }); }
 
   get targets() { return [...this.fixed, ...this.guests.targets, ...this.props.targets]; }
 
@@ -154,6 +160,10 @@ export class Town {
 
   update(dt) {
     const time = (this.time += dt), { nearest } = this;
+    if (this.toll > 0) {
+      if (this.rung < TOLL.n && TOLL.n * TOLL.gap + 1 - this.toll >= this.rung * TOLL.gap) { this.rung++; this.game.audio.play('chime', { ...this.bellAt, volume: 0.8 }); }
+      this.toll = Math.max(0, this.toll - dt);
+    }
     for (const p of this.people) p.update(dt, time, this);
     if (this.game.zones.inTown) for (const o of [this.guests, this.props]) o.update(dt, nearest);
     this.uMark.value = this.iconMat.userData.u.uTime.value = time;
@@ -179,6 +189,6 @@ export class Town {
     this.tear.update(dt, nearest);
     if (!this.game.rift?.open) this.tear.uGate.uPower.value = 0.18;
     this.stone.update(dt, nearest);
-    this.verdict.update(dt);
+    this.verdict.update(dt, this.toll);
   }
 }

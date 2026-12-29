@@ -54,7 +54,8 @@ import { renewDungeon } from './rpg/renew.js';
 import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
-import { Guide } from './rpg/guide.js';
+import { Nail } from './rpg/nail.js';
+import { Guide, nextStop, stopText } from './rpg/guide.js';
 import { Scenes } from './rpg/scenes.js';
 import { Deeds } from './rpg/deeds.js';
 import { BloodAltar } from './town/bloodAltar.js';
@@ -175,6 +176,7 @@ game.guide = new Guide(game);
 game.patrol = new Patrol(game, wild.map);
 game.scenes = new Scenes(game);
 game.deeds = new Deeds(game);
+game.nail = new Nail(game);
 game.free = params.has('zone'); // vào thẳng một vùng để thử thì cổng khóa cũng mở
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
@@ -387,6 +389,7 @@ game.onZone = () => {
   game.ui.zoneChanged();
   game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
+  if (game.zones.inTown) game.town.ring();
   const { name, sub } = REGIONS[game.zones.id], { run } = game.rift;
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
   else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
@@ -570,6 +573,10 @@ const enter = () => {
     game.input.reset();
     game.running = true;
     game.onZone();
+    if (saved) game.combat.after(3.2, () => { // sau tấm tên thành: đang dở việc gì, đi lối nào
+      const { brief, job } = game.guide, stop = brief && nextStop(game, job);
+      if (stop) game.ui.feat('tale', `Đang dở: ${brief[0]}`, [brief[1], stopText(game, stop)].filter(Boolean).join('. '));
+    });
   };
   if (saved || !storage()) begin(); // địa chỉ thử (?seed, ?zone) vào thẳng
   else game.ui.tale.play(INTRO, begin, 'intro');
