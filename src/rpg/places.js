@@ -9,7 +9,7 @@ const TRAIL = 0.7; // dấu chân đi được chừng này đường tới bãi
 const hash = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const cache = new WeakMap();
 
-/** Số chỗ đứng mà một bước cần. */
+/** Số chỗ đứng mà một bước cần. Bước `stay` là hệ quả còn lại sau khi khép việc; `on`: đúng chỗ các vật của bước thứ mấy. */
 const seats = (step) => (step.do === 'use' ? step.n ?? 1 : ['boss', 'clear'].includes(step.do) ? 0 : 1);
 
 /**
@@ -31,11 +31,12 @@ export function placesOf(map, region, jobs, folk) {
   // Bản đồ chật thì nới dần khoảng cách: thiếu vật là kẹt việc.
   const hosts = [], guests = {}; // guests: khách của một việc đứng nguyên một chỗ từ bước này sang bước khác
   let last = null;
-  const near = (cx, cz, shy = false) => {
+  const yards = lair && lair.radius / 2 + 5, clear = (p) => !lair || Math.hypot(toCell(lair.x) - p.x, toCell(lair.z) - p.z) >= yards;
+  const near = (cx, cz, shy = false, safe = false, from = GAP) => { // safe: người đứng lâu một chỗ thì tránh xa mép bãi boss
     let best = null, least = Infinity;
-    for (let gap = GAP; !best && gap > 0; gap--) for (const p of open) {
+    for (let gap = from; !best && gap > 0; gap--) for (const p of open) {
       const d = Math.hypot(p.x - cx, p.z - cz);
-      if (d < least && taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= gap) && (!shy || hosts.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= APART))) { best = p; least = d; }
+      if (d < least && (!safe || clear(p)) && taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= gap) && (!shy || hosts.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= APART))) { best = p; least = d; }
     }
     best ??= { x: start.cx, z: start.cz };
     taken.push(best);
@@ -45,22 +46,24 @@ export function placesOf(map, region, jobs, folk) {
   const away = (r) => Math.hypot(r.cx - start.cx, r.cz - start.cz), ranked = [...rooms].sort((a, b) => away(a) - away(b));
   const gates = (map.exits ?? []).slice(1).map((e) => ({ cx: e.x, cz: e.z })).sort((a, b) => away(b) - away(a));
   const nook = { cx: start.cx + 4, cz: start.cz + 1 };
-  const MARKS = { start: nook, mid: ranked[ranked.length >> 1] ?? nook, far: ranked.at(-1) ?? nook, end: map.end ?? gates[0] ?? ranked.at(-1) ?? nook };
+  const MARKS = { start: nook, mid: ranked[ranked.length >> 1] ?? nook, far: ranked.filter((r) => r !== map.end).at(-1) ?? nook, /* phòng cuối của hầm là chỗ kẻ giữ hầm */ end: map.end ?? gates[0] ?? ranked.at(-1) ?? nook };
   const seed = hash(`${region}${rooms.map((r) => `${r.cx},${r.cz}`)}`);
   const out = { folk: {}, steps: {}, marks: {} };
   for (const id in folk) if (folk[id].region === region) {
     out.folk[id] = {};
-    for (const at of ['start', 'end']) { out.folk[id][at] = near(MARKS[at].cx, MARKS[at].cz); hosts.push(last); }
+    for (const at of ['start', 'end']) { out.folk[id][at] = near(MARKS[at].cx, MARKS[at].cz, false, true); hosts.push(last); }
   }
   for (const { key, steps } of jobs) steps.forEach((step, i) => {
     if (step.region !== region) return;
     // Lắp đèn rồi giữ đèn: cùng một vật thì cùng một chỗ.
     const same = seats(step) === 1 && step.prop ? steps.findIndex((s) => s.region === region && s.prop === step.prop && s.name === step.name && seats(s) === 1) : i;
     if (same < i) { out.steps[`${key}:${i}`] = out.steps[`${key}:${same}`]; return; }
-    const host = step.npc && step.do !== 'escort' && !step.at; // khách đứng ở đầu vùng, hoặc cạnh bãi boss vừa đấu xong
+    if (step.on != null) { out.steps[`${key}:${i}`] = out.steps[`${key.replace(/:stay$/, '')}:${step.on}`]; return; }
+    const host = step.npc && !['escort', 'guard'].includes(step.do) && !step.at; // khách đứng ở đầu vùng, hoặc cạnh bãi boss vừa đấu xong
     const n = seats(step), rng = makeRng((seed + hash(`${key}:${i}`)) >>> 0), turn = rng.range(0.1, 0.9);
     const list = [];
-    if (!ranked.length) for (let k = 0; k < n; k++) list.push(near(start.cx + rng.range(-7, 7), start.cz + rng.range(-7, 7)));
+    if (key.endsWith(':stay')) { const stall = map.npcs?.find((o) => o.id === 'merchant'), m = stall ? { cx: stall.x, cz: stall.z } : MARKS[step.at ?? 'start']; list.push(near(m.cx, m.cz, false, true, 2)); } // trong thành thì quanh quầy chợ
+    else if (!ranked.length) for (let k = 0; k < n; k++) list.push(near(start.cx + rng.range(-7, 7), start.cz + rng.range(-7, 7)));
     else if (host) { const by = steps[i - 1]?.do === 'boss' && steps[i - 1].region === region && lair; list.push(guests[`${key}:${step.npc}`] ??= by ? near(toCell(lair.x), toCell(lair.z)) : near(MARKS.start.cx, MARKS.start.cz, true)); }
     else if (step.at ?? step.to) list.push(near(MARKS[step.at ?? step.to].cx, MARKS[step.at ?? step.to].cz));
     else if (step.prop === 'footprint') {
