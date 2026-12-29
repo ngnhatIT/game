@@ -17,7 +17,7 @@ const TAU = Math.PI * 2, GROWN = 5; // từ cấp này thì bầy đông hơn
 const NEAR = 2.8, DRAIN = 0.7; // đứng trong khoảng này thì vật được giữ; rời ra thì tụt, mỗi giây chừng này
 const ARRIVE = 4, PITY = 3; // tới nơi; bao nhiêu con không rơi thì con kế chắc chắn rơi
 const GUARD = { ring: [13, 17], far: 22, grace: 6, rest: 3, every: 0.9, gap: 30, hp: 100, hit: 3, hunters: 3 }; // hunters: cứ ba con thì một con tìm người chơi
-const WARD = { pace: 3.4, rush: 5.6, leash: 8.5, scare: 6, hp: 1.6, mend: 0.04, reach: 2.6, ring: [10, 13], legs: [0.2, 0.5, 0.78] }; // legs: đoạn đường bị phục; rush: tụt sau người chơi thì chạy theo; mend: phần máu hồi mỗi giây lúc yên
+const WARD = { pace: 3.4, rush: 5.6, leash: 8.5, lead: 5.5, scare: 6, hp: 1.6, mend: 0.04, reach: 2.6, ring: [10, 13], legs: [0.2, 0.5, 0.78] }; // legs: đoạn đường bị phục; lead: đi trước xa hơn thì khuất dưới thanh kỹ năng nên đứng chờ; rush: tụt sau người chơi thì chạy theo; mend: phần máu hồi mỗi giây lúc yên
 const REST = 60; // giây không sự kiện nào nổ sau khi giữ hay đưa xong
 const CAMP = 9; // quanh người đứng ngoài bãi thì quái không tới
 const SOFT = '#c9a86a', WARN = '#ff8a6a', GOOD = '#ffd98a';
@@ -454,7 +454,7 @@ export class Deeds {
       const said = lines(s.say[h.spoke++])[0];
       this.say(Array.isArray(said) ? nameOf(said[0]) : w.name, Array.isArray(said) ? said[1] : said);
     }
-    const alone = dist(p, w) > WARD.leash;
+    const apart = dist(p, w), alone = apart > WARD.leash, behind = dist(p, h.to) + 2 < dist(w, h.to);
     if (done >= WARD.legs[h.leg] && !alone) {
       h.mark = { x: w.x, z: w.z, leg: h.leg };
       const n = p.level < GROWN ? 3 : 5, foes = s.foes ?? raidOf(g.zones.id);
@@ -466,7 +466,7 @@ export class Deeds {
     if (alone && !h.alone) g.ui.toast(`${w.name} đang đợi ngươi`, SOFT);
     h.alone = alone;
     if (!scared) w.hp = Math.min(w.maxHp, w.hp + w.maxHp * WARD.mend * dt);
-    if (scared || alone || !w.travel(h.to.x, h.to.z, dist(p, h.to) + 2 < dist(w, h.to) ? WARD.rush : WARD.pace, dt)) w.idle();
+    if (scared || alone || (!behind && apart > WARD.lead) || !w.travel(h.to.x, h.to.z, behind ? WARD.rush : WARD.pace, dt)) w.idle();
     w.syncRig();
   }
 
