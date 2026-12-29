@@ -284,7 +284,7 @@ export function cliffs(d) {
     }
     D[j * S + i] = best;
     if (best <= 0) continue;
-    const n = noise(x, z), facing = ((nx + nz) * Math.SQRT1_2) / (Math.hypot(nx, nz) || 1), near = smooth(-0.3, 0.35, facing);
+    const n = noise(x, z), facing = ((nx + nz) * Math.SQRT1_2) / (Math.hypot(nx, nz) || 1), near = d.theme?.shelf ? 1 : smooth(-0.3, 0.35, facing); // `shelf`: đất ven biển, bốn bề đều thoải xuống nước
     let rise = (3.5 + 1.7 * n) * smooth(0, 2.4 + n * 0.5, best);
     rise += 0.6 * Math.sin(x * 2.1 + z * 1.3) * Math.sin(z * 1.9 - x * 0.7) * smooth(0, 1.5, best);
     rise += (Math.round(rise / 1.2) * 1.2 - rise) * 0.55 - 11 * smooth(7, 12, best);
@@ -346,7 +346,7 @@ export function buildBorder(chunkAt, d, seed) {
     const k = j * S + i, u = i - PAD - site.x, v = j - PAD - site.z, front = (u + v) * Math.SQRT1_2, wide = (u - v) * Math.SQRT1_2;
     // Trước mặt thì hạ hết tới mép đất để không còn mỏm đá nào che.
     const w = D[k] > 0 ? smooth(site.r + 1.4, site.r * 0.82, Math.hypot(wide, front > 0 ? Math.max(0, front - site.r - 3) : front)) : 0;
-    H[k] += (-0.12 - H[k]) * w;
+    H[k] += ((d.theme.landmark.floor ?? -0.12) - H[k]) * w;
   }
   const jitter = Float32Array.from({ length: S * S * 2 }, () => rng.range(-0.34, 0.34));
   const vert = (i, j) => { const k = j * S + i, w = Math.min(1, D[k]); return [i - PAD + jitter[k * 2] * w, H[k], j - PAD + jitter[k * 2 + 1] * w, D[k]]; };
