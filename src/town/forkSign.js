@@ -37,7 +37,7 @@ export function forkOf(map, to) {
 export class ForkSign extends Relic {
   constructor(game, record) {
     const { x, z, ways } = forkOf(record.map, ['swamp', 'mill']);
-    super(game, record.group, { x: 0, z: 0 }, 0xffb45a, { x, z, r: 1, kind: 'page', name: 'Biển chỉ đường', use: () => game.ui.tale.play([
+    super(game, record.group, { x: 0, z: 0 }, 0xffb45a, { x, z, r: 1, kind: 'sign', name: 'Biển chỉ đường', use: () => game.ui.tale.play([
       'Hai tay biển, hai lối. Tay buộc dải rêu ghi: Đầm Lầy. Tay buộc bó lúa ghi: Đồi Cối Xay.',
       'Bên dưới có người khắc thêm bằng dao: lối nào cũng lên tới Cao Nguyên Tro Tàn. Chọn thứ mình chịu được, nước hay gió.',
     ]) });

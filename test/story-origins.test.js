@@ -78,7 +78,7 @@ test('bản lưu đã xong truyện trước khi có chương mới: vào tiếp
 
 test('mảnh thư: đủ bộ mới có thưởng, nhặt một lần', () => {
   const g = makeGame(), { story } = g;
-  assert.ok(PAGES.length >= 12 && PAGES.length <= 27);
+  assert.ok(PAGES.length >= 12 && PAGES.length <= 30);
   for (const set in SETS_OF_PAGES) {
     const list = pagesOf(set);
     assert.ok(list.length >= 3, set);

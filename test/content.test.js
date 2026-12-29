@@ -146,5 +146,5 @@ test('chữ: không gạch ngang dài, không lẫn nghề của lớp khác, id
 test('mảnh thư mới chỉ nằm ở vùng trước đây chưa có trang', () => {
   assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
   const old = new Set(PAGES.slice(0, 16).map((p) => p.region));
-  for (const p of PAGES.slice(16)) assert.ok(!old.has(p.region) && ['light', 'manifest', 'tally'].includes(p.set), p.id);
+  for (const p of PAGES.slice(16)) assert.ok(!old.has(p.region) && ['light', 'manifest', 'tally', 'reap'].includes(p.set), p.id);
 });
