@@ -64,6 +64,7 @@ export class Tale {
     if (hold) g.paused = true;
     const leave = (this.leave = (then) => {
       this.leave = null;
+      if (this.actor) this.actor.facing = this.actor = null;
       m.remove();
       if (hold) { g.paused = false; g.input?.reset(); }
       then?.();
@@ -76,10 +77,18 @@ export class Tale {
 
   #look(who) {
     const { deeds, player: p } = this.game, n = deeds?.target(who);
+    if (this.actor) this.actor.facing = this.actor = null;
     if (!n || calm()) return (this.view = null);
     // Người chơi đứng chắn giữa máy và người nói thì lệch máy để họ nằm bên phải khung: vũ khí ở tay phải, đứng bên trái sẽ che mặt người nói.
     const a = Math.atan2(p.x - n.x, p.z - n.z) - Math.PI / 4, off = Math.atan2(Math.sin(a), Math.cos(a));
-    return (this.view = { x: n.x, z: n.z, turn: Math.abs(off) < 1.6 ? Math.max(-0.8, Math.min(0.6, off - 0.8)) : 0 });
+    const turn = Math.abs(off) < 1.6 ? Math.max(-0.8, Math.min(0.6, off - 0.8)) : 0, d = off - turn;
+    // Người chơi đứng phía sau người nói thì họ chỉ xoay nửa người, để máy còn thấy mặt.
+    if (n.kind === 'npc') {
+      n.facing = Math.PI / 4 + turn + Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d))));
+      if (this.game.paused) n.yaw = n.facing; // ngoài bãi thời gian đứng, không ai tự xoay được
+      this.actor = n;
+    }
+    return (this.view = { x: n.x, z: n.z, turn });
   }
 
   /** `lines`: chuỗi là lời kể, `[ai, câu]` là lời thoại. `then` gọi đúng một lần, kể cả khi bỏ qua. */
