@@ -86,6 +86,16 @@ test('hai bầy đánh nhau: đứng xa thì chúng tự giết nhau, tới gầ
   sane(s);
 });
 
+test('hai bầy đánh nhau tới cùng ở vùng nào cũng không vỡ ván: đòn quái trúng quái không đi qua luật của người chơi', async () => {
+  for (const zone of ['wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral']) {
+    const s = await field(zone), { g, events } = s;
+    events.start('feud');
+    const e = events.current, spot = { x: g.player.x, z: g.player.z };
+    for (let i = 0; i < 900 && events.current === e; i++) { g.player.place(spot.x, spot.z); g.player.hp = g.player.maxHp; g.time += 0.05; events.update(0.05); g.monsters.update(0.05); g.combat.update(0.05); g.projectiles?.update?.(0.05); }
+    if (events.current === e) assert.ok(e.sides.flat().length < 10, zone);
+  }
+});
+
 test('gặp gỡ không chen khi đang có việc truyện, hết giờ thì tan êm, không lặp trong bốn lần gần nhất', async () => {
   const s = await field();
   s.events.clock = 0;
