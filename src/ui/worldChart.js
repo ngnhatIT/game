@@ -25,9 +25,9 @@ export const PLACES = {
   ossuary: { x: 700, y: 462, r: 46, h: 66, s: 0.9 },
   frost: { x: 838, y: 398, r: 88, h: 124 },
   icehall: { x: 985, y: 440, r: 48, h: 66, s: 0.9 },
-  salt: { x: 905, y: 196, r: 88, h: 104 },
-  harbor: { x: 640, y: 206, r: 86, h: 100 },
-  wreck: { x: 768, y: 112, r: 50, h: 58, s: 0.9 },
+  salt: { x: 938, y: 196, r: 88, h: 104 },
+  harbor: { x: 588, y: 206, r: 86, h: 100 },
+  wreck: { x: 767, y: 112, r: 50, h: 58, s: 0.9 },
   coral: { x: 400, y: 200, r: 80, h: 96 },
   ferry: { x: 190, y: 196, r: 78, h: 96 },
 };
@@ -238,7 +238,7 @@ export function chartArt() {
     `<rect width="${W}" height="${H}" fill="url(#ria)"/>`,
     g('filter="url(#tay)"', `<rect x="26" y="26" width="${W - 52}" height="${H - 52}" fill="none" stroke="${INK}" stroke-width="2.4"/><rect x="16" y="16" width="${W - 32}" height="${H - 32}" fill="none" stroke="${INK}" stroke-width="1.2"/>`,
       ink([...many(30, (i) => `M${26 + (i * (W - 52)) / 29} 16v10M${26 + (i * (W - 52)) / 29} ${H - 26}v10`), ...many(22, (i) => `M16 ${26 + (i * (H - 52)) / 21}h10M${W - 26} ${26 + (i * (H - 52)) / 21}h10`)].join(''), 1.2),
-      ink([...many(15, (i) => `M${26 + ((i * 2) * (W - 52)) / 29} 21h${(W - 52) / 29}M${26 + ((i * 2) * (W - 52)) / 29} ${H - 21}h${(W - 52) / 29}`), ...many(11, (i) => `M21 ${26 + ((i * 2) * (H - 52)) / 21}v${(H - 52) / 21}M${W - 21} ${26 + ((i * 2) * (H - 52)) / 21}v${(H - 52) / 21}`)].join(''), 5, INK, 'stroke-linecap="butt" opacity=".8"')),
+      ink([...many(15, (i) => `M${26 + ((i * 2) * (W - 52)) / 29} 21h${(W - 52) / 29}M${26 + ((i * 2) * (W - 52)) / 29} ${H - 21}h${(W - 52) / 29}`), ...many(11, (i) => `M21 ${26 + ((i * 2) * (H - 52)) / 21}v${(H - 52) / 21}M${W - 21} ${26 + ((i * 2) * (H - 52)) / 21}v${(H - 52) / 21}`)].join(''), 5, INK, 'opacity=".8" style="stroke-linecap:butt"')),
   ].flat(9).join('')));
 }
 

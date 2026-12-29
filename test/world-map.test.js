@@ -38,7 +38,12 @@ test('hải đồ: vùng nào cũng có chỗ và tranh, tranh không đè tranh
     }
     assert.ok(picture(id).length > 4000, id);
   }
-  for (const art of [chartArt(), fogArt(new Set(['town']), new Set(['wild'])), ...IDS.map(picture)]) assert.doesNotMatch(decodeURIComponent(art), /NaN|undefined|\[object/);
+  for (const art of [chartArt(), fogArt(new Set(['town']), new Set(['wild'])), ...IDS.map(picture)]) {
+    const svg = decodeURIComponent(art);
+    assert.doesNotMatch(svg, /NaN|undefined|\[object/);
+    // Ảnh SVG hỏng một thuộc tính là trắng cả tấm.
+    for (const [tag] of svg.matchAll(/<\w[^>]*>/g)) { const names = [...tag.matchAll(/\s([\w:-]+)="/g)].map((m) => m[1]); assert.equal(new Set(names).size, names.length, tag.slice(0, 200)); }
+  }
 });
 
 test('đã tới đâu: ván mới chỉ có thành, Hoang Dã và tầng 1 dựng sẵn không tính; bản lưu cũ suy ra đủ đường đi', () => {
