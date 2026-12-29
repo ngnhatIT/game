@@ -62,7 +62,7 @@ export function placesOf(map, region, jobs, folk) {
     const host = step.npc && !['escort', 'guard'].includes(step.do) && !step.at; // khách đứng ở đầu vùng, hoặc cạnh bãi boss vừa đấu xong
     const n = seats(step), rng = makeRng((seed + hash(`${key}:${i}`)) >>> 0), turn = rng.range(0.1, 0.9);
     const list = [];
-    if (key.endsWith(':stay')) { const stall = map.npcs?.find((o) => o.id === 'merchant'), m = stall ? { cx: stall.x, cz: stall.z } : MARKS[step.at ?? 'start']; list.push(near(m.cx, m.cz, false, true, 2)); } // trong thành thì quanh quầy chợ
+    if (key.endsWith(':stay')) { const m = MARKS[step.at ?? 'start'], yard = map.town ? 4 : 0; list.push(near(m.cx - yard / 2, m.cz + yard, false, true, yard ? 1 : 2)); } // trong thành chật thì túm tụm giữa sân
     else if (!ranked.length) for (let k = 0; k < n; k++) list.push(near(start.cx + rng.range(-7, 7), start.cz + rng.range(-7, 7)));
     else if (host) { const by = steps[i - 1]?.do === 'boss' && steps[i - 1].region === region && lair; list.push(guests[`${key}:${step.npc}`] ??= by ? near(toCell(lair.x), toCell(lair.z)) : near(MARKS.start.cx, MARKS.start.cz, true)); }
     else if (step.at ?? step.to) list.push(near(MARKS[step.at ?? step.to].cx, MARKS[step.at ?? step.to].cz));

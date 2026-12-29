@@ -284,7 +284,7 @@ export const DEED_PROPS = {
     },
   },
   grave: { // mộ có người chăm: đất vun gọn, bia gỗ khắc tên, một ngọn nến
-    color: 0xffd9a0, halo: 0.3, // sáng hơn thì chữ trên bia chìm mất
+    color: 0xffd9a0, halo: 0.9,
     make(k) {
       k.add(ball(1, 18, 10), LOAM, [0, -0.06, 0.25], [0, 0, 0], [0.6, 0.24, 1.1], true);
       for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; k.add(rock(0.1 + hash(i) * 0.05), i % 3 ? PALE : STONE, [Math.sin(a) * 0.7, 0.05, 0.25 + Math.cos(a) * 1.15], [i, i * 2, 0], 1, true); }
@@ -296,7 +296,7 @@ export const DEED_PROPS = {
     },
   },
   bowls: { // bàn thấp xếp bát ngay hàng
-    color: 0xffd9a0, halo: 0.4,
+    color: 0xffd9a0, halo: 0.9,
     make(k) {
       k.add(box(2.3, 0.1, 1.15), PLANK, [0, 0.52, 0], [0, 0, 0], 1, true);
       k.add(box(2.36, 0.02, 0.6), LINEN, [0, 0.58, 0]);
@@ -389,7 +389,7 @@ class DeedProp extends Relic {
     this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
     this.aura.scale.multiplyScalar(def.wide ?? 0.62); // vật nhỏ: vòng sáng chỉ được viền quanh, không được át hình
     this.halo.scale.setScalar(def.wide ? 1 : 0.6);
-    this.halo.visible &&= !(def.take && this.used);
+    this.halo.visible &&= !(def.take && this.used) && !this.thing.say; // vật để đọc lại: có quầng thì chữ chìm mất
     this.root.visible = !(def.take && this.used && this.k > 0.97);
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);
     def.move?.pose(this.part, this.k, this.time);
