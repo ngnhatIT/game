@@ -14,11 +14,13 @@ const RUMORS = {
   mire: [
     ['Bà hàng nến', 'Nửa cái thành này do một tay bà đỡ ấy đón. Giờ không ai nhắc tên bà.'],
     ['Người gánh nước', 'Nước từ đầm chảy về có mùi sữa chua. Tôi đổ đi.'],
+    ['Lính gác tường', 'Đứng trên tường vẫn thấy người đứng gặt ngoài đồi. Lúa thì năm nào cũng còn nguyên.'],
     ['Thợ đóng hòm', 'Mùa dịch hết ván. Người lớn tôi còn ghép được, trẻ con thì họ bảo thôi khỏi.'],
   ],
   kiln: [
     ['Lính gác tường', 'Trời phía cao nguyên đỏ cả đêm. Gorrim đóng cửa sổ bên ấy từ lâu rồi.'],
     ['Cô hàng bánh', 'Tro bay vào bột. Tôi sàng ba lần, bánh vẫn đắng.'],
+    ['Người gánh nước', 'Lên cao nguyên có hai lối. Qua đầm thì ướt chân, qua đồi cối xay thì nghe cối quay suốt đêm.'],
     ['Thợ đóng hòm', 'Có người đi đốt than trên đó chưa về. Vợ anh ta hỏi tôi giá ván, rồi bảo để hỏi cho biết.'],
   ],
   bells: [

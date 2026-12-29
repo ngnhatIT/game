@@ -8,8 +8,8 @@ import { REGIONS } from '../src/world/regions.js';
 import { makeGame } from './cr-001-world.js';
 
 // Ván gần thật: quái, bản đồ, luật thật; chỉ hình và tiếng là giả.
-async function field(zone = 'wild') {
-  const g = await makeGame({ chapter: 'end', zone, seed: 7 }), loot = [], xp = [], said = [], { events } = g;
+async function field(zone = 'wild', seed = 7) {
+  const g = await makeGame({ chapter: 'end', zone, seed }), loot = [], xp = [], said = [], { events } = g;
   Object.assign(g.ui, { toast: (t) => said.push(t), chat: { event() {}, system() {} }, modal: (cls, title, text, o) => { g.asked = { title, text, ...o }; } });
   Object.assign(g.player, { earn: (n) => xp.push(n), gold: 1e4 });
   g.drops = { spawn: (x, z, gold, item, mat) => loot.push({ gold, item, mat }), fromMonster() {} };
@@ -70,7 +70,7 @@ test('nấm mồ gõ, thây treo, bàn cược: lựa chọn nào cũng khép đ
 });
 
 test('hai bầy đánh nhau: đứng xa thì chúng tự giết nhau, tới gần thì quay sang người chơi', async () => {
-  const s = await field();
+  const s = await field('wild', 8); // chỗ đứng cách 13 đơn vị phải thoáng, không bầy nào đuổi nhau tràn tới
   s.events.start('feud');
   const e = s.events.current, mine = () => s.g.monsters.active.filter((m) => m.alive && m.room === e.band);
   assert.equal(mine().length, 10);
@@ -100,7 +100,7 @@ test('hai bầy đánh nhau: cú vung trúng đồng loại không tính như đ
 });
 
 test('hai bầy đánh nhau tới cùng ở vùng nào cũng không vỡ ván: đòn quái trúng quái không đi qua luật của người chơi', async () => {
-  for (const zone of ['wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral']) {
+  for (const zone of ['wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral', 'mill']) {
     const s = await field(zone), { g, events } = s;
     events.start('feud');
     const e = events.current, spot = { x: g.player.x, z: g.player.z };

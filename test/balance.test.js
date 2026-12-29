@@ -175,7 +175,7 @@ test('Hồi Hai và hầm phụ: người mới tới dọn được, không đ�
 });
 
 // Cấp người chơi thường có khi lần đầu tới từng vùng cũ; vùng Hồi Hai và hầm phụ dùng cấp 24 ở vòng 2.
-const FIRST = { wild: 5, swamp: 9, ash: 13, abbey: 16, frost: 20 };
+const FIRST = { wild: 5, swamp: 9, ash: 13, abbey: 16, frost: 20, mill: 9 };
 test('kẻ có tên: ai tới đúng tầm cũng hạ được, đủ lâu để thấy chiêu riêng', () => {
   for (const [region, def] of [...Object.keys(WARDENS).map((id) => [id]), ...Object.entries(ROVERS).flatMap(([id, list]) => list.map((d) => [id, d]))]) {
     const level = FIRST[region] ?? 24, { tier } = REGIONS[region];

@@ -149,6 +149,7 @@ export const MIX = {
   salt: ['brine', 'tide', 'hunt', 'brine', 'warband', 'tide'],
   harbor: ['crew', 'tide', 'volley', 'crew', 'brine', 'butchery'],
   coral: ['queue', 'choir', 'brine', 'choir', 'haunt', 'queue'],
+  mill: ['hunt', 'swarm', 'volley', 'hunt', 'warband'],
   wreck: ['crew', 'queue', 'swarm', 'crew'],
   ferry: ['queue', 'choir', 'crew', 'warband'],
   rift: ['swarm', 'volley', 'butchery', 'haunt', 'hunt', 'ritual', 'warband'], // khe trộn đủ mọi kiểu
@@ -158,7 +159,7 @@ export const mixOf = (region) => MIX[region] ?? BASE;
 
 // Hai loại quái của đợt tràn ngoài trời: đông, và xen kẽ.
 const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['shard', 'revenant'],
-  salt: ['salter', 'hound'], harbor: ['ghoul', 'drowned'], coral: ['salter', 'siren'],
+  salt: ['salter', 'hound'], harbor: ['ghoul', 'drowned'], coral: ['salter', 'siren'], mill: ['hound', 'ghoul'],
   sunken: ['wraith', 'ghoul'], foundry: ['cultist', 'brute'], ossuary: ['archer', 'cultist'], icehall: ['shard', 'wraith'], wreck: ['salter', 'drowned'], ferry: ['drowned', 'siren'] };
 export const raidOf = (region) => RAIDS[region] ?? ['ghoul', 'cultist'];
 
