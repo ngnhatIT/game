@@ -41,9 +41,9 @@ export const DEEDS = [
     steps: [
       { do: 'gather', region: 'wild', text: 'Đòi lại nến từ lũ Xác Sống', item: { id: 'candle', name: 'Khúc Nến', color: '#ffe0a0' }, from: 'ghoul', n: 4 },
       { do: 'use', region: 'wild', text: 'Treo đèn vào cọc của Wend', prop: 'lantern', name: 'Cọc treo đèn', n: 3, keep: true, say: [
-        'Ngọn thứ nhất. Quanh cọc có dấu giày của một người, đi vòng vòng.', 'Ngọn thứ hai. Dấu giày theo tới đây. Cọc này xa nhà hơn cọc trước.', 'Ngọn thứ ba, tít cuối đường. Có người đã đứng sẵn dưới cọc, ngửa mặt, đợi ngươi thắp.',
+        'Ngọn thứ nhất. Quanh cọc có dấu giày của một người, đi vòng vòng.', 'Ngọn thứ hai. Lại dấu giày ấy. Đứng ở đây không nhìn thấy nhà Wend.', 'Ngọn thứ ba bén. Ngoài bóng tối có người gọi, mừng rỡ: Wend ơi, anh thấy đèn rồi.',
       ] },
-      { do: 'slay', region: 'wild', text: 'Hạ người đứng dưới ngọn đèn cuối', name: 'Người Đốn Củi', type: 'ghoul', guards: 4, at: 'far', say: 'Đèn nhà mình đây mà. Sao em treo xa thế?' },
+      { do: 'slay', region: 'wild', text: 'Đi gặp người vừa gọi trong tối', name: 'Người Đốn Củi', type: 'ghoul', guards: 4, at: 'far', say: 'Đèn nhà mình đây mà. Sao em treo xa thế?' },
     ],
     close: [
       We('Bạn gặp anh ấy rồi. Vậy là tôi khỏi phải nói dối nữa.'),
@@ -121,9 +121,9 @@ export const DEEDS = [
     ],
     steps: [
       { do: 'use', region: 'swamp', text: 'Lần theo dấu chân người mất tích', prop: 'footprint', name: 'Dấu chân trong bùn', n: 3, say: [
-        'Dấu chân chạy dọc hàng cọc của Mosk, thẳng ra chỗ bùn sâu nhất. Tới cây cọc cuối thì hết.',
-        'Một dấu chân khác, bỏ hàng cọc, rẽ theo vệt sáp nến. Dấu này không hết. Nó lên tới đất cứng.',
-        'Lại một người theo vệt nến. Lại lên tới đất cứng. Người ấy có quay lại, để buộc dải vải đánh dấu.',
+        'Dấu chân đi sát hàng cọc của Mosk, không lệch bước nào. Tới chỗ bùn sâu thì hết.',
+        'Người này bỏ hàng cọc, rẽ theo những giọt sáp nến. Dấu chân nông dần. Đất cứng.',
+        'Lại một người đi theo sáp nến, lại lên được đất cứng. Người ấy còn quay lại buộc dải vải: đừng theo cọc.',
       ] },
       { do: 'gather', region: 'swamp', text: 'Nhổ cọc lũ xác vác theo, xem kỹ', item: { id: 'stake', name: 'Cọc Của Mosk', color: '#c8a878' }, from: 'ghoul', n: 4 },
       { do: 'choose', region: 'swamp', text: 'Nói chuyện phải trái với Mosk', npc: 'mosk', lines: [

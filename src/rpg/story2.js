@@ -255,7 +255,7 @@ export const CHAPTER_STEPS = {
       'Người đàn bà trong lồng không chịu ra. Bà bảo: nó bế tôi nhẹ lắm, như bế trẻ con. Tôi sợ là sợ chỗ đó.',
       'Lồng này có hai người. Một người đứng dậy được. Người ấy cởi áo đắp cho người kia, rồi mới đi.',
     ] },
-    { do: 'slay', region: 'ash', text: 'Hạ kẻ giữ chìa lồng', name: 'Thợ Đốt Than Rusk', type: 'brute', guards: 5, at: 'far', say: 'Lò nguội... thì ai trả công cho tôi?' },
+    { do: 'slay', region: 'ash', text: 'Hạ kẻ đi lùng người vừa trốn', name: 'Thợ Đốt Than Rusk', type: 'brute', guards: 5, at: 'far', say: 'Lò nguội... thì ai trả công cho tôi?' },
     { do: 'boss', region: 'ash', text: 'Hạ Khổng Lồ Tro', boss: 'colossus', ever: true },
   ],
   bells: [
@@ -283,7 +283,7 @@ export const CHAPTER_STEPS = {
     { do: 'use', region: 'wild', text: 'Lần theo dấu chân từ cổng thành', prop: 'footprint', name: 'Dấu chân sâu', n: 3, say: [
       'Dấu chân lún gót. Ông vác một thứ dài hơn cả người ông, và vác một mình.',
       'Ông đặt nó xuống đây để nghỉ. Vết gỗ in trên tuyết, dài bằng một người lớn.',
-      'Tới hàng cuối, sát tường, dấu chân rẽ vào. Tuyết chỗ ấy bị giẫm nát. Ông đứng đó lâu lắm rồi mới đi tiếp.',
+      'Tuyết chỗ này bị giẫm nát. Ông đứng rất lâu, mặt quay về hàng mộ cuối, sát tường thành. Rồi ông đi tiếp.',
     ] },
     { do: 'slay', region: 'wild', text: 'Hạ kẻ cản đường ở cuối dấu chân', name: 'Kẻ Đòi Khiêng Hộ', type: 'knight', guards: 6, at: 'end', say: 'Ông chủ không cho ta khiêng. Ông bảo thứ này phải tự vác.' },
     { do: 'reach', region: 'crypt2', text: 'Theo vụn gỗ xuống Hầm Mộ tầng hai', at: 'mid', say: 'Vụn gỗ thông rơi dọc lối đi, loại rẻ nhất. Hai mươi bốn năm ông chưa lấy gỗ ấy đóng cho ai.' },
@@ -332,7 +332,7 @@ export const CHAPTER_STEPS = {
     { do: 'use', region: 'harbor', text: 'Treo đèn dọc luồng vào cảng', prop: 'lantern', name: 'Cọc đèn luồng', n: 4, keep: true, ambush: { foes: ['drowned', 'siren'], n: 6 }, say: [
       'Đèn bén. Ngoài khơi, một tiếng chuông tàu.', 'Tiếng chuông gần hơn. Có cả tiếng xích neo.', 'Trên mặt nước nổi lên một cái mũ thủy thủ. Bên trong khâu chữ: Brannoc.', 'Cầu Tàu Số Chín rung lên. Có thứ rất lớn vừa tựa vào nó, nhẹ nhàng, đúng cách.',
     ] },
-    { do: 'boss', region: 'harbor', text: 'Gặp Thuyền Trưởng Ysmay Vorr', boss: 'captain', ever: true },
+    { do: 'boss', region: 'harbor', text: 'Gặp Thuyền Trưởng Ysmay Vorr', boss: 'captain' },
     { do: 'use', region: 'harbor', text: 'Đọc sổ cho hành khách xuống tàu', prop: 'ledger', name: 'Sổ hành khách', n: 1, hold: 8, say: [
       'Ngươi đọc từng tên. Từng tiếng thưa, từng bước chân qua ván. Cậu bé thưa sau cùng, vì còn dở đếm: chín trăm chín mươi chín, một nghìn.',
     ] },
@@ -359,7 +359,7 @@ export const CHAPTER_STEPS = {
       'Ghế bảy mươi ba, người quét chuồng ngựa. Từ ghế một tới đây, đèn nào cũng còn cháy.',
       'Ghế bảy mươi tư. Đèn tắt, nhưng giấy được thay mới. Tên trên đó là hai tiếng ngắn. Ngươi nhận ra tên mình.',
     ] },
-    { do: 'boss', region: 'ferry', text: 'Gặp Người Lái Đò', boss: 'ferryman', ever: true },
+    { do: 'boss', region: 'ferry', text: 'Gặp Người Lái Đò', boss: 'ferryman' },
     { do: 'talk', region: 'ferry', text: 'Nghe Người Lái Đò nói', npc: 'ferryman', lines: [
       F('Thôi. Ta chèo bằng tay này, đừng đánh hỏng nốt tay kia.'),
       F('Mỗi đầu người ta gõ mạn một tiếng. Trên kia các ngươi nghe thành tiếng chuông. Đêm ấy ta gõ đủ bảy mươi tư.'),
