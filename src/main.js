@@ -50,6 +50,7 @@ import { NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
 import { craft } from './rpg/sets.js';
 import { LOOK_NAMES, Rift } from './rpg/rift.js';
+import { renewDungeon } from './rpg/renew.js';
 import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
@@ -280,14 +281,9 @@ game.actions = {
     game.audio.play('portal');
     p.perform('cast', 0.9, 0.1, () => game.zones.enter('town'), 'nova');
   },
-  // Boss đã chết và không còn đồ hiếm: lần xuống hầm tới là hầm mới.
+  // Trước khi xuống hầm: có mở hầm mới hay không do rpg/renew.js quyết.
   renew() {
-    if (game.boss.alive) return;
-    if (game.zones.treasureLeft) game.ui.toast('Còn đồ hiếm dưới đất. Nhặt hết thì lần sau mới mở hầm mới.', '#ffd84a');
-    else {
-      newDungeon();
-      game.ui.toast(`Vòng ${game.zones.depth}: mọi vùng khó thêm một bậc`, '#ffd84a');
-    }
+    renewDungeon(game, newDungeon);
   },
   // Bước vào cổng ở thành.
   enterDungeon() {
