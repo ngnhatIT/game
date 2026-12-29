@@ -82,6 +82,26 @@ export const VOICES = {
       },
     },
   },
+  captain: {
+    name: 'Ysmay Vorr',
+    before: {
+      engage: ['Người trên cầu tàu kia. Tránh ra.', 'Đèn sáng rồi. Tàu tôi vào bến đây.'],
+      phase2: ['Kéo chuông. Gọi hết lên boong.', 'Ba trăm mười hai người. Tôi hứa sáng nay họ được xuống.'],
+      fall: ['Đèn vẫn sáng à... Vậy là vào được rồi.', 'Cho trẻ con xuống trước.'],
+      slay: ['Dọn cầu tàu đi. Người ta còn phải xuống.'],
+    },
+    known: { engage: ['Áo ngươi khô. Vậy ngươi là người trên bờ.', 'Thả dây xuống. Ngoài này lạnh lắm.'] },
+  },
+  ferryman: {
+    name: 'Người Lái Đò',
+    before: {
+      engage: ['Hai mươi hai. Hai mươi ba. Hai mươi bốn.', 'Còn một chỗ.'],
+      phase2: ['Khách đứng xa quá.', 'Ta giữ dây cho khách lâu rồi.'],
+      fall: ['Thôi. Ta không đếm nữa.', 'Chỗ ấy vẫn để trống. Muốn thì ngồi.'],
+      slay: ['Đủ rồi. Chèo thôi.'],
+    },
+    known: { engage: ['Khách tới trễ hai mươi lăm năm.', 'Cả đò ngồi đợi. Không ai phàn nàn.'] },
+  },
 };
 
 /** Tới lúc Morwen kể thì người chơi mới biết mình là ai; Malgrath còn đổi giọng thêm hai lần nữa. */

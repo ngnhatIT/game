@@ -23,7 +23,7 @@ const quiet = () => new Proxy({}, { get: () => noop });
 const makeRig = () => ({ group: new Object3D(), height: 2, shell: true, setShell(on) { this.shell = on; }, update: noop, flash: noop, setGlow: noop, setTint: noop, reset: noop, setOutfit: noop, weaponBase: new Object3D(), weaponTip: new Object3D() });
 
 const CRYPT = generateDungeon(41), maps = {};
-const wildMap = (id) => (maps[id] ??= generateWild(7, { ...REGIONS[id], region: id }));
+const wildMap = (id) => (maps[id] ??= (REGIONS[id].gen === 'wild' ? generateWild : generateDungeon)(7, { ...REGIONS[id], region: id }));
 
 // `full`: Zones thật, dựng cả cảnh nên chậm; chỉ dùng cho test đổi vùng và sang vòng.
 function makeGame({ full = false, load = async () => {} } = {}) {
@@ -75,7 +75,7 @@ const stepIn = (g, off = 5) => { const b = g.bosses.here; g.player.place(b.homeX
 const slay = (g) => g.run(12, () => { const b = g.bosses.here; if (b.alive && !b.invulnerable) g.combat.hitEnemy(b, g.player, b.maxHp / 60); });
 
 test('bãi boss: tới được, trống, không đè lối đi, trụ, bàn thờ, rương; cùng seed thì cùng chỗ', () => {
-  for (const id of ['swamp', 'ash', 'frost']) for (const seed of [1, 26, 99991]) {
+  for (const id of ['swamp', 'ash', 'frost', 'harbor']) for (const seed of [1, 26, 99991]) {
     const make = () => generateWild(seed, { ...REGIONS[id], region: id }), d = make(), a = d.arena;
     assert.deepEqual(a, make().arena);
     assert.equal(a.boss, REGIONS[id].lair.boss);
@@ -87,7 +87,7 @@ test('bãi boss: tới được, trống, không đè lối đi, trụ, bàn th�
   assert.equal(generateWild(7, { ...REGIONS.wild, region: 'wild' }).arena, undefined);
 });
 
-for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 3]]) {
+for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 3], ['harbor', 'captain', 2], ['ferry', 'ferryman', 2]]) {
   test(`${id}: bước vào mới đánh, đi hết các pha không kẹt, mỗi đòn đều có lúc ra`, async () => {
     const g = makeGame(), b = await g.go(region), used = new Set();
     assert.equal(b.type, id);
@@ -124,7 +124,7 @@ for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 
       });
     }
     assert.equal(b.phases.length, phases - 1);
-    const all = id === 'matron' ? ['spit', 'lash', 'claw', 'cage', 'lay', 'flood'] : ['toss', 'quake', 'fissure', 'ram'];
+    const all = { matron: ['spit', 'lash', 'claw', 'cage', 'lay', 'flood'], colossus: ['toss', 'quake', 'fissure', 'ram'], captain: ['dock', 'fog', 'cut', 'boarding'], ferryman: ['count', 'tide', 'slam', 'haul'] }[id];
     for (const a of all) assert.ok(used.has(a), `chưa thấy đòn ${a}`);
   });
 
@@ -138,7 +138,7 @@ for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 
       leave();
       g.run(0.1);
       assert.deepEqual([b.engaged, b.hp, b.phase, b.x, b.z], [false, b.maxHp, 1, b.homeX, b.homeZ]);
-      assert.ok(!b.brood.length && !g.combat.strikes.length && !(b.pillars ?? b.pools).length);
+      assert.ok(!b.brood.length && !g.combat.strikes.length && !(b.pillars ?? b.pools ?? b.ships ?? b.coins).length);
       assert.equal(g.music.at(-1), 'explore');
       g.player.alive = true;
     }
@@ -147,7 +147,7 @@ for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 
   });
 
   test(`${id}: đổi vùng giữa trận thì dọn sạch, quay lại boss mới tinh`, async () => {
-    const g = makeGame({ full: id === 'matron' }), b = await g.go(region);
+    const g = makeGame({ full: ['matron', 'ferryman'].includes(id) }), b = await g.go(region);
     stepIn(g);
     b.hp = b.maxHp * 0.62;
     b.onHit();
@@ -162,7 +162,7 @@ for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 
   });
 
   test(`${id}: thưởng đúng một lần mỗi vòng, kể cả lưu rồi mở lại; sang vòng thì đánh lại được`, async () => {
-    const g = makeGame({ full: id === 'colossus' }), b = await g.go(region);
+    const g = makeGame({ full: ['colossus', 'ferryman'].includes(id) }), b = await g.go(region);
     stepIn(g);
     slay(g);
     assert.ok(!b.alive);
@@ -181,7 +181,7 @@ for (const [region, id, phases] of [['swamp', 'matron', 3], ['ash', 'colossus', 
     assert.equal(await h.go(region), null, 'mở lại bản lưu vẫn nhớ');
 
     await g.go('town');
-    if (id === 'colossus') g.zones.newDungeon();
+    if (['colossus', 'ferryman'].includes(id)) g.zones.newDungeon();
     else { g.zones.depth++; g.zones.current = null; for (const r of Object.values(g.zones.records)) r.memo = {}; }
     const next = await g.go(region);
     assert.ok(next.alive && next.maxHp > REGIONS[region].tier * 1000);
@@ -270,7 +270,7 @@ test('tải model hỏng thì game chạy tiếp, lần sau vào vùng thử l�
 });
 
 test('từ vòng 4 boss vùng gọi quân tới chỗ đứng được; thua hay chạy xa thì quân tan theo', async () => {
-  for (const region of ['swamp', 'ash', 'frost']) {
+  for (const region of ['swamp', 'ash', 'frost', 'harbor', 'ferry']) {
     const g = makeGame();
     g.zones.depth = 4;
     const b = await g.go(region);
