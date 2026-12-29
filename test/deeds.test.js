@@ -189,6 +189,22 @@ test('Sang Sông: giữ được dây rồi con đò mới đậu cạnh chỗ p
   assert.ok(boat.root.visible && gap(boat.root.position, spot) < 7);
 });
 
+test('escort: người ấy dẫn trước quá xa thì đứng chờ và nhắc, tới gần thì đi tiếp', async () => {
+  const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]), told = [];
+  g.ui.toast = (t) => told.push(t);
+  g.deeds.speak('malgrath');
+  const h = g.deeds.held, w = h.ward;
+  g.player.place(w.x, w.z);
+  run(g, 6);
+  const at = { x: w.x, z: w.z }, d = gap(w, g.player);
+  assert.ok(d > 4 && d < 6.5, `dừng ở ${d}`);
+  run(g, 2.5);
+  assert.ok(gap(w, at) < 0.5 && told.some((t) => /đang đợi ngươi/.test(t)));
+  g.player.place(w.x, w.z);
+  run(g, 1);
+  assert.ok(gap(w, at) > 1.5, 'tới gần thì đi tiếp');
+});
+
 test('escort: người ấy gục thì làm lại bước, không kẹt', async () => {
   const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]);
   g.deeds.speak('malgrath');
