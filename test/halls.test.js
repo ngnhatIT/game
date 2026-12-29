@@ -54,6 +54,7 @@ test('vật mốc tựa vách đặc, rương lớn tránh cổng, tâm phòng v
     for (const c of mark.cells) assert.ok(!cellAt(d, c.x, c.z) && cellAt(d, c.x + mark.nx, c.z + mark.nz) === 1, at);
     assert.ok(Math.hypot(chest.x - mark.cells[1].x, chest.z - mark.cells[1].z) >= 3, at);
     assert.equal(cellAt(d, chest.x, chest.z), 1, at);
+    assert.ok(d.obstacles.every((o) => Math.max(Math.abs(o.x - chest.x), Math.abs(o.z - chest.z)) >= 2), at);
     assert.ok(channels(d).every((c) => c.x !== chest.x || chest.z < c.z || chest.z >= c.z + c.len), at);
     for (const e of [...d.exits, { x: d.end.cx, z: d.end.cz }]) assert.ok(Math.hypot(e.x - chest.x, e.z - chest.z) >= 3, at);
   }

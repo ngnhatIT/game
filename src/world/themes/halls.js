@@ -41,7 +41,7 @@ export const HALLS = {
     },
     mood: { fog: 0x0e0f14, density: 0.0165, sky: 0xc9cede, ground: 0x6a6258, ambient: 0.66, moon: 0xdfe6ff, moonPower: 1.5, lamp: 130 },
     mist: [0.12, 0.12, 0.14, 0.7], shaft: [0.72, 0.78, 1], arch: [1.25, 1.2, 1.1],
-    glow: 0x8a5c2c, wash: [0.66, 0.62, 0.58], mark: { scale: 0.74, y: -2.5, behind: 0.22 }, // tường sọ sau tượng tối hẳn để tượng nổi
+    glow: 0x8a5c2c, wash: [0.66, 0.62, 0.58], mark: { scale: 0.74, y: -2.5, behind: 0.22, tint: [0.5, 0.46, 0.42] }, // tường sọ sau tượng tối hẳn để tượng nổi
     floor: ['knuckle', 'flag'], tint: [1, 0.97, 0.92], stone: [1.15, 1.05, 0.88],
     fire: { witch: 3, color: 0xffe6c0 }, brazier: { y: 1.38, scale: 0.75 }, litter: ['candles', 'candles', 'skulls', 'skulls', 'bones', 'skeleton'], loose: 0.05,
   },
@@ -179,6 +179,7 @@ export function chestSite(d) {
   const r = d.end, mark = markSite(d), runs = channels(d), spots = [];
   for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) {
     if (cellAt(d, x, z) !== 1 || Math.min(x - r.x, z - r.z) !== 1 || [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => cellAt(d, x + i, z + j) !== 1)) continue;
+    if (d.obstacles.some((o) => Math.max(Math.abs(o.x - x), Math.abs(o.z - z)) < 2)) continue; // chừa lối đi quanh rương
     if (runs.some((c) => Math.abs(c.x - x) < 2 && z >= c.z && z < c.z + c.len)) continue; // không đè lên máng
     if ([...d.exits, { x: r.cx, z: r.cz }, ...(mark ? [mark.cells[1]] : [])].every((e) => Math.hypot(e.x - x, e.z - z) >= 3)) spots.push({ x, z });
   }
@@ -215,11 +216,9 @@ export function dressHall(d, chunkAt, wallHeight) {
     }
   }
   if (site && mark.length) {
-    const { scale = 0.7, y = -2.35, out = 0 } = hall.mark ?? {};
-    chunkAt(site.cells[1].x, site.cells[1].z).trim.at(site.x + site.nx * out, 0, site.z + site.nz * out, site.yaw).prop(mark[0], [0, y, 0], 0, scale);
+    const { scale = 0.7, y = -2.35, out = 0, tint } = hall.mark ?? {};
+    chunkAt(site.cells[1].x, site.cells[1].z).trim.at(site.x + site.nx * out, 0, site.z + site.nz * out, site.yaw).prop(mark[0], [0, y, 0], 0, scale, tint);
   }
-  const inlay = models(id, 'inlay');
-  if (inlay.length) chunkAt(d.end.cx, d.end.cz).trim.at(toWorld(d.end.cx), 0, toWorld(d.end.cz), Math.PI / 4).prop(inlay[0]);
   const trough = models(id, 'trough');
   if (trough.length) for (const c of runs) for (let k = 0; k < c.len; k++) chunkAt(c.x, c.z + k).trim.at(toWorld(c.x), 0, toWorld(c.z + k)).prop(trough[k % 3 === 2 ? trough.length - 1 : 0]);
   for (const f of drifters(d)) chunkAt(Math.min(d.size - 1, Math.max(0, f.cx)), Math.min(d.size - 1, Math.max(0, f.cz))).trim.at(f.x, RIVER, f.z, f.yaw).prop('hall_ferry_float');
