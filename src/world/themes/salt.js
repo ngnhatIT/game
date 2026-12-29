@@ -130,7 +130,7 @@ function beam(site, uniforms) {
       uniform sampler2D uNoise; uniform float uTime, uLit; varying vec3 vWorld; varying float vT, vEdge;
       void main() {
         float dust = texture2D(uNoise, vWorld.xz * 0.04 + vWorld.y * 0.03 - uTime * 0.01).g;
-        gl_FragColor = vec4(vec3(1.0, 0.8, 0.5) * uLit * pow(vEdge, 2.2) * pow(1.0 - vT, 1.6) * (0.35 + dust) * 0.34, 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.8, 0.5) * uLit * pow(vEdge, 2.2) * pow(1.0 - vT, 1.6) * (0.35 + dust) * 0.75, 1.0);
       }`,
   }));
   // Ngọn đèn và quầng của nó.
@@ -160,7 +160,7 @@ const GROUND = (d) => /* glsl */`
   // Hải đăng quét: vệt sáng trên đất chạy đúng hướng nón sáng.
   if (uLit > 0.0) {
     vec2 rel = p - uLamp; float r = length(rel), a = uTime * 0.5, on = dot(rel / max(r, 0.01), vec2(cos(a), sin(a)));
-    color += vec3(0.34, 0.24, 0.13) * uLit * smoothstep(0.988, 0.9995, on) * smoothstep(2.0, 9.0, r) * exp(-r * 0.014) * (0.7 + 0.5 * fine.g);
+    color += vec3(0.62, 0.42, 0.2) * uLit * smoothstep(0.984, 0.998, on) * smoothstep(2.0, 9.0, r) * exp(-r * 0.014) * (0.7 + 0.5 * fine.g);
   }
   // Thủy triều trở lại ở rìa sau khi đò sang sông.
   if (uFate > 0.0) {
