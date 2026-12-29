@@ -84,6 +84,50 @@ function propMaterial(source, uniforms) {
   return m;
 }
 
+const herds = new WeakMap(); // uniforms của vùng -> { meshes, eye, turn }
+const SLACK = 2, MOVED = 0.8, TURNED = 0.9999; // nới khung; máy quay dời hoặc xoay quá chừng này mới lọc lại
+const VIEW = new THREE.Frustum(), PV = new THREE.Matrix4(), BALL = new THREE.Sphere(), AT = new THREE.Vector3();
+
+/** Giao một InstancedMesh cho bộ lọc: mỗi khung chỉ vẽ những bản lọt khung hình (nới thêm phần bóng đổ), dồn lên đầu bộ đệm nên không tốn thêm lần vẽ. */
+export function tend(mesh, uniforms) {
+  const { geometry, count, instanceMatrix, instanceColor } = mesh;
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  const { center, radius } = geometry.boundingSphere, balls = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    mesh.getMatrixAt(i, PV);
+    AT.copy(center).applyMatrix4(PV);
+    const r = radius * PV.getMaxScaleOnAxis();
+    balls.set([AT.x, AT.y, AT.z, r + SLACK + (mesh.castShadow ? 0.65 * Math.max(0, AT.y + r) : 0)], i * 4);
+  }
+  mesh.frustumCulled = false;
+  if (!herds.has(uniforms)) herds.set(uniforms, { meshes: [], eye: new THREE.Vector3(Infinity, 0, 0), turn: new THREE.Quaternion() });
+  herds.get(uniforms).meshes.push({ mesh, balls, matrices: instanceMatrix.array.slice(), colors: instanceColor?.array.slice() });
+}
+
+/** Lọc lại mọi bầy của vùng theo máy quay; đứng yên thì không làm gì. */
+export function cullProps(uniforms, camera) {
+  const herd = herds.get(uniforms);
+  if (!herd || (herd.eye.distanceTo(camera.position) < MOVED && Math.abs(herd.turn.dot(camera.quaternion)) > TURNED)) return;
+  herd.eye.copy(camera.position);
+  herd.turn.copy(camera.quaternion);
+  VIEW.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const { mesh, balls, matrices, colors } of herd.meshes) {
+    const { instanceMatrix: m, instanceColor: c } = mesh;
+    let n = 0;
+    for (let i = 0; i < matrices.length / 16; i++) {
+      BALL.center.fromArray(balls, i * 4);
+      BALL.radius = balls[i * 4 + 3];
+      if (!VIEW.intersectsSphere(BALL)) continue;
+      for (let k = 0; k < 16; k++) m.array[n * 16 + k] = matrices[i * 16 + k];
+      if (c) for (let k = 0; k < 3; k++) c.array[n * 3 + k] = colors[i * 3 + k];
+      n++;
+    }
+    mesh.count = n;
+    mesh.visible = n > 0;
+    for (const [a, size] of [[m, 16], [c, 3]]) if (a && n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * size); a.needsUpdate = true; }
+  }
+}
+
 const dressed = new WeakMap(); // uniforms của vùng -> vật liệu đã khoác cho vùng đó
 const WHITE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();
 
@@ -100,9 +144,11 @@ export function instanceProps(scene, items, uniforms) {
       mesh.setMatrixAt(i, item.matrix);
       mesh.setColorAt(i, item.tint ? TINT.setRGB(...item.tint) : WHITE); // luôn có màu: mọi đạo cụ dùng chung một chương trình shader
     });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    mesh.receiveShadow = true;
+    mesh.castShadow = geometry.boundingBox.max.y * list.reduce((k, i) => Math.max(k, i.matrix.getMaxScaleOnAxis()), 0) > 0.35; // vật thấp sát đất: bóng khuất đã đủ, khỏi vẽ thêm hai lượt bóng
     mesh.name = name;
+    tend(mesh, uniforms);
     mesh.material.addEventListener('dispose', () => mesh.dispose());
     scene.add(mesh);
   }

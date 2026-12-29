@@ -46,6 +46,8 @@ import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { heed } from './world/omens.js';
+import { landmarkSite } from './world/wildProps.js';
+import { hallMark } from './world/themes/halls.js';
 import { Wardens } from './rpg/wardens.js';
 import { Waypoints } from './rpg/waypoints.js';
 import { NODES } from './rpg/tree.js';
@@ -390,7 +392,9 @@ game.applySettings();
 game.ui = new UI(game);
 // Hộp thoại nào cũng gỡ khung thoại đang mở; phải tháo đúng cách trước, nếu không game dừng mãi. Nhóm Tạm Dừng thì chừa: nó tự giữ game dừng, và không mở được khi đang đọc.
 game.ui.modal = (cls, ...rest) => { if (!cls.startsWith('pause')) game.ui.tale.drop(); return UI.prototype.modal.call(game.ui, cls, ...rest); };
+const threatened = () => game.enemyList.some((m) => m.alive && Math.hypot(m.x - game.player.x, m.z - game.player.z) < 16);
 game.onZone = () => {
+  rig.tour = null;
   game.rift.moved();
   game.bosses.settle(game.zones.current);
   game.wardens.settle(game.zones.current);
@@ -403,7 +407,14 @@ game.onZone = () => {
   const { id } = game.zones, { name } = REGIONS[id], sub = (id === 'ferry' && BERTH[game.story.fate]) || REGIONS[id].sub, { run } = game.rift, first = !game.been.has(id);
   game.been.add(id);
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
-  else if (first) game.ui.arrival(id, sub);
+  else if (first) {
+    // Vật mốc cao thì nhìn quá ra sau lưng cho ngọn khỏi bị cắt; vật mốc hầm tựa vách thì đứng từ trong phòng nhìn vào.
+    const { map } = game.zones.current, far = landmarkSite(map), wall = hallMark(map), sign = () => game.ui.arrival(id, sub);
+    game.ui.bannerNode?.remove(); // biển của vùng vừa rời
+    if (calm() || threatened() || !(far || wall)) sign();
+    else if (far) rig.visit(far.x - 2.4, far.z - 2.4, sign);
+    else rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
+  }
   else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
 };
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
@@ -549,6 +560,8 @@ function frame(now) {
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
   if (!game.running) drift(now / 1000);
+  else if (rig.tour && !trip && (game.paused || game.input.pressed.size || game.input.mouse.clicked || threatened())) rig.leave(); // bấm gì cũng bỏ qua; phím còn giữ từ lúc bước vào cổng thì không tính
+  rig.scout(trip ? 0 : real, focus); // màn còn tối thì đứng chờ ở vật mốc
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
   heed(game, real);
@@ -566,6 +579,7 @@ function frame(now) {
   game.particles.update(visualTime);
   rig.shot = game.ui.tale.shot;
   rig.update(real, focus.x, focus.z, game.activeBoss ? 1.28 : 1);
+  game.zones.current.level.cull(rig.camera);
   game.postfx.setHealth(game.player.hp / game.player.maxHp);
   // Mỗi khung vẽ nhiều nhất một chân dung: hai bảng mượn cùng một góc khung hình.
   if (game.ui.inventory.isOpen) game.ui.inventory.portrait.draw(renderer, real);

@@ -7,14 +7,6 @@ from _kit import *
 
 HALF = PI / 2
 TALL = 3.4
-_inward = ball
-
-
-def ball(*a, **k):
-    """ball của _kit có mặt quay vào trong nên AO nướng ra đen; lật lại."""
-    p = _inward(*a, **k)
-    p.f = [tuple(reversed(f)) for f in p.f]
-    return p
 
 
 def many(p, pos, yaw=0.0, k=1.0, rot=None):

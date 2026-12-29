@@ -47,11 +47,11 @@ export const HALLS = {
   },
   icehall: {
     look: {
-      grade: grade([0.74, 0.98, 1.24], [0.95, 1.02, 1.08], 0.9, 1.26, 1.08, 0.8, 0.45), weather: ['snow'],
+      grade: grade([0.82, 0.98, 1.16], [1, 1.01, 1.04], 0.88, 1.3, 0.8, 0.85, 0.42), weather: ['snow'],
       ground: { pool: 0, wet: 0, dirt: [[0.2, 0.27, 0.36], 0.3], dust: [[0.24, 0.34, 0.47], 0.45], sky: [0.2, 0.4, 0.5], rain: 0 },
     },
     mood: { fog: 0x0d2a40, density: 0.0165, sky: 0x9fdcff, ground: 0x35587a, ambient: 0.72, moon: 0xb4e0ff, moonPower: 1.6, lamp: 130 },
-    mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.4, 0.85, 1], arch: [0.75, 1, 1.35],
+    mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.16, 0.34, 0.42], arch: [0.75, 1, 1.35],
     glow: 0x58c0ff, wash: [0.6, 0.72, 0.84], mark: { scale: 0.8, y: -2.7 }, // tường tối hơn vật mốc và khối băng
     floor: ['ice', 'snow'], tint: [0.62, 0.72, 0.8], stone: [0.72, 1.1, 1.5],
     fire: { witch: 2, color: 0x58b4ff }, brazier: { y: 1.12, scale: 1.2 }, litter: ['shards', 'shards', 'shards', 'drift', 'drift', 'bones'], loose: 0.06,
@@ -121,7 +121,7 @@ export function hallCap(d, b, px, y, pz, light) {
 export function hallLitter(d, b, rng, flames, kind) {
   if (DECOR[kind]) return DECOR[kind](b, rng, flames);
   const list = models(d.region, kind);
-  if (list.length) b.prop(rng.pick(list), undefined, 0, rng.range(0.85, 1.12));
+  if (list.length) b.prop(rng.pick(list), undefined, 0, rng.range(0.85, 1.12), kind === 'drift' ? [0.45, 0.56, 0.68] : undefined); // tuyết vun phải trầm hơn nền băng một chút, không thành miếng giấy trắng
   else DECOR.rubble(b, rng);
 }
 
@@ -174,6 +174,9 @@ export function markSite(d) {
   return spots.sort((p, q) => p.far - q.far)[0] ?? null;
 }
 
+/** Vật mốc thật sự có dựng ở hầm này; hầm mộ chính không có thì null. */
+export const hallMark = (d) => (HALLS[d.region] && models(d.region, 'mark').length ? markSite(d) : null);
+
 /** Chỗ đặt rương lớn của phòng cuối: sát hai vách xa, cách mọi cổng và tâm phòng từ 3 ô. */
 export function chestSite(d) {
   const r = d.end, mark = markSite(d), runs = channels(d), spots = [];
@@ -192,6 +195,7 @@ export function dressHall(d, chunkAt, wallHeight) {
   const id = d.region, hall = HALLS[id], torches = new Set(d.torches.map((t) => `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`));
   const walls = models(id, 'wall'), lows = models(id, 'low'), art = models(id, 'art'), spout = models(id, 'spout'), runs = channels(d);
   const site = markSite(d), mark = models(id, 'mark'), hidden = new Set(mark.length && site ? site.cells.map((c) => `${c.x},${c.z},${site.nx}`) : []);
+  const panes = []; // mặt băng trong trước hốc người đông cứng: {x, z, nx, nz}
   let bag = [];
   for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
     const h = wallHeight(d, x, z);
@@ -212,6 +216,7 @@ export function dressHall(d, chunkAt, wallHeight) {
       if (art.length && flat && !busy && (nx ? z : x) % 2 && r.chance(0.5)) {
         if (!bag.length) bag = [...art];
         b.prop(bag.splice(r.int(0, bag.length - 1), 1)[0], undefined, 0, 1, hall.wash);
+        if (id === 'icehall') panes.push({ x: toWorld(x) + nx, z: toWorld(z) + nz, nx, nz });
       } else if (walls.length) b.prop(r.pick(walls), undefined, 0, 1, hall.wash);
     }
   }
@@ -222,6 +227,7 @@ export function dressHall(d, chunkAt, wallHeight) {
   const trough = models(id, 'trough');
   if (trough.length) for (const c of runs) for (let k = 0; k < c.len; k++) chunkAt(c.x, c.z + k).trim.at(toWorld(c.x), 0, toWorld(c.z + k)).prop(trough[k % 3 === 2 ? trough.length - 1 : 0]);
   for (const f of drifters(d)) chunkAt(Math.min(d.size - 1, Math.max(0, f.cx)), Math.min(d.size - 1, Math.max(0, f.cz))).trim.at(f.x, RIVER, f.z, f.yaw).prop('hall_ferry_float');
+  return panes;
 }
 
 const RIVER = -0.55;
@@ -291,8 +297,34 @@ function quads(list, y, material) {
   return m;
 }
 
+/** Tấm băng trong suốt chắn trước hốc: gần như không màu ở giữa, mép dày trắng đục, vài đường nứt và vệt loáng trượt theo góc nhìn. */
+function clearIce(panes, uniforms) {
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 2.95).translate(0, 1.45, 0.8), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uNoise: uniforms.uNoise },
+    vertexShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vWorld;
+      void main() { vUv = uv; vec4 w = instanceMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; varying vec2 vUv; varying vec3 vWorld;
+      void main() {
+        vec2 at = vec2(vWorld.x + vWorld.z, vWorld.y); vec4 n = texture2D(uNoise, at * 0.21), f = texture2D(uNoise, at * 0.83);
+        vec2 e = min(vUv, 1.0 - vUv) * vec2(1.5, 2.95); float edge = min(e.x, e.y) + (f.r - 0.5) * 0.16;
+        float rim = smoothstep(0.34, 0.03, edge), crack = smoothstep(0.012, 0.0, abs(n.g - 0.5)) * smoothstep(0.42, 0.6, f.b);
+        vec3 eye = normalize(cameraPosition - vWorld);
+        float gloss = smoothstep(0.07, 0.0, abs(fract((at.x * 0.9 + at.y * 0.55) * 0.42 + eye.x * 1.3 + (n.r - 0.5) * 0.12) - 0.5) - 0.035);
+        float a = 0.07 + rim * 0.55 + crack * 0.55 + gloss * 0.2;
+        gl_FragColor = vec4(mix(vec3(0.12, 0.4, 0.6), vec3(0.4, 0.74, 1.0), clamp(crack + gloss + rim * f.g, 0.0, 1.0)), a * smoothstep(0.0, 0.05, edge));
+      }`,
+  }), panes.length), at = new THREE.Object3D();
+  panes.forEach((p, i) => { at.position.set(p.x, 0, p.z); at.rotation.y = Math.atan2(p.nx, p.nz); at.updateMatrix(); m.setMatrixAt(i, at.matrix); });
+  m.material.addEventListener('dispose', () => m.dispose());
+  m.matrixAutoUpdate = false;
+  m.renderOrder = 1;
+  return m;
+}
+
 /** Mặt lỏng của từng hầm. Trả về lưới phải trượt theo người chơi, nếu có. */
-export function pourHall(scene, d, uniforms) {
+export function pourHall(scene, d, uniforms, panes) {
   const hall = HALLS[d.region];
   if (d.region === 'sunken') {
     // Nước ngang ống chân; vẽ trước mọi vệt trên đất (thứ tự từ 0) nên vùng báo đòn vẫn nổi lên mặt nước.
@@ -302,6 +334,7 @@ export function pourHall(scene, d, uniforms) {
   }
   if (d.region === 'foundry') scene.add(quads(channels(d).map((c) => [toWorld(c.x) - 0.42, c.z * CELL - 0.1, toWorld(c.x) + 0.42, (c.z + c.len) * CELL]), 0.07,
     liquid(uniforms, { low: [0.2, 0.03, 0.008], high: [1.7, 0.6, 0.1], cut: [0.42, 0.7], scale: 0.24, flow: [0, 0.75] })));
+  if (panes?.length) scene.add(clearIce(panes, uniforms));
   if (!hall?.open) return null;
   const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.008, 0.009, 0.016], high: [0.045, 0.05, 0.08], cut: [0.5, 0.74], scale: 0.05, flow: [0.5, 0.35], fade: hall.mood.fog }));
   river.position.y = RIVER;

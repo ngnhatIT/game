@@ -25,6 +25,13 @@ function heroRing(uOn, behind) {
   return m;
 }
 
+// Dáng người chơi in xuyên vật che: đứng sau xương, quái hay vách vẫn thấy ngay mình ở đâu. Trộn kiểu lấy lớn hơn nên các mảnh áo chồng nhau không đậm dần.
+const veil = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+veil.onBeforeCompile = (s) => {
+  // Kéo về phía máy quay một thân người: chỉ vật nằm hẳn phía trước mới tính là che, tay áo của chính mình thì không.
+  s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 front = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 1.1 / length(mvPosition.xyz)), 1.0); gl_Position.z = front.z / front.w * gl_Position.w;');
+};
+
 /** Bóng mềm dưới chân mọi nhân vật gần người chơi, lõi đậm ngay chỗ chạm đất, một lần vẽ. */
 export class FootShadows {
   constructor(scene) {
@@ -40,6 +47,7 @@ export class FootShadows {
     this.mesh.renderOrder = -1; // dưới vết máu, vòng rune và vùng cảnh báo
     this.on = { value: 0 };
     this.rings = [heroRing(this.on, false), heroRing(this.on, true)];
+    this.veils = new Map(); // mảnh lưới của người chơi -> bản in xuyên
     scene.add(this.mesh, ...this.rings);
   }
 
@@ -55,7 +63,7 @@ export class FootShadows {
 
   // Đông tới đâu vòng và viền thân sáng tới đó; vắng thì gần như không thấy.
   #mark(p, idle) {
-    const crowd = 1 - CALM.value, on = this.on.value = idle || p.alive === false || !p.rig.group.visible ? 0 : Math.min(1, 0.3 + crowd * 1.4);
+    const crowd = Math.max(1 - CALM.value, Math.min(0.6, this.mesh.count / 30)), on = this.on.value = idle || p.alive === false || !p.rig.group.visible ? 0 : Math.min(1, 0.3 + crowd * 1.4);
     HERO.value.x = p.x; HERO.value.z = p.z;
     for (const r of this.rings) {
       r.visible = on > 0;
@@ -66,6 +74,20 @@ export class FootShadows {
     const k = on && 0.12 + crowd * 1.1;
     p.rig.material.userData.edge.value.copy(RIM).multiplyScalar(k);
     for (const m of p.rig.cloths) m.userData.edge.value.copy(RIM).multiplyScalar(k);
+    veil.color.copy(RIM).multiplyScalar(0.2 + crowd * 0.4);
+    for (const name in p.rig.parts) {
+      const part = p.rig.parts[name];
+      let v = this.veils.get(part);
+      if (!v) {
+        v = new THREE.SkinnedMesh(part.geometry, veil);
+        v.bind(part.skeleton, part.bindMatrix);
+        v.frustumCulled = false;
+        v.renderOrder = 7;
+        part.parent.add(v);
+        this.veils.set(part, v);
+      }
+      v.visible = on > 0 && part.visible;
+    }
   }
 
   update(game) {

@@ -10,7 +10,7 @@ import { SHORE_UV, coast, fieldMap, item, lineRoute, offshore, ribbon, routeOf, 
 
 // Đồng Muối Trắng: đáy biển cạn lúc bình minh. Đất ngả lạnh để người và vùng báo đòn nổi lên; hồng cam dồn vào nước, sương và nắng.
 const SALT = [1.7, 1.62, 1.66], BAND = [1.35, 1.12, 1.14], HULL = [0.74, 0.62, 0.54], RIB = [0.5, 0.42, 0.38], RUST = [0.5, 0.29, 0.2], BONE = [1.7, 1.55, 1.36], NIGHT = [0.42, 0.46, 0.58];
-const TALL = 1.5, LAMP = 4.72 * TALL; // cỡ hải đăng và cao độ buồng đèn trên salt_tower0
+const TALL = 1.2, SINK = 1.25, LAMP = 4.72 * TALL - SINK; // cỡ hải đăng, phần chân ngập, cao độ buồng đèn trên salt_tower0: chóp dưới 5,7 mới lọt khung hình
 
 const drift = (b, rng, rx, rz, h) => b.add(SHAPE.ball, [0, 0, 0], [rx, h, rz], tone(SALT, rng.range(0.8, 1)), null, false);
 /** Sườn tàu cong lên từ sống tàu. */
@@ -49,9 +49,9 @@ function brazier(b) { for (let i = 0; i < 3; i++) limb(b, [Math.cos(i * 2.1) * 0
 
 /** Hải đăng: thân sọc phai, buồng đèn tối om cho tới khi có người thắp. */
 function tower(b, rng) {
-  if (b.prop('salt_tower0', [0, -0.12, 0], 0, TALL)) return;
+  if (b.prop('salt_tower0', [0, -SINK, 0], 0, TALL)) return;
   for (let i = 0; i < 5; i++) b.add(SHAPE.cone, [0, 0.7 + i * 1.16, 0], [1.25 - i * 0.12, 1.2, 1.25 - i * 0.12], i % 2 ? NIGHT : SALT, null, false);
-  b.add(SHAPE.cyl, [0, 6.3, 0], [1.3, 0.2, 1.3], SALT, null, false).add(SHAPE.cyl, [0, LAMP, 0], [0.3, 0.8, 0.3], [0.1, 0.1, 0.12], null, false).add(SHAPE.cone, [0, 7.9, 0], [0.85, 0.6, 0.85], NIGHT, null, false);
+  b.add(SHAPE.cyl, [0, 6.3, 0], [1.3, 0.2, 1.3], SALT, null, false).add(SHAPE.cyl, [0, 7.08, 0], [0.3, 0.8, 0.3], [0.1, 0.1, 0.12], null, false).add(SHAPE.cone, [0, 7.9, 0], [0.85, 0.6, 0.85], NIGHT, null, false);
   for (let i = 0; i < 8; i++) limb(b, [Math.cos(i * 0.785) * 0.7, 6.4, Math.sin(i * 0.785) * 0.7], [Math.cos(i * 0.785) * 0.7, 7.6, Math.sin(i * 0.785) * 0.7], 0.04, IRON);
   for (let i = 0; i < 6; i++) b.add(rng.pick(SHAPE.rocks), [Math.cos(i * 1.05) * 1.8, 0.2, Math.sin(i * 1.05) * 1.8], [0.9, 0.6, 0.8], BAND, [0, i, 0]);
 }
@@ -129,15 +129,16 @@ function beam(site, uniforms) {
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; uniform float uTime, uLit; varying vec3 vWorld; varying float vT, vEdge;
       void main() {
+        // max: khử răng cưa ngoại suy varying ra số âm, pow thành NaN và lóe thành chuỗi hạt trắng.
         float dust = texture2D(uNoise, vWorld.xz * 0.04 + vWorld.y * 0.03 - uTime * 0.01).g;
-        gl_FragColor = vec4(vec3(1.0, 0.8, 0.5) * uLit * pow(vEdge, 2.2) * pow(1.0 - vT, 1.6) * (0.35 + dust) * 0.75, 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.8, 0.5) * uLit * pow(max(vEdge, 0.0), 2.2) * pow(max(1.0 - vT, 0.0), 1.6) * (0.35 + dust) * 0.75, 1.0);
       }`,
   }));
   // Ngọn đèn và quầng của nó.
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { uLit: omens.lit, uTime: uniforms.uTime, uLamp: { value: new THREE.Vector3(site.x, LAMP, site.z) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'uniform vec3 uLamp; varying vec2 vUv; void main() { vUv = position.xy; vec4 p = viewMatrix * vec4(uLamp + normalize(cameraPosition - uLamp) * 1.3, 1.0); p.xy += position.xy * 5.5; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform float uLit; varying vec2 vUv; void main() { float r = length(vUv), k = max(1.0 - r, 0.0); gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * uLit * (k * k * k * 0.9 + smoothstep(0.14, 0.05, r) * 5.0), 1.0); }',
+    vertexShader: 'uniform vec3 uLamp; varying vec2 vUv; void main() { vUv = position.xy; vec4 p = viewMatrix * vec4(uLamp + normalize(cameraPosition - uLamp) * 1.3, 1.0); p.xy += position.xy * 4.4; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform float uLit; varying vec2 vUv; void main() { float r = length(vUv), k = max(1.0 - r, 0.0); gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * uLit * (k * k * k * 0.32 + smoothstep(0.14, 0.05, r) * 5.0), 1.0); }',
   }));
   for (const o of [m, glow]) { o.frustumCulled = false; o.renderOrder = 14; }
   return [m, glow];

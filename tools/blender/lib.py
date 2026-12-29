@@ -223,6 +223,19 @@ def new_obj(name, parts, arm):
     return o
 
 
+def outward(verts, faces):
+    """Khối kín mà mặt quay vào trong (ellipsoid, lathe từ trên xuống) thì lật ra: để vậy AO nướng từ trong ruột, vật thành đen kịt. Tấm hở giữ nguyên."""
+    use = {}
+    for f in faces:
+        for a, b in zip(f, f[1:] + f[:1]):
+            use[min(a, b), max(a, b)] = use.get((min(a, b), max(a, b)), 0) + 1
+    if not faces or sum(n == 1 for n in use.values()) > 0.45 * len(use):
+        return faces
+    mid = sum((V(v) for v in verts), V()) / len(verts)
+    vol = sum((verts[f[0]] - mid).dot((verts[f[i]] - mid).cross(verts[f[i + 1]] - mid)) for f in faces for i in range(1, len(f) - 1))
+    return [tuple(reversed(f)) for f in faces] if vol < 0 else faces
+
+
 def sharpen(o, angle=40):
     """Cạnh gắt vẫn gắt: đánh dấu sharp theo góc."""
     bpy.context.view_layer.objects.active = o

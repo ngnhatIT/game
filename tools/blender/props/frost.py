@@ -54,9 +54,8 @@ def pine(seed, h, r):
                 z = -sag * l * q ** 1.5 - 0.3 * abs(k) ** 1.6 * wide + 0.02
                 return base + V((math.cos(a) * x - math.sin(a) * k * wide, math.sin(a) * x + math.cos(a) * k * wide, z))
             top = grid(4, 6, fn, NEEDLE, 'r')
-            under = grid(2, 6, lambda p, q: fn(p, q) - V((0, 0, 0.1 * (h / 5) * math.sin(math.pi * min(1, q + 0.1)))), NEEDLE, 'r')
-            under.faces = [tuple(reversed(f)) for f in under.faces]
-            out += [top, under]
+            top.faces = [tuple(reversed(f)) for f in top.faces]  # u sang ngang, v ra ngoài: phải lật thì mặt mới ngửa lên trời, bắt được tuyết
+            out.append(top)  # vật liệu hai mặt nên không cần tấm lót dưới
     for i in range(5):  # cành gãy trụi phía dưới
         a = i * 2.4
         out.append(pole((0, 0, h * (0.1 + 0.025 * i)), polar(a, 0.42, h * (0.1 + 0.025 * i) - 0.06), 0.032, 0.008, BARK, seg=4, n=1))
