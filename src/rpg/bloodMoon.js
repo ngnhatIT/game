@@ -3,7 +3,7 @@ import { matDrop } from '../loot/drops.js';
 import { rollGem } from '../loot/gems.js';
 import { raidOf } from '../entities/packs.js';
 import { nearestFree } from '../world/pathfinding.js';
-import { levelAt, newBand } from './events.js';
+import { CALM, levelAt, newBand } from './events.js';
 import { makeSetItem, RECIPES } from './sets.js';
 
 const TAU = Math.PI * 2, RED = 0xff1f3d;
@@ -117,8 +117,8 @@ export class BloodMoon {
     if (this.run) this.altar?.update(dt, this.run);
     if (!g.zones.inWild || !g.player.alive || g.activeBoss) return;
     if (this.run) this.step(dt);
-    else if (g.events.barred) this.clock = Math.max(this.clock, 30); // chuyện lớn vừa xong thì trăng còn nán lại một lát
     else if (this.clock > 0) this.clock -= dt;
+    else if (g.events.barred) this.clock = CALM;
     else if (this.clear) this.start();
   }
 
