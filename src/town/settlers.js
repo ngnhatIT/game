@@ -22,19 +22,19 @@ export const SETTLERS = {
   brannoc: {
     name: 'Brannoc', title: 'Người Mót Đồ Trôi', region: 'harbor',
     look: { type: 'sorceress', cloth: 0x2e4a5c, trim: 0x6b4a34, hair: 0x5a2f1c, beard: 0.1, head: 'hat', girth: 1.28, apron: 0x3a3128, held: 'cane', glow: 0x7fe0ff, gear: 'driftpack' },
-    hush: ['Sóng trả lại gì thì ta nhặt nấy.', 'Đừng hỏi ta đi tàu nào tới đây.'],
+    hush: ['Sóng trả lại gì thì tôi nhặt nấy.', 'Bạn đừng hỏi tôi đi tàu nào tới đây.'],
   },
   man: {
     name: 'Bé Mận', title: 'Đứa Bé Đợi Đò', region: 'coral', at: (g) => (g.story.at > 13 || g.deeds.passed('shoe', 'escort') ? 'end' : 'start'), // được dắt đi rồi thì ở luôn ngoài bến
     look: { type: 'cultist', cloth: 0x9c5a78, trim: 0xd9a9bd, hair: 0x2a1a14, glow: 0x9ff0ff, scale: 0.56, ghost: 0.62, gear: 'child' },
-    hush: ['Sao chú kia đứng yên hoài vậy?', 'Tôi đếm tới một trăm rồi. Đếm lại nha.'],
+    hush: ['Tớ đếm được tới hai mươi. Sau hai mươi là nhiều.'],
   },
   malgrath: { name: 'Malgrath', title: 'Người Gác Mộ', look: { type: 'cultist', cloth: 0x3a3630, trim: 0x59503f, hair: 0xb9b4a8, beard: 0.18, old: true, girth: 1.3, sleeve: 1.3, scale: 1.16, glow: 0xffc890, gear: 'shovel' } },
   ferryman: { name: 'Người Lái Đò', title: 'Chèo từ trước khi có bến', look: { type: 'cultist', cloth: 0x2c3a40, trim: 0x5a6a68, hair: 0x8a9490, hood: true, peak: 0.07, girth: 1.15, sleeve: 1.4, scale: 1.2, glow: 0x9fe8d8, gear: 'oar' }, hush: ['Ta đợi giỏi lắm.'] },
   captain: { name: 'Ysmay Vorr', title: 'Thuyền Trưởng' }, // chỉ có tiếng: hình là boss ở cảng
   // Ba người mở lồng sắt trên Cao Nguyên Tro Tàn, về ở trong thành từ đó.
   tibor: { name: 'Tibor', title: 'Thợ Lò Cũ', region: 'town', when: (g) => g.story.saved, look: { type: 'sorceress', cloth: 0x6a4a36, trim: 0x8a7a62, hair: 0x4a3a30, head: 'cap', beard: 0.05, girth: 1.12, apron: 0x3a2a20 }, hush: ['Ta ngủ dưới sàn. Giường êm quá, không quen.', 'Lồng ấy vừa một người ngồi. Đứng thì không.'] },
-  agna: { name: 'Agna', title: 'Người Sống Sót', region: 'town', when: (g) => g.story.saved, look: { type: 'cultist', cloth: 0x7a8288, trim: 0xb8b2a2, hair: 0x9a948a, head: 'bun', old: true, held: 'basket' }, hush: ['Tôi giặt áo ba lần rồi. Vẫn còn tro.', 'Cảm ơn thì nói rồi. Giờ ăn đi.'] },
+  tilda: { name: 'Tilda', title: 'Người Sống Sót', region: 'town', when: (g) => g.story.saved, look: { type: 'cultist', cloth: 0x7a8288, trim: 0xb8b2a2, hair: 0x9a948a, head: 'bun', old: true, held: 'basket' }, hush: ['Tôi giặt áo ba lần rồi. Vẫn còn tro.', 'Cảm ơn thì nói rồi. Giờ ăn đi.'] },
   petru: { name: 'Petru', title: 'Cậu Bé Tro', region: 'town', when: (g) => g.story.saved, look: { type: 'cultist', cloth: 0x5c6a48, trim: 0x9a7a4a, hair: 0x7a4a24, scale: 0.72 }, hush: ['Ông thợ rèn cho tôi kéo bễ rồi!', 'Lửa ở đây nhỏ hơn. Tôi thích lửa nhỏ.'] },
   ...data.SETTLERS,
 };

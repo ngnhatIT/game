@@ -129,6 +129,7 @@ export class Deeds {
 
   #pick(j, id) {
     const o = this.#now(j).options.find((v) => v.id === id), g = this.game;
+    if (needsRoom(o.reward) && !g.player.inventory.bag.includes(null)) return g.ui.toast('Túi đồ đã đầy, hãy bán bớt rồi nói chuyện', '#ff8a6a');
     this.choice[j.id] = id;
     if (j.id === 'crossing') g.story.fate = id;
     if (o.reward) {
@@ -506,15 +507,16 @@ export class Deeds {
     for (let i = 0; i < 5; i++) this.raise(kin[i % kin.length], nearestFree(g.dungeon, mid.x + Math.sin(i * 1.26) * 3, mid.z + Math.cos(i * 1.26) * 3));
   }
 
-  // Quanh người đứng ngoài bãi là chỗ yên: quái bỏ đi, trừ bầy do chính bước này gọi tới.
+  // Quanh người đứng ngoài bãi là chỗ yên: bầy thường bỏ đi. Quái của bước, của cảnh và của sự kiện thì không đụng tới.
   #calm() {
     const g = this.game;
-    if (g.zones.inTown || this.held) return;
+    if (g.zones.inTown || this.held || g.events.current) return;
+    const common = (m) => m.alive && !m.quest && !m.boss && g.monsters.rooms.includes(m.room);
     for (const npc of this.folk()) {
       const at = this.stand(npc);
       if (!at) continue;
-      if (this.cleared !== g.dungeon) g.monsters.dismiss((m) => m.alive && !m.quest && !m.room?.deed && Math.hypot(m.homeX - at.x, m.homeZ - at.z) < CAMP);
-      for (const m of g.monsters.active) if (m.alive && !m.room?.deed && !m.boss && dist(m, at) < CAMP - 2) { m.target = null; m.token = false; m.calmUntil = g.time + 3; }
+      if (this.cleared !== g.dungeon) g.monsters.dismiss((m) => common(m) && Math.hypot(m.homeX - at.x, m.homeZ - at.z) < CAMP);
+      for (const m of g.monsters.active) if (common(m) && dist(m, at) < CAMP - 2) { m.target = null; m.token = false; m.calmUntil = g.time + 3; }
     }
     this.cleared = g.dungeon;
   }

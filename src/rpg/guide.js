@@ -72,7 +72,8 @@ function forTale(game, ways) {
   if (story.step) return deeds.stop(c.id, ways);
   const talk = story.phase !== 'quest';
   // Malgrath của vòng này đã ngã: hầm mới chỉ mở khi bước vào lại từ thành.
-  const region = !talk && story.region === 'crypt3' && CRYPTS.includes(here) && game.boss?.alive === false ? 'town' : story.region ?? (talk ? 'town' : c.aim.region);
+  const aim = story.region ?? (talk ? 'town' : c.aim.region);
+  const region = !talk && aim === 'crypt3' && CRYPTS.includes(here) && game.boss?.alive === false ? 'town' : aim;
   if (here !== region) {
     if (zones.inTown && region === 'rift') return { kind: 'rift', at: story.mark(ways), region: 'town' };
     return lead(game, region, ways);

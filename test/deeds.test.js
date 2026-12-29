@@ -8,7 +8,10 @@ import { ACT2, CHAPTER_STEPS, FATES } from '../src/rpg/story2.js';
 import * as data from '../src/rpg/deedsData.js';
 import { DEED_PROPS } from '../src/town/deedProps.js';
 import { SETTLERS } from '../src/town/settlers.js';
-import { REGIONS } from '../src/world/regions.js';
+import { placesOf } from '../src/rpg/places.js';
+import { toWorld } from '../src/world/dungeon.js';
+import { findPath } from '../src/world/pathfinding.js';
+import { nextRegion, REGIONS } from '../src/world/regions.js';
 
 const of = (steps, more = {}) => ({ id: 'thu', name: 'Việc Thử', giver: 'orsel', region: 'wild', after: null, why: 'Thử', open: [['orsel', 'Mở.']], close: [['orsel', 'Khép.']], hush: '...', reward: { gold: 100, xp: 10, mats: {} }, steps, ...more });
 /** Ván có đúng một việc, đã nhận, đứng ở vùng của bước đầu. */
@@ -357,4 +360,49 @@ test('dữ liệu: mọi bước có vùng, chữ ngắn, hình và người có
     if (s.npc) assert.ok(SETTLERS[s.npc] || ['smith', 'merchant', 'seer'].includes(s.npc), `${id}: người ${s.npc}`);
   }
   for (const d of data.DEEDS) assert.ok(SETTLERS[d.giver] || ['smith', 'merchant', 'seer'].includes(d.giver), `${d.id}: ${d.giver}`);
+});
+
+test('chọn ngả có thưởng đồ khi túi đầy thì chưa tính, không mất thưởng', async () => {
+  const g = await play([{ do: 'choose', region: 'wild', text: 'Chọn', npc: 'malgrath', lines: [], options: [{ id: 'a', name: 'A', reward: { item: 2 } }] }]), { bag } = g.player.inventory, was = bag.slice();
+  g.tale.ask = (lines, options, npc, then) => then('a');
+  bag.fill({});
+  g.deeds.speak('malgrath');
+  assert.deepEqual([at(g), g.deeds.choice.thu], [0, undefined]);
+  assert.ok(g.notes.some((t) => /Túi đồ đã đầy/.test(t)));
+  bag.splice(0, bag.length, ...was);
+  g.deeds.speak('malgrath');
+  assert.equal(g.deeds.state('thu'), 'ready');
+});
+
+test('nội dung thật: mọi bước có đủ chỗ đứng tới được, khách đứng xa người của vùng, đèn lắp và đèn giữ là một', async () => {
+  const g = await makeGame({ chapter: 'end', deeds: {} });
+  for (const id in REGIONS) {
+    if (id === 'rift' || id === 'town') continue;
+    const { map } = g.zones.record(id), { steps: spots, folk } = placesOf(map, id, g.deeds.plan, SETTLERS), start = { x: toWorld(map.start.cx), z: toWorld(map.start.cz) };
+    for (const key in spots) for (const p of spots[key]) {
+      const end = findPath(map, start.x, start.z, p.x, p.z).at(-1);
+      assert.ok(end && gap(end, p) < 2.5, `${id} ${key}: không tới được`);
+    }
+    for (const { key, steps: list } of g.deeds.plan) list.forEach((s, i) => { if (s.region === id && s.do === 'use') assert.equal(spots[`${key}:${i}`].length, s.n, `${key}:${i}`); });
+    if (id === 'ash') assert.ok(gap(spots['waterline:1'][0], folk.nila.start) >= 12 && spots['waterline:1'][0] === spots['waterline:2'].at(-1));
+    if (id === 'salt') assert.equal(spots['tale:lamp:1'], spots['tale:lamp:2']);
+  }
+});
+
+test('dẫn đường không xuyên hầm phụ khó, kể cả khi hai hầm thông nhau', () => {
+  assert.equal(nextRegion('swamp', 'abbey'), 'ash');
+  assert.equal(nextRegion('swamp', 'ossuary'), 'ash');
+  assert.equal(nextRegion('sunken', 'abbey'), 'swamp');
+  assert.equal(nextRegion('abbey', 'ossuary'), 'ossuary');
+  for (const from in REGIONS) for (const to in REGIONS) if (from !== to) assert.ok(nextRegion(from, to), `${from} ${to}`);
+});
+
+test('chỗ yên quanh người ngoài bãi chỉ dọn bầy thường', async () => {
+  const g = await makeGame({ chapter: 'end', zone: 'wild', keepPacks: true, deeds: {} }), at = g.deeds.stand('wend');
+  run(g, 1);
+  assert.ok(!alive(g).some((m) => g.monsters.rooms.includes(m.room) && Math.hypot(m.homeX - at.x, m.homeZ - at.z) < 9));
+  const own = g.monsters.spawn('ghoul', at.x + 3, at.z, { scene: true, level: 1 }, 1);
+  own.target = g.player;
+  run(g, 1);
+  assert.ok(own.alive && own.target === g.player && !(own.calmUntil > g.time));
 });
