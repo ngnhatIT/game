@@ -187,11 +187,15 @@ const TRICKS = {
   // Cánh cối: bốn vạch chữ thập quay dần quanh nó, đứng ở khe giữa hai cánh rồi xoay theo.
   sails(g, m, t) {
     const yaw = yawTo(m, t), side = g.rng.chance(0.5) ? 1 : -1;
-    for (let i = 0; i < 12; i++) {
-      const turn = i >> 2, s = line(m, yaw + (i % 4) * (Math.PI / 2) + side * turn * 0.45, 10, 1.7);
-      g.combat.strike(s, 1.1 + turn * 0.65, m.damage * 0.7, m, () => { along(g, s, 0xe8c878); if (!(i % 4)) g.audio.play('slash3', { x: m.x, z: m.z, volume: 0.7 }); }, i > 0);
-    }
-    return 2.4;
+    const blow = (turn) => {
+      for (let i = 0; i < 4; i++) {
+        const s = line(m, yaw + i * (Math.PI / 2) + side * turn * 0.5, 10, 1.7);
+        g.combat.strike(s, 1, m.damage * 0.7, m, () => { along(g, s, 0xe8c878); if (!i) g.audio.play('slash3', { x: m.x, z: m.z, volume: 0.7 }); }, i > 0);
+      }
+    };
+    blow(0);
+    for (const turn of [1, 2]) g.combat.after(turn * 0.8, () => blow(turn), m); // vạch nhịp sau chỉ hiện khi nhịp trước sắp bổ xuống
+    return 2.6;
   },
   // Pháo hiệu quét quạt: năm vạch nối nhau từ trái sang phải.
   sweep(g, m, t) {
