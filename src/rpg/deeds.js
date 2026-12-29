@@ -166,7 +166,8 @@ export class Deeds {
     this.#begin(j);
     g.audio.play('reveal', g.player);
     if (j.at < j.steps.length) g.ui.toast(this.line(j.id), GOOD);
-    else if (!j.tale) g.ui.feat('deed', j.def.name, `Xong việc. ${this.line(j.id)}`);
+    else if (j.tale) g.story.acc = 1; // khép ngay khung này, khung theo dõi khỏi nháy lại đích của cả chương
+    else g.ui.feat('deed', j.def.name, `Xong việc. ${this.line(j.id)}`);
   }
 
   // Chương đang dở có bước thì việc của nó theo chương; chương đã xong bước thì giữ lại tới khi khép.
@@ -352,6 +353,7 @@ export class Deeds {
 
   #hold(j, more) {
     const { events, player, guide, scenes } = this.game;
+    if (events.current?.phase === 'find') events.clear(); // rương hay người dọc đường chưa ai đụng tới thì nhường việc truyện, không bắt đứng đợi nó tan
     if (events.current && events.current !== scenes?.run) { player.deny(`Đang có chuyện khác: ${events.current.title}. Đợi xong đã.`); return false; }
     if (this.held || scenes?.run) return false;
     this.held = events.current = { kind: 'scene', job: j, away: 0, title: j.def.name, text: '', ...more };

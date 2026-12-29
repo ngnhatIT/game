@@ -116,6 +116,15 @@ test('guard: qua đủ đợt thì xong; sự kiện khác không chen vào; c�
   assert.ok(g.events.clock >= 50, 'xong thì nghỉ một lúc');
 });
 
+test('guard: rương chưa ai mở thì nhường chỗ; bầy tràn đang đánh thì phải đợi', async () => {
+  for (const [kind, held] of [['chest', true], ['horde', false]]) {
+    const g = await play([GUARD, END], { level: 6 });
+    g.events.start(kind);
+    press(g, things(g)[0]);
+    assert.equal(Boolean(g.deeds.held), held, kind);
+  }
+});
+
 test('guard: để chúng phá thì vỡ, bấm lại được; đi xa thì bỏ dở, quái tan', async () => {
   const g = await play([GUARD, END], { level: 6 });
   press(g, things(g)[0]);

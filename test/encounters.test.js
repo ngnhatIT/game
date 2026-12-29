@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Combat } from '../src/combat/combat.js';
 import { ENCOUNTERS, lineOf } from '../src/rpg/encounters.js';
 import { rumorsOf } from '../src/rpg/rumors.js';
 import { CHAPTERS } from '../src/rpg/story.js';
@@ -84,6 +85,14 @@ test('hai bầy đánh nhau: đứng xa thì chúng tự giết nhau, tới gầ
   s.events.update(0.1);
   assert.equal(s.events.current, null);
   sane(s);
+});
+
+test('hai bầy đánh nhau: cú vung trúng đồng loại không tính như đánh người, trước đây làm game đứng hẳn', async () => {
+  const s = await field();
+  s.events.start('feud');
+  const [[m], [o]] = s.events.current.sides, { hp } = o;
+  assert.equal(Combat.prototype.hurtHero.call({ game: s.g }, o, 50, m), 0);
+  assert.equal(o.hp, hp);
 });
 
 test('gặp gỡ không chen khi đang có việc truyện, hết giờ thì tan êm, không lặp trong bốn lần gần nhất', async () => {

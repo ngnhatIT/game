@@ -537,6 +537,7 @@ function drift(t) {
 
 let last = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame); // xin khung kế trước: một khung lỗi không được làm game đứng hẳn
   const real = Math.max(0, Math.min(0.05, (now - last) / 1000)); // tab ẩn trả về dt khổng lồ; khung đầu có thể mang giờ trước lúc nạp xong, số âm làm camera rung dữ dội
   last = now;
   if (trip) stepTrip(now);
@@ -572,7 +573,6 @@ function frame(now) {
   game.zones.flush();
   game.ui.update(game.paused ? 0 : real);
   if (game.running) game.input.endFrame();
-  requestAnimationFrame(frame);
 }
 
 if (import.meta.env.DEV) window.__game = game;
