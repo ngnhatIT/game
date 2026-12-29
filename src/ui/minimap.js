@@ -99,7 +99,11 @@ export class Minimap {
       if (c) {
         g.fillStyle = (x * 7 + z * 13) % 5 ? '#3d362c' : '#443c31';
         g.fillRect(px, pz, PX, PX);
-        if (c === 2) { g.fillStyle = '#8b7d64'; g.fillRect(px + 2, pz + 2, PX - 4, PX - 4); }
+        if (c === 2) { // liền nhau thì nối thành khối như bản phủ, để ruộng lúa không vụn thành chấm
+          const l = cellAt(d, x - 1, z) === 2 ? 0 : 2, t = cellAt(d, x, z - 1) === 2 ? 0 : 2;
+          g.fillStyle = '#8b7d64';
+          g.fillRect(px + l, pz + t, PX - l - (cellAt(d, x + 1, z) === 2 ? 0 : 2), PX - t - (cellAt(d, x, z + 1) === 2 ? 0 : 2));
+        }
         continue;
       }
       g.fillStyle = '#b3a27e';
