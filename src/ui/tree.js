@@ -9,7 +9,7 @@ const LETTERS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', null, 'KeyA'], wasd: [
 const RIGHT = 4, LABELS = { click: ['Q', 'W', 'E', 'R', 'Chuột phải', 'A'], wasd: ['1', '2', '3', '4', 'Chuột phải', 'E'] };
 const KINDS = { skill: 'Chiêu', passive: 'Nội tại', key: 'Chủ chốt' };
 const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-const PASS = /^(Key[KIJMGNPBUH]|F\d+)$/; // mở bảng khác, tắt tiếng, uống máu vẫn dùng được khi bảng mở
+const PASS = /^(Key[KIJMGNPBUHC]|F\d+)$/; // mở bảng khác, tắt tiếng, uống bình vẫn dùng được khi bảng mở
 const TICK = 0.2, DRAG_FROM = 6;
 const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -293,10 +293,10 @@ export class TreePanel {
     if (this.stamp() !== this.seen) this.refresh();
   }
 
-  // Bảng che bình máu mà trận đánh vẫn chạy.
+  // Bảng che thanh chiêu mà trận đánh vẫn chạy.
   vitals() {
-    const p = this.game.player;
-    put(this.who, `${p.cls.name} cấp ${p.level}, máu ${Math.max(0, Math.round(p.hp))} / ${Math.round(p.maxHp)}`);
+    const p = this.game.player, of = (now, max) => `${Math.max(0, Math.round(now))} / ${Math.round(max)}`;
+    put(this.who, `${p.cls.name} cấp ${p.level}, máu ${of(p.hp, p.maxHp)}, năng lượng ${of(p.energy, p.maxEnergy)}`);
   }
 
   stamp() {

@@ -95,7 +95,7 @@ export const MODS = {
     },
   },
   thirst: {
-    name: 'Khát Hồn', bad: 'Năng lượng không tự hồi', good: `Mỗi quái hạ trả ${FEED} năng lượng, thưởng cuối thêm 3 ngọc`, gems: 3,
+    name: 'Khát Hồn', bad: 'Năng lượng không tự hồi, không uống được bình năng lượng', good: `Mỗi quái hạ trả ${FEED} năng lượng, thưởng cuối thêm 3 ngọc`, gems: 3,
     kill({ game: { player: p } }) { p.energy = Math.min(p.maxEnergy, p.energy + FEED); },
     step({ game: { player: p } }, dt) { p.energy = Math.max(0, p.energy - (7 + p.stats.regen) * dt); }, // đúng bằng phần player.update vừa cộng
   },

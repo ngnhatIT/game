@@ -87,10 +87,19 @@ export class Shop {
   }
 
   buyPotion(player) {
-    if ((player.potions ?? 0) >= POTION_MAX) return fail(`Chỉ mang được ${POTION_MAX} bình máu`);
+    return this.buyFlask(player, 'potions', 'bình máu');
+  }
+
+  buyEnergyPotion(player) {
+    return this.buyFlask(player, 'energyPotions', 'bình năng lượng');
+  }
+
+  // Hai loại bình cùng giá, cùng hạn mức, đếm riêng ở `player[key]`.
+  buyFlask(player, key, name) {
+    if ((player[key] ?? 0) >= POTION_MAX) return fail(`Chỉ mang được ${POTION_MAX} ${name}`);
     if (player.gold < this.potionCost) return fail(`Còn thiếu ${this.potionCost - player.gold} vàng`);
     player.gold -= this.potionCost;
-    player.potions = (player.potions ?? 0) + 1;
+    player[key] = (player[key] ?? 0) + 1;
     return { ok: true };
   }
 }

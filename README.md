@@ -40,6 +40,7 @@ Dẫn đường: vệt sáng dưới đất chỉ tới chỗ kế tiếp của 
 | `Space` | Lướt né đòn, có 2 lượt; lướt đúng lúc đòn sắp trúng thì hồi năng lượng và đòn kế mạnh hơn |
 | `Tab` | Đổi giữa chuột và WASD (khi đó kỹ năng dùng `1 2 3 4`) |
 | `G` hoặc `5` | Uống bình máu (ván mới có sẵn 2 bình) |
+| `C` hoặc `6` | Uống bình năng lượng (ván mới có sẵn 2 bình; không uống được trong luật Khát Hồn của Khe Nứt) |
 | `F` | Nói chuyện, vào cổng, mở rương, cầu nguyện, dùng trụ; không có thì nhặt đồ gần nhất |
 | `T` | Mở cổng về thành |
 | `V` | Tự đi tới chỗ kế tiếp của việc đang theo dõi, bấm nữa để dừng |

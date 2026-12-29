@@ -23,7 +23,7 @@ import { RIGHT } from '../core/input.js';
 const VISIT_POINT = { x: 0, z: 0 };
 const SPEED = 7.4, DASH_TIME = 0.2, WINGS_FLOOR = 0.3, DASH_SPEED = 26;
 const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', RIGHT, 'KeyA'], wasd: [null, null, null, null, RIGHT, 'KeyE'] };
-const POTION_HEAL = 0.45;
+const POTION_HEAL = 0.45; // phần tối đa mỗi bình hồi, cả máu lẫn năng lượng
 const FIEND = 0xff1408;
 const CHILL = { pace: 0.6, most: 2.5, ice: 0x9ae8ff }; // nhiễm lạnh: phần tốc độ còn lại, số giây tối đa
 const QUEUE = 0.3; // bấm chiêu sớm chừng này giây vẫn được nhận
@@ -58,6 +58,7 @@ export class Player extends Actor {
     this.queued = null; // chiêu bấm sớm {i, until}
     this.gold = 0;
     this.potions = 2; // đủ gỡ một lần sảy tay trước khi có vàng mua
+    this.energyPotions = 2;
     this.level = 1;
     this.xp = 0;
     this.xpNext = xpNeed(1);
@@ -67,6 +68,7 @@ export class Player extends Actor {
     this.boon = null; // phúc lành bàn thờ {id, until}
     this.leechAt = 0;
     this.potion = { cooldown: 6, cd: 0 };
+    this.energyPotion = { cooldown: 6, cd: 0 };
     this.shield = this.shieldUntil = 0;
     this.energy = this.maxEnergy = 100;
     this.target = null; // quái đang đuổi đánh
@@ -84,6 +86,12 @@ export class Player extends Actor {
   /** Dữ liệu lớp, xem classes/index.js. */
   get cls() { return this.tree.cls; }
   get skillset() { return SKILLS_OF[this.cls.id]; }
+
+  // Đang chịu luật Khát Hồn: khe chưa khép và mang thẻ đó.
+  get parched() {
+    const { rift } = this.game;
+    return Boolean(rift?.inside && !rift.run.done && rift.run.mod === 'thirst');
+  }
 
   get invulnerable() {
     return this.dash.time > 0 || this.game.time < this.mistUntil;
@@ -302,6 +310,18 @@ export class Player extends Actor {
     this.game.particles.emit({ x: this.x, y: 0.6, z: this.z, count: 26, color: 0xff4a3a, color2: 0x4a0406, radius: 0.6, spread: 0.4, dir: [0, 1, 0], speed: 2.4, drag: 1.5, size: 0.14, life: 0.8 });
   }
 
+  drinkEnergy() {
+    if (this.parched) return this.deny('Khát Hồn: không uống được bình năng lượng');
+    if (this.energyPotion.cd > 0) return this.deny('Bình năng lượng đang hồi');
+    if (!this.energyPotions) return this.deny('Hết bình năng lượng, hãy mua ở Thương Nhân');
+    if (this.energy >= this.maxEnergy) return this.deny('Năng lượng đang đầy');
+    this.energyPotions--;
+    this.energyPotion.cd = this.energyPotion.cooldown;
+    this.energy = Math.min(this.maxEnergy, this.energy + this.maxEnergy * POTION_HEAL);
+    this.game.audio.play('potion', this);
+    this.game.particles.emit({ x: this.x, y: 0.6, z: this.z, count: 26, color: 0x4aa8ff, color2: 0x06204a, radius: 0.6, spread: 0.4, dir: [0, 1, 0], speed: 2.4, drag: 1.5, size: 0.14, life: 0.8 });
+  }
+
   tryCast(i, justPressed) {
     const s = this.skills[i];
     if (!s) {
@@ -406,6 +426,7 @@ export class Player extends Actor {
       this.tryCast(q.i, true);
     }
     if (input.pressed.has('Digit5') || input.pressed.has('KeyG')) this.drink();
+    if (input.pressed.has('Digit6') || input.pressed.has('KeyC')) this.drinkEnergy();
     if (input.pressed.has('KeyF')) {
       const spot = g.nearest;
       // Đồ rơi cạnh cầu thang: nhặt trước, kẻo bấm một cái là sang tầng khác.
@@ -472,6 +493,7 @@ export class Player extends Actor {
     if (dash.charges < dash.max && (dash.cd -= dt) <= 0) dash.cd = ++dash.charges < dash.max ? dash.cooldown : 0;
     fade(this.streak, g.time);
     this.potion.cd = Math.max(0, this.potion.cd - dt);
+    this.energyPotion.cd = Math.max(0, this.energyPotion.cd - dt);
     for (const id in this.book) this.book[id].cd = Math.max(0, this.book[id].cd - dt);
     if (this.boon && !this.blessing) { this.boon = null; this.refreshStats(); }
     for (const id in this.buffs) if (g.time >= this.buffs[id].until) this.unbuff(id);
