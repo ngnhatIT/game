@@ -8,7 +8,7 @@ const { SLOTS } = await import('../src/loot/items.js');
 
 const sheets = async () => Object.fromEntries(await Promise.all(Object.keys(PACKS).map(async (p) => [p, (await load(`src/loot/sheets/${p}.js`, 'default')).default])));
 
-test('AC-1: 204 món ra 204 mã hình khác nhau, mã nào cũng có ô trong ảnh và có lưới', async () => {
+test('AC-1: 208 món ra 208 mã hình khác nhau, mã nào cũng có ô trong ảnh và có lưới', async () => {
   const { artOf, ART } = await art(), seen = new Map(), table = await sheets();
   for (const item of catalog()) {
     const code = artOf(item);
@@ -18,7 +18,7 @@ test('AC-1: 204 món ra 204 mã hình khác nhau, mã nào cũng có ô trong �
     assert.equal(ART[code]?.slot, item.slot, `«${item.name}»: ${code} ghi sai ô đồ`);
     assert.ok(table[ART[code].pack]?.ids.includes(code), `«${item.name}»: ${code} không có ô trong ảnh ${ART[code].pack}`);
   }
-  assert.equal(seen.size, 204);
+  assert.equal(seen.size, 208);
   for (const pack in PACKS) {
     assert.equal(bytes(`public/items/${pack}.webp`).toString('latin1', 8, 12), 'WEBP', `ảnh ${pack} phải là WebP`);
     const nets = meshes(pack);
@@ -82,11 +82,11 @@ test('AC-18: ba cấp của một loại ngọc dùng chung hình, hai loại kh
   assert.equal(new Set(codes).size, 5, `${codes}`);
 });
 
-test('AC-19: bảng hình đúng 213 mã, đúng từng món một, chia đúng bốn gói; ảnh và lưới không thừa không thiếu', async () => {
+test('AC-19: bảng hình đúng 217 mã, đúng từng món một, chia đúng bốn gói; ảnh và lưới không thừa không thiếu', async () => {
   const { artOf, matArt, ART } = await art(), table = await sheets();
   const want = [...catalog().map(artOf), ...KINDS.map((k) => matArt(`${k}1`)), ...MATS.map(matArt)].sort();
   assert.deepEqual(Object.keys(ART).sort(), want);
-  assert.equal(want.length, 213);
+  assert.equal(want.length, 217);
   for (const [pack, n] of Object.entries(PACKS)) {
     const mine = want.filter((c) => ART[c].pack === pack), { ids, cols, rows, src } = table[pack];
     assert.equal(mine.length, n, pack);

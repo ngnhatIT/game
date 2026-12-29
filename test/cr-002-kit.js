@@ -15,7 +15,7 @@ const { craft, RECIPES } = await import('../src/rpg/sets.js');
 const { Shop } = await import('../src/town/shop.js');
 const { C, openMap } = await import('./world.js');
 
-export const PACKS = { gear: 60, trinkets: 54, arms: 75, relics: 24 };
+export const PACKS = { gear: 60, trinkets: 54, arms: 75, relics: 28 };
 export const KINDS = ['ruby', 'sapphire', 'emerald', 'topaz', 'onyx'], MATS = ['bone', 'cloth', 'steel', 'soul'];
 export const TIERS = ['Gỉ Sét', 'của Bóng Đêm', 'của Kẻ Bất Tử'];
 const at = (path) => new URL(`../${path}`, import.meta.url);
@@ -47,7 +47,7 @@ export function make(slot, rarity, { cls = 'necromancer', name, seed = 1 } = {})
 }
 
 let all;
-/** 204 món mà game sinh ra được: {name, slot, rarity, cls, from}. */
+/** 208 món mà game sinh ra được: {name, slot, rarity, cls, from}. */
 export function catalog() {
   if (all) return all;
   const found = new Map(), was = hero.id;
@@ -62,7 +62,7 @@ export function catalog() {
   for (const { name, slot, set } of RECIPES) put({ name, slot, set, rarity: 2, from: 'set' });
   for (const { name, slot } of Object.values(UNIQUES).flat()) put({ name, slot, rarity: 3, from: 'boss' });
   all = [...found.values()];
-  assert.deepEqual(Object.entries(Object.groupBy(all, (o) => o.from)).map(([k, list]) => [k, list.length]), [['base', 144], ['legend', 24], ['myth', 12], ['set', 16], ['boss', 8]]);
+  assert.deepEqual(Object.entries(Object.groupBy(all, (o) => o.from)).map(([k, list]) => [k, list.length]), [['base', 144], ['legend', 24], ['myth', 12], ['set', 16], ['boss', 12]]);
   return all;
 }
 

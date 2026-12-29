@@ -2,7 +2,7 @@ import { TYPES } from '../entities/types.js';
 
 export const MAX_LEVEL = 30;
 const GROWTH = 0.04;
-const BOSS_XP = { boss: 260, matron: 200, colossus: 200, abbess: 200 }; // boss không nằm trong TYPES
+const BOSS_XP = { boss: 260, matron: 200, colossus: 200, abbess: 200, captain: 220, ferryman: 240 }; // boss không nằm trong TYPES
 
 export const xpNeed = (level) => (level >= MAX_LEVEL ? Infinity : Math.round(50 * level ** 1.65));
 // Tinh anh hóa từ quái thường đáng giá bằng cả nhóm nhỏ.
