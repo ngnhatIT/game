@@ -118,6 +118,16 @@ for (const [boss, from, to] of [['malgrath', 45, 75], ['matron', 45, 75], ['colo
   });
 }
 
+// Lần gặp đầu trong truyện: cấp 24 tới 27 ở vòng 2 hoặc 3, đồ nhặt ngay vùng đó, một nửa Ma Thuật một nửa Hiếm.
+test('Vorr và Người Lái Đò lần đầu: đủ lâu để thấy hết các pha, không ai gục, đòn nào cũng còn đường sống', () => {
+  for (const [boss, level, tier] of [['captain', 24, 4.7], ['ferryman', 27, 5.3]]) for (const depth of [2, 3]) {
+    const all = NAMES.flatMap((b) => [1, 2].flatMap((gear) => [1, 2, 3].map((seed) => duel({ ...BUILDS[b][30], learn: BUILDS[b][30].learn.slice(0, level + 1) }, level, seed, { boss, first: true, stage: { depth, gear, power: tier * (1 + (depth - 1) * 0.3) * 0.92 } }))));
+    const time = mean(all.map((r) => r.time));
+    assert.ok(time > 60 && time < 120, `${boss} vòng ${depth}: ${time} giây`);
+    assert.ok(all.every((r) => r.won && r.time > 35 && r.worst < 0.3), `${boss} vòng ${depth}: ${all.map((r) => `${r.won ? '' : 'thua '}${r.time.toFixed(0)}/${r.worst.toFixed(2)}`)}`);
+  }
+});
+
 test('đường cong: vòng 1 và 2 không dữ thêm, từ đó chỉ tăng chứ không giảm', () => {
   assert.deepEqual([menace(1), menace(2), menace(4), menace(12), menace(99)], [0, 0, 1, 1, 3]);
   for (let d = 1; d < 30; d++) assert.ok(menace(d + 1) >= menace(d));

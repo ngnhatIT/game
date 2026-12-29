@@ -9,7 +9,7 @@ import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
 import { ACT2, CHAPTER_STEPS, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
 import { REGIONS } from '../src/world/regions.js';
 
-const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman'.split(' ');
+const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
 // Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.

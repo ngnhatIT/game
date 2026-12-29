@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { dist, yawTo } from '../entities/actor.js';
 import { hood } from '../entities/models/heroes.js';
 import { ball, box, cyl, makeMaterial, mat, ring, robe, rock, tube } from '../entities/models/kit.js';
-import { ferryBoat, ferryGuest } from '../fx/bossFx.js';
+import { FERRY_GUESTS, ferryBoat } from '../fx/bossFx.js';
 import { fxMaterial } from '../fx/particles.js';
 import { spotsOf } from '../rpg/pages.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
@@ -219,13 +219,14 @@ const rampart = (k) => { // một quãng tường: gạch so le, lối đi trên
   for (const x of [-3.5, -2.3, 2.3, 3.5]) k.add(box(0.72, 0.62, 0.42), BRICK, [x, TOP + 0.3, 0.62], [0, hash(x + 9) * 0.06, 0], 1, true);
 };
 
+const DYES = [0x4a6c90, 0x94483a, 0x5c7846, 0x7c5a90, 0xa88648, 0x5a6470], PALE = new THREE.Color(0xffffff); // màu áo nhân cả lên da nên pha nhạt đi
 const HULL = 1.3, BENCH = 1.1; // `BENCH`: ván ngồi còn trống, sáng đèn, trong hình con đò
 /** Sang Sông: giữ được dây rồi thì đò đậu cạnh chỗ người chơi phải nhìn vào, khách ngồi kín hai đầu, chừa đúng một tấm ván. Cầm lái rồi thì đò của mình đậu đó, còn trống. */
 export class Moored {
   constructor(game, record) { Object.assign(this, { game, group: record.group, map: record.map, root: null, time: 0 }); }
 
   get targets() { return []; }
-  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')))); }
+  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (!story?.fate && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')))); }
 
   #make() {
     const { game: g, group, map } = this, { x, z } = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`][0], at = nearestFree(map, x - 0.8, z - 0.8); // cảnh mở khi người chơi còn cách chỗ này vài bước, đò phải nằm giữa khung
@@ -234,14 +235,23 @@ export class Moored {
     this.root.rotation.y = Math.PI * 0.75; // nằm ngang khung hình, người chơi đứng phía trước
     this.root.scale.setScalar(HULL);
     solid(build(ferryBoat), this.mat = makeMaterial(0xffb45a), this.root);
-    const seats = [];
-    for (let v = -2.9; v <= 3; v += 0.4) if (Math.abs(v) > 0.85 && Math.abs(v - BENCH) > 0.45) for (const u of Math.abs(v) > 2.4 ? [-0.2, 0.2] : [-0.55, 0, 0.55]) seats.push([u, v]);
-    this.folk = new THREE.InstancedMesh(build(ferryGuest), this.cold = makeMaterial(0x9fd8d8), seats.length);
-    seats.forEach(([u, v], i) => place(this.folk, i, u + (hash(i) - 0.5) * 0.08, 0.36, v, (hash(i + 9) - 0.5) * 0.7, 0, 0.5 + hash(i + 4) * 0.12));
-    this.folk.castShadow = true;
+    const seats = [], c = new THREE.Color();
+    for (let v = -2.95; v <= 3; v += 0.5) if (Math.abs(v) > 0.85 && Math.abs(v - BENCH) > 0.5) for (const u of Math.abs(v) > 2.6 ? [0.12] : Math.abs(v) > 2.3 ? [-0.12, 0.26] : [-0.42, 0.04, 0.5]) seats.push([u, v]);
+    this.cold = makeMaterial(0xffa850); // viền sáng của người ăn theo màu đèn đò
+    this.cold.userData.u.uTint.value = 1;
+    this.folk = FERRY_GUESTS.map((shape, kind) => {
+      const mine = seats.filter((_, i) => Math.floor(hash(i + 21) * 2.99) === kind), mesh = new THREE.InstancedMesh(build(shape), this.cold, mine.length);
+      mine.forEach(([u, v], i) => { // ngồi nhìn về tấm ván trống, chếch ra phía người xem
+        const n = i * 3 + kind, turn = (u < -0.1 ? 0.35 : 0.95) + (hash(n + 9) - 0.5) * 0.6, yaw = v < BENCH ? -turn : turn - Math.PI; // sát mạn gần thì ít chếch, kẻo gối thò ra ngoài
+        place(mesh, i, u + (hash(n) - 0.5) * 0.1, 0.33 + hash(n + 5) * 0.1, v + (hash(n + 2) - 0.5) * 0.1, yaw, 0, 0.6 + hash(n + 4) * 0.14);
+        mesh.setColorAt(i, c.set(DYES[n % DYES.length]).lerp(PALE, 0.12).multiplyScalar(0.8 + hash(n + 7) * 0.45));
+      });
+      mesh.castShadow = true;
+      return mesh;
+    });
     this.pool = pools(1, 0xffb45a, 5);
     place(this.pool, 0, 0, 0.09, BENCH, 0, 0, 1);
-    this.root.add(this.folk, this.pool);
+    this.root.add(...this.folk, this.pool);
     group.add(this.root);
   }
 
@@ -250,7 +260,7 @@ export class Moored {
     if (this.root) this.root.visible = on;
     if (!on) return;
     if (!this.root) this.#make();
-    this.folk.visible = !this.game.story.fate;
+    for (const mesh of this.folk) mesh.visible = !this.game.story.fate;
     this.time += dt;
     this.root.position.y = 0.04 + Math.sin(this.time * 1.1) * 0.05;
     this.root.rotation.z = Math.sin(this.time * 0.8) * 0.02;

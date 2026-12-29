@@ -10,7 +10,7 @@ export const CREW = { count: 5, apart: 4.5, width: 2.5, warn: 2.1, frail: 0.01, 
 const PHASE2 = { title: 'CHUÔNG LÊN BOONG', sub: 'Thủy thủ đoàn đã vào vị trí', text: 'Ysmay Vorr: Tất cả lên boong! Ba trăm mười hai người đang đợi xuống tàu!' };
 
 export const CAPTAIN = {
-  type: 'captain', name: 'Thuyền Trưởng Ysmay Vorr', radius: 0.95, tier: 4.5, rank: 4.5, hp: 7400, late: 1, leash: 25, color: 0x3fc6c0, dying: 4.4,
+  type: 'captain', name: 'Thuyền Trưởng Ysmay Vorr', radius: 0.95, tier: 4.5, rank: 4.5, hp: 7400, late: 1, debut: { hp: 3, power: 1.8 }, leash: 25, color: 0x3fc6c0, dying: 4.4,
   phases: [0.55], title: 'THUYỀN TRƯỞNG YSMAY VORR', sub: 'Đứng sang luồng có đèn', hint: 'Vorr nhìn thấy đèn trên bờ! Dồn sát thương ngay!',
   aggro: 'Ysmay Vorr: Tránh khỏi cầu tàu. Tàu tôi đang vào.', fall: 'Ngoài khơi có một tiếng còi đáp lại. Đèn trên cầu tàu số chín vẫn sáng.',
 };

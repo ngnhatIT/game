@@ -41,6 +41,7 @@ class Ward extends Actor {
   constructor(game, at) {
     super(game, { group: new Object3D(), height: 1.8, flash() {} }, 0.4);
     this.maxHp = this.hp = Math.round(game.player.maxHp * WARD.hp);
+    this.escorted = true;
     this.stats = { armor: game.player.stats.armor };
     this.place(at.x, at.z);
   }
@@ -64,6 +65,9 @@ export class Deeds {
   #job(id) { return this.active.find((j) => j.id === id) ?? (this.tale?.id === id ? this.tale : null); }
   get jobs() { return this.tale ? [this.tale, ...this.active] : this.active; }
   get quiet() { return Boolean(this.held) || this.jobs.some((j) => j.run.hold); }
+
+  /** Chương truyện đang làm còn một bước giữ, đưa người hay đánh boss ở chính vùng này. */
+  get looming() { const { tale: j } = this; return Boolean(j?.steps.slice(j.at).some((s) => s.region === this.game.zones.id && ['guard', 'escort', 'boss'].includes(s.do))); }
 
   /** 'locked' chưa tới lúc, 'offer' đang chờ người nhận, 'active' đang làm, 'ready' về nhận thưởng, 'done' đã khép. */
   state(id) {

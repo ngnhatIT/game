@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
-import { ball, box, cyl, Kit, makeMaterial, mat, ring, rock, surf, tube } from '../entities/models/kit.js';
+import { hood } from '../entities/models/heroes.js';
+import { ball, box, cyl, Kit, makeMaterial, mat, ring, robe, rock, surf, tube } from '../entities/models/kit.js';
 import { fxMaterial } from './particles.js';
 
 const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -142,7 +143,7 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
 const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
 // Con đò và khách ngồi: bãi đấu của Người Lái Đò và cảnh sang sông (town/aftermath.js) cùng dùng.
-const TEAK = mat(0x2c2219, 0, 0.75), MATTING = mat(0x6b5a38, 0, 0.9), PAPER = mat(0xffd9a0, 0, 0.7, 0.75), SHROUD = mat(0x1d2a2e, 0, 0.9), OLD = mat(0xc79a4c, 0.7, 0.4, 0.4);
+const TEAK = mat(0x2c2219, 0, 0.75), MATTING = mat(0x6b5a38, 0, 0.9), PAPER = mat(0xffd9a0, 0, 0.7, 0.75), OLD = mat(0xc79a4c, 0.7, 0.4, 0.4);
 export const ferryBoat = (k) => {
   const w = (t) => 0.95 * (1 - Math.abs(t) ** 2.6) + 0.12, y = (t) => 0.55 + 0.95 * Math.abs(t) ** 2.6;
   for (const s of [-1, 1]) {
@@ -155,13 +156,38 @@ export const ferryBoat = (k) => {
   k.add(cyl(0.19, 0.19, 0.5, 10), PAPER, [0, 2.36, 4.2]);
   k.add(box(0.44, 0.05, 0.44), TEAK, [0, 2.64, 4.2]);
 };
-export const ferryGuest = (k) => { // khách ngồi co ro, trùm kín
-  k.add(cyl(0.3, 0.62, 0.95, 10), SHROUD, [0, 0.5, 0], [0.16, 0, 0]);
-  k.add(ball(0.42, 10), SHROUD, [0, 0.95, 0.06], [0.3, 0, 0], [1.05, 0.8, 0.85]);
-  k.add(ball(0.27, 10), SHROUD, [0, 1.32, 0.2], [0.5, 0, 0], [1, 1.15, 1.05]);
-  for (const s of [-1, 1]) k.add(tube([[s * 0.36, 0.95, 0.1], [s * 0.42, 0.62, 0.4], [s * 0.1, 0.5, 0.56]], [0.13, 0.11, 0.07], 6), SHROUD);
-  for (const s of [-1, 1]) k.add(ball(0.24, 8), SHROUD, [s * 0.24, 0.42, 0.42], [0, 0, 0], [0.8, 0.9, 1.3]);
+// Khách trên đò: ngồi khom, tay ôm gối, vải trùm. Màu vải nhạt để mỗi người nhân thêm một màu trầm.
+const CLOTH = mat(0xb4aca0, 0, 0.95), SHAWL = mat(0x8a8278, 0, 0.95), SKIN = mat(0xd8b08c, 0, 0.6), HAIR = mat(0x4a4440, 0, 0.9);
+const seated = (k, { lean = 0.24, turn = 0, nod = 0.2, head }) => {
+  const top = (o) => (g, m, p, r = [0, 0, 0], s = 1, flat = false) => k.add(g, m, [p[0], p[1], p[2] - o], r, s, flat), body = top(0.14);
+  body(robe([[1.08, 0.09, 0.09], [0.97, 0.26, 0.17], [0.72, 0.27, 0.21], [0.38, 0.33, 0.3]], { depth: 0.07, tatter: 0, sway: 0, seg: 16, rows: 5 }), CLOTH, [0, 0, 0], [lean, 0, 0]);
+  body(robe([[1.12, 0.11, 0.11], [1, 0.31, 0.22], [0.74, 0.35, 0.29]], { gap: 0.7, depth: 0.09, tatter: 0.07, folds: 6, sway: 0, seg: 16, rows: 4 }), SHAWL, [0, 0, 0], [lean, 0, 0]);
+  k.add(ball(1, 12, 8), CLOTH, [0, 0.43, 0.22], [0, 0, 0], [0.33, 0.17, 0.36]); // đùi dưới lớp áo
+  for (const s of [-1, 1]) {
+    k.add(ball(0.15, 10, 7), CLOTH, [s * 0.16, 0.5, 0.47]);
+    k.add(tube([[s * 0.16, 0.46, 0.5], [s * 0.16, 0.32, 0.5], [s * 0.15, 0.18, 0.42]], [0.14, 0.13, 0.13], 7), CLOTH);
+    k.add(tube([[s * 0.27, 0.93, 0.08], [s * 0.38, 0.68, 0.24], [s * 0.2, 0.62, 0.56], [s * 0.05, 0.6, 0.64]], [0.1, 0.09, 0.07, 0.05], 7), CLOTH);
+    k.add(ball(0.06, 7, 6), SKIN, [s * 0.05, 0.6, 0.66], [0, 0, 0], [1.2, 0.8, 1]);
+  }
+  // Đầu dựng quanh gốc rồi mới đặt lên cổ, để quay và cúi riêng từng dáng.
+  head({ add: (g, m, p = [0, 0, 0], r = [0, 0, 0], s = 1, flat = false) => k.add(g.clone().scale(...(typeof s === 'number' ? [s, s, s] : s)).rotateX(r[0]).rotateY(r[1]).rotateZ(r[2]).translate(...p), m, [0, 1.24, 0.17], [nod, turn, 0], 1, flat) });
 };
+const face = (k) => { k.add(ball(1, 12, 9), SKIN, [0, 0, 0], [0, 0, 0], [0.115, 0.15, 0.125]); k.add(ball(0.024, 6, 5), SKIN, [0, -0.01, 0.125]); };
+export const FERRY_GUESTS = [
+  (k) => seated(k, { lean: 0.34, nod: 0.38, turn: -0.35, head: (h) => { face(h); hood({ add: (g, m, p = [0, 0, 0], ...rest) => h.add(g, m, [p[0], p[1], p[2] - 0.07], ...rest) }, SHAWL, { r: 0.19, peak: 0.06, gap: 1.5, lining: HAIR, y: 0.01 }); } }), // mũ trùm, cúi mặt
+  (k) => seated(k, { lean: 0.2, nod: 0.06, turn: 0.6, head: (h) => { // khăn quấn đầu, thắt dưới cằm
+    face(h);
+    h.add(ball(1, 14, 10), SHAWL, [0, 0.035, -0.035], [-0.25, 0, 0], [0.155, 0.18, 0.155]);
+    for (const s of [-1, 1]) h.add(tube([[s * 0.13, 0.02, 0.03], [s * 0.1, -0.12, 0.08], [0, -0.17, 0.11]], [0.045, 0.04, 0.03], 6), SHAWL);
+    h.add(tube([[0, -0.16, 0.12], [0.03, -0.24, 0.14], [0.02, -0.33, 0.12]], [0.03, 0.04, 0.02], 6), SHAWL);
+  } }),
+  (k) => seated(k, { lean: 0.12, nod: 0.12, turn: -0.75, head: (h) => { // đầu trần, tóc búi, râu ngắn
+    face(h);
+    h.add(ball(1, 12, 9), HAIR, [0, 0.045, -0.035], [0, 0, 0], [0.128, 0.13, 0.13]);
+    h.add(ball(0.055, 8, 6), HAIR, [0, 0.13, -0.13]);
+    h.add(ball(1, 9, 7), HAIR, [0, -0.13, 0.06], [0.2, 0, 0], [0.075, 0.09, 0.06]);
+  } }),
+];
 
 // Vật thể trong bãi đấu của boss vùng. Chỉ là hình: luật nằm ở boss. Không thêm đèn, mọi thứ đều dùng lại.
 export class BossFx {
@@ -280,7 +306,7 @@ export class BossFx {
     this.anchors = kind(() => solid(anchor, 0x4fe0d4));
 
     // Người Lái Đò: con đò, khách đã ngồi, đồng xu, đèn thả sông.
-    const boat = build(ferryBoat), guest = build(ferryGuest);
+    const boat = build(ferryBoat), guest = build(FERRY_GUESTS[0]);
     const coin = build((k) => {
       k.add(ring(0.42, 0.12, 22), OLD, [0, 0, 0], [0, 0, 0], [1, 1, 0.6]);
       for (let i = 0; i < 4; i++) k.add(box(0.44, 0.16, 0.1), OLD, [Math.sin(i * 1.571) * 0.23, Math.cos(i * 1.571) * 0.23, 0], [0, 0, -i * 1.571]);

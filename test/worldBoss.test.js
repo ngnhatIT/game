@@ -300,3 +300,21 @@ test('Khổng Lồ Tro chết lúc đang vỡ giáp: xác không tự đúc lạ
   b.die();
   assert.equal(b.shell, false);
 });
+
+test('Vorr và Người Lái Đò: lần gặp đầu dày máu hơn, hạ một lần rồi thì về số thường', async () => {
+  for (const [id, region] of [['captain', 'harbor'], ['ferryman', 'ferry']]) {
+    const g = makeGame();
+    g.feats = { n: {} };
+    await g.go(region);
+    const b = g.bosses.here, { maxHp, power } = b;
+    assert.equal(b.hp, maxHp);
+    b.reset();
+    assert.equal(b.hp, maxHp, 'bỏ trận quay lại vẫn là số ấy');
+    g.feats.n = { [`boss:${id}`]: 1, [`rift:${id}`]: 1 }; // mới chỉ gặp bóng trong Khe Nứt
+    await g.go(region);
+    assert.equal(g.bosses.here.maxHp, maxHp);
+    g.feats.n[`boss:${id}`] = 2;
+    await g.go(region);
+    assert.ok(g.bosses.here.maxHp < maxHp / 2 && g.bosses.here.power < power);
+  }
+});

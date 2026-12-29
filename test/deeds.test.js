@@ -205,6 +205,17 @@ test('escort: người ấy dẫn trước quá xa thì đứng chờ và nhắc
   assert.ok(gap(w, at) > 1.5, 'tới gần thì đi tiếp');
 });
 
+test('escort: quái sẵn trong vùng bỏ qua người được dắt dù họ đứng gần hơn', async () => {
+  const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]);
+  g.deeds.speak('malgrath');
+  const w = g.deeds.held.ward, m = g.monsters.spawn('ghoul', w.x, w.z);
+  g.player.place(w.x, w.z);
+  g.heroes = [w, g.player];
+  assert.equal(m.chooseTarget(), g.player);
+  g.heroes = [w];
+  assert.equal(m.chooseTarget(), null);
+});
+
 test('escort: người ấy gục thì làm lại bước, không kẹt', async () => {
   const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]);
   g.deeds.speak('malgrath');

@@ -5,6 +5,7 @@ import { Colossus } from './colossus.js';
 import { Ferryman } from './ferryman.js';
 import { Matron } from './matron.js';
 import { createRig } from './models.js';
+import { menace } from './monsters.js';
 import { loadModel } from './skinnedRig.js';
 import { BossFx } from '../fx/bossFx.js';
 import { matDrop } from '../loot/drops.js';
@@ -21,6 +22,15 @@ const KINDS = {
   malgrath: (g, rig) => new Boss(g, rig, g.zones.record('crypt3').map),
 };
 export const BOSS_IDS = Object.keys(KINDS);
+
+/** Lần gặp đầu trong truyện: đồ rơi ở vùng Hồi Hai mạnh hơn hẳn vòng đang chơi, không nhân thêm thì boss gục trước khi kịp ra hết đòn. Hạ một lần rồi thì về số thường. */
+export function debut(g, b) {
+  const first = b?.def.debut;
+  if (!first || g.feats?.n[`boss:${b.type}`] > (g.feats?.n[`rift:${b.type}`] ?? 0)) return b;
+  b.maxHp = b.hp = Math.round((b.maxHp * first.hp) / (1 + 0.6 * Math.min(1, menace(g.zones.depth)))); // vòng sâu thì số gốc đã dày sẵn
+  b.power *= first.power;
+  return b;
+}
 
 /** Thưởng của boss vùng: chắc chắn một Huyền Thoại, hồn thạch, vàng. Rơi ngay lúc chết để đổi vùng không làm mất. */
 export function rewardWorldBoss(g, b, { depth, tier }) {
@@ -101,7 +111,7 @@ export class Bosses {
       scenes?.felled(record);
     };
     try {
-      return await this.summon(arena.boss, { map: record.map, room: arena, depth, tier, onDeath, credit: !encore });
+      return debut(this.game, await this.summon(arena.boss, { map: record.map, room: arena, depth, tier, onDeath, credit: !encore }));
     } catch (error) { // mất mạng giữa chừng: chơi tiếp được, quay lại vùng là thử tải lại
       console.error(error);
       this.game.ui.toast('Không tải được boss vùng này. Hãy quay lại sau.', '#ff8a6a');

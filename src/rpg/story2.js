@@ -283,7 +283,7 @@ export const CHAPTER_STEPS = {
     { do: 'boss', region: 'crypt3', text: 'Hạ Malgrath, nhìn tay ông trước', boss: 'boss' },
   ],
   winter: [
-    { do: 'use', region: 'wild', text: 'Lần theo dấu chân từ cổng thành', prop: 'footprint', name: 'Dấu chân sâu', n: 3, say: [
+    { do: 'use', region: 'wild', text: 'Lần theo dấu chân từ cổng thành', prop: 'snowprint', name: 'Dấu chân sâu', n: 3, say: [
       'Dấu chân lún gót. Ông vác một thứ dài hơn cả người ông, và vác một mình.',
       'Ông đặt nó xuống đây để nghỉ. Vết gỗ in trên tuyết, dài bằng một người lớn.',
       'Tuyết chỗ này bị giẫm nát. Ông đứng rất lâu, mặt quay về hàng mộ cuối, sát tường thành. Rồi ông đi tiếp.',
