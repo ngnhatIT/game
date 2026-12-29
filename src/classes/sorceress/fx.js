@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pool } from '../../core/pool.js';
 import { NOISE, fxMaterial } from '../../fx/particles.js';
+import { CALM } from '../../fx/calm.js';
 import { createComet } from '../../fx/visuals.js';
 import { Kit, blade, makeMaterial, mat, rock, tube } from '../../entities/models/kit.js';
 
@@ -307,7 +308,7 @@ export class SorceressFx {
   }
 
   mesh(geo, u, vs, fs, order = 3) {
-    const m = new THREE.Mesh(geo, fxMaterial(u, vs, fs));
+    const m = new THREE.Mesh(geo, fxMaterial(Object.assign(u, { uCalm: CALM }), vs, fs));
     m.frustumCulled = false;
     m.renderOrder = order;
     return m;

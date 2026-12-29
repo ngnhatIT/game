@@ -113,7 +113,7 @@ test('sắc da theo vùng và cỡ lệch nhẹ; tinh anh to, sáng, mang màu d
     m.spawn(C, C, null, 1, { elite: true });
     g.run(STEP);
     assert.equal(m.rig.tint, AFFIXES[m.affixes[0]].color);
-    assert.ok(!looks[region].has(m.rig.dyed) && m.rig.group.scale.x > 1.25 && m.rig.glow > 1.5 && m.rig.edge > 1);
+    assert.ok(!looks[region].has(m.rig.dyed) && m.rig.group.scale.x > 1.25 && m.rig.glow > 1.5 && m.rig.edge > 0.6);
     m.spawn(C, C, null, 1);
     g.run(STEP);
     assert.ok(looks[region].has(m.rig.dyed) && m.rig.tint === null && m.rig.edge < 0.6 && m.rig.glow === 1 && m.rig.group.scale.x < 1.1);

@@ -5,13 +5,12 @@ import { createRig } from './models.js';
 import { inShape } from '../combat/shapes.js';
 import { lineClear, nearestFree } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
-import { generateItem } from '../loot/items.js';
 import { CLASSES, hero } from '../classes/index.js';
 
 const ROSTER = [
-  { name: 'HắcLong99', type: 'barbarian', className: 'Man Tộc', color: '#ff9a5a', range: 1.9, hp: 420, skill: 'whirl' },
-  { name: 'NguyệtDạ', type: 'sorceress', className: 'Phù Thủy', color: '#8ab4ff', range: 9, hp: 300, skill: 'frost' },
-  { name: 'ThánhKỵSĩVN', type: 'paladin', className: 'Thánh Kỵ', color: '#ffe08a', range: 1.9, hp: 500, skill: 'bless' },
+  { name: 'Harl', type: 'barbarian', className: 'Man Tộc', color: '#ff9a5a', range: 1.9, hp: 420, skill: 'whirl' },
+  { name: 'Ilka', type: 'sorceress', className: 'Phù Thủy', color: '#8ab4ff', range: 9, hp: 300, skill: 'frost' },
+  { name: 'Emond', type: 'paladin', className: 'Thánh Kỵ', color: '#ffe08a', range: 1.9, hp: 500, skill: 'bless' },
   { name: 'MộDạHành', type: 'necromancer', className: 'Tử Linh Sư', color: '#7fe0b8', range: 7, hp: 340, skill: 'frost' },
 ];
 const SPEED = 6.6, CATCH_UP = 8.8;
@@ -28,7 +27,6 @@ export class Bot extends Actor {
     this.skillAt = 5 + i * 2;
     this.potionAt = this.fleeUntil = this.kiteAt = 0;
     this.respawnAt = 0;
-    this.lootAt = 40 + i * 35;
     this.slot = i;
     this.load(game.zones.dungeon.map);
   }
@@ -137,18 +135,11 @@ export class Bot extends Actor {
         g.particles.emit({ x: this.x, y: 0.3, z: this.z, count: 24, color: 0xff4050, color2: 0x400008, dir: [0, 1, 0], spread: 0.2, speed: 3, radius: 0.5, size: 0.2, life: 0.8 });
       }
       this.fight(dt);
-      if (now > this.lootAt) this.brag();
     }
     const near = dist(this, g.player) < 32;
     this.rig.group.visible = near;
     this.syncRig();
     if (near) this.rig.update(dt, this.anim);
-  }
-
-  // Bot nhặt đồ của riêng mình (loot cá nhân) và khoe lên kênh thế giới.
-  brag() {
-    this.lootAt = this.game.time + 100 + Math.random() * 120;
-    this.game.ui.chat.event('legendary', { who: this.name, item: generateItem(this.game.rng, 1.5, 3) });
   }
 
   fight(dt) {

@@ -44,7 +44,7 @@ export const KEYS = [
   ['V', 'tự đi tới việc đang theo dõi'],
   ['I', 'túi đồ'], ['K', 'cây kỹ năng'], ['U', 'tủ trang phục'],
   ['J', 'sổ nhiệm vụ'], ['P', 'Tinh Hoa (từ cấp 30)'], ['B', 'sổ thử thách'], ['H', 'sổ truyện'], ['M', 'bản đồ lớn'], ['O', 'bản đồ thế giới'],
-  ['Tab', 'đổi giữa chuột và WASD'], ['Enter', 'chat'],
+  ['Tab', 'đổi giữa chuột và WASD'], ['Enter', 'mở lại nhật ký'],
   ['N', 'tắt hoặc bật tiếng'], ['Esc', 'tạm dừng'],
 ];
 

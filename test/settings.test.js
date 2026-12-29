@@ -94,7 +94,7 @@ test('màn chết nêu kẻ giết và chọn gợi ý làm được ngay', () =
 });
 
 test('số dồn dập gộp theo mục tiêu, chí mạng đứng riêng, tắt được', () => {
-  const o = Object.assign(Object.create(Overlay.prototype), { game: { time: 0, settings: { numbers: true } }, numbers: Array.from({ length: 90 }, () => ({ life: 0 })), cursor: 0 });
+  const o = Object.assign(Object.create(Overlay.prototype), { game: { time: 0, settings: { numbers: true }, ui: {} }, numbers: Array.from({ length: 90 }, () => ({ life: 0 })), cursor: 0 });
   const seen = () => o.numbers.filter((n) => n.life > 0).map((n) => n.text), a = {}, b = {};
   for (let i = 0; i < 4; i++) { o.number(0, 2, 0, 10, 'normal', a); o.game.time += 0.1; }
   o.number(0, 2, 0, 7, 'normal', b);
