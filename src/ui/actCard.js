@@ -55,13 +55,13 @@ export function placeSign(root, id, sub = REGIONS[id].sub) {
 
 /** Mở màn Hồi Hai khi chương `coins` tới lượt; đã nghe mở chuyện rồi thì thôi. Xong thì hải đồ mở ra cho sương phía bắc tan. */
 export class ActWatch {
-  constructor(game, root) { Object.assign(this, { game, root, shown: false, wait: 0 }); }
+  constructor(game, root) { Object.assign(this, { game, root, wait: 0 }); }
 
   update(dt) {
     const { story, zones, running, ui } = this.game;
-    if (this.shown || !running || story.chapter?.id !== 'coins' || story.phase !== 'open' || !zones.inTown || ui.hasModal) return;
+    if (this.game.actShown || !running || story.chapter?.id !== 'coins' || story.phase !== 'open' || !zones.inTown || ui.hasModal) return;
     if ((this.wait += dt) < WAIT) return;
-    this.shown = true;
+    this.game.actShown = true; // có lưu: mỗi ván chỉ mở màn một lần
     this.game.input.reset();
     this.game.audio.play('bell', { volume: 0.5 });
     actCard(this.root, 2, () => ui.waypoints.open(true));

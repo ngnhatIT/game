@@ -7,7 +7,7 @@ const padded = (list, n) => [...list, ...Array(Math.max(0, n - list.length)).fil
 const filled = (o) => Object.keys(o).length > 0;
 
 /** Tiến trình cần giữ. Địa hình sinh lại từ seed; quái, lính và đồ dưới đất thì không lưu. */
-export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop, rift, feats, story, moon, deeds, scenes, been, guide }) {
+export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop, rift, feats, story, moon, deeds, scenes, been, actShown, guide }) {
   const { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts, inventory, tree } = p, { records } = zones;
   return {
     v: VERSION, time, seed: zones.seed, wildSeed: zones.wildSeed, depth: zones.depth, won: !boss.alive,
@@ -23,7 +23,7 @@ export function snapshot({ time, player: p, zones, boss, den, waypoints, quests,
     },
     shop: { stock: shop.stock, pity: shop.pity },
     paragon: p.paragon?.save(), rift: rift?.save(), feats: feats?.save(), wardrobe: p.wardrobe?.save(), story: story?.save(), moon: moon?.save(), deeds: deeds?.save(), scenes: story && scenes?.save(),
-    track: guide?.id ?? undefined, // việc đang theo dõi
+    actShown, track: guide?.id ?? undefined, // việc đang theo dõi
   };
 }
 

@@ -119,6 +119,7 @@ const game = {
   audio,
   enemies: () => game.enemyList,
   enemyList: [],
+  actShown: saved?.actShown,
   been: new Set(saved?.been), // vùng đã từng đặt chân tới, cho hải đồ
   settings,
 };
