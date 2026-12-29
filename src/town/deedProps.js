@@ -24,7 +24,7 @@ const bellShape = (k, m, y, s) => {
 
 /**
  * Hình của các vật trong bước. `make` dựng phần đứng yên, `move` phần cử động: `{make, at, pose(mesh, k, t)}` với k từ 0 (chưa dùng) tới 1 (đã dùng).
- * `take`: dùng xong thì cầm đi, không còn ở đó. `lamp`: ngược với vật khác, dùng xong mới sáng.
+ * `bare`: vật nằm sát đất, bỏ quầng sáng kẻo che mất hình. `take`: dùng xong thì cầm đi, không còn ở đó. `lamp`: ngược với vật khác, dùng xong mới sáng.
  */
 export const DEED_PROPS = {
   coinheap: {
@@ -159,7 +159,7 @@ export const DEED_PROPS = {
     },
   },
   footprint: {
-    color: 0xc7b8ff, halo: 0.4,
+    color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35,
     make(k) {
       for (const [x, z, a] of [[-0.2, 0.62, 0.1], [0.22, 0.08, -0.05], [-0.18, -0.48, 0.12]]) { // sâu và cách nhau ngắn: người vác nặng
         k.add(ball(1, 14, 8), PIT, [x, 0.02, z], [0, a, 0], [0.15, 0.022, 0.23]);
@@ -168,6 +168,15 @@ export const DEED_PROPS = {
         for (let i = 0; i < 6; i++) { const t = i * 1.05; k.add(rock(0.06 + hash(i) * 0.03), LOAM, [x + Math.sin(t) * 0.24, 0.03, z - 0.08 + Math.cos(t) * 0.4], [i, i, 0], 1, true); }
       }
       k.add(box(0.05, 0.02, 1.7), LOAM, [0.62, 0.03, 0.1], [0, 0.04, 0], 1, true); // vệt góc quan tài kéo lê
+    },
+  },
+  shavings: { // vụn gỗ thông và một mảnh ván hòm gãy
+    color: 0xe8c890, halo: 0.4, bare: true,
+    make(k) {
+      const PINE = mat(0xd9b47a, 0, 0.85), CUT = mat(0xf0d6a0, 0, 0.8);
+      k.add(box(0.34, 0.05, 1.5), PINE, [0.1, 0.05, -0.1], [0, 0.5, 0.04], 1, true);
+      k.add(box(0.3, 0.05, 0.7), PINE, [-0.5, 0.07, 0.5], [0.05, -0.7, 0], 1, true);
+      for (let i = 0; i < 34; i++) { const a = i * 2.4, l = 0.2 + Math.sqrt(i / 34) * 1.5; k.add(ring(0.07 + hash(i) * 0.05, 0.016, 9), i % 3 ? CUT : PINE, [Math.sin(a) * l, 0.06, Math.cos(a) * l], [hash(i + 2) * 3, hash(i + 4) * 6, 0], [1, 1, 2.4]); }
     },
   },
   lantern: {
@@ -357,6 +366,7 @@ class DeedProp extends Relic {
     super(game, record.group, { x: toCell(thing.x), z: toCell(thing.z) }, def.color, { kind: 'deed', name: thing.name, use: () => this.thing.use() });
     Object.assign(this, { def, thing, k: 0 });
     this.body = solid(shape(id, 'body', def.make), this.mat, this.root);
+    if (def.size) this.body.scale.setScalar(def.size);
     if (def.move) {
       this.part = solid(shape(id, 'part', def.move.make), this.mat, this.root);
       this.part.position.set(...def.move.at);
@@ -389,7 +399,7 @@ class DeedProp extends Relic {
     this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
     this.aura.scale.multiplyScalar(def.wide ?? 0.62); // vật nhỏ: vòng sáng chỉ được viền quanh, không được át hình
     this.halo.scale.setScalar(def.wide ? 1 : 0.6);
-    this.halo.visible &&= !(def.take && this.used) && !this.thing.say; // vật để đọc lại: có quầng thì chữ chìm mất
+    this.halo.visible &&= !def.bare && !(def.take && this.used) && !this.thing.say && !this.game.ui.hasModal; // vật nằm sát đất, vật để đọc lại, hay đang xem cảnh: có quầng thì hình và chữ chìm mất
     this.root.visible = !(def.take && this.used && this.k > 0.97);
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);
     def.move?.pose(this.part, this.k, this.time);
@@ -420,7 +430,7 @@ export class DeedProps {
       for (const thing of now) {
         const o = list.get(thing.id);
         if (!o) { const made = new DeedProp(g, this.record, thing); list.set(thing.id, made); continue; }
-        if (!first && o.thing.state === 'on' && thing.state === 'spent') o.burst();
+        if (!first && o.thing.state === 'on' && thing.state === 'spent' && !o.def.bare) o.burst(); // chớp sáng phủ đúng lúc lời kể đang tả vật
         o.thing = thing;
       }
     }

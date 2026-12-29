@@ -25,7 +25,7 @@ export class Waypoints {
     const reason = !player.alive ? 'Đã gục thì không dịch chuyển được'
       : activeBoss(this.game) ? 'Không thể dịch chuyển khi đang đánh boss'
         : id === zones.id ? 'Bạn đang ở đây'
-          : !this.open.has(id) ? 'Chưa mở: phải tới tận nơi chạm vào trụ' : '';
+          : !this.open.has(id) ? 'Chưa mở: phải đi ngang hoặc chạm vào trụ ấy một lần' : '';
     return reason ? { ok: false, reason } : { ok: true };
   }
 

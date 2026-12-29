@@ -91,6 +91,14 @@ test('hai bầy đánh nhau: đứng xa thì chúng tự giết nhau, tới gầ
   sane(s);
 });
 
+test('hai bầy đánh nhau: cú vung trúng đồng loại không tính như đánh người, trước đây làm game đứng hẳn', async () => {
+  const s = await field();
+  s.events.start('feud');
+  const [[m], [o]] = s.events.current.sides, { hp } = o;
+  assert.equal(Combat.prototype.hurtHero.call({ game: s.g }, o, 50, m), 0);
+  assert.equal(o.hp, hp);
+});
+
 test('hai bầy đánh nhau tới cùng ở vùng nào cũng không vỡ ván: đòn quái trúng quái không đi qua luật của người chơi', async () => {
   for (const zone of ['wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral']) {
     const s = await field(zone), { g, events } = s;
