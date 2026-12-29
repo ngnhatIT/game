@@ -11,7 +11,7 @@ const lamps = Array.from({ length: 13 }, (_, i) => { const x = 170 + i * 105, y 
 const SCENE = `<svg class="act-scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="act-sky" x2="0" y2="1"><stop offset="0" stop-color="#05080e"/><stop offset=".45" stop-color="#132131"/><stop offset=".64" stop-color="#2f4657"/><stop offset=".66" stop-color="#0c151d"/><stop offset="1" stop-color="#020407"/></linearGradient><radialGradient id="act-glow"><stop offset="0" stop-color="#ffbf66" stop-opacity=".85"/><stop offset=".4" stop-color="#ff9a3c" stop-opacity=".26"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient></defs>
 <rect width="1600" height="900" fill="url(#act-sky)"/><path d="M0 588C120 560 210 572 330 580C520 590 700 578 860 584C1060 590 1210 566 1330 574C1440 566 1530 572 1600 584V600H0Z" fill="#070c12"/>
 <g class="act-lamps">${lamps}</g><path d="M60 690h180M330 742h260M980 716h220M1240 770h250M700 830h330M140 820h150" stroke="#46606f" stroke-width="2" opacity=".35"/>
-<g class="act-boat"><circle cx="1155" cy="431" r="190" fill="url(#act-glow)"/>${ferry(760, 700, 0.95)}</g></svg>`;
+<g class="act-boat"><circle cx="1035" cy="541" r="125" fill="url(#act-glow)"/>${ferry(760, 712, 0.67)}</g></svg>`;
 
 /** Màn chuyển hồi phủ kín màn hình; bấm phím nào cũng qua, để yên thì tự khép. `then` chạy đúng một lần. */
 export function actCard(root, act, then) {

@@ -7,8 +7,9 @@ const { CHAPTERS } = await import('../src/rpg/story.js');
 const { BOSS_IDS } = await import('../src/entities/worldBoss.js');
 const { Waypoints } = await import('../src/rpg/waypoints.js');
 const { chartArt, fogArt, H, labelBox, picture, pictureBox, PLACES, W } = await import('../src/ui/worldChart.js');
-const { atlasOf, beside, cardOf, flagsOf, seenOf, WorldMap } = await import('../src/ui/worldMap.js');
-const { actCard, placeSign } = await import('../src/ui/actCard.js');
+const { atlasOf, beside, byStone, cardOf, flagsOf, seenOf, WorldMap } = await import('../src/ui/worldMap.js');
+const { toWorld } = await import('../src/world/dungeon.js');
+const { actCard, ActWatch, placeSign } = await import('../src/ui/actCard.js');
 const { ACT2, FATES } = await import('../src/rpg/story2.js');
 const { plate, PLATE_IDS, setBeat } = await import('../src/ui/plates.js');
 
@@ -143,4 +144,33 @@ test('tranh ký ức Hồi Hai: đủ bảy chương, câu nào cũng có hình 
     for (let beat = 1; beat < lines; beat++) assert.notEqual(look(beat), look(beat - 1), `${id}: câu ${beat} không đổi gì`);
     if (id === 'crossing') assert.notEqual(look(3, ['keeper', 'father']), look(3, ['keeper', 'ferry']));
   }
+});
+
+test('ngoài bãi chỉ đi được khi đứng cạnh trụ đã thức', () => {
+  const g = makeGame({ at: 'wild', stones: ['swamp'] });
+  g.zones.current.map.waypoint = { x: 21, z: 9 };
+  assert.equal(byStone(g), false);
+  Object.assign(g.player, { x: toWorld(21), z: toWorld(9) + 2 });
+  assert.equal(byStone(g), false); // trụ ở đây chưa thức
+  g.waypoints.unlock('wild');
+  assert.equal(byStone(g), true);
+  g.player.x += 30;
+  assert.equal(byStone(g), false);
+});
+
+test('màn Hồi Hai mở một lần khi chương coins tới lượt, chờ hết bảng đang mở, rồi mở hải đồ', () => {
+  const opened = [], g = makeGame({ story: { chapter: { id: 'coins' }, phase: 'open' } }), acts = new ActWatch(g, document.body), cards = () => document.body.querySelectorAll('.act').length;
+  g.ui = { hasModal: true, waypoints: { open: (lift) => opened.push(lift) } };
+  const before = cards();
+  acts.update(10);
+  assert.equal(cards(), before);
+  g.ui.hasModal = false;
+  acts.update(10);
+  acts.update(10);
+  assert.equal(cards(), before + 1);
+  const { now } = performance;
+  performance.now = () => now.call(performance) + 2000;
+  document.body.querySelectorAll('.act').at(-1).click();
+  performance.now = now;
+  assert.deepEqual(opened, [true]);
 });

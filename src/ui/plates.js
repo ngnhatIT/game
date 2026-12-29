@@ -90,7 +90,7 @@ const adult = (more = '') => path('M-27 2C-33 -48 -32 -104 -19 -124C-28 -136 -24
 const rider = (up = false) => path(up ? 'M-21 0C-24 -26 -16 -40 -10 -45C-20 -55 -18 -72 -2 -75C15 -77 22 -62 13 -47C22 -38 27 -24 25 0Z' : 'M-21 0C-23 -26 -17 -40 -9 -46C-17 -58 -9 -73 4 -73C19 -73 23 -56 14 -46C23 -38 27 -24 25 0Z');
 /** Dãy người ngồi từ `x0`, bỏ trống các chỗ trong `gaps`. */
 /** Con đò không với người lái, cho màn chuyển hồi. */
-export const ferry = (x, y, s) => at(x, y, s, rect(-40, -44, 80, 7, '#1a2129'), at(330, -20, 1.12, ferryman()), hull());
+export const ferry = (x, y, s) => at(x, y, s, rect(-44, -52, 88, 9, INK), rect(-34, -48, 8, 32, INK), rect(26, -48, 8, 32, INK), at(330, -20, 1.12, ferryman()), hull());
 const riders = (x0, n, gaps = [], up = false) => Array.from({ length: n }, (_, i) => (gaps.includes(i) ? '' : at(x0 + i * 46, -18, i % 4 === 2 ? 0.8 : 0.96 + (i % 3) * 0.06, rider(up)))).join('');
 const glints = (y0, y1, seed, color = '#6f8a9c', n = 26) => { const r = noise(seed); return line(Array.from({ length: n }, () => { const k = r(), y = y0 + (y1 - y0) * k; return `M${(r() * 1700 - 80) | 0} ${y | 0}h${(30 + k * 120) | 0}`; }).join(''), color, 2, 'opacity=".28"'); };
 const river = (p, y, top = '#16222c') => rect(-100, y, 1800, 960 - y, p.fade([[0, top], [0.5, RIVER], [1, '#030508']]));
