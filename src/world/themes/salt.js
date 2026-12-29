@@ -180,11 +180,11 @@ export default {
   mist: [0.5, 0.33, 0.31, 0.32],
   sea: [[0.3, 0.2, 0.22], [0.5, 0.34, 0.33]],
   shaft: [0.62, 0.36, 0.24],
-  mood: { fog: 0x9a6a68, density: 0.0065, sky: 0xe6bcc0, ground: 0x6a5f7c, ambient: 1.0, moon: 0xffd4b8, moonPower: 2.3, lamp: 34 },
+  mood: { fog: 0x9a6a68, density: 0.0065, sky: 0xe6bcc0, ground: 0x6a5f7c, ambient: 1.0, moon: 0xffd4b8, moonPower: 2.15, lamp: 26 },
   props: {
     hulk: { w: 2, h: 2, top: 2.45 }, boat: { w: 2, top: 1.3 }, ribs: { w: 2, top: 2.45 }, whale: { w: 2, h: 2, top: 2.45 },
     gem: { top: 1.7 }, pillar: { top: 2.4 }, heap: { top: 1.9 }, cart: { w: 2, top: 1.4 }, anchor: { top: 2.6, slim: true }, waymark: { top: 1.9 },
-    firepot: { top: 1.2, lights: [[0, 1.0, 0, 0.5]] },
+    firepot: { top: 1.2, lights: [[0, 1.0, 0, 0.36]] },
   },
   gate: { post: ribGate, ring: jawRing, light: { color: 0xffc48c } },
   landmark: { r: 3.1, high: 9, draw: tower, lights: [] }, // không khai đèn: chưa ai thắp thì hải đăng tối om
