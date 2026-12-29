@@ -184,7 +184,7 @@ test('lưu giờ hẹn; bản lưu cũ không có thì giữ giờ của ván m�
   assert.deepEqual(g.moon.save(), { clock: 77 });
 });
 
-test('cảnh truyện, boss và đoạn kết: sự kiện lẫn Huyết Nguyệt đều đợi, xong rồi vẫn yên thêm một lát', () => {
+test('cảnh truyện, boss và đoạn kết: sự kiện lẫn Huyết Nguyệt đều đợi, tới giờ thì hẹn lại nửa phút', () => {
   const steps = [{ do: 'use', region: 'wild' }, { do: 'guard', region: 'wild' }];
   const busy = {
     'đang giữ chỗ hay đưa người': { deeds: { quiet: true } },
