@@ -92,7 +92,7 @@ export const ACT2 = [
     id: 'lamp', name: 'Ngọn Đèn Bị Tắt', giver: 'orsel', act: 2,
     aim: { text: 'Thắp lại hải đăng ở Đồng Muối Trắng', goal: 1, region: 'salt' },
     open: [
-      O('Ngươi đi đường đèo xuống à. Ngày trước ai tới đây cũng tới đằng kia, nhìn cái đèn của ta mà vào.'),
+      O('Ngươi đi đường đèo xuống à. Ngày trước ai tới đây cũng đi đường biển, nhìn cái đèn của ta mà vào.'),
       O('Hai mươi lăm năm nay nó tắt. Bão làm vỡ kính. Ta mắt mờ, có trèo lên cũng chẳng thay được.'),
       O('Thấu kính có ba miếng. Có kẻ tháo đi, đem giấu trong mấy cái xác thuyền ngoài đồng. Tìm về đây cho ta.'),
       O('Lắp xong thì đứng dưới chân tháp cho tới khi bấc bén. Thứ ngoài kia quen tối rồi, nó không để yên đâu.'),
@@ -128,7 +128,7 @@ export const ACT2 = [
     ],
     memory: [
       'Đò đi ngang một con tàu đang chìm. Người dưới nước bơi lại, tay ai cũng giơ sẵn một đồng xu.',
-      'Người lái đếm đầu trên đò, rồi lắc. Đủ rồi. Người thứ bảy mươi tư là ngươi.',
+      'Người lái đếm lại một lượt, rồi lắc đầu. Đò đủ rồi. Người thứ bảy mươi tư là ngươi.',
       'Ngươi ngồi nép vào một bên, để hở ra một khoảng. Lỡ có đứa nào nhỏ thì ngồi chung.',
     ],
     close: [
@@ -345,7 +345,7 @@ export const CHAPTER_STEPS = {
       N('Đúng nó rồi! Ơ, sao nó còn ấm?'),
       N('Cậu buộc dây hộ tớ. Tớ toàn buộc tuột.'),
       'Ngươi quỳ xuống. Ngón tay ngươi tự thắt lấy một cái nút, chặt, gọn, không ai dạy.',
-      N('Cậu buộc giống cô liệm người ghê. Đi thôi, tớ biết đường ra bến. Cứ nhìn xem họ quay mặt về đâu.'),
+      N('Cậu buộc giống bà liệm người ở chợ ghê. Đi thôi, tớ biết đường ra bến. Cứ nhìn xem họ quay mặt về đâu.'),
     ] },
     { do: 'escort', region: 'coral', text: 'Dắt Mận xuyên Rừng Người Chờ', npc: 'man', to: 'end', foes: ['siren', 'drowned'], say: [
       'Cô này đứng đây lâu nhất. Có cá con ở trong tóc cô.', 'Chú này hát dở lắm. Giờ chú vẫn hát.', 'Cậu chết chưa? Chết rồi thì sao cậu lại thở?',
@@ -394,12 +394,12 @@ export const WEAVE2 = {
   necromancer: {
     coins: { close: { 3: M('Ngươi gọi thử họ rồi, ta biết. Không ai thưa, vì họ đứng xa quá chỗ tiếng ngươi tới được.') } },
     shoe: { open: { 2: N('Mấy bộ xương kia là bạn cậu à? Sao họ không đi giày?') } },
-    seat: { memory: { 2: 'Về sau ngươi học được nghề gọi người chết dậy. Chưa ai dạy ngươi hỏi xem lúc ấy họ đang ngồi ở đâu.' } },
+    seat: { memory: { 1: 'Về sau ngươi học được nghề gọi người chết dậy. Chưa ai dạy ngươi hỏi xem lúc ấy họ đang ngồi ở đâu.' } },
   },
   barbarian: {
     coins: { close: { 3: M('Phương bắc các ngươi thiêu người chết, khỏi tốn xu. Ta vẫn chưa hiểu họ sang sông bằng gì.') } },
     shoe: { open: { 2: N('Cậu to thế này thì ngồi mấy chỗ?') } },
-    seat: { memory: { 2: 'Phương bắc đặt tên ngươi là Đứa Không Lạnh. Cái lạnh của ngươi thì ở lại dưới đò, chỗ ghế bảy mươi tư.' } },
+    seat: { memory: { 1: 'Phương bắc đặt tên ngươi là Đứa Không Lạnh. Cái lạnh của ngươi thì ở lại dưới đò, chỗ ghế bảy mươi tư.' } },
   },
   sorceress: {
     lamp: { open: { 3: O('Ngươi châm lửa bằng tay không à. Vậy khỏi lo cái bấc. Chỉ lo mấy miếng kính.') } },
@@ -414,7 +414,7 @@ export const WEAVE2 = {
   amazon: {
     lamp: { open: { 3: O('Mắt ngươi tinh thì đi trước. Nhớ nhìn chỗ nào muối bị xới lên rồi vuốt phẳng lại.') } },
     shoe: { open: { 2: N('Cậu đi khẽ ghê. Nhưng tớ vẫn nghe thấy. Trốn tìm là tớ bắt được cậu.') } },
-    seat: { memory: { 2: 'Chó săn chưa bao giờ đánh hơi ra ngươi. Chúng không nhầm. Ngươi còn để quên một nửa dưới đò.' } },
+    seat: { memory: { 1: 'Chó săn chưa bao giờ đánh hơi ra ngươi. Chúng không nhầm. Ngươi còn để quên một nửa dưới đò.' } },
   },
   keeper: {
     coins: { open: { 3: M('Chuyện của ngươi ta chưa nói với ai. Nhưng ông ta đi dọc cả phố, trước cửa nhà nào cũng có vũng nước. Giấu không được lâu đâu.') } },
