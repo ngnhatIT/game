@@ -238,7 +238,7 @@ class Monster extends Actor {
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);
-    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark == null ? 0.5 : 0.7);
+    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark != null ? 0.7 : this.def.vivid ? 0.25 : 0.5);
     if (this.elite && !this.aura) {
       this.aura = this.game.effects.createAura(0xffffff, 1.6);
       group.add(this.aura);
@@ -255,7 +255,7 @@ class Monster extends Actor {
     });
     if (!this.aura) return;
     this.aura.visible = this.elite;
-    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark).multiplyScalar(0.5); // vòng nhận mặt, không được sáng ngang vùng báo đòn
+    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark).multiplyScalar(0.35); // vòng nhận mặt, không được sáng ngang vùng báo đòn
   }
 
   hideMarks() {

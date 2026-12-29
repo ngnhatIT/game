@@ -74,7 +74,7 @@ export class FootShadows {
     const k = on && 0.12 + crowd * 1.1;
     p.rig.material.userData.edge.value.copy(RIM).multiplyScalar(k);
     for (const m of p.rig.cloths) m.userData.edge.value.copy(RIM).multiplyScalar(k);
-    veil.color.copy(RIM).multiplyScalar(0.16 + crowd * 0.3);
+    veil.color.copy(RIM).multiplyScalar(0.2 + crowd * 0.4);
     for (const name in p.rig.parts) {
       const part = p.rig.parts[name];
       let v = this.veils.get(part);

@@ -408,11 +408,10 @@ game.onZone = () => {
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
   else if (first) {
     // Vật mốc cao thì nhìn quá ra sau lưng cho ngọn khỏi bị cắt; vật mốc hầm tựa vách thì đứng từ trong phòng nhìn vào.
-    const { map } = game.zones.current, far = landmarkSite(map), wall = !map.town && !map.wild && markSite(map), lair = map.arena, sign = () => game.ui.arrival(id, sub);
-    if (calm() || threatened() || !(far || wall || lair)) sign();
+    const { map } = game.zones.current, far = landmarkSite(map), wall = !map.town && !map.wild && markSite(map), sign = () => game.ui.arrival(id, sub);
+    if (calm() || threatened() || !(far || wall)) sign();
     else if (far) rig.visit(far.x - 2.4, far.z - 2.4, sign);
-    else if (wall) rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
-    else rig.visit(lair.x, lair.z, sign);
+    else rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
   }
   else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
 };
