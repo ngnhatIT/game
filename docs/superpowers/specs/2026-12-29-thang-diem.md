@@ -18,3 +18,4 @@ Bản gốc cũng được chấm bằng đúng thang này trước khi sửa, �
 | Bản | Cốt truyện | Bản đồ | Nhiệm vụ | Hình ảnh | Cuốn hút | Chung |
 |---|---|---|---|---|---|---|
 | Gốc (main 9ed08fa) | 7,2 | 6,2 | 5,5 | 7,7 | 7,4 | 6,8 |
+| Lần 1 (2d0cf5b, trước lượt sửa truyện thứ hai) | 8,7 | 7,8 | 8,6 | 8,0 | 8,4 | 8,3, chưa đạt vì Bản đồ |
