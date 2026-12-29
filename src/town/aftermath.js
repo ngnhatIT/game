@@ -228,7 +228,7 @@ export class Moored {
   get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')))); }
 
   #make() {
-    const { game: g, group, map } = this, { x, z } = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`][0], at = nearestFree(map, x - 2.4, z - 2.4);
+    const { game: g, group, map } = this, { x, z } = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`][0], at = nearestFree(map, x - 0.8, z - 0.8); // cảnh mở khi người chơi còn cách chỗ này vài bước, đò phải nằm giữa khung
     this.root = new THREE.Group();
     this.root.position.set(at.x, 0, at.z);
     this.root.rotation.y = Math.PI * 0.75; // nằm ngang khung hình, người chơi đứng phía trước
