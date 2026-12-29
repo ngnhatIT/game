@@ -11,8 +11,10 @@ import { dist, yawTo } from '../src/entities/actor.js';
 import { createBots } from '../src/entities/bots.js';
 import { Abbess } from '../src/entities/abbess.js';
 import { Boss } from '../src/entities/boss.js';
+import { Captain } from '../src/entities/captain.js';
 import { Colossus } from '../src/entities/colossus.js';
 import { DEFS } from '../src/entities/defs/index.js';
+import { Ferryman } from '../src/entities/ferryman.js';
 import { Matron } from '../src/entities/matron.js';
 import { CLASSES } from '../src/classes/index.js';
 import { Minions } from '../src/entities/minions.js';
@@ -33,7 +35,7 @@ const makeRig = () => ({ group: new Object3D(), height: 2, weaponBase: new Objec
 const effects = new Proxy({}, { get: (_, key) => (key === 'telegraph' ? () => ({ cancel() {} }) : key === 'createAura' ? () => new Object3D() : () => {}) });
 
 const bossFx = new Proxy({}, { get: () => () => ({ obj: new Object3D(), ripe: 0 }) });
-const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matron(g, makeRig(), bossFx), colossus: (g) => new Colossus(g, makeRig(), bossFx), abbess: (g) => new Abbess(g, makeRig(), bossFx, makeRig) };
+const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matron(g, makeRig(), bossFx), colossus: (g) => new Colossus(g, makeRig(), bossFx), abbess: (g) => new Abbess(g, makeRig(), bossFx, makeRig), captain: (g) => new Captain(g, makeRig(), bossFx, makeRig), ferryman: (g) => new Ferryman(g, makeRig(), bossFx) };
 
 // `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả tám món, null là tay không.
 export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
@@ -137,6 +139,8 @@ const ARENA = 12; // bán kính vòng đá ngoài trời; phòng boss trong hầ
 // Hai bài học của boss vùng: ra khỏi vũng độc và triều độc, núp sau cột than khi nó sắp lao; và đừng để bị dồn khỏi bãi. Trả về chỗ phải tới, null là đứng đâu cũng được.
 function shelter({ boss, player: p, dungeon }) {
   if (!boss.engaged) return null;
+  const errand = boss.errand?.(p); // đèn hiệu phải thắp, đồng xu phải nhặt
+  if (errand) return errand;
   if (boss.sight && boss.pillars.length) {
     const c = boss.pillars.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), l = dist(c, boss) || 1, at = { x: c.x + ((c.x - boss.x) / l) * 2.6, z: c.z + ((c.z - boss.z) / l) * 2.6 };
     return dist(at, p) > 0.6 ? at : null;

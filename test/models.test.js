@@ -11,6 +11,7 @@ const LIMITS = {
   archer: [6000, 5.2e5], hound: [7000, 5.2e5], brute: [9000, 6.2e5], wraith: [6000, 5.4e5],
   revenant: [6500, 4.8e5], shard: [2500, 1.8e5],
   matron: [25000, 2.6e6], colossus: [21000, 2.6e6], abbess: [25000, 2.6e6],
+  captain: [25000, 2.6e6], ferryman: [25000, 2.6e6],
 };
 let total = 0;
 
@@ -25,7 +26,7 @@ for (const [type, def] of Object.entries(DEFS)) {
       return gltf.meshes[node.mesh].primitives.reduce((sum, p) => sum + gltf.accessors[p.indices].count / 3, 0);
     };
     const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
-    for (const name of [...Object.values({ ...CLIP, ...def.clips }), ...(type === 'necromancer' ? ['attack2', 'attack3', 'dash', 'drain', 'meteor'] : type === 'golem' ? ['slam'] : type === 'matron' ? ['lash'] : type === 'colossus' ? ['ram'] : type === 'abbess' ? ['hymn', 'candles', 'tears'] : [])]) {
+    for (const name of [...Object.values({ ...CLIP, ...def.clips }), ...(type === 'necromancer' ? ['attack2', 'attack3', 'dash', 'drain', 'meteor'] : type === 'golem' ? ['slam'] : type === 'matron' ? ['lash'] : type === 'colossus' ? ['ram'] : type === 'abbess' ? ['hymn', 'candles', 'tears'] : type === 'captain' ? ['back', 'cleave', 'lunge', 'toll'] : type === 'ferryman' ? ['slam', 'haul'] : [])]) {
       assert.ok(clips[name]?.channels.length > 10, `clip ${name} thiếu hoặc gần như trống`);
     }
     assert.ok(tris('body') > 0);
