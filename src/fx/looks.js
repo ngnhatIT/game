@@ -41,7 +41,7 @@ export const LOOKS = {
   salt: {
     grade: { shadow: [0.94, 0.88, 1.2], light: [1.05, 0.985, 0.95], exposure: 0.95, contrast: 1.2, sat: 1.1, vig: 0.66, bloom: 0.5 },
     weather: ['saltdust', 'glint'],
-    ground: { pool: 0.5, wet: 0.45, dirt: [[0.2, 0.15, 0.19], 0.35], dust: [[0.5, 0.42, 0.44], 0.35], sky: [0.62, 0.34, 0.3], rain: 0 },
+    ground: { pool: 0.5, wet: 0.45, dirt: [[0.34, 0.27, 0.34], 0.3], dust: [[0.66, 0.59, 0.63], 0.6], sky: [0.66, 0.38, 0.35], rain: 0 },
   },
   harbor: {
     grade: { shadow: [0.76, 1.0, 1.12], light: [1.05, 1.01, 0.88], exposure: 1.1, contrast: 1.22, sat: 0.96, vig: 0.8, bloom: 0.55 },
@@ -51,7 +51,7 @@ export const LOOKS = {
   coral: {
     grade: { shadow: [0.88, 0.92, 1.34], light: [1, 1.01, 1.04], exposure: 1.12, contrast: 1.2, sat: 1.1, vig: 0.82, bloom: 0.62 },
     weather: ['spores', 'motelets'],
-    ground: { pool: 0.45, wet: 1, dirt: [[0.05, 0.045, 0.075], 0.5], dust: [[0, 0, 0], 0], sky: [0.1, 0.3, 0.38], rain: 0 },
+    ground: { pool: 0.38, wet: 1, dirt: [[0.07, 0.062, 0.1], 0.45], dust: [[0, 0, 0], 0], sky: [0.08, 0.22, 0.31], rain: 0 },
   },
   crypt1: {
     grade: { shadow: [0.84, 0.96, 1.2], light: [1.06, 1, 0.92], exposure: 1.12, contrast: 1.2, sat: 1, vig: 0.8, bloom: 0.5 },

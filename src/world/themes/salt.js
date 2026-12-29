@@ -63,7 +63,7 @@ function ribGate(b, rng, extra, { side: s }) {
     let p = [s * (x + 0.3), -0.1, z];
     for (let i = 1; i <= 6; i++) { const t = i / 6, q = [s * (x + 0.3 + 0.75 * Math.sin(t * 2.2) - 1.9 * t ** 2.4), h * k * t, z * (1 - t * 0.5)]; limb(b, p, q, r * (1.15 - t * 0.75), tone(RIB, rng.range(0.9, 1.2)), i === 1); p = q; }
   }
-  for (let i = 0; i < 4; i++) b.add(SHAPE.cyl, [s * 1.1, 1.5 + i * 0.1, 0.1], [0.72, 0.09, 0.62], tone(OAK, 1.7), [0.06, i, 0.05], false);
+  for (let i = 0; i < 4; i++) b.add(SHAPE.cyl, [s * 1.1, 1.5 + i * 0.1, 0.1], [0.72, 0.09, 0.62], [0.5, 0.42, 0.33], [0.06, i, 0.05], false);
   for (let i = 0; i < 5; i++) b.add(SHAPE.box, [s * rng.range(-0.8, 1.7), 0.2, rng.range(-0.9, 1.2)], [0.55, 0.5, 0.55], tone(BAND, rng.range(0.85, 1.15)), [i, i * 2, i], false);
   b.add(SHAPE.ball, [s * 0.5, 0, 0.2], [1.7, 0.45, 1.3], SALT, null, false);
   // Chậu lửa khớp với đuốc cổng khai trong wild.js.
@@ -144,10 +144,11 @@ function beam(site, uniforms) {
 }
 
 const RUTS = /* glsl */`
-  // Hai rãnh bánh xe, bùn sẫm lòng rãnh, muối đùn hai mép.
-  float wob = (texture2D(uNoise, vec2(vLay.y * 0.021, 0.3)).r - 0.5) * 0.5, x = abs(vLay.x * 1.5 + wob) - 0.58, worn = texture2D(uNoise, p * 0.09).g;
-  float rut = smoothstep(0.17, 0.09, abs(x)) * smoothstep(0.3, 0.45, worn), lip = smoothstep(0.09, 0.0, abs(abs(x) - 0.22)) * smoothstep(0.35, 0.5, worn), hoof = smoothstep(0.32, 0.1, abs(vLay.x * 1.5 + wob)) * smoothstep(0.5, 0.62, texture2D(uNoise, p * 0.31).r);
-  color = vec3(0.075, 0.05, 0.055) * rut + vec3(0.42, 0.36, 0.38) * lip * 0.5 + vec3(0.09, 0.07, 0.075) * hoof * 0.6; cover = clamp(rut * 0.72 + lip * 0.5 + hoof * 0.6, 0.0, 0.8);`;
+  // Hai rãnh bánh xe đứt quãng, bùn sẫm lòng rãnh, vụn muối đùn hai mép.
+  vec4 rough = texture2D(uNoise, p * 0.11), bits = texture2D(uNoise, p * 0.43);
+  float side = sign(vLay.x), wob = (texture2D(uNoise, vec2(vLay.y * 0.017, 0.3 + side * 0.07)).r - 0.5) * 0.7, x = abs(vLay.x * 1.5 + wob) - 0.58 + (bits.r - 0.5) * 0.12;
+  float worn = smoothstep(0.36, 0.52, rough.g), rut = smoothstep(0.2, 0.04, abs(x)) * worn, lip = smoothstep(0.1, 0.0, abs(abs(x) - 0.24)) * worn * smoothstep(0.5, 0.62, bits.g), hoof = smoothstep(0.32, 0.1, abs(vLay.x * 1.5 + wob)) * smoothstep(0.52, 0.62, bits.b);
+  color = vec3(0.13, 0.09, 0.11) * rut * 0.62 + vec3(0.5, 0.44, 0.47) * lip * 0.45 + vec3(0.13, 0.09, 0.11) * hoof * 0.35; cover = clamp(rut * 0.62 + lip * 0.45 + hoof * 0.35, 0.0, 0.8);`;
 
 const GROUND = (d) => /* glsl */`
   float far = texture2D(uShore, ${SHORE_UV(d)}).r, shade = texture2D(uMask, p / uSpan).r;
@@ -175,17 +176,17 @@ const calm = { rimChance: 0, rim: () => {} }; // bốn bề là nước, không 
 export default {
   ground: 'stone', // vân lục giác phải liền mạch, không xoay từng mảng
   shelf: true,
-  path: [1.02, 0.94, 0.96],
+  path: [1.8, 1.7, 1.78],
   mist: [0.5, 0.33, 0.31, 0.32],
   sea: [[0.3, 0.2, 0.22], [0.5, 0.34, 0.33]],
   shaft: [0.62, 0.36, 0.24],
-  mood: { fog: 0x9a6a68, density: 0.0065, sky: 0xe6bcc0, ground: 0x6a5f7c, ambient: 1.0, moon: 0xffc096, moonPower: 2.5, lamp: 36 },
+  mood: { fog: 0x9a6a68, density: 0.0065, sky: 0xe6bcc0, ground: 0x6a5f7c, ambient: 1.0, moon: 0xffd4b8, moonPower: 2.3, lamp: 34 },
   props: {
     hulk: { w: 2, h: 2, top: 2.45 }, boat: { w: 2, top: 1.3 }, ribs: { w: 2, top: 2.45 }, whale: { w: 2, h: 2, top: 2.45 },
     gem: { top: 1.7 }, pillar: { top: 2.4 }, heap: { top: 1.9 }, cart: { w: 2, top: 1.4 }, anchor: { top: 2.6, slim: true }, waymark: { top: 1.9 },
-    firepot: { top: 1.2, lights: [[0, 1.0, 0, 1.2]] },
+    firepot: { top: 1.2, lights: [[0, 1.0, 0, 0.85]] },
   },
-  gate: { post: ribGate, ring: jawRing },
+  gate: { post: ribGate, ring: jawRing, light: { color: 0xffc48c } },
   landmark: { r: 3.8, high: 8, draw: tower, lights: [] }, // không khai đèn: chưa ai thắp thì hải đăng tối om
   make: {
     hulk: baked(hulk, ['salt_hulk0'], { spin: 0.1, k: [1, 1] }), boat: baked(boat, ['salt_boat0', 'salt_boat1'], { spin: 0.1 }), ribs: baked(ribs, ['salt_ribs0'], { spin: 0.08 }),
@@ -213,21 +214,21 @@ export default {
     pans: {
       names: ['Ruộng Không Người Cào', 'Bãi Muối Hồng', 'Vạt Muối Vỡ', 'Mắt Trời Cạn'], label: '#f0cdbf',
       big: ['whale'], fire: 'firepot', edge: ['heap', 'heap', 'cart', 'gem', 'heap'], stray: ['heap', 'heap', 'cart', 'gem', 'pillar', 'boat'], density: 0.05,
-      soil: [0.98, 0.93, 1.0], cliff: [0.95, 0.86, 0.92], straw: STRAW,
+      soil: [1.72, 1.66, 1.8], cliff: [0.95, 0.86, 0.92], straw: STRAW,
       lush: 0.12, plants: [['mat', SAMPHIRE], ['tuft', STRAW], ['mat', SAGE]],
       litter: 0.2, small: ['crumbs', 'crumbs', 'shells', 'plank'], ...calm,
     },
     hulls: {
       names: ['Xóm Thuyền Khô', 'Hàng Sườn Gãy', 'Chỗ Neo Cũ', 'Bến Nằm Nghiêng'], label: '#d9c1ac',
       big: ['hulk'], fire: 'firepot', edge: ['boat', 'ribs', 'anchor', 'boat'], stray: ['boat', 'boat', 'ribs', 'ribs', 'anchor', 'hulk', 'gem'], density: 0.075,
-      soil: [0.9, 0.87, 0.97], cliff: [0.88, 0.8, 0.86], straw: STRAW,
+      soil: [1.5, 1.46, 1.62], cliff: [0.88, 0.8, 0.86], straw: STRAW,
       lush: 0.2, plants: [['tuft', STRAW], ['mat', SAMPHIRE], ['thorn', SAGE]],
       litter: 0.26, small: ['plank', 'plank', 'shells', 'fish', 'crumbs'], ...calm,
     },
     bones: {
       names: ['Bụng Cá Ông', 'Rừng Cột Muối', 'Cồn Tinh Thể', 'Đáy Biển Cũ'], label: '#e9d4e2',
       big: ['whale'], fire: 'firepot', edge: ['pillar', 'gem', 'pillar', 'gem'], stray: ['pillar', 'pillar', 'gem', 'gem', 'whale', 'anchor'], density: 0.09,
-      soil: [0.88, 0.84, 1.0], cliff: [0.9, 0.78, 0.88], straw: SAGE,
+      soil: [1.55, 1.48, 1.78], cliff: [0.9, 0.78, 0.88], straw: SAGE,
       lush: 0.12, plants: [['mat', SAMPHIRE], ['thorn', SAMPHIRE], ['mat', SAGE]],
       litter: 0.24, small: ['crumbs', 'crumbs', 'fish', 'fish', 'shells'], ...calm,
     },

@@ -91,8 +91,8 @@ const scatter = {
 /** Cầu tàu có đèn và cọc buộc tàu hai bên; đèn đặt chừa cọc cho lối phụ vẫn thoáng. */
 function finish(d) {
   d.route = routeOf(d);
-  lineRoute(d, 'pierLamp', 9, (p, s) => ({ yaw: Math.atan2(p.nz * s, -p.nx * s) })); // chao đèn chìa ra giữa cầu
   lineRoute(d, 'bollard', 7);
+  lineRoute(d, 'pierLamp', 9, (p, s) => ({ yaw: Math.atan2(p.nz * s, -p.nx * s) })); // chao đèn chìa ra giữa cầu
 }
 
 const DECKSIDE = (d) => /* glsl */`
@@ -134,8 +134,8 @@ function piling(d, shore) {
   for (let z = 1; z < n - 1; z++) for (let x = 1; x < n - 1; x++) if (d.cells[z * n + x]) for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (d.cells[(z + v) * n + x + u]) continue;
     for (const t of [-0.55, 0.45]) {
-      const px = toWorld(x) + u * 1.12 + v * t, pz = toWorld(z) + v * 1.12 + u * t, r = dice(px, pz);
-      if (r < 0.72 && d.exits.every((e) => Math.hypot(toWorld(e.x) - px, toWorld(e.z) - pz) > 3.5)) out.push(item(r < 0.24 ? 'harbor_pile1' : 'harbor_pile0', px, -0.28 - r * 0.5, pz, r * 40, 0.85 + r * 0.4));
+      const px = toWorld(x) + u * 1.25 + v * t, pz = toWorld(z) + v * 1.25 + u * t, r = dice(px, pz);
+      if (r < 0.72 && d.exits.every((e) => Math.hypot(toWorld(e.x) - px, toWorld(e.z) - pz) > 3.5)) out.push(item(r < 0.24 ? 'harbor_pile1' : 'harbor_pile0', px, 0.3 - r * 0.5, pz, r * 40, 0.85 + r * 0.4));
     }
   }
   return out;
@@ -189,7 +189,7 @@ export default {
   dress(scene, d, uniforms, extra) {
     const shore = coast(d), map = fieldMap(shore.F, shore.S), site = landmarkSite(d), rng = makeRng(d.start.cx * 31 + d.start.cz);
     const lamps = d.obstacles.filter((o) => o.kind === 'pierLamp').map((o) => ({ x: toWorld(o.x) + Math.cos(o.yaw) * LAMP[0], z: toWorld(o.z) - Math.sin(o.yaw) * LAMP[0] }));
-    const water = sea(d, uniforms, map, { y: -0.95, shallow: [0.05, 0.13, 0.135], deep: [0.012, 0.045, 0.058], low: [0.42, 0.34, 0.2], high: [0.1, 0.2, 0.23], foam: [0.42, 0.52, 0.52], haze: [0.045, 0.085, 0.1], swell: 1.3, mirror: 0.55, calm: omens.calm });
+    const water = sea(d, uniforms, map, { y: -0.95, shallow: [0.05, 0.13, 0.135], deep: [0.012, 0.045, 0.058], low: [0.2, 0.18, 0.125], high: [0.05, 0.115, 0.13], foam: [0.42, 0.52, 0.52], haze: [0.045, 0.085, 0.1], swell: 1.3, mirror: 0.6, calm: omens.calm });
     // Mưa tạnh thì vũng nước cũng hết gợn.
     water.onBeforeRender = () => { uniforms.uWater.value.z = 1 - omens.calm.value; };
     scene.add(water, boardwalk(d, uniforms, 1.55), veil(d, uniforms, { uShore: { value: map }, uMask: { value: poolMap(d, lamps) }, uLamp: { value: new THREE.Vector2() }, uLit: omens.lit, uFate: omens.fate, uCalm: omens.calm }, DECKSIDE(d)), lampGlow(lamps, uniforms));
@@ -208,7 +208,7 @@ export default {
       big: ['crane'], fire: 'stormLamp', edge: ['crates', 'barrels', 'crates', 'bollard'], stray: ['crates', 'crates', 'barrels', 'barrels', 'shed', 'crane', 'net'], density: 0.09,
       soil: [0.86, 0.96, 1.02], cliff: [0.4, 0.46, 0.48], straw: REED,
       lush: 0.12, plants: [['mat', KELP], ['tuft', REED]],
-      litter: 0.26, small: ['coil', 'weed', 'plank', 'rubble', 'fish'], ...calm,
+      litter: 0.26, small: ['coil', 'weed', 'plank', 'fish'], ...calm,
     },
     rigging: {
       names: ['Rừng Cột Buồm', 'Xưởng Vá Buồm', 'Ụ Tàu Nghiêng', 'Giàn Phơi Lưới'], label: '#c8c0a4',
@@ -222,7 +222,7 @@ export default {
       big: ['shed'], fire: 'stormLamp', edge: ['fallen', 'barrels', 'fallen', 'bollard'], stray: ['fallen', 'fallen', 'mast', 'crates', 'shed', 'skiff'], density: 0.08,
       soil: [0.78, 0.92, 0.9], cliff: [0.38, 0.46, 0.44], straw: KELP,
       lush: 0.24, plants: [['mat', KELP], ['tall', REED, 0.9], ['tuft', KELP]],
-      litter: 0.28, small: ['weed', 'weed', 'float', 'coil', 'rubble', 'bones'], ...calm,
+      litter: 0.28, small: ['weed', 'weed', 'float', 'coil', 'plank', 'bones'], ...calm,
     },
   },
 };

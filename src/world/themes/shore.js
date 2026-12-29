@@ -52,8 +52,14 @@ export function routeOf(d) {
   });
 }
 
-/** Đặt thêm vật cản một ô vào chỗ trống hẳn; vành quanh vật luôn hở nên không bao giờ chia cắt đất. */
+/** Đặt thêm vật cản một ô: thay một vật nhỏ có sẵn, hoặc vào chỗ trống hẳn. Vành quanh chỗ trống luôn hở nên không bao giờ chia cắt đất. */
 export function settle(d, kind, x, z, more) {
+  const old = d.obstacles.find((o) => o.x === x && o.z === z);
+  if (old && old.w === 1 && old.h === 1 && d.theme.props[old.kind] && !d.theme.props[old.kind].lights && old.kind !== kind) {
+    for (const k of ['top', 'slim', 'yaw']) delete old[k];
+    Object.assign(old, { kind, ...d.theme.props[kind], ...more });
+    return true;
+  }
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (cellAt(d, x + i, z + j) !== 1) return false;
   if (d.trailAt(toWorld(x), toWorld(z)) < 1.9 || [...d.exits, ...d.shrines, d.waypoint, d.chest].some((k) => k && Math.max(Math.abs(k.x - x), Math.abs(k.z - z)) < 3)) return false;
   if (d.rooms.some((r) => x > r.x && z > r.z && x < r.x + r.w - 1 && z < r.z + r.h - 1) || (d.arena && Math.hypot(d.arena.cx - x, d.arena.cz - z) * CELL < d.arena.radius + 2)) return false;
@@ -66,9 +72,9 @@ export function settle(d, kind, x, z, more) {
 export function lineRoute(d, kind, every, more, both = false) {
   let side = 1;
   for (let i = Math.ceil(every); i < d.route.length - 8; i += Math.ceil(every * 2)) {
-    const p = d.route[i];
     for (const s of both ? [1, -1] : [side, -side]) {
-      const spot = [2.4, 3, 3.6, 4.2].some((off) => settle(d, kind, toCell(p.x + p.nx * s * off), toCell(p.z + p.nz * s * off), more?.(p, s)));
+      // Chỗ đã định vướng thì nhích dọc đường vài bước.
+      const spot = [0, 2, -2, 4, -4].some((step) => { const p = d.route[Math.max(0, i + step)]; return [2.4, 3, 3.6, 4.2].some((off) => settle(d, kind, toCell(p.x + p.nx * s * off), toCell(p.z + p.nz * s * off), more?.(p, s))); });
       if (spot && !both) { side = -s; break; }
     }
   }
@@ -105,7 +111,7 @@ export function boardwalk(d, uniforms, half) {
         if (end < 0.0 || h > 0.965) discard;
         vec2 at = vec2(vLay.x * uHalf / 6.0 + floor(vLay.y / 6.0) * 0.37, vLay.y / 6.0);
         vec4 wood = texture2D(map, at), macro = texture2D(uNoise, vWorld.xz * 0.05), lie = texture2D(uDetail, at);
-        diffuseColor.rgb *= wood.rgb * (0.75 + macro.r * 0.6) * (0.45 + 0.55 * smoothstep(0.0, 0.05, end));`)
+        diffuseColor.rgb *= wood.rgb * vec3(0.78, 0.8, 0.8) * (0.7 + macro.r * 0.6) * (0.45 + 0.55 * smoothstep(0.0, 0.05, end));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(lie.b, 0.3, smoothstep(0.45, 0.7, macro.g));')
       .replace('#include <normal_fragment_maps>', `vec2 tilt = lie.xy * 2.0 - 1.0; vec3 along = normalize(dFdx(vWorld) * dFdy(vLay.x) - dFdy(vWorld) * dFdx(vLay.x) + 1e-6);
         normal = normalize((viewMatrix * vec4(normalize(vec3(0.0, 1.0, 0.0) + along * tilt.y * 0.8 + cross(along, vec3(0.0, 1.0, 0.0)) * tilt.x * 0.8), 0.0)).xyz);`)
@@ -169,6 +175,7 @@ export function sea(d, uniforms, shore, { y, shallow, deep, low, high, foam, haz
         vec3 sky = mix(uLow, uHigh, smoothstep(0.32, 0.8, ray.y + (cloud - 0.5) * 0.9)) * (0.65 + 0.8 * smoothstep(0.35, 0.72, cloud));
         float grazing = 0.25 + 0.75 * pow(1.0 - max(dot(-eye, n), 0.0), 2.0), deepness = smoothstep(0.8, 9.0, far + (a.g - 0.5) * 5.0);
         vec3 color = mix(uShallow, uDeep, deepness) * (0.75 + 0.5 * b.r) + sky * uMirror * grazing;
+        color *= 1.0 + 0.45 * min(rough, 1.0) * (sin(roll) * 0.6 + sin(dot(p, vec2(-0.35, 0.8)) + a.g * 7.0 - uTime * 1.2) * 0.4 + (c.g - 0.5) * 1.6); // lưng sóng sáng, lòng sóng tối
         float spark = pow(max(dot(ray, normalize(vec3(0.42, 1.0, -0.5))), 0.0), 60.0) * smoothstep(0.55, 0.8, c.b);
         color += uLow * spark * 0.8;
         // Bọt: viền ôm bờ thở theo nhịp sóng, vài vòng sóng lăn vào, ngọn bạc đầu khi biển động.
@@ -179,9 +186,9 @@ export function sea(d, uniforms, shore, { y, shallow, deep, low, high, foam, haz
         color = mix(color, uFoam, clamp(white, 0.0, 1.0) * wet);
         if (uCrust > 0.0) {
           // Đáy biển cạn: mảng muối nổi giữa những vệt nước soi trời; thủy triều lên thì chìm dần.
-          float line = smoothstep(0.16, 0.02, comb(p * 0.42 + (a.rg - 0.5) * 0.7)), island = smoothstep(0.5, 0.58, a.r * 0.6 + b.g * 0.4 + smoothstep(3.0, 0.5, far) * 0.12 - uTide * 0.3);
+          float line = smoothstep(0.05 + 0.22 * c.g, 0.0, comb(p * 0.4 + (a.rg - 0.5) * 1.6 + (c.rg - 0.5) * 0.35)) * smoothstep(0.3, 0.55, b.r + (a.b - 0.5) * 0.6), island = smoothstep(0.5, 0.58, a.r * 0.6 + b.g * 0.4 + smoothstep(3.0, 0.5, far) * 0.12 - uTide * 0.3);
           vec3 pan = uFoam * (0.52 + 0.34 * line + 0.22 * (b.b - 0.5)) * mix(vec3(0.82, 0.78, 0.95), vec3(1.0), b.r);
-          color = mix(color + uFoam * line * 0.16 * (1.0 - uTide), pan, island);
+          color = mix(color + uFoam * line * 0.2 * (1.0 - uTide), pan, island);
           color *= 1.0 - 0.45 * smoothstep(1.9, 0.6, far); // chân thềm
         }
         if (uGlow > 0.0) color += uFoam * uGlow * (white * 0.6 + pow(b.g, 4.0) * smoothstep(9.0, 1.0, far) * 1.3) * (0.6 + 0.4 * sin(uTime * 0.7 + a.b * 14.0));

@@ -152,7 +152,7 @@ export default {
     scene.add(water, veil(d, uniforms, { uShore: { value: map }, uMask: { value: null }, uLamp: { value: new THREE.Vector2() }, uLit: omens.lit, uFate: omens.fate, uCalm: omens.calm }, SAND(d)));
     // Người đứng ngâm chân ngoài nước, và san hô mọc giữa phá.
     instanceProps(scene, [
-      ...offshore(d, shore, rng, 90, 1.6, 6, 1.5).filter(clear).map((o) => item(`coral_person${rng.int(0, PEOPLE - 1)}`, o.x, -0.85, o.z, Math.atan2(toWorld(to.x) - o.x, toWorld(to.z) - o.z), rng.range(0.92, 1.08))),
+      ...offshore(d, shore, rng, 56, 1.6, 6, 1.5).filter(clear).map((o) => item(`coral_person${rng.int(0, PEOPLE - 1)}`, o.x, -0.85, o.z, Math.atan2(toWorld(to.x) - o.x, toWorld(to.z) - o.z), rng.range(0.92, 1.08))),
       ...offshore(d, shore, rng, 46, 4, 19, 4.5).filter(clear).map((o) => item(rng.pick(['coral_tree0', 'coral_tree1', 'coral_tree2', 'coral_arch0', 'coral_tube0', 'coral_fan0']), o.x, -0.95, o.z, rng.range(0, 6.28), rng.range(1, 1.7))),
     ], uniforms);
     meadow(scene, d, uniforms);
@@ -164,21 +164,21 @@ export default {
     first: {
       names: ['Hàng Thứ Nhất', 'Vườn Quạt Biển', 'Vòm Hồng', 'Lối Vai Kề Vai'], label: '#f2a7c0',
       big: ['arch'], fire: 'clam', edge: ['loner', 'rose', 'fan', 'loner', 'rose'], stray: ['rose', 'rose', 'loner', 'loner', 'fan', 'tubes', 'brain'], density: 0.13,
-      soil: [0.86, 0.72, 0.86], cliff: [0.62, 0.5, 0.66], straw: ROSE,
+      soil: [1.02, 0.86, 1.0], cliff: [0.62, 0.5, 0.66], straw: ROSE,
       lush: 0.3, plants: [['mat', ROSE], ['fern', PLUM], ['tuft', ROSE]],
       litter: 0.28, small: ['shells', 'shells', 'twigs', 'star', 'steps'], ...calm,
     },
     baggage: {
       names: ['Bãi Hành Lý', 'Chỗ Để Đèn', 'Khúc Không Ai Chen', 'Gốc Va Li'], label: '#c3adf5',
       big: ['arch'], fire: 'clam', edge: ['luggage', 'loner', 'violet', 'luggage'], stray: ['violet', 'violet', 'loner', 'loner', 'luggage', 'luggage', 'brain'], density: 0.12,
-      soil: [0.72, 0.68, 0.96], cliff: [0.5, 0.46, 0.7], straw: PLUM,
+      soil: [0.88, 0.84, 1.1], cliff: [0.5, 0.46, 0.7], straw: PLUM,
       lush: 0.26, plants: [['fern', PLUM], ['mat', KELP], ['thorn', PLUM]],
       litter: 0.3, small: ['shells', 'shoe', 'steps', 'steps', 'twigs'], ...calm,
     },
     reef: {
       names: ['Rừng Ngọc Lam', 'Ao Trai Thức', 'Ống Sáo Biển', 'Dốc Bào Tử'], label: '#86e4d6',
       big: ['arch'], fire: 'clam', edge: ['teal', 'tubes', 'brain', 'teal', 'loner'], stray: ['teal', 'teal', 'teal', 'tubes', 'brain', 'loner', 'loner', 'fan'], density: 0.14,
-      soil: [0.62, 0.8, 0.9], cliff: [0.42, 0.56, 0.64], straw: KELP,
+      soil: [0.76, 0.96, 1.05], cliff: [0.42, 0.56, 0.64], straw: KELP,
       lush: 0.36, plants: [['tall', KELP, 0.9], ['fern', KELP], ['mat', KELP]],
       litter: 0.28, small: ['shells', 'twigs', 'star', 'star', 'steps'], ...calm,
     },

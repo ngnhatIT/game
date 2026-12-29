@@ -27,28 +27,30 @@ def sprig(rng, p, d, length, r, hue, depth=2, spread=0.5, seg=4):
         return [pole(p, e, r, r * 0.82, CORAL[hue], seg=seg, n=1), pole(e, q, r * 0.84, r * 0.5, TIP[hue], seg=seg, n=1), ellipsoid(q, (r * 0.5, r * 0.5, r * 0.5), TIP[hue], 'r', seg=seg, rings=3)]
     out, a = [pole(p, q, r, r * 0.76, CORAL[hue], seg=seg + (depth > 1), n=1)], rng.uniform(0, TAU)
     side = lambda t, k: (d + V((math.cos(t) * k, math.sin(t) * k, 0.22))).normalized()
-    for i in range(2 if depth < 3 else 3):
-        out += sprig(rng, p.lerp(q, 0.97), side(a + TAU * i / (2 if depth < 3 else 3), spread * rng.uniform(0.75, 1.3)), length * rng.uniform(0.72, 0.95), r * 0.74, hue, depth - 1, spread, seg)
+    for i in range(2):
+        out += sprig(rng, p.lerp(q, 0.97), side(a + math.pi * i, spread * rng.uniform(0.75, 1.3)), length * rng.uniform(0.72, 0.95), r * 0.74, hue, depth - 1, spread, seg)
     if depth > 1 or rng.random() < 0.4:
         out += sprig(rng, p.lerp(q, rng.uniform(0.35, 0.7)), side(a + 1.6, 0.9), length * 0.42, r * 0.62, hue, 0, spread, seg)
     return out
 
 
-def body(rng, h, hue, *, bow=0.12, girth=1.0, arms='down', skirt=True, growth=5, hat=False):
+def body(rng, h, hue, *, bow=0.12, girth=1.0, arms='down', skirt=True, growth=5, hat=False, veil=False):
     """Một người đứng quay mặt về -Y, đã hóa san hô: còn thấy vai, đầu cúi, nếp áo."""
     P = lambda x, y, z: V((x * h * girth, y * h, z * h))
     parts = [tube([P(0, 0, -0.03), P(0, 0.01, 0.22), P(0, 0, 0.5), P(0, -bow * 0.12, 0.74), P(0, -bow * 0.25, 0.83)], [h * k * girth for k in ((0.17, 0.145, 0.105, 0.125, 0.055) if skirt else (0.115, 0.11, 0.105, 0.13, 0.055))], SKIN, 'r', seg=22, n=14, flat=0.74, section=ridged(8, 0.09 if skirt else 0.04, rng.uniform(0, 6)))]
-    parts += [tube([P(0, -bow * 0.25, 0.8), P(0, -bow * 0.5, 0.87)], [h * 0.042, h * 0.045], SKIN, 'r', seg=8, n=3), ellipsoid(P(0, -bow * 0.62 - 0.015, 0.925), (h * 0.062, h * 0.073, h * 0.085), SKIN, 'r', rot=rot3(bow * 1.6, 0, 0)), ellipsoid(P(0, -0.01, 0.77), (h * 0.155 * girth, h * 0.075, h * 0.05), SKIN, 'r')]
+    parts += [tube([P(0, -bow * 0.25, 0.8), P(0, -bow * 0.42, 0.88)], [h * 0.036, h * 0.034], SKIN, 'r', seg=8, n=3), ellipsoid(P(0, -bow * 0.55 - 0.012, 0.94), (h * 0.066, h * 0.076, h * 0.088), SKIN, 'r', rot=rot3(bow * 1.6, 0, 0)), ellipsoid(P(0, -0.01, 0.77), (h * 0.165 * girth, h * 0.078, h * 0.045), SKIN, 'r')]
     for s in (-1, 1):
         a, b, c = {'down': (P(s * 0.17, 0, 0.6), P(s * 0.18, -0.02, 0.45), None), 'hold': (P(s * 0.17, -0.03, 0.6), P(s * 0.05, -0.15, 0.58), None), 'case': (P(s * 0.18, 0, 0.6), P(s * 0.2, -0.02, 0.43), None), 'lift': (P(s * 0.2, -0.04, 0.68), P(s * 0.17, -0.12, 0.84), None)}[arms]
         parts.append(tube([P(s * 0.13, 0, 0.77), a, b], [h * 0.045, h * 0.04, h * 0.028], SKIN, 'r', seg=8, n=6))
     if hat:
-        parts += [lathe([(h * 0.13, 0), (h * 0.125, h * 0.012), (h * 0.075, h * 0.02), (h * 0.07, h * 0.075), (0.001, h * 0.085)], SKIN, seg=14, c=P(0, -bow * 0.62, 0.975), turn=rot3(bow, 0, 0))]
-    out = [blob(parts, SKIN, 'r', voxel=0.028, smooth=2, tris=620)]
+        parts += [lathe([(h * 0.13, 0), (h * 0.125, h * 0.012), (h * 0.075, h * 0.02), (h * 0.07, h * 0.075), (0.001, h * 0.085)], SKIN, seg=14, c=P(0, -bow * 0.55, 0.985), turn=rot3(bow, 0, 0))]
+    if veil:  # khăn trùm rủ sau gáy
+        parts.append(tube([P(0, -bow * 0.5, 1.02), P(0, 0.05 - bow * 0.3, 0.95), P(0, 0.085, 0.76), P(0, 0.1, 0.55)], [h * 0.045, h * 0.07, h * 0.1, h * 0.06], SKIN, 'r', seg=12, n=7, flat=0.4))
+    out = [blob(parts, SKIN, 'r', voxel=0.022, smooth=1, tris=900)]
     for i in range(growth):  # san hô mọc từ vai, lưng, đỉnh đầu
         a = rng.uniform(0.2, 2.9)
-        at = [P(0.1, 0.02, 0.8), P(-0.12, 0.02, 0.79), P(0.02, 0.0, 0.98), P(0.06, 0.07, 0.62), P(-0.08, 0.07, 0.5), P(0.13, 0.02, 0.35)][i % 6]
-        out += sprig(rng, at, (math.cos(a) * 0.6, 0.25, 0.9 if i < 3 else 0.35), h * rng.uniform(0.09, 0.15), h * 0.02, hue, 1)
+        at = [P(0.1, 0.02, 0.8), P(-0.12, 0.02, 0.79), P(0.02, 0.06, 0.74), P(0.06, 0.07, 0.62), P(-0.08, 0.07, 0.5), P(0.13, 0.02, 0.35)][i % 6]
+        out += sprig(rng, at, (math.cos(a) * 0.7, 0.45, 0.6 if i < 3 else 0.35), h * rng.uniform(0.09, 0.15), h * 0.02, hue, 1)
     for i in range(4):
         a = rng.uniform(0, TAU)
         out.append(ellipsoid(polar(a, h * 0.15 * girth, h * rng.uniform(0.02, 0.2)), (0.05, 0.05, 0.045), TIP[hue] if i % 3 == 0 else SKIN, 'r', seg=5, rings=3))
@@ -74,13 +76,13 @@ def person(kind, hue):
     if kind == 0:  # người đàn ông đội mũ, tay xách va li
         return body(rng, 1.86, hue, bow=0.08, arms='case', skirt=False, hat=True, growth=4) + bag(rng, (0.42, -0.06, 0.12), (0.42, 0.17, 0.5), 1.4) + base(rng, hue)
     if kind == 1:  # người mẹ ẵm con
-        babe = [ellipsoid((0.02, -0.3, 1.02), (0.21, 0.11, 0.1), SKIN, 'r', rot=rot3(0, 0.35, 0)), ellipsoid((0.2, -0.3, 1.14), (0.075, 0.08, 0.08), SKIN, 'r')]
-        return body(rng, 1.72, hue, bow=0.3, arms='hold', girth=1.08) + [blob(babe, SKIN, 'r', voxel=0.025, smooth=2, tris=220)] + base(rng, hue)
+        babe = [ellipsoid((0.02, -0.27, 0.98), (0.2, 0.1, 0.095), SKIN, 'r', rot=rot3(0, 0.35, 0)), ellipsoid((0.2, -0.27, 1.09), (0.07, 0.075, 0.075), SKIN, 'r')]
+        return body(rng, 1.72, hue, bow=0.16, arms='hold', girth=1.08, veil=True) + [blob(babe, SKIN, 'r', voxel=0.025, smooth=2, tris=220)] + base(rng, hue)
     if kind == 2:  # đứa trẻ
         return body(rng, 1.12, hue, bow=0.02, arms='down', girth=1.12, growth=3) + base(rng, hue, 0.45)
     if kind == 3:  # cụ già chống gậy
-        return body(rng, 1.55, hue, bow=0.55, arms='hold', girth=1.12, growth=6) + [pole((0.05, -0.48, 0), (0.05, -0.32, 1.0), 0.03, 0.035, CASE, seg=6, n=2)] + base(rng, hue)
-    return put(body(rng, 1.78, hue, bow=0.12, arms='down', growth=4), (-0.3, 0.05, 0)) + put(body(R(77), 1.05, hue, bow=-0.05, arms='down', girth=1.1, growth=2), (0.3, -0.05, 0)) + base(rng, hue, 0.75)
+        return body(rng, 1.55, hue, bow=0.3, arms='hold', girth=1.12, growth=6) + [pole((0.05, -0.42, 0), (0.05, -0.26, 1.0), 0.03, 0.035, CASE, seg=6, n=2)] + base(rng, hue)
+    return put(body(rng, 1.78, hue, bow=0.12, arms='down', growth=4, veil=True), (-0.3, 0.05, 0)) + put(body(R(77), 1.05, hue, bow=-0.05, arms='down', girth=1.1, growth=2), (0.3, -0.05, 0)) + base(rng, hue, 0.75)
 
 
 def tree(seed, h, hue):
