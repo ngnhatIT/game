@@ -19,11 +19,12 @@ const SEEN = 26, LEISURE = 1.5, AWAY = 40;
 /**
  * Kẻ giữ hầm: đứng ở phòng cuối của hầm phụ cùng `guards`, hạ rồi thì cả vòng không trở lại.
  * `trick`: chiêu riêng trong TRICKS, lặp lại sau `every` giây; phụ tố và đòn của loài vẫn giữ.
+ * `might`: hệ số sát thương cho con đánh nhanh hay bắn xa, để cấp 30 không uống thuốc vẫn trụ được.
  */
 export const WARDENS = {
   sunken: { type: 'drowned', name: 'Osmund', title: 'Ông Từ Kéo Chuông', affixes: ['halo'], guards: ['ghoul', 'ghoul', 'ghoul', 'ghoul', 'wraith'], trick: 'chains', every: 9, line: 'Ông vẫn giữ sợi dây chuông. Đầu dây kia không còn chuông.' },
-  foundry: { type: 'brute', name: 'Hadrik', title: 'Thợ Cả Chưa Tan Ca', affixes: ['ember'], guards: ['knight', 'cultist', 'cultist', 'ghoul', 'ghoul'], trick: 'pour', every: 8, line: 'Lò nguội hai mươi lăm năm. Ông vẫn đợi mẻ cuối.' },
-  ossuary: { type: 'cultist', name: 'Mẹ Aldith', title: 'Người Xếp Xương', affixes: ['bond', 'burst'], guards: ['archer', 'archer', 'archer', 'archer'], trick: 'bones', every: 7, line: 'Bà đếm lại từ đầu mỗi khi có tiếng chân.' },
+  foundry: { type: 'brute', might: 0.85, name: 'Hadrik', title: 'Thợ Cả Chưa Tan Ca', affixes: ['ember'], guards: ['knight', 'cultist', 'cultist', 'ghoul', 'ghoul'], trick: 'pour', every: 8, line: 'Lò nguội hai mươi lăm năm. Ông vẫn đợi mẻ cuối.' },
+  ossuary: { type: 'cultist', might: 0.7, name: 'Mẹ Aldith', title: 'Người Xếp Xương', affixes: ['bond', 'burst'], guards: ['archer', 'archer', 'archer', 'archer'], trick: 'bones', every: 7, line: 'Bà đếm lại từ đầu mỗi khi có tiếng chân.' },
   icehall: { type: 'revenant', name: 'Torvald', title: 'Người Đi Sau Cùng', affixes: ['swift'], guards: ['shard', 'shard', 'shard', 'shard', 'shard'], trick: 'gale', every: 9, line: 'Đoàn đi qua đủ cả. Ông vẫn đứng ngoái lại.' },
   wreck: { type: 'siren', name: 'Bà Khách Khoang Ba', title: 'Người Giữ Chỗ', affixes: ['bond', 'burst'], guards: ['drowned', 'salter', 'salter', 'salter', 'salter'], trick: 'swell', every: 8, line: 'Chỗ này có người rồi. Chỗ nào cũng có người rồi.' },
 };
@@ -51,12 +52,12 @@ export const ROVERS = {
     { type: 'revenant', camp: 0.85, hp: 1350, name: 'Phu Khiêng Dag', title: 'Người Khiêng Hòm Rỗng', affixes: ['iron'], guards: ['wraith', 'archer', 'archer'], trick: 'chains', every: 9, line: 'Cỗ hòm nhẹ quá. Ông không dám mở ra xem.' },
   ],
   salt: [
-    { type: 'salter', name: 'Bà Tám Gánh', title: 'Người Gánh Muối Đêm', affixes: ['leech'], guards: ['salter', 'salter', 'salter'], trick: 'spill', every: 7, line: 'Đôi quang gánh không còn, vai bà vẫn lệch.' },
+    { type: 'salter', might: 0.65, name: 'Bà Tám Gánh', title: 'Người Gánh Muối Đêm', affixes: ['leech'], guards: ['salter', 'hound', 'hound'], trick: 'spill', every: 7, line: 'Đôi quang gánh không còn, vai bà vẫn lệch.' },
     { type: 'hound', name: 'Vện', title: 'Con Chó Đợi Chủ', affixes: ['swift', 'rage'], guards: ['hound', 'hound', 'hound'], trick: 'dash', every: 6, line: 'Nó ngửi từng người đi qua. Chưa phải ai cả.' },
   ],
   harbor: [
     { type: 'drowned', name: 'Tư Bốc Vác', title: 'Phu Cầu Tàu Số Bảy', affixes: ['halo'], guards: ['ghoul', 'ghoul', 'ghoul', 'ghoul'], trick: 'cargo', every: 8, line: 'Hàng còn dưới nước. Hắn vẫn vác lên đủ chuyến.' },
-    { type: 'archer', name: 'Lính Gác Ines', title: 'Người Bắn Pháo Hiệu', affixes: ['blink'], guards: ['archer', 'ghoul', 'ghoul'], trick: 'sweep', every: 7, line: 'Cô bắn mãi mà không tàu nào trả lời.' },
+    { type: 'archer', might: 0.65, name: 'Lính Gác Ines', title: 'Người Bắn Pháo Hiệu', affixes: ['blink'], guards: ['archer', 'ghoul', 'ghoul'], trick: 'sweep', every: 7, line: 'Cô bắn mãi mà không tàu nào trả lời.' },
   ],
   coral: [
     { type: 'siren', name: 'Cô Dâu Lidia', title: 'Người Đợi Chuyến Sớm', affixes: ['blink'], guards: ['siren', 'salter', 'salter'], trick: 'gale', every: 9, line: 'San hô mọc đúng hình tấm khăn che mặt.' },
@@ -265,6 +266,7 @@ export class Wardens {
 
   #crown(m, def, { hp: base, scale }) {
     const hp = def.hp ?? base;
+    m.damage *= def.might ?? 1;
     m.warden = def;
     m.name = `${def.name}, ${def.title}`;
     m.maxHp = m.hp = Math.round((m.maxHp / (m.def.hp * (m.def.elite ? 1 : m.def.champ ?? 7))) * hp);
@@ -284,11 +286,25 @@ export class Wardens {
     drops.spawn(m.x, m.z, 0, drops.loot(this.power, 2));
     for (let i = side ? 7 : 4; i > 0; i--) drops.spawn(m.x, m.z, Math.round(rng.range(14, 26) * m.level), null);
     if (side) {
-      memo.hoard = { x: m.x, z: m.z };
+      memo.hoard = this.#clear(m);
       this.#leave(zones.current);
     }
     g.audio.play('legendary', m);
     g.ui.banner(def.name.toUpperCase(), side ? 'Đã nằm xuống. Có một chiếc rương ở lại.' : 'Đã thôi đi.');
+  }
+
+  // Gục ngay trên cổng thì rương dạt ra, không thì bấm F mở rương lại thành qua cổng.
+  #clear({ x, z }) {
+    const { dungeon: map } = this.game;
+    for (const e of map.exits) {
+      const ex = toWorld(e.x), ez = toWorld(e.z);
+      if (Math.hypot(x - ex, z - ez) >= 3) continue;
+      for (let i = 0; i < 16; i++) {
+        const a = Math.atan2(x - ex, z - ez) + (i / 16) * TAU, qx = ex + Math.sin(a) * 3.5, qz = ez + Math.cos(a) * 3.5;
+        if (canStand(map, qx, qz, 0.9)) return { x: qx, z: qz };
+      }
+    }
+    return { x, z };
   }
 
   // Rương là một phần của cảnh vùng: cảnh dựng lại thì đặt lại.
