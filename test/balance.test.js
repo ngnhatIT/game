@@ -179,6 +179,15 @@ test('kẻ có tên: ai tới đúng tầm cũng hạ được, đủ lâu để
   }
 });
 
+test('kẻ có tên ở vòng 4, cấp 30, không uống thuốc: phần lớn lượt vẫn thắng', () => {
+  for (const [region, def] of [...Object.keys(WARDENS).map((id) => [id]), ...['salt', 'harbor', 'coral'].flatMap((id) => ROVERS[id].map((d) => [id, d]))]) {
+    const { tier } = REGIONS[region];
+    const list = NAMES.flatMap((b) => [1, 2, 3, 4].map((seed) => guardian(BUILDS[b][30], 30, seed, { region, def, stage: { depth: 4, gear: 2, tier, power: (tier - 0.7) * 1.9 } })));
+    const won = list.filter((r) => r.won).length;
+    assert.ok(won >= list.length * 0.7, `${(def ?? WARDENS[region]).name}: thắng ${won}/${list.length}`);
+  }
+});
+
 test('bốn quái mới: trộn vào bầy thì không con nào lấn át hay vô hại', () => {
   for (const level of LEVELS) {
     const lost = {}, own = {}, kills = {};
