@@ -85,7 +85,7 @@ test('AC-15: vật nhiệm vụ, món tên lạ, mã không có lưới và nơi
 
 test('AC-20: món tay trái nào thì cạnh vai là đúng lưới món đó, ở cả năm lớp; đổi thì đổi theo, tháo hoặc gục thì ẩn', async () => {
   const { artOf, prop } = await loadMeshes(), list = catalog().filter((o) => o.slot === 'offhand'), was = hero.id;
-  assert.equal(list.length, 19);
+  assert.equal(list.length, 20);
   try {
     for (const cls in CLASSES) {
       hero.id = cls;
