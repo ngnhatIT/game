@@ -162,7 +162,6 @@ const mid = (id) => { const p = PLACES[id]; return [p.x, p.y - p.h * 0.28]; };
 const TUNNEL = 'M172 712C250 706 330 730 420 726C500 722 532 690 534 620C536 556 548 512 604 505C640 500 640 462 660 444'; // đường ngầm Nhà Thờ Chìm sang Hầm Cốt, luồn dưới các vùng
 const dug = ([a, b]) => REGIONS[a].side && REGIONS[b].side && REGIONS[a].links[0] !== b && REGIONS[b].links[0] !== a;
 function road([a, b]) {
-  if (dug([a, b])) return TUNNEL;
   const [x0, y0] = mid(a), [x1, y1] = mid(b), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), k = a.startsWith('crypt') || b.startsWith('crypt') ? 0 : l * 0.09 * (x0 < x1 ? 1 : -1);
   return `M${n1(x0)} ${n1(y0)}C${n1(x0 + dx * 0.3 - (dy / l) * k)} ${n1(y0 + dy * 0.3 + (dx / l) * k)} ${n1(x0 + dx * 0.7 + (dy / l) * k)} ${n1(y0 + dy * 0.7 - (dx / l) * k)} ${n1(x1)} ${n1(y1)}`;
 }
@@ -230,7 +229,7 @@ export function chartArt() {
       g('opacity=".5" filter="url(#tay)"', many(150, () => { const x = 70 + r() * 1010, y = 48 + r() * 232, s = 7 + r() * 9; return ink(`M${n1(x)} ${n1(y)}l${n1(s)} ${n1(-s * 0.4)}l${n1(s * 0.8)} ${n1(s * 0.5)}M${n1(x + s)} ${n1(y - s * 0.4)}l${n1(-s * 0.2)} ${n1(-s * 0.7)}`, 0.8); })),
       wash(230, 640, 190, 130, '#6b7a45', 0.4, 'vung'), wash(230, 400, 190, 90, '#7a4d35', 0.42, 'vung'), wash(560, 430, 160, 80, '#7f8590', 0.3, 'vung'), wash(880, 380, 210, 90, '#b9d0d0', 0.62, 'vung'), wash(900, 170, 210, 100, '#f0d3c8', 0.6, 'vung'), wash(640, 180, 150, 90, '#5c8288', 0.42, 'vung'), wash(400, 160, 150, 90, '#96709a', 0.42, 'vung'), wash(170, 150, 150, 100, '#343c46', 0.55, 'vung'), wash(850, 640, 90, 90, '#7a58a0', 0.4, 'vung'), wash(520, 640, 230, 90, '#a58a4c', 0.4, 'vung'),
       g('filter="url(#tay)"', scatter(),
-        routes().map((l) => (dug(l) ? [ink(road(l), 1.6, '#4a2412', 'stroke-dasharray="9 8"'), `<path d="${road(l)}" fill="none" stroke="#4a2412" stroke-width="7" stroke-dasharray="1.6 15.4" stroke-dashoffset="4"/>`] : [ink(road(l), 5.5, '#dcc08e', 'opacity=".55"'), ink(road(l), 2.3, '#4a2412', `stroke-dasharray="${REGIONS[l[1]].side ? '2 6' : '10 7'}"`)])),
+        routes().filter((l) => !dug(l)).map((l) => [ink(road(l), 5.5, '#dcc08e', 'opacity=".55"'), ink(road(l), 2.3, '#4a2412', `stroke-dasharray="${REGIONS[l[1]].side ? '2 6' : '10 7'}"`)]),
         // giếng hầm cắt dọc ngay dưới thành
         fill('M588 636C582 700 590 800 580 858C620 868 670 866 702 856C692 800 698 700 694 636Z', '#7b5a39', 'opacity=".85"'), hatch(584, 660, 582, 850, 22, -9, 5), hatch(698, 660, 698, 850, 22, 9, -5),
         Object.keys(PLACES).sort((a, b) => PLACES[a].y - PLACES[b].y).map((id) => at(PLACES[id].x, PLACES[id].y, PLACES[id].s ?? 1, PICTURES[id]())),
@@ -249,10 +248,13 @@ export function chartArt() {
 /** Sương mực: phủ kín mọi thứ, tan quanh nơi đã tới (`seen`) và dọc đường giữa chúng, loãng quanh nơi kế bên (`near`). */
 export function fogArt(seen, near) {
   const hole = (id, c, k) => { const p = PLACES[id]; return `<ellipse cx="${p.x + (p.side ? 60 : 0)}" cy="${n1(p.y - p.h * 0.36)}" rx="${(p.r + (p.side ? 105 : 48)) * k}" ry="${(p.h * 0.62 + 46) * k}" fill="${c}"/>`; };
-  const clear = routes().filter(([a, b]) => seen.has(a) && seen.has(b)).map((l) => ink(road(l), 90, '#000')).join('');
+  const clear = routes().filter(([a, b]) => !dug([a, b]) && seen.has(a) && seen.has(b)).map((l) => ink(road(l), 90, '#000')).join('');
   const defs = `<filter id="mo" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="4" seed="12"/><feDisplacementMap in="SourceGraphic" scale="70" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="15"/></filter>
 <filter id="may" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".007 .012" numOctaves="5" seed="37"/><feColorMatrix values="0 0 0 0 .62 0 0 0 0 .5 0 0 0 0 .35 2.6 0 0 0 -1.1"/></filter>
 <filter id="xoay" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .008" numOctaves="4" seed="8"/><feColorMatrix values="0 0 0 0 .06 0 0 0 0 .035 0 0 0 0 .02 3.2 0 0 0 -1.5"/></filter>
 <mask id="lo"><g filter="url(#mo)"><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="#fff"/>${[...near].map((id) => hole(id, '#7a7a7a', 0.95)).join('')}${clear}${[...seen].map((id) => hole(id, '#000', 1)).join('')}<ellipse cx="1120" cy="690" rx="120" ry="330" fill="#000"/><ellipse cx="1070" cy="826" rx="190" ry="90" fill="#000"/></g></mask>`;
-  return url(doc(`<g mask="url(#lo)"><rect x="27" y="27" width="${W - 54}" height="${H - 54}" fill="#3a281a" opacity=".965"/><g><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#may)" opacity=".5"/><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#xoay)" opacity=".7"/></g></g>`, defs));
+  // Đường ngầm là bí mật: chỉ hiện khi đã xuống một trong hai hầm. Đi hết mọi nơi thì sương tan hẳn.
+  const tunnel = seen.has('sunken') || seen.has('ossuary') ? [ink(TUNNEL, 1.6, '#4a2412', 'stroke-dasharray="9 8"'), `<path d="${TUNNEL}" fill="none" stroke="#4a2412" stroke-width="7" stroke-dasharray="1.6 15.4" stroke-dashoffset="4"/>`].join('') : '';
+  if (Object.keys(PLACES).every((id) => seen.has(id))) return url(doc(tunnel, defs));
+  return url(doc(`${tunnel}<g mask="url(#lo)"><rect x="27" y="27" width="${W - 54}" height="${H - 54}" fill="#3a281a" opacity=".965"/><g><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#may)" opacity=".5"/><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#xoay)" opacity=".7"/></g></g>`, defs));
 }
