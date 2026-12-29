@@ -180,7 +180,7 @@ export class QuestBook {
       flag(row, 'tracked', mine);
       flag(row, 'going', on);
       row.setAttribute('aria-pressed', String(on));
-      put(this.ways.get(row), on && guide.fighting ? 'Dọn bãi xong sẽ đi tiếp' : stopText(game, mine && guide.here === zones.id ? guide.stop : nextStop(game, job, here)));
+      put(this.ways.get(row), on && guide.fighting && !game.nail?.live ? 'Dọn bãi xong sẽ đi tiếp' : stopText(game, mine && guide.here === zones.id ? guide.stop : nextStop(game, job, here)));
     };
     show(tale, (game.story?.chapter || game.scenes?.replaying) && 'story');
     this.taleRows.forEach(({ row }, i) => show(row, this.shown[i]));

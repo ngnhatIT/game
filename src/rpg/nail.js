@@ -3,6 +3,7 @@ import { nearestFree } from '../world/pathfinding.js';
 import { toWorld } from '../world/dungeon.js';
 
 const NEAR = 2.8, PULL = 15, SLIP = 0.4; // đứng trong khoảng này thì đinh lên; giây để rút hết; rời ra thì đinh lún lại với phần tốc độ này
+const REMIND = 7; // giây chưa bấm F thì nhắc lại, kẻo người chơi cứ chém mãi ông đang quỳ
 const JERK = 0.07, WAVE = 4.2, CROWD = 14, RING = 8; // ông ghì lại mất chừng này; mỗi đợt quái; đông nhất; chỗ chúng trồi lên
 const TUGS = [
   [0.24, 'Đừng. Nhổ nó ra thì năm nay không có ai trả.'],
@@ -36,7 +37,7 @@ export class Nail {
 
   begin(boss) {
     const g = this.game;
-    Object.assign(this, { at: Nail.heart(boss.map), k: 0, pulling: false, next: 0, tug: 0, told: false });
+    Object.assign(this, { at: Nail.heart(boss.map), k: 0, pulling: false, next: 0, tug: 0, told: false, idle: 0 });
     g.projectiles.clear();
     g.monsters.clearSummons();
     g.ui.banner('ÔNG BUÔNG TAY', 'Bấm F ở tim thành, đứng giữ để rút chiếc đinh');
@@ -64,7 +65,10 @@ export class Nail {
     if (!this.pulling && dist(boss, side) > 0.5 && boss.travel(side.x, side.z, 5, dt)) return;
     boss.yaw = yawTo(boss, at);
     Object.assign(boss.anim, { state: 'stun', clip: null, t: 0.5 }); // quỳ gục trên đinh
-    if (!this.pulling) return;
+    if (!this.pulling) {
+      if ((this.idle += dt) >= REMIND) { this.idle = 0; g.ui.toast('Đánh ông không ích gì nữa. Tới chiếc đinh, bấm F.'); }
+      return;
+    }
     this.k += (dist(p, at) <= NEAR ? dt : -dt * SLIP) / PULL;
     if (this.k <= 0) { this.k = 0; this.pulling = false; return; }
     const tug = TUGS[this.tug];
