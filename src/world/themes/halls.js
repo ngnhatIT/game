@@ -80,6 +80,28 @@ export const HALLS = {
     deck: 'deck', plank: [0.8, 0.72, 0.66], // phòng cuối là sàn đò
     fire: { color: 0xffc070, flame: false }, brazier: { y: 1.3, scale: 0.9 }, litter: ['pebbles', 'pebbles', 'reeds', 'reeds', 'candles'], loose: 0.03,
   },
+  mine: {
+    look: {
+      grade: grade([1.02, 0.94, 1.02], [1.08, 1, 0.9], 1.02, 1.2, 0.92, 0.84, 0.5), weather: ['dust'],
+      ground: { pool: 0, wet: 0.15, dirt: [[0.2, 0.1, 0.085], 0.4], dust: [[0.42, 0.33, 0.3], 0.35], sky: [0.05, 0.04, 0.04], rain: 0 },
+    },
+    mood: { fog: 0x160b0a, density: 0.0185, sky: 0xe0c4c0, ground: 0x6c4038, ambient: 0.66, moon: 0xffe4d8, moonPower: 1.3, lamp: 300 },
+    mist: [0.15, 0.09, 0.08, 0.75], shaft: [0.8, 0.58, 0.44], arch: [1.1, 0.8, 0.72],
+    glow: 0xffa04c, wash: [0.8, 0.76, 0.74],
+    floor: ['brine', 'salt'], tint: [0.94, 0.84, 0.8], stone: [0.95, 0.66, 0.58],
+    fire: { color: 0xff9048, flame: false }, brazier: { y: 1.15, scale: 1 }, litter: ['cubes', 'cubes', 'cubes', 'picks', 'sacks', 'rubble', 'bones'], loose: 0.045,
+  },
+  bridal: {
+    look: {
+      grade: grade([0.84, 0.98, 1.14], [1.08, 1, 0.94], 1.06, 1.22, 0.96, 0.84, 0.6), weather: ['motes'],
+      ground: { pool: 0.2, wet: 0.45, dirt: [[0.05, 0.055, 0.06], 0.4], dust: NONE, sky: [0.08, 0.14, 0.17], rain: 0 },
+    },
+    mood: { fog: 0x070d13, density: 0.0185, sky: 0xa4c0cc, ground: 0x4c3a40, ambient: 0.74, moon: 0xb0dce8, moonPower: 1.7, lamp: 300 },
+    mist: [0.07, 0.1, 0.12, 0.75], shaft: [0.5, 0.8, 0.9], arch: [0.95, 0.62, 0.62],
+    glow: 0xffc0b0,
+    floor: ['herring', 'reef'], tint: [0.95, 0.9, 0.92], stone: [0.5, 0.4, 0.44],
+    fire: { color: 0xffc8a0, flame: false }, brazier: { y: 1.2, scale: 1 }, litter: ['spools', 'spools', 'scraps', 'scraps', 'slippers', 'candles'], loose: 0.045,
+  },
   // Hang cũ: đất đá thay gạch. Vật rải, bàn thờ, quan tài và mọi chuỗi ngẫu nhiên giữ nguyên.
   den: { stone: [0.66, 0.46, 0.3], arch: [0.8, 0.66, 0.5], tint: [1, 1, 1] },
 };
@@ -142,9 +164,10 @@ export function channels(d) {
   return out;
 }
 
-/** Ô rải được vật nhỏ: không rải lên máng đang chảy. */
+/** Ô rải được vật nhỏ: không rải lên máng đang chảy, lên đường ray hay thảm, dưới rương kho. */
 export function dryCells(d, free) {
   const runs = channels(d);
+  if (d.track) free = free.filter(({ x, z }) => !d.track.some((c) => c.x === x && c.z === z) && Math.hypot(x - d.chest.x, z - d.chest.z) > 1.5);
   return runs.length ? free.filter(({ x, z }) => runs.every((c) => c.x !== x || z < c.z || z >= c.z + c.len)) : free;
 }
 
@@ -226,6 +249,13 @@ export function dressHall(d, chunkAt, wallHeight) {
   }
   const trough = models(id, 'trough');
   if (trough.length) for (const c of runs) for (let k = 0; k < c.len; k++) chunkAt(c.x, c.z + k).trim.at(toWorld(c.x), 0, toWorld(c.z + k)).prop(trough[k % 3 === 2 ? trough.length - 1 : 0]);
+  // Đường ray của mỏ, thảm lụa của nhà may: ô thẳng quay theo hướng chạy, ô cua nối hai hướng vuông góc.
+  const TURN = { 5: 0, 9: 1, 10: 2, 6: 3 };
+  if (models(id, 'line').length) for (const { x, z, dirs } of d.track ?? []) {
+    const b = chunkAt(x, z).trim.at(toWorld(x), 0, toWorld(z));
+    if (dirs in TURN) b.prop(`hall_${id}_bend`, undefined, TURN[dirs] * Math.PI / 2);
+    else for (const axis of [dirs & 3, dirs & 12]) if (axis) b.prop(`hall_${id}_line`, undefined, axis < 4 ? Math.PI / 2 : 0);
+  }
   for (const f of drifters(d)) chunkAt(Math.min(d.size - 1, Math.max(0, f.cx)), Math.min(d.size - 1, Math.max(0, f.cz))).trim.at(f.x, RIVER, f.z, f.yaw).prop('hall_ferry_float');
   return panes;
 }
