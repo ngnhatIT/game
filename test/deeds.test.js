@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Group } from 'three';
 import { alive, away, chapterAt, gap, killBoss, makeGame, press, props, run, settled, slay, wire } from './cr-001-world.js';
 import { nextStop, stopText } from '../src/rpg/guide.js';
 import { LOCK } from '../src/rpg/deeds.js';
@@ -9,10 +10,10 @@ import * as data from '../src/rpg/deedsData.js';
 import { DEED_PROPS } from '../src/town/deedProps.js';
 import { SETTLERS } from '../src/town/settlers.js';
 import { placesOf } from '../src/rpg/places.js';
-import { plotsOf } from '../src/town/aftermath.js';
+import { Moored, plotsOf } from '../src/town/aftermath.js';
 import { Wild } from '../src/town/wild.js';
 import { generateWild } from '../src/world/wild.js';
-import { toWorld } from '../src/world/dungeon.js';
+import { generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { findPath } from '../src/world/pathfinding.js';
 import { nextRegion, REGIONS } from '../src/world/regions.js';
 
@@ -125,6 +126,15 @@ test('guard: qua đủ đợt thì xong; sự kiện khác không chen vào; c�
   assert.ok(g.events.clock >= 50, 'xong thì nghỉ một lúc');
 });
 
+test('guard: rương chưa ai mở thì nhường chỗ; bầy tràn đang đánh thì phải đợi', async () => {
+  for (const [kind, held] of [['chest', true], ['horde', false]]) {
+    const g = await play([GUARD, END], { level: 6 });
+    g.events.start(kind);
+    press(g, things(g)[0]);
+    assert.equal(Boolean(g.deeds.held), held, kind);
+  }
+});
+
 test('guard: để chúng phá thì vỡ, bấm lại được; đi xa thì bỏ dở, quái tan', async () => {
   const g = await play([GUARD, END], { level: 6 });
   press(g, things(g)[0]);
@@ -146,25 +156,79 @@ test('escort: đi theo đường, đợi khi người chơi ở xa, tới nơi t
   assert.equal(g.deeds.speak('malgrath'), true);
   const w = g.deeds.held.ward, from = { x: w.x, z: w.z };
   assert.ok(g.heroes.includes(w));
+  const told = [], { toast } = g.ui;
+  g.ui.toast = (t, ...rest) => { told.push(t); toast?.call(g.ui, t, ...rest); };
   const far = away(g, w, 16);
   g.player.place(far.x, far.z);
   run(g, 2);
   assert.ok(gap(w, from) < 1, 'người chơi ở xa thì đứng đợi');
+  assert.ok(told.some((t) => /đang đợi ngươi/.test(t)), 'đứng đợi thì phải có lời nhắc');
   for (let i = 0; i < 400 && at(g) === 0; i++) { g.player.place(w.x, w.z); run(g, 0.5); cull(g); }
   assert.equal(at(g), 1);
   assert.deepEqual(g.says.filter((s) => s.name === 'Malgrath').map((s) => s.text), ['Một.', 'Hai.']);
   assert.ok(!g.heroes.includes(w));
 });
 
+test('escort: người đi cùng của truyện và việc phụ đứng đợi ở xa đích, không phải sẵn ở đích', () => {
+  const jobs = [...Object.entries(CHAPTER_STEPS), ...data.DEEDS.map((d) => [d.id, d.steps])];
+  for (const [id, steps] of jobs) for (const s of steps) if (s.do === 'escort') {
+    const def = SETTLERS[s.npc], g = { story: { at: CHAPTERS.findIndex((c) => c.id === id), fate: null }, deeds: { passed: () => false } };
+    if (def?.region === s.region) assert.notEqual(def.at?.(g) ?? 'start', s.to, `${id}: ${s.npc}`);
+  }
+});
+
+test('Sang Sông: giữ được dây rồi con đò mới đậu cạnh chỗ phải nhìn vào', async () => {
+  const map = generateDungeon(7, { ...REGIONS.ferry, region: 'ferry' }), step = CHAPTER_STEPS.crossing.findIndex((o) => o.do === 'reach'), group = new Group();
+  const places = placesOf(map, 'ferry', [{ key: 'tale:crossing', steps: CHAPTER_STEPS.crossing }], SETTLERS), [spot] = places.steps[`tale:crossing:${step}`];
+  let held = true;
+  const boat = new Moored({ story: { chapter: { id: 'crossing' } }, zones: { id: 'ferry' }, deeds: { places, passed: () => !held, stepsOf: (id) => CHAPTER_STEPS[id] } }, { map, group });
+  boat.update(0.1);
+  assert.equal(group.children.length, 0);
+  held = false;
+  boat.update(0.1);
+  assert.ok(boat.root.visible && gap(boat.root.position, spot) < 7);
+});
+
+test('escort: người ấy dẫn trước quá xa thì đứng chờ và nhắc, tới gần thì đi tiếp', async () => {
+  const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]), told = [];
+  g.ui.toast = (t) => told.push(t);
+  g.deeds.speak('malgrath');
+  const h = g.deeds.held, w = h.ward;
+  g.player.place(w.x, w.z);
+  run(g, 6);
+  const at = { x: w.x, z: w.z }, d = gap(w, g.player);
+  assert.ok(d > 4 && d < 6.5, `dừng ở ${d}`);
+  run(g, 2.5);
+  assert.ok(gap(w, at) < 0.5 && told.some((t) => /đang đợi ngươi/.test(t)));
+  g.player.place(w.x, w.z);
+  run(g, 1);
+  assert.ok(gap(w, at) > 1.5, 'tới gần thì đi tiếp');
+});
+
 test('escort: người ấy gục thì làm lại bước, không kẹt', async () => {
   const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]);
   g.deeds.speak('malgrath');
-  g.deeds.held.ward.die();
+  const h = g.deeds.held, w = h.ward, from = { x: w.x, z: w.z };
+  w.die();
   run(g, 0.2);
-  assert.equal(g.deeds.held, null);
-  assert.equal(at(g), 0);
-  assert.ok(g.deeds.folk().includes('malgrath'));
-  assert.equal(g.deeds.speak('malgrath'), true);
+  assert.ok(g.deeds.held === h && w.alive && gap(w, from) < 2, 'chưa bị phục thì về đầu đường');
+  for (let i = 0; i < 400 && h.leg < 1; i++) { g.player.place(w.x, w.z); run(g, 0.25); }
+  const mark = { ...h.mark };
+  w.hp = w.maxHp / 2;
+  cull(g);
+  run(g, 1);
+  assert.ok(w.hp > w.maxHp / 2, 'lúc yên thì hồi máu');
+  for (let i = 0; i < 8; i++) { g.player.place(w.x, w.z); run(g, 0.5); cull(g); }
+  w.die();
+  g.player.place(h.from.x, h.from.z); // người chơi ở xa: đợi, chưa phục lại
+  run(g, 0.5);
+  assert.ok(w.alive && w.hp === w.maxHp && gap(w, mark) < 1, 'lùi về đúng chỗ bị phục');
+  assert.equal(foes(g).length, 0);
+  g.player.place(w.x, w.z);
+  run(g, 0.2);
+  assert.ok(foes(g).length > 0, 'đón lại thì bị phục lại');
+  for (let i = 0; i < 400 && at(g) === 0; i++) { g.player.place(w.x, w.z); run(g, 0.5); cull(g); }
+  assert.equal(at(g), 1);
 });
 
 test('talk rồi choose: lựa chọn được nhớ, thưởng riêng của ngả', async () => {

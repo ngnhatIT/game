@@ -18,6 +18,7 @@ const TITLES = { smith: 'Thợ Rèn', merchant: 'Thương Nhân', seer: 'Bà Đ�
 const TOLLS = { knock: 2, bells: 1, debt: 2, 'own-paladin': 1 }; // tranh nào có chuông rung ở câu thứ mấy
 /** Tranh của một câu; chương chưa có tranh thì chỉ có lời. */
 const artOf = (text) => { const art = artFor(text); return art && PLATE_IDS.includes(art.id) ? art : null; };
+const EARLY = 350; // ms: đang đánh dở mà cảnh hiện ra thì cú bấm ấy là đánh, không phải qua câu
 const NEXT = ['Enter', ' ', 'f', 'F', 'ArrowRight'];
 const spoils = ({ item, outfit, ...rest }) => [
   ...rewardList(rest), ...(item ? [{ text: `1 món ${RARITIES[item].name}`, color: RARITIES[item].color }] : []),
@@ -63,6 +64,7 @@ export class Tale {
     if (hold) g.paused = true;
     const leave = (this.leave = (then) => {
       this.leave = null;
+      if (this.actor) this.actor.facing = this.actor = null;
       m.remove();
       if (hold) { g.paused = false; g.input?.reset(); }
       then?.();
@@ -75,10 +77,18 @@ export class Tale {
 
   #look(who) {
     const { deeds, player: p } = this.game, n = deeds?.target(who);
+    if (this.actor) this.actor.facing = this.actor = null;
     if (!n || calm()) return (this.view = null);
     // Người chơi đứng chắn giữa máy và người nói thì lệch máy để họ nằm bên phải khung: vũ khí ở tay phải, đứng bên trái sẽ che mặt người nói.
     const a = Math.atan2(p.x - n.x, p.z - n.z) - Math.PI / 4, off = Math.atan2(Math.sin(a), Math.cos(a));
-    return (this.view = { x: n.x, z: n.z, turn: Math.abs(off) < 1.6 ? Math.max(-0.8, Math.min(0.6, off - 0.8)) : 0 });
+    const turn = Math.abs(off) < 1.6 ? Math.max(-0.8, Math.min(0.6, off - 0.8)) : 0, d = off - turn;
+    // Người chơi đứng phía sau người nói thì họ chỉ xoay nửa người, để máy còn thấy mặt.
+    if (n.kind === 'npc') {
+      n.facing = Math.PI / 4 + turn + Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d))));
+      if (this.game.paused) n.yaw = n.facing; // ngoài bãi thời gian đứng, không ai tự xoay được
+      this.actor = n;
+    }
+    return (this.view = { x: n.x, z: n.z, turn });
   }
 
   /** `lines`: chuỗi là lời kể, `[ai, câu]` là lời thoại. `then` gọi đúng một lần, kể cả khi bỏ qua. */
@@ -91,6 +101,7 @@ export class Tale {
     const foot = el('div', 'tale-foot', box), pips = el('span', 'tale-pips', foot), skip = el('button', 'tale-skip', foot, 'Bỏ qua (Esc)'), next = el('button', 'tale-next', foot);
     for (const _ of lines) el('i', '', pips);
     let at = -1, shown = null;
+    const born = performance.now(), early = (e) => at === 0 && e.timeStamp - born < EARLY;
     const end = () => leave(then);
     const paint = (art) => {
       if (art?.id !== shown) {
@@ -114,7 +125,7 @@ export class Tale {
       if (art && TOLLS[art.id] === art.beat) g.audio.play('bell', { volume: 0.5 });
       else if (at) g.audio.play('ui');
     };
-    m.addEventListener('click', (e) => (e.target === skip ? end() : step()));
+    m.addEventListener('click', (e) => { if (!early(e)) e.target === skip ? end() : step(); });
     m.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === next ? skip : next).focus(); return; }
@@ -122,7 +133,7 @@ export class Tale {
       if (e.target === skip && (e.key === 'Enter' || e.key === ' ')) return; // để nút tự bấm
       if (!NEXT.includes(e.key)) return;
       e.preventDefault();
-      if (!e.repeat) step();
+      if (!e.repeat && !early(e)) step();
     });
     step();
     next.focus({ preventScroll: true });
@@ -135,11 +146,12 @@ export class Tale {
   #choose(who, options, then) {
     const { m, leave } = this.#stage('choice', 'Lựa chọn'), row = el('div', 'tale-choices', m);
     this.#look(who);
+    const born = performance.now();
     for (const { id, ...v } of options) {
       const b = el('button', '', row);
       el('b', '', b, v.name);
       if (v.sub) el('span', '', b, v.sub);
-      b.addEventListener('click', () => leave(() => then(id)));
+      b.addEventListener('click', (e) => { if (!(e.timeStamp - born < EARLY)) leave(() => then(id)); }); // chọn rồi không đổi được: cú bấm qua câu không được trúng nút
     }
     const all = [...row.children];
     m.addEventListener('keydown', (e) => {

@@ -5,6 +5,9 @@
 const G = (text) => ['smith', text], S = (text) => ['merchant', text], M = (text) => ['seer', text];
 const O = (text) => ['orsel', text], B = (text) => ['brannoc', text], N = (text) => ['man', text], F = (text) => ['ferryman', text], D = (text) => ['malgrath', text];
 
+/** Lời dưới biển tên Bến Đò Vong sau khi đã chọn: lúc ấy ghế không còn trống. */
+export const BERTH = { father: 'Bến vắng. Dây còn ướt, đò vừa sang bên kia.', ferry: 'Con đò neo sát ván, đợi khách chuyến tối.' };
+
 /** Hai ngả cuối truyện, cùng dạng VERDICTS. `coda`: lời kể sau `end`. */
 export const FATES = {
   father: {
@@ -286,7 +289,7 @@ export const CHAPTER_STEPS = {
       'Tuyết chỗ này bị giẫm nát. Ông đứng rất lâu, mặt quay về hàng mộ cuối, sát tường thành. Rồi ông đi tiếp.',
     ] },
     { do: 'slay', region: 'wild', text: 'Hạ kẻ cản đường ở cuối dấu chân', name: 'Kẻ Đòi Khiêng Hộ', type: 'knight', guards: 6, at: 'end', say: 'Ông chủ không cho ta khiêng. Ông bảo thứ này phải tự vác.' },
-    { do: 'reach', region: 'crypt2', text: 'Theo vụn gỗ xuống Hầm Mộ tầng hai', at: 'mid', say: 'Vụn gỗ thông rơi dọc lối đi, loại rẻ nhất. Hai mươi bốn năm ông chưa lấy gỗ ấy đóng cho ai.' },
+    { do: 'reach', region: 'crypt2', text: 'Theo vụn gỗ xuống Hầm Mộ tầng hai', prop: 'shavings', name: 'Vụn gỗ thông', at: 'mid', say: 'Vụn gỗ thông rơi dọc lối đi, loại rẻ nhất. Hai mươi bốn năm ông chưa lấy gỗ ấy đóng cho ai.' },
     { do: 'boss', region: 'crypt3', text: 'Giằng lại chiếc đinh từ tay Malgrath', boss: 'boss' },
   ],
   coins: [

@@ -78,6 +78,15 @@ test('trụ đá: chạm lần đầu thì mở và sáng dần, dựng lại th
   stone.update(0.1, null);
   assert.equal(stone.power, 0);
   assert.equal(stone.sigil.visible, false);
+  const passer = makeGame('wild'), way = new WaypointStone(passer, record('wild'));
+  Object.assign(passer, { running: true });
+  Object.assign(passer.player, { x: t.x + 20, z: t.z });
+  way.update(0.1, null);
+  assert.equal(passer.waypoints.open.has('wild'), false);
+  passer.player.x = t.x + 6;
+  way.update(0.1, null);
+  assert.ok(passer.waypoints.open.has('wild'), 'đi ngang thì trụ tự thức');
+  assert.ok(!passer.log.includes('bảng'), 'đi ngang thì không bật bảng');
   t.use();
   assert.deepEqual(g.log, ['hạt', 'toast', 'bảng']);
   t.use();

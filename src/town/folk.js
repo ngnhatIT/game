@@ -258,7 +258,7 @@ export class Person extends Actor {
     if (bell && this.kind === 'walker') this.wait = Math.max(this.wait, 0.6);
     this.heed = (this.heed ?? 0) + (Number(Boolean(bell)) - (this.heed ?? 0)) * (1 - Math.exp(-dt * 3));
     if (bell) turn(this, yawTo(this, bell), 3, dt);
-    else if (this.kind === 'npc') turn(this, d < 5.5 ? yawTo(this, player) : this.home.yaw, 5, dt);
+    else if (this.kind === 'npc') turn(this, this.facing ?? (d < 5.5 ? yawTo(this, player) : this.home.yaw), 5, dt);
     else if (this.kind === 'talker') watch = this.chat(dt, time, d, town.talkers) ?? watch;
     else this.stroll(dt, d, town);
 

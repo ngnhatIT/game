@@ -51,7 +51,8 @@ function setup(from = 'town') {
   g.zones.enter(from);
   g.zones.trips.length = 0;
   g.guide = new Guide(g);
-  const run = (seconds, until = () => false) => { for (const end = g.time + seconds; g.time < end && !until();) { g.time += DT; p.update(DT); g.guide.update(DT); g.input.pressed.clear(); } return until(); };
+  const wake = () => { const w = g.zones.current.map.waypoint; if (w && Math.hypot(toWorld(w.x) - p.x, toWorld(w.z) - p.z) < 7) g.waypoints.open.add(g.zones.id); }; // như WaypointStone
+  const run = (seconds, until = () => false) => { for (const end = g.time + seconds; g.time < end && !until();) { g.time += DT; p.update(DT); wake(); g.guide.update(DT); g.input.pressed.clear(); } return until(); };
   const foe = (type, x, z, more) => { const m = { type, x, z, r: 0.4, alive: true, room: {}, hp: 1, ...more }; g.monsters.active.push(m); g.enemyList.push(m); return m; };
   return { g, p, run, foe, guide: g.guide };
 }
@@ -102,6 +103,19 @@ test('trụ đã mở chỉ được dùng khi bớt được chặng đường'
   g.waypoints.open.add('abbey');
   assert.equal(nextStop(g, hunt('frost')).home, true);
   assert.equal(nextStop(g, hunt('swamp')).home, false);
+});
+
+test('đi ra xa xuyên vùng còn trụ ngủ thì ghé đánh thức trước, một lần; đường về và Hoang Dã thì thôi', () => {
+  const { g, run, guide } = setup('salt'), camp = (region) => job({ kind: 'hunt', camp: { region, cx: 30, cz: 30 } });
+  assert.equal(nextStop(g, camp('coral')).kind, 'post');
+  assert.match(stopText(g, nextStop(g, camp('coral'))), /Đánh thức trụ.*Rừng Người Chờ/);
+  assert.notEqual(nextStop(g, camp('frost')).kind, 'post');
+  g.quests.active = [camp('harbor')];
+  guide.toggle();
+  assert.ok(run(120, () => g.zones.id === 'harbor'), g.toasts.at(-1));
+  assert.ok(g.waypoints.open.has('salt'));
+  g.zones.enter('wild');
+  assert.equal(nextStop(g, camp('swamp')).kind, 'gate');
 });
 
 test('tự đi xuyên mọi vùng tới nơi săn, qua cả thành, hang và ba tầng hầm', () => {

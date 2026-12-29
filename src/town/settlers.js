@@ -29,7 +29,7 @@ export const SETTLERS = {
     look: { type: 'cultist', cloth: 0x9c5a78, trim: 0xd9a9bd, hair: 0x2a1a14, glow: 0x9ff0ff, scale: 0.56, ghost: 0.62, gear: 'child' },
     hush: ['Tớ đếm được tới hai mươi. Sau hai mươi là nhiều.'],
   },
-  malgrath: { name: 'Malgrath', title: 'Người Gác Mộ', region: 'coral', at: () => 'end', when: (g) => g.story.fate === 'ferry', look: { type: 'cultist', cloth: 0x3a3630, trim: 0x59503f, hair: 0xb9b4a8, beard: 0.18, old: true, girth: 1.3, sleeve: 1.3, scale: 1.16, glow: 0xffc890, gear: 'shovel' }, hush: ['Con chèo về rồi đấy à. Ngồi xuống, bánh còn ấm.', 'Áo này ta giữ hộ. Lạnh thì mặc vào.'] }, // ngả cầm lái: ông cụ ra bến đợi đò về
+  malgrath: { name: 'Malgrath', title: 'Người Gác Mộ', region: 'coral', at: (g) => (g.story.fate ? 'end' : 'start'), when: (g) => g.story.fate === 'ferry', look: { type: 'cultist', cloth: 0x3a3630, trim: 0x59503f, hair: 0xb9b4a8, beard: 0.18, old: true, girth: 1.3, sleeve: 1.3, scale: 1.16, glow: 0xffc890, gear: 'shovel' }, hush: ['Con chèo về rồi đấy à. Ngồi xuống, bánh còn ấm.', 'Áo này ta giữ hộ. Lạnh thì mặc vào.'] }, // ngả cầm lái: ông cụ ra bến đợi đò về; trước đó ông đứng đầu rừng đợi được đưa đi
   ferryman: { name: 'Người Lái Đò', title: 'Chèo từ trước khi có bến', look: { type: 'cultist', cloth: 0x2c3a40, trim: 0x5a6a68, hair: 0x8a9490, hood: true, peak: 0.07, girth: 1.15, sleeve: 1.4, scale: 1.2, glow: 0x9fe8d8, gear: 'oar' }, hush: ['Ta đợi giỏi lắm.'] },
   captain: { name: 'Ysmay Vorr', title: 'Thuyền Trưởng' }, // chỉ có tiếng: hình là boss ở cảng
   // Ba người mở lồng sắt trên Cao Nguyên Tro Tàn, về ở trong thành từ đó.
@@ -124,6 +124,8 @@ export class Settler extends Person {
     Object.assign(this, { x, z, yaw });
     this.syncRig();
     this.rig.group.visible = true;
+    if (!this.halo) { this.rig.group.add(this.halo = this.game.effects.createAura(0xffc06a, 1.3)); this.halo.position.y = 0.05; } // vòng ấm dưới chân: lẫn giữa bầy vẫn thấy ngay ai là người phải giữ
+    this.halo.visible = true;
     this.rig.update(dt, anim);
     this.pose(dt, time, this.game.player, 1);
   }
@@ -192,7 +194,8 @@ export class Settlers {
     if (!deeds) return;
     if (this.rev !== deeds.rev || this.story !== g.story.at) this.#sync();
     const ward = deeds.held?.ward;
-    for (const [id, p] of this.people) if (ward && id === deeds.held.npc) p.shadow(ward, dt, g.time); else p.update(dt, g.time, g.zones.inTown ? g.town : null);
+    for (const [id, p] of this.people) if (ward && id === deeds.held.npc) p.shadow(ward, dt, g.time);
+    else { if (p.halo) p.halo.visible = false; p.update(dt, g.time, g.zones.inTown ? g.town : null); }
     this.fire?.update(dt);
   }
 }
