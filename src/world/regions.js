@@ -26,9 +26,9 @@ export const REGIONS = {
   crypt3: crypt(3, 56, 1.8, ['crypt2'], { rooms: 6, boss: true, sub: 'Tìm và hạ Chúa Tể Hài Cốt' }),
   den: { name: 'Hang Quỷ Đói', sub: 'Diệt sạch lũ quỷ bên trong', gen: 'dungeon', slot: 'wild', size: 40, tier: 1.4, links: ['wild'], rooms: 5, waypoint: false, respawn: Infinity, side: true },
   frost: { ...outdoor('Đèo Băng Khóc', 'Gió mang tiếng ai khóc. Trên mặt băng, bạn chạy nhanh hơn và lướt xa hơn.', 3.4, frost, ['abbey', 'icehall', 'salt'], { boss: 'abbess', name: 'Nhà Nguyện Băng Khóc', radius: 13 }), late: 2 },
-  sunken: side('Nhà Thờ Chìm', 'Nước ngang gối. Có người vẫn ngồi đủ các hàng ghế.', 1.9, 'swamp'),
+  sunken: side('Nhà Thờ Chìm', 'Nước ngang gối. Có người vẫn ngồi đủ các hàng ghế.', 1.9, 'swamp', { links: ['swamp', 'ossuary'] }), // thông sang Hầm Cốt: đường tắt vòng qua Tro Tàn
   foundry: side('Xưởng Đúc Bỏ Hoang', 'Khuôn còn nóng, thợ thì không còn ai.', 2.5, 'ash'),
-  ossuary: side('Hầm Cốt Nữ Tu', 'Xương xếp theo vần. Có một ngăn để trống.', 3.1, 'abbey'),
+  ossuary: side('Hầm Cốt Nữ Tu', 'Xương xếp theo vần. Có một ngăn để trống.', 3.1, 'abbey', { links: ['abbey', 'sunken'] }),
   icehall: side('Hang Gió Khóc', 'Gió lùa qua đâu là chỗ ấy có tiếng người.', 3.7, 'frost'),
   salt: { ...outdoor('Đồng Muối Trắng', 'Biển đã rút đi hai mươi lăm năm. Muối thì ở lại.', 4, salt, ['frost', 'harbor']), act: 2 },
   harbor: { ...outdoor('Cảng Chuông Chìm', 'Chuông dưới nước vẫn đánh giờ. Tàu dưới nước vẫn đợi giờ.', 4.5, harbor, ['salt', 'coral', 'wreck'], { boss: 'captain', name: 'Cầu Tàu Số Chín', radius: 13 }), late: 1, act: 2 },
