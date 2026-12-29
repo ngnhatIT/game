@@ -31,9 +31,9 @@ const FS_TELEGRAPH = /* glsl */`
     float filled=in1*smoothstep(aa/unit,-aa/unit,f-uK);
     float front=in1*exp(-max(0.,uK-f)*unit*2.6)*step(f,uK);
     // Viền sắc nói chỗ nguy, lõi trong để còn thấy người đứng bên trong.
-    float I=edge*2.+glow*.5+in1*.02+filled*(.07+.1*n+.22*smoothstep(.86,1.,veins))+front*.6+in1*uFlash*1.5;
+    float I=edge*2.+glow*.5+in1*.02+filled*(.045+.06*n+.16*smoothstep(.86,1.,veins))+front*.45+in1*uFlash*.7;
     float beat=.88+.12*sin(uTime*14.);
-    gl_FragColor=vec4((uColor*I*beat+(edge*.07+front*front*.12)*uColor.r)*uFade, (in1*.24+filled*.08+edge*.6)*uFade); // viền che hẳn các vòng khác nằm dưới, lõi chỉ nhuộm
+    gl_FragColor=vec4((uColor*I*beat+(edge*.07+front*front*.12)*uColor.r)*uFade, (in1*.2+filled*.06+edge*.6)*uFade); // viền che hẳn các vòng khác nằm dưới, lõi chỉ nhuộm
   }`;
 
 const FS_SHOCK = /* glsl */`

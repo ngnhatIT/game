@@ -1,5 +1,5 @@
 // Bớt chói khi đánh đông: chiêu của mình càng chồng nhau càng trong, để thấy người, quái và vùng báo đòn.
-const FEW = 3, MANY = 11, FLOOR = 0.36;
+const FEW = 3, MANY = 11, FLOOR = 0.28;
 
 export const CALM = { value: 1 }; // độ đậm chung của chiêu phe mình, mọi shader đọc cùng một ô
 export const HERO = { value: { x: 0, y: 1.1, z: 0 } };

@@ -195,7 +195,7 @@ kbd { font: inherit; color: var(--bone); }
 .toasts { position: absolute; left: 50%; bottom: 11.4rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .15rem; }
 #ui:has(:is(.tree, .inventory).on) .toasts { z-index: 1; }
 #ui:has(:is(.tree, .inventory).on) .toast { padding: .1rem 1rem; background: #070504e6; }
-.toast { font-size: 1.05rem; text-shadow: 0 1px 3px #000, 0 0 6px #000; animation: toast 2.6s both; }
+.toast { padding: .1rem .7rem; background: #0a0807b8; font-size: 1.05rem; text-shadow: 0 1px 3px #000, 0 0 6px #000; animation: toast 2.6s both; }
 @keyframes toast { from { opacity: 0; transform: translateY(.5rem); } 8%, 75% { opacity: 1; transform: none; } to { opacity: 0; } }
 .banner { position: absolute; left: 0; right: 0; top: max(22%, 12rem); padding: 1rem 0 1.2rem; text-align: center; background: linear-gradient(90deg, transparent, #070504d9 32% 68%, transparent); animation: banner 3.6s both; }
 #ui:has(.boss.on) .banner { top: 8rem; padding: .3rem 0 .5rem; } /* đang đánh boss: nép dưới thanh máu, chừa chỗ nhìn vùng đỏ */
@@ -209,6 +209,9 @@ kbd { font: inherit; color: var(--bone); }
 .modal.death { background: radial-gradient(ellipse, #1a0302e0, #0a0101f2 75%); }
 .modal.victory { background: radial-gradient(ellipse, #14100ae0, #070504f0 75%); }
 .modal.pause { background: radial-gradient(ellipse, #0a0807d9, #050403ed 75%); animation-duration: .15s; }
+.modal.meet { background: radial-gradient(ellipse, #06040480, transparent 60%); animation-duration: .2s; }
+.modal.meet .modal-box { width: min(34rem, 90vw); padding: 1.1rem 1.6rem 1.5rem; background: #0d0a08eb; border-block: 1px solid #6b5a3c; }
+#ui .modal.meet h1 { font-size: 2.3rem; }
 .modal.sheet { animation: none; }
 .modal.sheet .modal-box { width: min(48rem, 90vw); }
 /* Màn mở đầu: cảnh thật của game ở bên phải, chữ và nút dựa vào mảng tối bên trái. */

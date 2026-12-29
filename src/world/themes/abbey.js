@@ -4,7 +4,7 @@ import { GOLD, OAK, SPIRE, sub, tone } from '../townProps.js';
 import { baked, grass, limb, meadow, pose } from '../wildProps.js';
 
 // Tu Viện Đổ Nát: phế tích lộ thiên trong ánh nến trắng ngà, bóng xám tím; khác hẳn đêm lam của Hoang Dã. Vật trong bãi xây thấp và thẳng hàng; phần cao vút chỉ đứng trên vách xa camera để không che người.
-const LIME = [1.32, 1.24, 1.14], VERDIGRIS = [0.5, 0.86, 0.72], WAX = [2.6, 2.3, 1.8], EARTH = [0.24, 0.29, 0.2];
+const LIME = [1.27, 1.23, 1.22], VERDIGRIS = [0.5, 0.86, 0.72], WAX = [2.6, 2.3, 1.8], EARTH = [0.24, 0.29, 0.2];
 const GLASS = [[0.07, 0.2, 0.8], [0.07, 0.2, 0.8], [0.12, 0.34, 0.75], [0.5, 0.32, 0.08], [0.05, 0.36, 0.3]]; // không dùng đỏ, để dành cho vùng cảnh báo
 const GHOST = 0xffdca8;
 
@@ -304,7 +304,7 @@ export default {
   sea: [[0.036, 0.029, 0.04], [0.17, 0.142, 0.165]],
   shaft: [1, 0.84, 0.6],
   // Trời như có nghìn ngọn nến thắp sau sương: sáng ngà, bóng xám tím. Đèn người chơi dịu để đá không ngả cam như trong Hầm Mộ.
-  mood: { fog: 0x1d1720, density: 0.0095, sky: 0xb4a4b8, ground: 0x4a3f44, ambient: 1, moon: 0xffe2b8, moonPower: 2.7, lamp: 130 },
+  mood: { fog: 0x1b1824, density: 0.0095, sky: 0xafa6cc, ground: 0x46404c, ambient: 1, moon: 0xf8ecdc, moonPower: 2.7, lamp: 130 },
   props: {
     arcadeX, arcadeZ, wallX, wallZ, fallenX, fallenZ,
     column: { top: 3.2, slim: true }, angel: { top: 2.45 }, pew: { w: 2, top: 1.3 },
@@ -333,21 +333,21 @@ export default {
     cloister: {
       names: ['Sân Chuông Câm', 'Vườn Hồi Lang', 'Hiên Khổ Tu', 'Lối Rêu Phong'], label: '#a8c9b4',
       big: ['bell'], fire: 'candelabra', edge: ['arcadeX', 'arcadeZ', 'column', 'column', 'fallenX'], stray: ['arcadeX', 'arcadeZ', 'column', 'column', 'wallX', 'wallZ', 'fallenZ'], density: 0.1,
-      soil: [0.74, 0.75, 0.62], cliff: [0.86, 0.81, 0.76], straw: [0.6, 0.86, 0.46],
+      soil: [0.7, 0.73, 0.66], cliff: [0.82, 0.8, 0.8], straw: [0.6, 0.86, 0.46],
       lush: 0.5, plants: [['mat', IVY, 1.3], ['tuft', LAWN], ['tall', HAY], ['bush', IVY]],
       litter: 0.44, small: ['patch', 'patch', 'patch', 'slab'], rimChance: 0.12, rim: skyline,
     },
     nave: {
       names: ['Nhà Nguyện Sập', 'Hàng Ghế Vắng', 'Gác Kính Vỡ', 'Bục Giảng Câm'], label: '#efdcb8',
       big: ['apse'], fire: 'candlebank', edge: ['pew', 'pew', 'column', 'column', 'fallenX', 'fallenZ'], stray: ['column', 'column', 'wallX', 'wallZ', 'fallenX', 'pew', 'angel'], density: 0.1,
-      soil: [0.86, 0.78, 0.76], cliff: [0.95, 0.87, 0.85], straw: [0.56, 0.52, 0.44],
+      soil: [0.78, 0.76, 0.8], cliff: [0.9, 0.87, 0.9], straw: [0.56, 0.52, 0.44],
       lush: 0.36, plants: [['tuft', LAWN], ['mat', IVY, 1.2], ['tall', HAY]],
       litter: 0.46, small: ['slab', 'slab', 'patch', 'patch', 'patch', 'glass', 'candles'], rimChance: 0.16, rim: skyline,
     },
     sanctum: {
       names: ['Điện Thánh Lạnh', 'Bàn Thờ Cuối', 'Sân Thiên Thần Gục', 'Kho Thánh Tích'], label: '#d9c2e0',
       big: ['altar', 'apse'], fire: 'relic', edge: ['angel', 'angel', 'column', 'column', 'wallX'], stray: ['angel', 'column', 'column', 'wallX', 'wallZ', 'arcadeX', 'fallenZ'], density: 0.1,
-      soil: [0.62, 0.54, 0.6], cliff: [0.84, 0.74, 0.82], straw: [0.5, 0.45, 0.46],
+      soil: [0.58, 0.53, 0.63], cliff: [0.8, 0.74, 0.86], straw: [0.5, 0.45, 0.46],
       lush: 0.3, plants: [['mat', [0.18, 0.27, 0.24], 1.2], ['tuft', [0.32, 0.4, 0.36]], ['thorn', [0.2, 0.2, 0.22]]],
       litter: 0.36, small: ['slab', 'slab', 'patch', 'patch', 'glass', 'candles', 'bones'], rimChance: 0.2, rim: skyline,
     },

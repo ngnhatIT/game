@@ -58,12 +58,12 @@ function debrisMaterial(uNow) {
     base.call(this, shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aFx; uniform float uNow; varying float vMelt, vDim; varying vec3 vEdge;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMelt = aFx.x; vDim = smoothstep(.7, 2.6, uNow-aFx.z); vEdge = mix(vec3(.12,.9,.6), vec3(1.,.34,.08), aFx.y) * .55;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMelt = aFx.x; vDim = smoothstep(.45, 1.7, uNow-aFx.z); vEdge = mix(vec3(.12,.9,.6), vec3(1.,.34,.08), aFx.y) * .55;');
     shader.fragmentShader = shader.fragmentShader
       .replace('uTint, uDissolve; uniform vec3 uGlowColor;', 'uTint; varying float vMelt, vDim; varying vec3 vEdge;')
       .replaceAll('uDissolve', 'vMelt')
       .replaceAll('uGlowColor', 'vEdge')
-      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.-.66*vDim;\n#include <opaque_fragment>'); // vừa vỡ thì sáng, nằm xuống là sạm vào nền
+      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.-.72*vDim;\n#include <opaque_fragment>'); // vừa vỡ thì sáng, nằm xuống là sạm vào nền
   };
   return m;
 }

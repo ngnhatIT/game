@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
-import { CALM, note, soften } from './calm.js';
+import { CALM, note } from './calm.js';
 import { skinMaterial, wingBones, wingSkin } from './wings.js';
 import { Kit, blade, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
 
