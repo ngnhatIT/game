@@ -43,6 +43,12 @@ export function gateLine(tree, branch) {
   return tier < 0 ? 'Đã mở mọi tầng' : `Thêm ${GATES[tier] - spent} điểm mở tầng ${tier + 1}`;
 }
 
+// Câu báo sau khi cộng điểm; chiêu nằm ngoài thanh thì nói luôn, kẻo tưởng mất chiêu.
+export function addLine(tree, id) {
+  const { kind, max } = NODES[id], off = kind === 'skill' && !tree.slots.includes(id);
+  return `${nameOf(id)}: ${max > 1 ? `lên bậc ${tree.rank(id)}` : 'đã học'}.${off ? ' Chiêu này chưa được gắn lên thanh 6 ô, bấm một ô để gắn vào.' : ''}`;
+}
+
 // Đoạn nối dẫn tới một tầng đầy dần theo số điểm đã cộng.
 export function gateFill(tree, branch, tier) {
   if (!tier) return 1;
@@ -375,7 +381,7 @@ export class TreePanel {
     this.picked = skill && tree.has(id) ? id : null;
     // Hết điểm mà bấm chiêu đã học thì nhiều khả năng là muốn gán ô.
     const reason = this.picked && !r.ok ? `${r.reason}. Bấm một ô để gán ${nameOf(id)}.` : r.reason;
-    this.settle({ ...r, reason }, 'upgrade', `${nameOf(id)}: ${NODES[id].max > 1 ? `lên bậc ${tree.rank(id)}` : 'đã học'}.`);
+    this.settle({ ...r, reason }, 'upgrade', addLine(tree, id));
     if (!r.ok) return;
     const { b } = this.nodes[id];
     b.classList.remove('grew');
