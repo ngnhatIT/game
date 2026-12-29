@@ -25,6 +25,13 @@ function heroRing(uOn, behind) {
   return m;
 }
 
+// Dáng người chơi in xuyên vật che: đứng sau xương, quái hay vách vẫn thấy ngay mình ở đâu. Trộn kiểu lấy lớn hơn nên các mảnh áo chồng nhau không đậm dần.
+const veil = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+veil.onBeforeCompile = (s) => {
+  // Kéo về phía máy quay một thân người: chỉ vật nằm hẳn phía trước mới tính là che, tay áo của chính mình thì không.
+  s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 front = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 1.1 / length(mvPosition.xyz)), 1.0); gl_Position.z = front.z / front.w * gl_Position.w;');
+};
+
 /** Bóng mềm dưới chân mọi nhân vật gần người chơi, lõi đậm ngay chỗ chạm đất, một lần vẽ. */
 export class FootShadows {
   constructor(scene) {
@@ -40,6 +47,7 @@ export class FootShadows {
     this.mesh.renderOrder = -1; // dưới vết máu, vòng rune và vùng cảnh báo
     this.on = { value: 0 };
     this.rings = [heroRing(this.on, false), heroRing(this.on, true)];
+    this.veils = new Map(); // mảnh lưới của người chơi -> bản in xuyên
     scene.add(this.mesh, ...this.rings);
   }
 
@@ -66,6 +74,20 @@ export class FootShadows {
     const k = on && 0.12 + crowd * 1.1;
     p.rig.material.userData.edge.value.copy(RIM).multiplyScalar(k);
     for (const m of p.rig.cloths) m.userData.edge.value.copy(RIM).multiplyScalar(k);
+    veil.color.copy(RIM).multiplyScalar(0.3 + crowd * 0.5);
+    for (const name in p.rig.parts) {
+      const part = p.rig.parts[name];
+      let v = this.veils.get(part);
+      if (!v) {
+        v = new THREE.SkinnedMesh(part.geometry, veil);
+        v.bind(part.skeleton, part.bindMatrix);
+        v.frustumCulled = false;
+        v.renderOrder = 7;
+        part.parent.add(v);
+        this.veils.set(part, v);
+      }
+      v.visible = on > 0 && part.visible;
+    }
   }
 
   update(game) {

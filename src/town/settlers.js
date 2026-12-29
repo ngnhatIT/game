@@ -145,7 +145,7 @@ class Campfire {
       for (const [a, h, r] of [[0, 0.62, 0.13], [2.1, 0.44, 0.1], [4.2, 0.4, 0.1]]) k.add(cyl(0, r, h, 6), FLAME, [Math.sin(a) * 0.1, 0.16 + h / 2, Math.cos(a) * 0.1], [Math.cos(a) * 0.14, 0, -Math.sin(a) * 0.14]);
     }), this.mat, this.root);
     this.flame.castShadow = false;
-    this.aura = game.effects.createAura(0xff8a3a, 1.9);
+    this.aura = game.effects.createAura(0x7a3a14, 1.35); // vòng nhỏ và trầm: đây là bếp lửa, không phải bẫy
     this.root.add(this.aura);
     group.add(this.root);
     this.time = x;

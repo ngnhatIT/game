@@ -13,7 +13,7 @@ export const TYPES = {
     xp: 5, drop: 0.2, mat: ['cloth', 0.35], quota: [10, 14], relic: { id: 'page', name: 'Trang Kinh Cấm', color: '#ffb0d8' },
   },
   knight: {
-    name: 'Hiệp Sĩ Sa Ngã', tone: 0xffb070, hp: 380, damage: 28, armor: 35, speed: 3.9, r: 0.75, range: 2.6, windup: 0.85, recover: 0.7, aggro: 12, elite: true,
+    name: 'Hiệp Sĩ Sa Ngã', tone: 0xc8b8a8, hp: 380, damage: 28, armor: 35, speed: 3.9, r: 0.75, range: 2.6, windup: 0.85, recover: 0.7, aggro: 12, elite: true,
     swing: { radius: 4.3, arc: 1.7, color: 0xff5a2a },
     xp: 30, drop: 1, mat: ['steel', 1],
   },
@@ -27,7 +27,7 @@ export const TYPES = {
     xp: 3, drop: 0.1, mat: ['bone', 0.25], quota: [16, 22], relic: { id: 'collar', name: 'Vòng Cổ Chó Săn', color: '#d8a860' },
   },
   brute: {
-    name: 'Đồ Tể', tone: 0xff8878, hp: 170, damage: 32, armor: 12, speed: 3, r: 0.7, range: 2.2, windup: 1.45, recover: 0.9, aggro: 12, heavy: true, champ: 2.5,
+    name: 'Đồ Tể', tone: 0xe8b06a, hp: 170, damage: 32, armor: 12, speed: 3, r: 0.7, range: 2.2, windup: 1.45, recover: 0.9, aggro: 12, heavy: true, champ: 2.5,
     xp: 16, drop: 0.4, mat: ['steel', 0.5], quota: [5, 7], relic: { id: 'hook', name: 'Móc Thịt', color: '#c8b0a0', few: true },
   },
   wraith: {
