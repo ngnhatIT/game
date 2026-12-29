@@ -236,9 +236,15 @@ const gainMats = (mats) => {
   for (const id in mats) game.ui.gained(`+${mats[id]} ${MATERIALS[id].name}`, MATERIALS[id].color);
 };
 const advanced = (q) => {
+  if (q?.news) { // khúc ngoặt giữa chừng: kể ngay, kẻ mới phải săn mà ở vùng này thì thả ra luôn
+    game.scenes.say(q.title, q.news);
+    delete q.news;
+    if (!q.done) game.audio.play('reveal');
+    if (!q.done && q.camp.region === game.zones.wild.id) game.zones.wild.monsters.hunt(q);
+  }
   if (!q?.done) return;
   game.audio.play('reveal');
-  game.ui.toast(`${q.title}: xong, về gặp người giao việc`, '#ffd98a');
+  game.ui.toast(`${q.title}: xong, về gặp ${game.ui.quests.giver(q)}`, '#ffd98a');
 };
 game.onKill = (m) => {
   const { player, quests } = game;
@@ -357,7 +363,7 @@ game.actions = {
     accept(npc, i) {
       const r = game.quests.accept(npc, i);
       if (r.ok && !game.guide.on) game.guide.id = r.quest.id; // việc vừa nhận là việc được dẫn đường
-      if (r.ok && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
+      if (r.ok && r.quest.kind === 'hunt' && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
       return r;
     },
     abandon(id) {

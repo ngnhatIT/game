@@ -110,6 +110,9 @@ export function nextStop(game, job, ways = waysOf(game)) {
   }
   const relic = q.kind === 'collect' && !zones.inTown && nearestOf(drops?.active, player, (d) => d.mat?.quest === q.id);
   if (relic) return { kind: 'loot', at: relic, region: here };
+  if (q.camp && q.camp.region !== here && ROSTER[q.camp.region]) return lead(game, q.camp.region, ways); // người nhờ đã nói rõ bãi nào
+  const own = q.camp && nearestOf(game.monsters?.active, player, (m) => m.alive && m.room === q.camp && (!q.type || m.type === q.type));
+  if (own) return { kind: 'foe', at: own, region: here };
   const lives = ROSTER[here], fits = (id) => !q.type || ROSTER[id].includes(q.type), found = prey(game, (m) => !q.type || m.type === q.type);
   if (found?.kind === 'foe' || (lives && fits(here))) return found;
   let region = null, least = Infinity;
