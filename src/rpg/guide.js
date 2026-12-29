@@ -131,10 +131,11 @@ export function stopText(game, stop) {
   const steps = `${Math.max(1, Math.round(gapOf(stop.at, game.player)))} bước`;
   if (stop.home) return stop.region === 'town' ? 'Về thành Valdrak (T)' : `Về thành (T), rồi tới ${REGIONS[stop.region].name}`;
   if (stop.kind === 'wait' && gapOf(stop.at, game.player) < REACH) return stop.text ?? 'Đợi ở cổng';
-  const beyond = stop.region !== stop.to && stop.region !== 'town' ? `, rồi tới ${REGIONS[stop.region].name}` : '';
+  const direct = stop.region === stop.to || stop.at.name === REGIONS[stop.region]?.name; // cổng về lại vùng vừa rời mang luôn tên vùng ấy
+  const beyond = !direct && stop.region !== 'town' ? `, rồi tới ${REGIONS[stop.region].name}` : '';
   if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}${beyond}`;
   if (stop.kind !== 'gate') return `Cách ${steps}`;
-  const post = game.zones.inTown && nearestPost(game, stop.region); // trụ không bớt đường nhưng người chơi vẫn cần biết nó ở đâu
+  const post = !direct && game.zones.inTown && nearestPost(game, stop.region); // trụ không bớt đường nhưng người chơi vẫn cần biết nó ở đâu
   return `${stop.at.name}, ${steps}${beyond}${post ? `. Trụ gần nhất: ${REGIONS[post].name}` : ''}`;
 }
 
