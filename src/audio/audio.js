@@ -392,6 +392,10 @@ export const SOUNDS = {
     v.tone({ f: 49, to: 46, dur: 3.2, gain: 0.5, attack: 0.02 });
     thump(v, 120, 40, 0.4, 0.5);
   }],
+  chime: [0.7, 0.6, 1, (v) => { // cái chuông nhỏ treo giữa thành: cao và ấm, tan chậm
+    v.metal(523, 3.4, 0.34, 0, [1, 2, 2.76, 4.07]);
+    v.tone({ f: 262, to: 261, dur: 2.4, gain: 0.16, attack: 0.01 });
+  }],
   // Tụ lực: dâng tới đỉnh rồi tắt ngay trước lúc chiêu tung.
   charge: [0.9, 0.35, 0.1, (v) => { // đỉnh ở 0,45 giây
     v.noise({ f: 240, to: 2600, dur: 0.56, q: 2.4, gain: 0.55, attack: 0.44 });
@@ -592,6 +596,65 @@ export const SOUNDS = {
     v.metal(98, 2, 0.13, 0.7);
     debris(v, 10, 0.2, 1.5, 0.35);
   }],
+  // Hồi Hai: biển, muối và những người còn đợi.
+  anchor: [1, 0.4, 0.15, (v) => { // dây xích chạy trước, neo nện xuống ở 0,3 giây
+    for (let i = 0; i < 7; i++) v.metal(rand(900, 1500), 0.12, 0.1, i * 0.045 + rand(0, 0.012), [1, 1.47, 2.6]);
+    thump(v, 120, 30, 0.6, 1, 0.3);
+    body(v, 0.5, 0.3);
+    v.metal(174, 1.5, 0.22, 0.3, [1, 1.63, 2.41, 3.9]);
+    v.noise({ at: 0.32, type: 'lowpass', f: 1500, to: 140, dur: 0.5, gain: 0.6 });
+  }],
+  saltcrack: [1, 0.2, 0.06, (v) => { // giòn và khô hơn băng, không ngân
+    for (let i = 0; i < 6; i++) { const f = rand(1700, 3600); v.noise({ at: i * 0.028 + rand(0, 0.015), f, to: f * 0.6, dur: 0.05, q: 2.5, gain: 0.7 }); }
+    v.tone({ type: 'triangle', f: 760, to: 210, dur: 0.12, gain: 0.35 });
+    thump(v, 150, 58, 0.16, 0.6, 0.03);
+    v.noise({ at: 0.12, type: 'highpass', f: 3800, dur: 0.55, gain: 0.22, attack: 0.04 }); // hạt muối rơi rào rào
+  }],
+  chorus: [0.9, 0.85, 0.3, (v) => { // ba giọng nữ vào lệch nhau, không ai khớp hẳn với ai
+    [[293.7, 0], [349.2, 0.18], [440, 0.4]].forEach(([f, at], i) => v.formant({ at, f, to: f * (i === 1 ? 0.944 : 1.06), dur: 2.1, gain: 0.24, attack: 0.5, hold: 0.5, vowels: [420, 1050, 2700], q: 9, detunes: [-9, 8], vibrato: 6 }));
+    v.noise({ f: 1100, mid: 1900, to: 700, dur: 2, q: 5, gain: 0.16, attack: 0.6 });
+  }],
+  shipBell: [0.95, 0.8, 0.12, (v) => { // chuông đồng nhỏ, gõ đôi theo nhịp tàu
+    for (const at of [0, 0.24]) {
+      v.metal(698.5, 3, 0.26, at, [1, 2, 2.42, 3.01, 4.5]);
+      v.noise({ at, type: 'highpass', f: 3200, dur: 0.02, gain: 0.35 });
+    }
+  }],
+  shipHorn: [0.95, 0.9, 1, (v) => { // còi tàu trong sương
+    for (const [f, d] of [[73.4, -7], [73.4, 8], [110, 0], [155.6, 4]]) v.tone({ type: 'sawtooth', f: f * 0.97, to: f, detune: d, dur: 2.8, gain: 0.26, attack: 0.35, hold: 1.4, lowpass: 480 });
+    v.noise({ type: 'lowpass', f: 300, dur: 2.7, gain: 0.3, attack: 0.4, hold: 1.2 });
+  }],
+  hull: [0.95, 0.5, 0.3, (v) => { // thân tàu đi ngang: gỗ rên, nước vỡ hai bên mũi
+    v.noise({ type: 'lowpass', f: 160, mid: 1300, to: 130, dur: 1.9, gain: 0.9, attack: 0.35, hold: 0.5 });
+    v.noise({ f: 700, mid: 2300, to: 500, dur: 1.6, q: 1, gain: 0.4, attack: 0.3 });
+    v.tone({ type: 'sawtooth', f: 52, to: 40, dur: 1.8, gain: 0.45, attack: 0.3, lowpass: 240, vibrato: [4, 130] });
+    for (const at of [0.2, 0.75, 1.15]) v.tone({ at, type: 'sawtooth', f: rand(190, 260), to: rand(130, 170), dur: 0.35, gain: 0.13, attack: 0.1, lowpass: 900, vibrato: [23, 220] });
+  }],
+  surge: [0.95, 0.5, 0.2, (v) => { // sóng sông dâng rồi đổ ở 0,35 giây
+    v.noise({ type: 'lowpass', f: 180, mid: 1700, to: 120, dur: 1.9, gain: 0.95, attack: 0.35, hold: 0.25 });
+    v.noise({ at: 0.3, type: 'highpass', f: 2400, dur: 1.2, gain: 0.22, attack: 0.06 });
+    thump(v, 84, 30, 0.8, 0.8, 0.35);
+    for (let i = 0; i < 6; i++) { const f = rand(260, 520); v.tone({ at: rand(0.6, 1.5), f, to: f * 1.9, dur: 0.07, gain: 0.14, attack: 0.02 }); }
+  }],
+  splash: [1, 0.25, 0.08, (v) => {
+    thump(v, 130, 52, 0.2, 0.55);
+    v.noise({ type: 'lowpass', f: 2600, to: 380, dur: 0.42, gain: 0.7 });
+    for (let i = 0; i < 4; i++) { const f = rand(420, 900); v.tone({ at: 0.08 + i * 0.07, f, to: f * 1.7, dur: 0.05, gain: 0.16, attack: 0.01 }); }
+  }],
+  poleKnock: [1, 0.7, 0.1, (v) => { // sào gõ mạn thuyền: một tiếng là một người
+    for (const [f, g] of [[196, 0.7], [311, 0.35], [523, 0.16]]) v.tone({ type: 'triangle', f, to: f * 0.93, dur: 0.24, gain: g });
+    v.noise({ f: 900, dur: 0.035, q: 1.6, gain: 0.7 });
+    thump(v, 98, 58, 0.3, 0.6);
+  }],
+  coin: [1, 0.35, 0.05, (v) => {
+    v.metal(1864.7, 0.9, 0.2, 0, [1, 1.52, 2.71]);
+    v.metal(2489, 1.1, 0.16, 0.09, [1, 1.52, 2.71]);
+  }],
+  beacon: [1, 0.5, 0.2, (v) => { // dầu bén lửa rồi kính đèn ngân
+    v.noise({ type: 'lowpass', f: 240, mid: 1900, to: 300, dur: 0.8, gain: 0.8, attack: 0.09 });
+    thump(v, 92, 46, 0.35, 0.6, 0.05);
+    [587.3, 880, 1174.7].forEach((f, i) => v.metal(f, 1.8, 0.09, 0.14 + i * 0.09, [1, 2.01, 2.99]));
+  }],
 };
 
 const LOOT = ['drop', 'dropMagic', 'dropRare', 'dropLegendary', 'dropMythic'];
@@ -599,7 +662,7 @@ const LOOT = ['drop', 'dropMagic', 'dropRare', 'dropLegendary', 'dropMythic'];
 // Âm nhạc: hợp âm theo Hz, gốc Rê thứ với quãng nửa cung và tam cung cho cảm giác bất an.
 const PADS = [[146.8, 155.6, 220], [130.8, 185, 196], [116.5, 164.8, 233.1], [146.8, 207.7, 220]];
 // Sắc thái từng vùng khi đi lại: `shift` nửa cung so với Rê, `lead` nhạc cụ điểm xuyết, `gap` giây giữa hai lần.
-// `air` mức gió, mưa, lửa của tiếng nền; `spot` tiếng lẻ của vùng.
+// `air` mức gió, mưa, lửa, sóng (bỏ trống là 0) của tiếng nền; `spot` tiếng lẻ của vùng.
 // `bed` mức âm trì: hầm mộ dày nhất, ngoài trời lùi lại cho nhạc riêng của vùng nổi lên.
 const CRYPT = { bed: 1, shift: 0, tone: 520, spread: 8, lead: 'bell', gap: [6, 15], air: [0.25, 0, 0], spot: 'drip' };
 export const MOODS = {
@@ -610,6 +673,15 @@ export const MOODS = {
   abbey: { bed: 0.3, shift: 1, tone: 600, spread: 7, lead: 'choir', gap: [9, 16], air: [0.8, 0, 0], spot: 'toll' },
   frost: { bed: 0.35, shift: 5, tone: 860, spread: 9, lead: 'weep', gap: [9, 16], air: [1, 0, 0], spot: 'icecrack' },
   den: { ...CRYPT, shift: -5, tone: 380, air: [0.35, 0, 0] },
+  sunken: { bed: 0.7, shift: -2, tone: 340, spread: 15, lead: 'choir', gap: [11, 19], air: [0.08, 0.12, 0, 0.35], spot: 'drip' },
+  foundry: { bed: 0.75, shift: -4, tone: 480, spread: 12, lead: 'horn', gap: [11, 19], air: [0.2, 0, 1], spot: 'anvil' },
+  ossuary: { bed: 0.85, shift: 1, tone: 440, spread: 6, lead: 'nuns', gap: [10, 18], air: [0.3, 0, 0], spot: 'knuckle' },
+  icehall: { bed: 0.55, shift: 5, tone: 700, spread: 13, lead: 'weep', gap: [8, 15], air: [1.3, 0, 0], spot: 'icecrack' },
+  salt: { bed: 0.2, shift: 2, tone: 980, spread: 4, lead: 'glass', gap: [11, 20], air: [0.85, 0, 0], spot: 'saltpop' },
+  harbor: { bed: 0.35, shift: -3, tone: 540, spread: 12, lead: 'shanty', gap: [10, 18], air: [0.45, 0.2, 0, 1], spot: 'buoy' },
+  coral: { bed: 0.4, shift: -1, tone: 620, spread: 19, lead: 'sirens', gap: [9, 17], air: [0.15, 0, 0, 0.7], spot: 'bubble' },
+  wreck: { bed: 0.8, shift: -3, tone: 360, spread: 16, lead: 'musicbox', gap: [12, 21], air: [0.1, 0.1, 0, 0.5], spot: 'timber' },
+  ferry: { bed: 0.6, shift: -5, tone: 420, spread: 5, lead: 'zither', gap: [9, 16], air: [0.2, 0, 0, 0.45], spot: 'knock' },
 };
 const LEADS = {
   bell(v, r) {
@@ -637,6 +709,32 @@ const LEADS = {
     [1, 0.89, 0.75].forEach((k, i) => v.formant({ at: i * 1.1, f: f * k, to: f * k * 0.9, dur: i === 2 ? 3 : 1.3, gain: 0.1, attack: 0.3, vowels: [420, 1050, 2700], q: 9, detunes: [-6, 7], vibrato: 7 }));
     for (const [k, at] of [[2, 0], [3, 0.7], [2.67, 1.9]]) v.metal(f * k, 3.5, 0.035, at, [1, 2.01, 3.9]);
   },
+  nuns(v, r) { // một câu kinh, người xướng rồi cả dãy đáp
+    [293.7, 311.1, 293.7, 261.6].forEach((f, i) => v.formant({ at: i * 0.75, f: f * r, dur: i === 3 ? 2 : 0.95, gain: 0.1, attack: 0.18, vowels: [360, 900, 2500], q: 8, detunes: [-4, 5] }));
+    for (const f of [146.8, 220]) v.formant({ at: 3.4, f: f * r, dur: 3.2, gain: 0.12, attack: 0.9, hold: 0.8, detunes: [-10, 0, 11] });
+  },
+  glass(v, r) { // vài nốt cao thưa và trong, chừa nhiều khoảng lặng
+    const from = (Math.random() * 3) | 0;
+    [587.3, 440, 659.3, 523.3, 392].slice(from, from + 3).forEach((f, i) => v.metal(f * r, 4.2, 0.07, i * 1.3, [1, 2.0, 4.1]));
+    v.tone({ at: 0.6, f: 146.8 * r, dur: 4.5, gain: 0.07, attack: 1.8 });
+  },
+  shanty(v, r) { // điệu hò kéo neo thổi bằng sáo, chậm hơn nhịp thật
+    const turn = Math.random() < 0.5 ? [220, 293.7, 293.7, 349.2, 293.7] : [349.2, 329.6, 293.7, 261.6, 293.7];
+    turn.forEach((f, i) => v.flute({ at: [0, 0.5, 1.25, 1.75, 2.5][i], f: f * r, gain: 0.12, dur: i === 4 ? 2 : i % 2 ? 0.75 : 0.5 }));
+    v.tone({ type: 'sawtooth', f: 73.4 * r, dur: 4.6, gain: 0.09, attack: 1, lowpass: 420 });
+  },
+  sirens(v, r) { // hai giọng quấn nhau, giọng sau luôn lệch nửa cung
+    [440, 466.2, 392].forEach((f, i) => v.formant({ at: i * 1.2, f: f * r, to: f * r * (i === 2 ? 0.89 : 1), dur: i === 2 ? 3 : 1.5, gain: 0.1, attack: 0.4, vowels: [420, 1050, 2700], q: 9, detunes: [-7, 6], vibrato: 5 }));
+    v.formant({ at: 0.9, f: 311.1 * r, to: 293.7 * r, dur: 4, gain: 0.08, attack: 1.2, vowels: [380, 950, 2600], q: 9, vibrato: 4 });
+  },
+  musicbox(v, r) { // hộp nhạc của một đứa trẻ trên tàu, dây cót sắp hết nên chậm dần
+    [880, 1046.5, 1174.7, 1046.5, 880, 698.5].forEach((f, i) => v.metal(f * r, 1.6, 0.06, 0.34 * i + 0.055 * i * i, [1, 3.02, 5.1]));
+  },
+  zither(v, r) { // ba dây gảy rồi một dây trầm, như người ngồi đợi khách
+    const from = Math.random() < 0.5 ? [293.7, 349.2, 440] : [440, 392, 293.7];
+    from.forEach((f, i) => v.pluck({ at: i * 0.7, f: f * r, gain: 0.3 }));
+    v.pluck({ at: 2.6, f: 110 * r, gain: 0.42 });
+  },
 };
 const SPOTS = { // mỗi hàm một tiếng lẻ, phát thưa và nhỏ
   drip: (v) => { for (let i = 0; i < 1 + Math.random() * 2; i++) v.tone({ at: i * rand(0.25, 0.6), f: rand(900, 1500), to: rand(1900, 2600), dur: 0.06, gain: 0.16 }); },
@@ -650,6 +748,13 @@ const SPOTS = { // mỗi hàm một tiếng lẻ, phát thưa và nhỏ
     v.noise({ type: 'lowpass', f: 420, to: 70, dur: 1.3, gain: 0.3, attack: 0.02 });
   },
   toll: (v) => v.metal(110, 5, 0.12, 0, [1, 1.19, 1.5, 2, 2.74]),
+  anvil: (v) => { for (const at of [0, 0.7, 1.4]) v.metal(620, 1, 0.05, at + rand(0, 0.04), [1, 1.58, 2.76, 4.3]); },
+  knuckle: (v) => { for (let i = 0; i < 5; i++) v.tone({ at: i * rand(0.07, 0.13), type: 'triangle', f: rand(520, 1100), to: 420, dur: 0.05, gain: 0.12 }); },
+  saltpop: (v) => { for (let i = 0; i < 4; i++) v.noise({ at: i * rand(0.05, 0.2), f: rand(2200, 4200), dur: 0.035, q: 3, gain: 0.3 }); },
+  buoy: (v) => { for (const at of [0, 1.1, 1.75]) v.metal(233.1, 3.4, 0.07, at + rand(0, 0.12), [1, 1.19, 2.4, 3.1]); }, // chuông phao gõ theo sóng, không đều
+  bubble: (v) => { for (let i = 0; i < 6; i++) { const f = rand(240, 620); v.tone({ at: i * rand(0.08, 0.2), f, to: f * 2.1, dur: 0.08, gain: 0.12, attack: 0.02 }); } },
+  timber: (v) => { for (const at of [0, 0.5]) v.tone({ at, type: 'sawtooth', f: rand(140, 190), to: rand(90, 120), dur: 0.6, gain: 0.1, attack: 0.2, lowpass: 700, vibrato: [19, 260] }); },
+  knock: (v) => { v.tone({ type: 'triangle', f: 196, to: 180, dur: 0.22, gain: 0.2 }); v.noise({ f: 900, dur: 0.03, gain: 0.2 }); },
 };
 const BELLS = [293.7, 311.1, 440, 415.3, 587.3, 622.3];
 const CHOIR = [[73.4, 146.8, 174.6], [77.8, 155.6, 185], [69.3, 138.6, 164.8], [73.4, 146.8, 207.7]];
@@ -780,7 +885,7 @@ export class AudioEngine {
     if (this.mode === 'explore') this.resetMusic();
   }
 
-  setAir(glide) { this.air.forEach((g, i) => g.gain.setTargetAtTime(this.mood.air[i], this.ctx.currentTime, glide)); }
+  setAir(glide) { this.air.forEach((g, i) => g.gain.setTargetAtTime(this.mood.air[i] ?? 0, this.ctx.currentTime, glide)); }
 
   setListener(x, z) { this.lx = x; this.lz = z; }
 
@@ -868,19 +973,20 @@ export class AudioEngine {
       src.connect(flt).connect(g).connect(p).connect(this.bed);
       src.start();
     }
-    // Tiếng nền theo vùng: gió, mưa, lửa chạy sẵn, chỉ đổi mức nên đổi vùng không phải dựng node. Thuộc phần hiệu ứng.
-    this.air = this.mood.air.map((v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(this.sfx); return g; });
-    const [wind, rain, fire] = this.air;
+    // Tiếng nền theo vùng: gió, mưa, lửa, sóng chạy sẵn, chỉ đổi mức nên đổi vùng không phải dựng node. Thuộc phần hiệu ứng.
+    this.air = [0, 1, 2, 3].map((i) => { const g = ctx.createGain(); g.gain.value = this.mood.air[i] ?? 0; g.connect(this.sfx); return g; });
+    const [wind, rain, fire, surf] = this.air;
     for (const [out, buffer, type, f, amp, rate] of [
       [wind, this.white, 'bandpass', 340, 0.16, 0.083], [wind, this.white, 'bandpass', 900, 0.05, 0.13],
       [rain, this.white, 'highpass', 2600, 0.035, 0.05], [rain, crackleBuffer(ctx, 7), 'highpass', 1500, 0.22, 0.09],
       [fire, this.white, 'lowpass', 260, 0.16, 0.31], [fire, crackleBuffer(ctx, 11), 'bandpass', 2300, 0.26, 0.31],
+      [surf, this.white, 'lowpass', 420, 0.17, 0.11], [surf, this.white, 'bandpass', 1500, 0.045, 0.11], // hai lớp cùng nhịp để sóng vỗ thành từng đợt
     ]) {
       const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = buffer; src.loop = true;
       flt.type = type; flt.frequency.value = f; flt.Q.value = 0.7;
       g.gain.value = amp;
-      lfo(rate, amp * (out === wind ? 0.7 : 0.3), g.gain);
+      lfo(rate, amp * (out === wind ? 0.7 : out === surf ? 0.85 : 0.3), g.gain);
       if (out === wind) lfo(rate * 0.6, f * 0.4, flt.frequency);
       src.connect(flt).connect(g).connect(out);
       src.start();

@@ -13,3 +13,8 @@ Mỗi trục 0 tới 10, mỗi điểm phải kèm ảnh chụp hoặc bước �
 
 **Đạt** khi điểm chung từ 8.0 trở lên và cả ba trục trọng tâm (cốt truyện, bản đồ, nhiệm vụ) lẫn hình ảnh đều từ 8.0. Không lấy trung bình để che một trục yếu.
 Bản gốc cũng được chấm bằng đúng thang này trước khi sửa, để biết thang có quá dễ không.
+
+## Kết quả chấm
+| Bản | Cốt truyện | Bản đồ | Nhiệm vụ | Hình ảnh | Cuốn hút | Chung |
+|---|---|---|---|---|---|---|
+| Gốc (main 9ed08fa) | 7,2 | 6,2 | 5,5 | 7,7 | 7,4 | 6,8 |

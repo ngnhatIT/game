@@ -1,6 +1,8 @@
 import { Abbess } from './abbess.js';
 import { Boss } from './boss.js';
+import { Captain } from './captain.js';
 import { Colossus } from './colossus.js';
+import { Ferryman } from './ferryman.js';
 import { Matron } from './matron.js';
 import { createRig } from './models.js';
 import { loadModel } from './skinnedRig.js';
@@ -14,6 +16,8 @@ const KINDS = {
   matron: (g, rig, fx) => new Matron(g, rig('matron'), fx),
   colossus: (g, rig, fx) => new Colossus(g, rig('colossus'), fx),
   abbess: (g, rig, fx) => new Abbess(g, rig('abbess'), fx, () => rig('abbess')),
+  captain: (g, rig, fx) => new Captain(g, rig('captain'), fx, () => rig('skeleton')),
+  ferryman: (g, rig, fx) => new Ferryman(g, rig('ferryman'), fx),
   malgrath: (g, rig) => new Boss(g, rig, g.zones.record('crypt3').map),
 };
 export const BOSS_IDS = Object.keys(KINDS);
@@ -76,6 +80,7 @@ export class Bosses {
     this.guest = null;
     if (!b) return;
     b.reset();
+    this.fx.clear(); // `reset` dựng lại đồ của bãi (đèn hiệu, con đò), rời bãi thì cất luôn
     b.alive = false; // ai đang nhắm nó phải buông ra
     b.rig.group.visible = false;
   }

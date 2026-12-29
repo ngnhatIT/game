@@ -21,6 +21,14 @@ export const UNIQUES = {
     { slot: 'helm', name: 'Mặt Nạ Khóc Của Isolde', flavor: 'Đeo vào thì nước mắt không phải của mình.', power: 'decrepify_thorns' },
     { slot: 'offhand', name: 'Chuông Nguyện Câm', flavor: 'Rung một lần, nghe hai tiếng.', power: 'nova_twice' },
   ],
+  captain: [
+    { slot: 'helm', name: 'Mũ Ba Góc Của Vorr', flavor: 'Lật ngược lên vẫn còn rỉ nước biển.', power: 'spear_hook' },
+    { slot: 'offhand', name: 'Đèn Hiệu Cầu Tàu Số Chín', flavor: 'Có người trả ba đồng để nó tắt.', power: 'spirit_roam' },
+  ],
+  ferryman: [
+    { slot: 'armor', name: 'Áo Tơi Người Chèo', flavor: 'Khô một bên vai. Bên ấy ông che cho khách.', power: 'mist_burst' },
+    { slot: 'amulet', name: 'Ba Đồng Dưới Lưỡi', flavor: 'Trả đủ rồi. Ông vẫn đưa lại.', power: 'wave_ebb' },
+  ],
 };
 
 /** Đồ riêng của boss `type` thay cho món Huyền Thoại thường, hoặc null khi không trúng. */

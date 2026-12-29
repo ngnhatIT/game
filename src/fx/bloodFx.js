@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
+import { CALM, note } from './calm.js';
 import { skinMaterial, wingBones, wingSkin } from './wings.js';
 import { Kit, blade, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
 
@@ -312,7 +313,7 @@ export class BloodFx {
   }
 
   uniforms(...names) {
-    const u = { uTime: this.uTime };
+    const u = { uTime: this.uTime, uCalm: CALM };
     for (const n of names) u[n] = { value: 0 };
     return u;
   }
@@ -641,6 +642,7 @@ export class BloodFx {
   update(dt, time) {
     this.uTime.value = time;
     for (const pool of this.kinds) {
+      note(pool.active.length);
       for (let i = pool.active.length - 1; i >= 0; i--) {
         const o = pool.active[i];
         o.t += dt;

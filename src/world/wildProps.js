@@ -284,7 +284,7 @@ export function cliffs(d) {
     }
     D[j * S + i] = best;
     if (best <= 0) continue;
-    const n = noise(x, z), facing = ((nx + nz) * Math.SQRT1_2) / (Math.hypot(nx, nz) || 1), near = smooth(-0.3, 0.35, facing);
+    const n = noise(x, z), facing = ((nx + nz) * Math.SQRT1_2) / (Math.hypot(nx, nz) || 1), near = d.theme?.shelf ? 1 : smooth(-0.3, 0.35, facing); // `shelf`: đất ven biển, bốn bề đều thoải xuống nước
     let rise = (3.5 + 1.7 * n) * smooth(0, 2.4 + n * 0.5, best);
     rise += 0.6 * Math.sin(x * 2.1 + z * 1.3) * Math.sin(z * 1.9 - x * 0.7) * smooth(0, 1.5, best);
     rise += (Math.round(rise / 1.2) * 1.2 - rise) * 0.55 - 11 * smooth(7, 12, best);
@@ -321,16 +321,17 @@ export function landmarkSite(d) {
   for (let cz = -2; cz < d.size; cz++) for (let cx = -2; cx < d.size; cx++) {
     if (cellAt(d, cx, cz)) continue;
     const x = toWorld(cx), z = toWorld(cz);
-    // Trước mặt phải là đất đi được, sau lưng thì không.
-    if (![1.6, 2.6, 3.6].some((k) => walk(x + (r + k) * h, z + (r + k) * h)) || d.exits.some((e) => Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) < r + 8)) continue;
+    // Trước mặt phải là đất đi được, sau lưng thì không. Đất ven biển không có vách nên ưu tiên đứng lệch hai bên màn hình: vật cao mới lọt trọn khung.
+    const front = (d.theme.shelf ? [[h, -h], [-h, h], [h, h]] : [[h, h]]).find(([u, v]) => [1.6, 2.6, 3.6].some((k) => walk(x + (r + k) * u, z + (r + k) * v)));
+    if (!front || d.exits.some((e) => Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) < r + 8)) continue;
     let gap = Infinity, clear = true;
     for (let j = -near; j <= near; j++) for (let i = -near; i <= near; i++) if (cellAt(d, cx + i, cz + j)) gap = Math.min(gap, Math.hypot(Math.max(Math.abs(i) * CELL - 1, 0), Math.max(Math.abs(j) * CELL - 1, 0)));
     if (gap < r || gap > r + 2.2) continue;
     for (let k = 0; clear && k <= r + high; k++) for (let s = -r; s <= r; s += r / 2) if (walk(x - (k - s) * h, z - (k + s) * h)) clear = false;
     if (!clear) continue;
-    const fx = x + (r + 3) * h, fz = z + (r + 3) * h;
+    const fx = x + (r + 3) * front[0], fz = z + (r + 3) * front[1];
     const camp = Math.min(...d.rooms.slice(1).map((c) => Math.hypot(Math.max(c.x * CELL - fx, 0, fx - (c.x + c.w) * CELL), Math.max(c.z * CELL - fz, 0, fz - (c.z + c.h) * CELL))));
-    const score = d.trailAt(fx, fz) + camp * 0.3;
+    const score = d.trailAt(fx, fz) + camp * 0.3 + (d.theme.shelf && front[0] === front[1] ? 8 : 0);
     if (!best || score < best.score) best = { x, z, r, high, score };
   }
   SITES.set(d, best);
@@ -346,7 +347,7 @@ export function buildBorder(chunkAt, d, seed) {
     const k = j * S + i, u = i - PAD - site.x, v = j - PAD - site.z, front = (u + v) * Math.SQRT1_2, wide = (u - v) * Math.SQRT1_2;
     // Trước mặt thì hạ hết tới mép đất để không còn mỏm đá nào che.
     const w = D[k] > 0 ? smooth(site.r + 1.4, site.r * 0.82, Math.hypot(wide, front > 0 ? Math.max(0, front - site.r - 3) : front)) : 0;
-    H[k] += (-0.12 - H[k]) * w;
+    H[k] += ((d.theme.landmark.floor ?? -0.12) - H[k]) * w;
   }
   const jitter = Float32Array.from({ length: S * S * 2 }, () => rng.range(-0.34, 0.34));
   const vert = (i, j) => { const k = j * S + i, w = Math.min(1, D[k]); return [i - PAD + jitter[k * 2] * w, H[k], j - PAD + jitter[k * 2 + 1] * w, D[k]]; };

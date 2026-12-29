@@ -90,6 +90,7 @@ export default {
   uniques: {
     boss: ['sor_phoenix_soul', 'sor_hydra_twin'], matron: ['sor_teleport_echo', 'sor_static_pull'],
     colossus: ['sor_bolt_triple', 'sor_wall_ring'], abbess: ['sor_armor_burst', 'sor_nova_far'],
+    captain: ['sor_storm_call', 'sor_orb_stay'], ferryman: ['sor_blizzard_follow', 'sor_leap_home'],
   },
   weapons: {
     bases: ['Trượng Pha Lê', 'Trượng Tro', 'Quyền Trượng Bão', 'Gậy Tiên Tri'],

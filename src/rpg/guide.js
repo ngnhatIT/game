@@ -43,7 +43,7 @@ function journey(game, to) {
   return { legs: home ? 1 + town.legs : walk, stone: null, home };
 }
 
-function lead(game, region, ways) {
+export function lead(game, region, ways) {
   const { stone, home } = journey(game, region);
   if (stone) return { kind: 'stone', at: game.town.stone.targets[0], to: stone, region, home };
   const to = nextRegion(game.zones.id, region), at = ways.find((o) => o.to === to);
@@ -51,7 +51,7 @@ function lead(game, region, ways) {
 }
 
 // Đã ở đúng vùng: con gần nhất còn sống; bãi vừa dọn thì ghé lần lượt những bãi trống lâu nhất, bãi ở xa sẽ tự hồi.
-function prey({ zones, monsters, player }, test) {
+export function prey({ zones, monsters, player }, test) {
   if (zones.inTown) return null; // bầy của vùng vừa rời vẫn còn trong danh sách
   const region = zones.id, foe = nearestOf(monsters?.active, player, (m) => m.alive && test(m));
   if (foe) return { kind: 'foe', at: foe, region };
@@ -62,21 +62,24 @@ function prey({ zones, monsters, player }, test) {
 }
 
 function forTale(game, ways) {
-  const { story, zones, bosses, scenes } = game, c = story.chapter, here = zones.id, stage = scenes?.region;
+  const { story, zones, bosses, scenes, deeds } = game, c = story.chapter, here = zones.id, stage = scenes?.region;
   if (stage) {
     if (here !== stage) return lead(game, stage, ways);
     const to = scenes.goal();
     return to && { ...to, region: stage };
   }
   if (!c) return null;
+  if (story.step) return deeds.stop(c.id, ways);
   const talk = story.phase !== 'quest';
   // Malgrath của vòng này đã ngã: hầm mới chỉ mở khi bước vào lại từ thành.
-  const region = talk || (c.aim.region === 'crypt3' && CRYPTS.includes(here) && game.boss?.alive === false) ? 'town' : c.aim.region;
+  const aim = story.region ?? (talk ? 'town' : c.aim.region);
+  const region = !talk && aim === 'crypt3' && CRYPTS.includes(here) && game.boss?.alive === false ? 'town' : aim;
   if (here !== region) {
     if (zones.inTown && region === 'rift') return { kind: 'rift', at: story.mark(ways), region: 'town' };
     return lead(game, region, ways);
   }
   if (talk) return { kind: 'npc', at: story.mark(ways), npc: c.giver, region, tale: true };
+  if (story.digging) return { kind: 'stage', at: story.mark(ways), region };
   const boss = bosses?.here, lair = boss ? boss.alive && boss.room : zones.current?.map.arena;
   if (lair && !zones.current.memo.boss) return { kind: 'boss', at: { x: toWorld(lair.cx), z: toWorld(lair.cz) }, lair, region };
   return prey(game, (m) => m.room);
@@ -89,6 +92,7 @@ function forTale(game, ways) {
  */
 export function nextStop(game, job, ways = waysOf(game)) {
   if (job === 'story') return forTale(game, ways);
+  if (job.steps) return game.deeds.stop(job.id, ways);
   const { zones, town, drops, player } = game, here = zones.id, q = job;
   if (q.done) {
     if (!q.npc) return null;
@@ -114,14 +118,24 @@ export function nextStop(game, job, ways = waysOf(game)) {
   return region && lead(game, region, ways);
 }
 
+/** Trụ đã mở gần vùng `region` nhất, tính theo số cổng. */
+export function nearestPost({ waypoints }, region) {
+  let best = null;
+  for (const id of waypoints?.open ?? []) if (id !== 'town' && !(HOPS[best]?.[region] <= HOPS[id][region])) best = id;
+  return best;
+}
+
 /** Dòng chỉ đường dưới tên việc: còn bao xa, hoặc phải sang vùng nào. */
 export function stopText(game, stop) {
   if (!stop) return '';
   const steps = `${Math.max(1, Math.round(gapOf(stop.at, game.player)))} bước`;
   if (stop.home) return stop.region === 'town' ? 'Về thành Valdrak (T)' : `Về thành (T), rồi tới ${REGIONS[stop.region].name}`;
-  if (stop.kind === 'wait' && gapOf(stop.at, game.player) < REACH) return 'Đợi ở cổng';
-  if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}`;
-  return stop.kind === 'gate' ? `${stop.at.name}, ${steps}` : `Cách ${steps}`;
+  if (stop.kind === 'wait' && gapOf(stop.at, game.player) < REACH) return stop.text ?? 'Đợi ở cổng';
+  const beyond = stop.region !== stop.to && stop.region !== 'town' ? `, rồi tới ${REGIONS[stop.region].name}` : '';
+  if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}${beyond}`;
+  if (stop.kind !== 'gate') return `Cách ${steps}`;
+  const post = game.zones.inTown && nearestPost(game, stop.region); // trụ không bớt đường nhưng người chơi vẫn cần biết nó ở đâu
+  return `${stop.at.name}, ${steps}${beyond}${post ? `. Trụ gần nhất: ${REGIONS[post].name}` : ''}`;
 }
 
 const REACH = 2.4, SEE = 10, NEAR = 10; // chạm được cổng hay người; thấy quái cần diệt; quái đã để ý mình
@@ -139,8 +153,16 @@ export class Guide {
 
   /** Việc đang theo dõi: việc đã chọn, không thì cốt truyện, không thì việc đầu danh sách. */
   get job() {
-    const { quests, story, scenes } = this.game;
-    return quests.active.find((q) => q.id === this.id) ?? (story.chapter || scenes?.replaying ? 'story' : quests.active[0] ?? null);
+    const { quests, story, scenes, deeds } = this.game;
+    return quests.active.find((q) => q.id === this.id) ?? deeds?.active.find((j) => j.id === this.id) ?? (story.chapter || scenes?.replaying ? 'story' : quests.active[0] ?? deeds?.active[0] ?? null);
+  }
+
+  /** Tên việc đang theo dõi và bước đang dở của nó, null nếu không có việc. */
+  get brief() {
+    const { job, game: { story, scenes, deeds } } = this;
+    if (!job) return null;
+    if (job === 'story') return [story.chapter?.name ?? 'Diễn lại cảnh', scenes?.replaying ? scenes.line : story.line];
+    return job.steps ? [job.def.name, deeds.line(job.id)] : [job.title, ''];
   }
 
   /** Bấm một việc: theo dõi và đi luôn; bấm lại việc đang đi thì dừng. */
@@ -191,8 +213,8 @@ export class Guide {
 
   // Lý do không tự đi được lúc này. Rời Khe Nứt dở là mất lượt nên không bao giờ tự làm.
   #barred() {
-    const { activeBoss, rift, zones, scenes } = this.game;
-    if (scenes?.run && this.stop && this.stop.region !== zones.id) return 'Đang giữ cổng, không tự đi khỏi đây được';
+    const { activeBoss, rift, zones, scenes, deeds } = this.game;
+    if ((scenes?.run || deeds?.held) && this.stop && this.stop.region !== zones.id) return deeds?.held ? 'Việc ở đây chưa xong, không tự đi khỏi được' : 'Đang giữ cổng, không tự đi khỏi đây được';
     if (activeBoss) return 'Đang đấu boss, không tự đi được';
     return rift?.inside && !rift.run.done && this.stop && this.stop.region !== zones.id ? 'Đang trong Khe Nứt: khép khe xong mới đi tiếp' : '';
   }

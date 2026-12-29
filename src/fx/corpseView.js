@@ -3,6 +3,8 @@ import { fxMaterial } from './particles.js';
 import { Kit, makeMaterial, mat, ball, box, rock, surf, tube } from '../entities/models/kit.js';
 
 const MAX = 40, FADE = 1.5;
+const LIFE = 12;          // khớp CORPSE_LIFE; nhập từ combat/corpses.js thì hai tệp gọi vòng nhau
+const NEAR = 1.7, HEAP = 2; // quá hai đống mới hơn nằm sát thì đống cũ chỉ còn là vệt
 const BONE = mat(0xab9468, 0, 0.6), STAIN = mat(0x7a4430, 0, 0.5), DARK = mat(0x0c0605, 0, 0.95);
 const MEAT = mat(0x560b0c, 0, 0.3), CLOTH = mat(0x3a0f12, 0, 0.9), POOL = mat(0x200203, 0, 0.45);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -57,11 +59,12 @@ function pileMaterial() {
   m.onBeforeCompile = function corpse(shader) {
     base.call(this, shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aMelt; varying float vMelt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMelt = aMelt;');
+      .replace('#include <common>', '#include <common>\nattribute float aMelt, aDim; varying float vMelt, vDim;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMelt = aMelt; vDim = aDim;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('uTint, uDissolve; uniform vec3 uGlowColor;', 'uTint; varying float vMelt; const vec3 uGlowColor = vec3(.16,.012,.01);')
-      .replaceAll('uDissolve', 'vMelt');
+      .replace('uTint, uDissolve; uniform vec3 uGlowColor;', 'uTint; varying float vMelt, vDim; const vec3 uGlowColor = vec3(.16,.012,.01);')
+      .replaceAll('uDissolve', 'vMelt')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.-.68*vDim;\n#include <opaque_fragment>'); // xác cũ sạm vào nền, nhường mắt cho quái còn sống
   };
   return m;
 }
@@ -92,10 +95,12 @@ export class CorpseView {
   constructor(scene) {
     this.scene = scene;
     this.melt = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1).setUsage(THREE.DynamicDrawUsage);
+    this.dim = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1).setUsage(THREE.DynamicDrawUsage);
     this.uTime = { value: 0 };
     const material = pileMaterial();
     material.userData.u.uTime = this.uTime;
     this.pile = this.instanced(buildPile(), material);
+    this.pile.geometry.setAttribute('aDim', this.dim);
     this.pile.receiveShadow = true;
     this.soul = this.instanced(new THREE.PlaneGeometry(2, 2), fxMaterial({ uTime: this.uTime }, VS_SOUL, FS_SOUL));
     this.soul.instanceMatrix = this.pile.instanceMatrix; // cùng chỗ với xác
@@ -119,11 +124,14 @@ export class CorpseView {
     if (!n) return;
     for (let i = 0; i < n; i++) {
       const { x, z, until } = list[i], o = i * 16, h = hash(x, z), yaw = h * Math.PI * 2, s = 0.95 + 0.2 * ((h * 17) % 1);
-      const melt = clamp01(1 - (until - time) / FADE), c = Math.cos(yaw) * s, d = Math.sin(yaw) * s;
-      m[o] = c; m[o + 2] = -d; m[o + 5] = s; m[o + 8] = d; m[o + 10] = c;
+      const melt = clamp01(1 - (until - time) / FADE), age = LIFE - (until - time);
+      let heap = 0;
+      for (let j = 0; j < n; j++) if (list[j].until > until && Math.abs(list[j].x - x) < NEAR && Math.abs(list[j].z - z) < NEAR) heap++;
+      const flat = heap >= HEAP, dim = flat ? 1 : clamp01((age - 0.5) / 2.2), w = flat ? s * 0.75 : s, c = Math.cos(yaw) * w, d = Math.sin(yaw) * w;
+      m[o] = c; m[o + 2] = -d; m[o + 5] = s * (flat ? 0.12 : 1 - 0.5 * dim); m[o + 8] = d; m[o + 10] = c;
       m[o + 12] = x; m[o + 13] = -0.45 * melt * melt; m[o + 14] = z; m[o + 15] = 1;
-      this.melt.array[i] = melt;
+      this.melt.array[i] = melt; this.dim.array[i] = dim;
     }
-    this.pile.instanceMatrix.needsUpdate = this.melt.needsUpdate = true;
+    this.pile.instanceMatrix.needsUpdate = this.melt.needsUpdate = this.dim.needsUpdate = true;
   }
 }

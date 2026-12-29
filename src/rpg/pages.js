@@ -7,6 +7,9 @@ export const SETS_OF_PAGES = {
   gate: { name: 'Thư Người Ở Ngoài Cổng', hand: 'Viết trên mặt sau một tờ hóa đơn.', reward: { gold: 300, mats: { bone: 14, soul: 2 } } },
   kiln: { name: 'Sổ Lò Của Gorrim', hand: 'Ám khói, một góc cháy.', reward: { gold: 300, mats: { steel: 12, ruby1: 1 } } },
   psalm: { name: 'Kinh Tối Của Isolde', hand: 'Chữ in, bên lề có chữ viết tay rất nhỏ.', reward: { gold: 400, mats: { soul: 3, sapphire1: 1 } } },
+  light: { name: 'Sổ Hải Đăng Của Orsel', hand: 'Chữ nghiêng, mỗi hàng ghi giờ thắp và giờ tắt.', reward: { gold: 1200, mats: { soul: 6, topaz2: 1 } } },
+  manifest: { name: 'Sổ Hành Khách Tàu Hi Vọng', hand: 'Mực nhòe vì nước mặn, kẻ cột cẩn thận.', reward: { gold: 1400, mats: { soul: 8, ruby2: 1 } } },
+  tally: { name: 'Sổ Đếm Của Người Lái Đò', hand: 'Không có chữ, chỉ có vạch. Vậy mà ngươi đọc được.', reward: { gold: 1600, mats: { soul: 10, onyx2: 1 } } },
 };
 
 export const PAGES = [
@@ -26,6 +29,18 @@ export const PAGES = [
   { id: 'psalm1', set: 'psalm', region: 'abbey', name: 'Bài đọc giờ Kinh Tối', text: ['Xin cho chúng con được yên lặng.', 'Bên lề: đêm mười bảy đánh chuông lớn từ canh hai tới sáng. Dây cứa đứt tay sơ Agna. Đã dặn các sơ đừng hỏi vì sao.'] },
   { id: 'psalm2', set: 'psalm', region: 'abbey', name: 'Bài giảng bị gạch', text: ['Có người hỏi chuông đêm ấy gọi ai. Ta bảo gọi Chúa. Câu này bị gạch.', 'Ta bảo gọi các linh hồn. Câu này cũng bị gạch. Dưới cùng: để không phải nghe.'] },
   { id: 'psalm3', set: 'psalm', region: 'frost', name: 'Trang viết trên đèo', text: ['Đánh to mấy ta vẫn nghe. Nhỏ, đều, hết bảy mươi tư tiếng lại bắt đầu lại.', 'Người ta nói trên này gió to lắm.'] },
+  // Hầm phụ và Hồi Hai. Đừng thêm trang vào vùng đang có trang: chỗ của trang cũ sẽ dời.
+  { id: 'light1', set: 'light', region: 'foundry', name: 'Bản sao một tờ lệnh', text: ['Chi ba đồng cho người giữ đèn biển, tắt đèn từ chập tối tới sáng. Tàu bị ảnh hưởng: một chiếc. Ký tên: Gorrim.', 'Mặt sau có người viết thêm: đã giao tận tay. Ông ta hỏi một chiếc là bao nhiêu người. Không ai biết trả lời.'] },
+  { id: 'light2', set: 'light', region: 'salt', name: 'Đêm mười bảy', text: ['Thắp lúc chập tối. Tắt lúc canh một. Lý do tắt: để trống.', 'Canh hai, ngoài khơi có chuông tàu, đánh dồn. Xen vào giữa có tiếng gõ gỗ rất nhỏ, đều, đi ngang mặt nước. Không phải của tàu.'] },
+  { id: 'light3', set: 'light', region: 'salt', name: 'Đêm mười tám', text: ['Sáng nay mua dầu, đầy bình. Trèo lên tới nơi thì thấy ngoài kia không còn gì để soi.', 'Tháo ba miếng kính, gói lại. Ai hỏi thì bảo bão.'] },
+  { id: 'manifest1', set: 'manifest', region: 'icehall', name: 'Vé không dùng', text: ['Vé hạng bét, hai người lớn, một trẻ con. Mặt sau: tàu nhổ neo sớm mất nửa ngày, nhà mình đi đường đèo vậy.', 'Con hỏi biển có xa không. Mình bảo qua đèo là thấy.'] },
+  { id: 'manifest2', set: 'manifest', region: 'harbor', name: 'Lời dặn của thuyền trưởng', text: ['Ai trả đủ tiền thì lên. Ai không đủ cũng lên, ghi là đã trả. Hành lý để lại bờ, người thì không.', 'Dưới cùng, nét bút khác: hai trăm chỗ mà chở ba trăm mười hai. Vorr bảo cứ nhích vào.'] },
+  { id: 'manifest3', set: 'manifest', region: 'wreck', name: 'Khoang bét, trang mười', text: ['Bế theo một con gà, xin tính nửa vé. Thuyền trưởng phê: gà đẻ thì chia trứng, miễn tiền.', 'Bà cụ giường chín hỏi bao giờ tới. Trả lời: thấy đèn là tới.'] },
+  { id: 'manifest4', set: 'manifest', region: 'wreck', name: 'Trang cuối', text: ['Canh một. Đèn biển tắt. Thuyền trưởng cho đánh chuông, bảo người giữ đèn chắc ngủ quên, nghe chuông thì dậy.', 'Canh ba. Bà vẫn bảo đánh tiếp. Ông ta sắp dậy rồi.'] },
+  { id: 'tally1', set: 'tally', region: 'sunken', name: 'Mười bốn vạch ngắn', text: ['Mười bốn vạch, thấp, sát nhau. Bên cạnh có vẽ một ổ bánh.', 'Dưới đó là một hàng dài: bảy mươi ba vạch, rồi một khoảng trống vừa đúng một vạch.'] },
+  { id: 'tally2', set: 'tally', region: 'ossuary', name: 'Trang toàn khoảng trống', text: ['Đêm nào cũng một hàng. Bảy mươi ba vạch, một khoảng trống. Hàng nào cũng thẳng.', 'Khoảng trống mỗi năm một rộng thêm. Người vẽ chừa chỗ cho một đứa trẻ đang lớn.'] },
+  { id: 'tally3', set: 'tally', region: 'coral', name: 'Trang gạch', text: ['Ba trăm mười hai vạch, gạch đi, ghi lại, gạch đi. Chuyến sau, chuyến sau, chuyến sau.', 'Mép giấy có vết mái chèo miết. Người vẽ đã tì lên đây đứng nhìn rất lâu.'] },
+  { id: 'tally4', set: 'tally', region: 'ferry', name: 'Trang cuối', text: ['Bảy mươi ba vạch. Khoảng trống có vẽ một cái mặt nhỏ, đang ngủ, miệng há ra.', 'Dưới cùng là phép trừ: số xu đã nhận, trừ số xu phải trả. Còn lại một.'] },
 ];
 for (const p of PAGES) Object.assign(p, { n: PAGES.filter((o) => o.set === p.set).indexOf(p) + 1 });
 export const pagesOf = (set) => PAGES.filter((p) => p.set === set);

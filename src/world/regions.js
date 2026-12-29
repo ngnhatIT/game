@@ -41,11 +41,11 @@ export const REGIONS = {
 for (const id in REGIONS) REGIONS[id].id = id;
 export const CRYPTS = Object.keys(REGIONS).filter((id) => REGIONS[id].slot === 'dungeon');
 
-/** Vùng kế tiếp phải bước vào để đi từ `from` tới `to`; null nếu đang ở đó. */
+/** Vùng kế tiếp phải bước vào để đi từ `from` tới `to`; null nếu đang ở đó. Không dẫn xuyên qua hầm phụ: lối tắt ấy khó hơn đường thường, ai muốn thì tự vào. */
 export function nextRegion(from, to) {
   const back = { [to]: to }, queue = [to];
   for (const id of queue) for (const n of REGIONS[id].links) {
-    if (back[n]) continue;
+    if (back[n] || (REGIONS[id].side && id !== to)) continue;
     back[n] = id;
     queue.push(n);
   }

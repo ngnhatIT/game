@@ -4,6 +4,7 @@ import { createRig } from '../../entities/models.js';
 import { Kit, makeMaterial, mat, tube } from '../../entities/models/kit.js';
 import { skull } from '../../entities/models/parts.js';
 import { fxMaterial } from '../../fx/particles.js';
+import { CALM } from '../../fx/calm.js';
 
 const TAU = Math.PI * 2, ELDER = 0x5ab4ff;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -174,7 +175,7 @@ export class BarFx {
     return o;
   }
   #sheet(geo, u, fs, order = 2, vs = VS_BODY) {
-    const o = new THREE.Mesh(geo, fxMaterial(u, vs, fs));
+    const o = new THREE.Mesh(geo, fxMaterial(Object.assign(u, { uCalm: CALM }), vs, fs));
     o.renderOrder = order;
     o.frustumCulled = false;
     return o;

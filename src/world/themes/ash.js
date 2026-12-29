@@ -223,6 +223,8 @@ export default {
   mist: [0.12, 0.112, 0.112, 0.55],
   sea: [[0.026, 0.012, 0.009], [0.15, 0.062, 0.03]], // vực còn hắt ánh than; ngoài chỗ đứng nên không lẫn với cảnh báo
   shaft: [0.8, 0.7, 0.62],
+  // Khổng Lồ Tro ngã: khói tan bớt, trời hé (đổi lúc nào xem omens.js).
+  after: { fog: 0x3a3c46, density: 0.007, sky: 0xa8bcdc, ground: 0x565048, ambient: 1.25, moon: 0xffcf8c, moonPower: 2.8, lamp: 120 },
   mood: { fog: 0x1b1614, density: 0.0115, sky: 0xb0b0b8, ground: 0x4a4442, ambient: 1.1, moon: 0xf4e2d4, moonPower: 2.3, lamp: 200 },
   props: {
     burntTree: { top: 5.5, slim: true }, snag: { top: 1.4 }, burntLog: { w: 2, top: 1.3 }, boulder: { top: 1.5 },

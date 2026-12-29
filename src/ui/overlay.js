@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { itemColor, XP } from './dom.js';
 import { calm, labelFloor } from './settings.js';
 import { toWorld } from '../world/dungeon.js';
+import { SETTLERS } from '../town/settlers.js';
 
 const FONT = 'Baskerville, Cambria, "Times New Roman", serif';
 // [màu, cỡ chữ, thời gian sống, vận tốc bay lên, tiền tố, hậu tố]
@@ -13,6 +14,7 @@ const KINDS = {
 const DAMAGE = new Set(['normal', 'crit', 'hurt', 'ally']);
 // Số của người chơi không có mục tiêu đi kèm: gộp theo loại.
 const SELF = new Set(['hurt', 'heal', 'gold', 'xp']);
+const CROWD = 2.4; // mét: lúc đánh đông, số thường của mấy con đứng sát nhau gộp làm một
 const JOIN = 0.3, JOIN_MAX = 1.2; // giây: hai số cách nhau chừng này thì gộp; một số nhận thêm tối đa chừng này
 const MAX = 90, LABEL_RANGE = 30, NAME_RANGE = 28;
 const USE = { npc: 'Nói chuyện', portal: 'Vào hầm mộ', exit: 'Bước vào cổng', gate: 'Bước vào cổng', stairs: 'Đi cầu thang', cave: 'Vào hang', chest: 'Mở rương', waypoint: 'Chạm vào trụ', shrine: 'Cầu nguyện', coffer: 'Mở rương lớn', rift: 'Chạm vào vết nứt', moon: 'Mở Rương Máu', page: 'Đọc', grave: 'Lấp lại', lamp: 'Thắp đèn, bắt đầu canh', clue: 'Xem kỹ', egg: 'Dập vỡ' };
@@ -53,10 +55,11 @@ export class Overlay {
   }
 
   number(x, y, z, amount, kind, target = SELF.has(kind) ? kind : null) {
-    if (this.game.settings?.numbers === false && DAMAGE.has(kind)) return;
+    const busy = this.game.ui.hud?.fighting;
+    if (this.game.settings?.numbers === false && DAMAGE.has(kind) || busy && kind === 'ally') return; // đánh đông: số của lính và đồng đội chỉ là nhiễu
     const def = KINDS[kind] ?? KINDS.normal, { time } = this.game;
     // Đòn dồn dập lên cùng một mục tiêu: cộng vào số đang hiện. Chí mạng chỉ gộp với chí mạng để luôn nổi bật.
-    const same = target && this.numbers.find((o) => o.life > 0 && o.target === target && o.def === def && time - o.last < JOIN && time - o.born < JOIN_MAX);
+    const same = target && this.numbers.find((o) => o.life > 0 && o.def === def && (o.target === target || busy && kind === 'normal' && Math.abs(o.x - x) < CROWD && Math.abs(o.z - z) < CROWD) && time - o.last < JOIN && time - o.born < JOIN_MAX);
     if (same) {
       same.amount += amount;
       same.text = this.write(same);
@@ -128,7 +131,7 @@ export class Overlay {
       if (!this.project(m.x, (m.rig?.height ?? 2) + 0.35, m.z) || this.underBoss(v.x, v.y - 20 * k, 40 * k)) continue;
       const w = (m.elite ? 84 : 48) * k;
       this.bar(v.x, v.y, w, (m.elite ? 6 : 4) * k, m.hp / m.maxHp, m.elite ? '#c8641f' : '#a3211a');
-      if (m.elite) this.plate(m.name, v.x, v.y - 6 * k);
+      if (m.elite && (m === game.hovered || !game.ui.hud.fighting || this.plateCount < 2)) this.plate(m.name, v.x, v.y - 6 * k); // đánh đông chỉ giữ hai tên, chỉ chuột vào con nào thì thấy tên con đó
       else if (m === game.hovered) this.text(m.name, v.x, v.y - 6 * k, '#ddd0b4');
     }
     const { nearest } = this;
@@ -141,6 +144,7 @@ export class Overlay {
 
     if (game.zones.inWild) this.drawCamps();
     if (!inTown) this.drawSites();
+    this.drawCharge();
 
     this.labelCount = 0;
     if (!inTown && !this.game.ui.hasModal) this.drawLabels(near);
@@ -150,6 +154,7 @@ export class Overlay {
       n.life -= dt;
       if (n.life <= 0) { n.target = null; continue; }
       if (!this.project(n.x, n.y, n.z)) continue;
+      if (this.underBoss(v.x, v.y - 60 * k)) v.y = 7.6 * this.rem + 60 * k; // số bay lên không được chui vào tên boss
       const age = n.max - n.life, [color, size, , rise] = n.def;
       const pop = this.still ? 1 : n.crit ? 1 + 0.9 * Math.exp(-age * 9) * Math.cos(age * 22) : 1 + 0.25 * Math.exp(-age * 14);
       const s = size * k * pop / 20; // đổi tỉ lệ thay vì đổi font: đổi font mỗi số rất chậm
@@ -206,8 +211,19 @@ export class Overlay {
   }
 
   drawTown() {
-    const { town, ui } = this.game, { g, k, nearest } = this;
-    for (const n of town.npcs) {
+    const { town } = this.game;
+    this.drawFolk([...town.npcs, ...town.guests.targets]);
+    this.place(town.portal, '#9fbcff');
+    this.place(town.exit, '#b9d79a');
+    this.place(town.tear, '#d3a2ff');
+    this.place(town.stone.targets[0], '#8fe4ff');
+    if (this.nearest?.kind === 'deed') this.place(this.nearest, '#ffd84a');
+  }
+
+  // Tên và dấu của người nói chuyện được, trong thành lẫn ngoài bãi.
+  drawFolk(list) {
+    const { ui } = this.game, { g, k, nearest } = this;
+    for (const n of list) {
       if (!this.project(n.x, 0, n.z)) continue;
       v.y += 30 * k; // dưới chân: trên đầu đã có dấu hiệu nghề
       this.text(n.name, v.x, v.y, '#f0cf8a');
@@ -220,10 +236,20 @@ export class Overlay {
       else this.text(mark === 'ready' ? '?' : '!', v.x + 38 * k, Math.max(32 * k, v.y + 10 * k), mark === 'ready' ? '#ffd84a' : '#ffb04a', 5);
       g.font = font;
     }
-    this.place(town.portal, '#9fbcff');
-    this.place(town.exit, '#b9d79a');
-    this.place(town.tear, '#d3a2ff');
-    this.place(town.stone.targets[0], '#8fe4ff');
+  }
+
+  // Máu của người đang đi cùng, hoặc của vật đang giữ.
+  drawCharge() {
+    const h = this.game.deeds?.held, { nail } = this.game, { k } = this;
+    if (nail?.live && nail.pulling && this.project(nail.at.x, 2.6, nail.at.z)) {
+      this.bar(v.x, v.y, 120 * k, 9 * k, nail.k, '#ffb060');
+      this.text('Chiếc đinh', v.x, v.y - 8 * k, '#ffe2b8');
+    }
+    if (!h) return;
+    const o = h.ward ?? h, [hp, most, name] = h.ward ? [o.hp, o.maxHp, o.name] : [h.hp, 100, h.job.steps[h.job.at]?.name];
+    if (!this.project(o.x, h.ward ? 1.9 * (SETTLERS[h.npc]?.look?.scale ?? 1) + 0.4 : 3.1, o.z)) return;
+    this.bar(v.x, v.y, 92 * k, 7 * k, hp / most, hp / most < 0.35 ? '#ff6a50' : '#8fd0a0');
+    this.text(name, v.x, v.y - 7 * k, '#dff2e2');
   }
 
   drawCamps() {
@@ -240,9 +266,10 @@ export class Overlay {
   }
 
   drawSites() {
-    const { gates, player } = this.game, { nearest } = this;
+    const { gates, player, zones } = this.game, { nearest } = this, folk = zones.current.site?.folk?.targets ?? [];
+    this.drawFolk(folk.filter((o) => Math.hypot(o.x - player.x, o.z - player.z) < NAME_RANGE));
     for (const o of gates) if (Math.hypot(o.x - player.x, o.z - player.z) < NAME_RANGE) this.place(o, '#ffdca8');
-    if (nearest && !gates.includes(nearest)) this.place(nearest, '#ffd84a');
+    if (nearest && !gates.includes(nearest) && !folk.includes(nearest)) this.place(nearest, '#ffd84a');
   }
 
   // Vùng thanh máu boss ở mép trên: nhãn rơi vào đây thì bỏ, không để chui bên dưới.
@@ -261,9 +288,10 @@ export class Overlay {
     right.y = 0;
     // Huyền Thoại trở lên giành chỗ đầu tiên và luôn hiện.
     this.labelPass(near, (i) => i?.rarity >= 3, true, 16 * this.k, 24 * this.k);
-    const floor = this.showAll ? 0 : labelFloor(this.game.settings?.labels ?? 'all', this.game.player?.level);
+    const busy = !this.showAll && hud.fighting; // đang đánh chỉ gọi tên món từ Hiếm trở lên, giữ Alt thì hiện hết như cũ
+    const floor = this.showAll ? 0 : Math.max(busy ? 2 : 0, labelFloor(this.game.settings?.labels ?? 'all', this.game.player?.level));
     this.labelPass(near, (i) => i && i.rarity < 3 && i.rarity >= floor, true, 14.5 * this.k, 20 * this.k);
-    this.labelPass(near, (i) => !i, false, 12 * this.k, 16 * this.k);
+    if (!busy) this.labelPass(near, (i) => !i, false, 12 * this.k, 16 * this.k);
   }
 
   wall(i, n, h) {

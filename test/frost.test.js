@@ -24,7 +24,9 @@ const draw = (fn, seed, o) => {
 };
 
 test('đèo băng: dòng mới nằm giữa den và rift, hạt giống các vùng cũ không lệch', () => {
-  assert.deepEqual(Object.keys(REGIONS), ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt1', 'crypt2', 'crypt3', 'den', 'frost', 'rift']);
+  const keys = Object.keys(REGIONS);
+  assert.deepEqual(keys.slice(0, 10), ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt1', 'crypt2', 'crypt3', 'den', 'frost']);
+  assert.equal(keys.at(-1), 'rift');
 });
 
 test('tu viện: lối sang đèo mở thêm sau cùng, bản lưu cũ gần như không thấy đổi', () => {

@@ -36,6 +36,7 @@ export class Drops {
   spawn(x, z, gold, item, mat = null) {
     const g = this.game, list = this.active;
     if (list.length >= MAX) this.remove(list.reduce((a, b) => (this.rank(b) < this.rank(a) ? b : a)));
+    if (gold && g.player?.gifts?.find) gold = Math.round(gold * (1 + g.player.gifts.find)); // phúc phần vĩnh viễn
     const d = this.pool.acquire();
     let tx = x, tz = z;
     for (let i = 0; i < 12; i++) {

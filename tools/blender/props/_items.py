@@ -1,4 +1,4 @@
-"""Đồ nghề hình vật phẩm: tên 213 món, vật liệu, chụp ảnh túi đồ, ghi bóng, giảm lưới và nướng GLB cho đồ rơi.
+"""Đồ nghề hình vật phẩm: tên 217 món, vật liệu, chụp ảnh túi đồ, ghi bóng, giảm lưới và nướng GLB cho đồ rơi.
 
 Mặt trước món hướng +Z, Y lên, như mọi đạo cụ. `python3 tools/blender/props/_items.py` (không cần Blender) ghi lại bốn bảng mã src/loot/sheets/*.js.
 """
@@ -34,12 +34,12 @@ NAMES = {
     ],
     'relics': [
         ('weapon', [], ['Đại Hái Canh Mộ', 'Lưỡi Hái Huyết Nguyệt', 'Cột Sống Malgrath']),
-        ('offhand', [], ['Tù Và Không Tiếng', 'Ống Tủy Đông', 'Bọc Trứng Chưa Nở', 'Chuông Nguyện Câm']),
-        ('helm', [], ['Mũ Trụ Quân Đoàn', 'Mặt Nạ Sương Cốt', 'Vương Miện Chúa Tể Hài Cốt', 'Mặt Nạ Khóc Của Isolde']),
-        ('armor', [], ['Áo Choàng Canh Mộ', 'Huyết Bào', 'Lõi Lò Nung']),
+        ('offhand', [], ['Tù Và Không Tiếng', 'Ống Tủy Đông', 'Bọc Trứng Chưa Nở', 'Chuông Nguyện Câm', 'Đèn Hiệu Cầu Tàu Số Chín']),
+        ('helm', [], ['Mũ Trụ Quân Đoàn', 'Mặt Nạ Sương Cốt', 'Vương Miện Chúa Tể Hài Cốt', 'Mặt Nạ Khóc Của Isolde', 'Mũ Ba Góc Của Vorr']),
+        ('armor', [], ['Áo Choàng Canh Mộ', 'Huyết Bào', 'Lõi Lò Nung', 'Áo Tơi Người Chèo']),
         ('gloves', [], ['Găng Người Cầm Cờ', 'Vuốt Tủy Lạnh', 'Nắm Đấm Than Hồng']),
         ('boots', [], ['Ủng Hành Quân Đêm', 'Giày Băng Mộ']),
-        ('amulet', [], ['Thẻ Bài Vô Danh', 'Đốt Sống Buốt', 'Dây Rốn Đầm Lầy']),
+        ('amulet', [], ['Thẻ Bài Vô Danh', 'Đốt Sống Buốt', 'Dây Rốn Đầm Lầy', 'Ba Đồng Dưới Lưỡi']),
         ('ring', [], ['Nhẫn Canh Mộ', 'Mắt Huyết Nguyệt']),
     ],
 }
