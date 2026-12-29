@@ -1,3 +1,4 @@
+import { WARDENS } from '../rpg/wardens.js';
 import { toWorld } from '../world/dungeon.js';
 import { REGIONS } from '../world/regions.js';
 import { roomLevel } from '../entities/monsters.js';
@@ -63,6 +64,22 @@ export function flagsOf(game) {
 }
 
 /** Nội dung thẻ của một vùng, đủ để vẽ mà không hỏi lại game. */
+/** Bốn dấu tiến độ của vùng: trụ, hầm phụ, boss, mảnh thư. Vùng không có thứ nào thì bỏ dấu ấy. `all`: đã xong trọn. */
+export function marksOf(game, id) {
+  const def = REGIONS[id], n = game.feats?.n ?? {}, boss = bossOf(id), out = [];
+  const caves = def.links.filter((to) => WARDENS[to] && to !== def.links[0]), pages = PAGES.filter((p) => p.region === id);
+  const put = (key, name, have, all) => all && out.push({ key, name, have, all });
+  if (id !== 'town') put('stone', 'Trụ', Number(Boolean(game.waypoints?.open.has(id))), Number(Boolean(def.waypoint)));
+  put('cave', 'Hầm phụ', caves.filter((to) => n[`warden:${to}`]).length, caves.length);
+  put('boss', 'Boss', Number(Boolean(boss && slain(game, boss))), Number(Boolean(boss)));
+  put('page', 'Mảnh thư', pages.filter((p) => game.story.pages.includes(p.id)).length, pages.length);
+  return out;
+}
+const caveLine = (game, to, state) => {
+  if (state !== 'seen') return state === 'near' ? `${REGIONS[to].name} (chưa vào)` : 'còn một lối chưa rõ';
+  const n = game.feats?.n ?? {}, w = WARDENS[to];
+  return `${REGIONS[to].name}${w && n[`warden:${to}`] ? ` (đã hạ ${w.name})` : w && n[`met:${to}`] ? ` (${w.name} còn giữ)` : ''}`;
+};
 export function cardOf(game, id, atlas = atlasOf(game), flags = flagsOf(game)) {
   const def = REGIONS[id], state = atlas.state[id], { depth } = game.zones, level = (far) => Math.max(1, Math.round(roomLevel(far, depth, def.tier)));
   if (state === 'far' || state === 'shut') return { state, name: 'Chưa rõ', sub: 'Sương còn che kín. Đi tiếp từ một nơi đã tới thì nét mực mới hiện ra.', rows: [], jobs: [] };
@@ -73,7 +90,9 @@ export function cardOf(game, id, atlas = atlasOf(game), flags = flagsOf(game)) {
   if (seen) {
     if (id !== 'town') rows.push(['Hay gặp', id === 'rift' ? 'đủ mọi loài' : roster(id).slice(0, 4).map((t) => TYPES[t].name).join(', ')]);
     if (boss) rows.push(['Kẻ giữ đất', `${BOSSES[boss]}${slain(game, boss) ? ', đã từng hạ' : ''}`]);
-    if (caves.length) rows.push([def.side ? 'Thông sang' : 'Hầm phụ', caves.map((to) => (atlas.state[to] === 'seen' ? REGIONS[to].name : atlas.state[to] === 'near' ? `${REGIONS[to].name} (chưa vào)` : 'còn một lối chưa rõ')).join(', ')]);
+    const keeper = WARDENS[id], n = game.feats?.n ?? {};
+    if (keeper) rows.push(['Kẻ giữ hầm', n[`met:${id}`] || n[`warden:${id}`] ? `${keeper.name}, ${keeper.title}${n[`warden:${id}`] ? ', đã từng hạ' : ''}` : 'chưa gặp']);
+    if (caves.length) rows.push([def.side ? 'Thông sang' : 'Hầm phụ', caves.map((to) => caveLine(game, to, atlas.state[to])).join(', ')]);
     if (pages.length) rows.push(['Mảnh thư', `${pages.filter((p) => game.story.pages.includes(p.id)).length} trên ${pages.length}`]);
     const offers = [...(game.deeds?.defs ?? []).filter((d) => d.region === id && game.deeds.state(d.id) === 'offer').map((d) => ({ kind: 'offer', name: d.name, line: 'Có người đang đợi để nhờ' }))];
     if (id === 'town') {
@@ -82,7 +101,7 @@ export function cardOf(game, id, atlas = atlasOf(game), flags = flagsOf(game)) {
     }
     jobs.push(...offers);
   } else rows.push(['Lối tới', `từ ${REGIONS[def.links.find((to) => atlas.state[to] === 'seen')].name}`]);
-  return { state, name: def.name, sub: def.sub, rows, jobs };
+  return { state, name: def.name, sub: def.sub, rows, jobs, marks: seen ? marksOf(game, id) : [] };
 }
 
 const pct = (v, all) => `${(v / all) * 100}%`;
@@ -224,6 +243,15 @@ export class WorldMap {
     }
     el('h2', '', slip, card.name);
     el('p', 'slip-sub', slip, card.sub);
+    if (card.marks?.length) {
+      const strip = el('ul', 'slip-marks', slip);
+      for (const { key, name, have, all } of card.marks) {
+        const m = el('li', `mark-${key}${have >= all ? ' full' : ''}`, strip);
+        el('i', '', m).setAttribute('aria-hidden', 'true');
+        el('span', '', m, name);
+        el('b', '', m, all > 1 ? `${have}/${all}` : have ? 'xong' : 'chưa');
+      }
+    }
     if (card.rows.length) {
       const list = el('dl', '', slip);
       for (const [k, v] of card.rows) { const row = el('div', '', list); el('dt', '', row, k); el('dd', '', row, v); }

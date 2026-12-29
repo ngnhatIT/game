@@ -286,6 +286,7 @@ export class Wardens {
     drops.spawn(m.x, m.z, 0, drops.loot(this.power, 2));
     for (let i = side ? 7 : 4; i > 0; i--) drops.spawn(m.x, m.z, Math.round(rng.range(14, 26) * m.level), null);
     if (side) {
+      g.feats?.bump(`warden:${id}`);
       memo.hoard = this.#clear(m);
       this.#leave(zones.current);
     }
@@ -334,6 +335,7 @@ export class Wardens {
       if (!def || !m.alive || !m.awake || !t?.alive) continue;
       if (!m.trickAt) { // lần đầu thấy người
         m.trickAt = now + 3;
+        if (def === WARDENS[g.zones.id]) g.feats?.bump(`met:${g.zones.id}`); // hải đồ ghi tên kẻ giữ hầm từ lúc này
         g.ui.banner(def.name.toUpperCase(), def.line);
         g.audio.play('roar', { x: m.x, z: m.z, volume: 0.8 });
       }

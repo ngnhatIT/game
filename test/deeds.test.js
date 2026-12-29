@@ -92,6 +92,15 @@ test('gather: quái của vùng rơi vật, nhặt đủ thì qua bước, vật
   assert.equal(relics().length, 0);
 });
 
+test('gather ngoài trời: hết sạch loài phải săn thì bầy mới trồi lên, người chơi luôn có chỗ để tới', async () => {
+  const g = await play([{ do: 'gather', region: 'frost', text: 'Nhặt', item: { id: 'x', name: 'Vật', color: '#fff' }, from: 'revenant', n: 4 }, END], { zone: 'frost', keepPacks: true });
+  g.monsters.dismiss((m) => m.type === 'revenant');
+  assert.ok(alive(g).length, 'loài khác thì vẫn còn');
+  run(g, 0.3);
+  assert.ok(alive(g).some((m) => m.type === 'revenant'));
+  assert.ok(g.deeds.stop('story') ?? g.deeds.stop(g.deeds.jobs[0].id));
+});
+
 test('gather trong hang đã dọn sạch vẫn làm được', async () => {
   const g = await play([{ do: 'gather', region: 'den', text: 'Nhặt', item: { id: 'x', name: 'Vật', color: '#fff' }, from: 'ghoul', n: 1 }, END]);
   g.monsters.dismiss(() => true);

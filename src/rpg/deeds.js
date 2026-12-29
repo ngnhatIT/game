@@ -4,7 +4,6 @@ import { raidOf, roster } from '../entities/packs.js';
 import { SETTLERS } from '../town/settlers.js';
 import { toWorld } from '../world/dungeon.js';
 import { nearestFree } from '../world/pathfinding.js';
-import { REGIONS } from '../world/regions.js';
 import * as data from './deedsData.js';
 import { levelAt, newBand } from './events.js';
 import { grant, needsRoom } from './gifts.js';
@@ -20,6 +19,8 @@ const GUARD = { ring: [13, 17], far: 22, grace: 6, rest: 3, every: 0.9, gap: 30,
 const WARD = { pace: 3.4, leash: 10, scare: 6, hp: 1.6, reach: 2.6, ring: [10, 13], legs: [0.2, 0.5, 0.78] }; // legs: đoạn đường bị phục
 const REST = 60; // giây không sự kiện nào nổ sau khi giữ hay đưa xong
 const CAMP = 9; // quanh người đứng ngoài bãi thì quái không tới
+const BESIDE = { x: -3.4, z: -2.6 }; // người đứng cạnh vật đang giữ: ngoài tầm F của người bấm vào vật
+const HAIL = { every: 6, reach: 9, stun: 2.4 }; // gọi tên: quái gần đó đứng lại nghe
 const SOFT = '#c9a86a', WARN = '#ff8a6a', GOOD = '#ffd98a';
 
 const no = (reason) => ({ ok: false, reason });
@@ -55,7 +56,7 @@ class Ward extends Actor {
 export class Deeds {
   constructor(game, { deeds = data.DEEDS ?? [], chapters = CHAPTER_STEPS } = {}) {
     Object.assign(this, { game, defs: deeds, chapters, active: [], tale: null, closed: [], choice: {}, held: null, lingers: new Set(), rev: 0, where: null, acc: 0 });
-    this.plan = [...CHAPTERS.map((c) => ({ key: `tale:${c.id}`, steps: this.stepsOf(c.id) })), ...deeds.map((d) => ({ key: d.id, steps: d.steps }))].filter((o) => o.steps);
+    this.plan = [...CHAPTERS.map((c) => ({ key: `tale:${c.id}`, steps: this.stepsOf(c.id) })), ...deeds.map((d) => ({ key: d.id, steps: d.steps })), ...deeds.map((d) => ({ key: `${d.id}:stay`, steps: d.stay }))].filter((o) => o.steps); // `stay` xếp sau cùng để không dời chỗ của bước nào
   }
 
   stepsOf(chapter) { return this.chapters[chapter] ?? CHAPTERS.find((c) => c.id === chapter)?.steps ?? null; }
@@ -110,6 +111,7 @@ export class Deeds {
     this.closed.push(id);
     this.rev++;
     grant(g, d.reward);
+    g.feats?.bump('deeds'); // Người Đáng Tin đếm cả việc này
     return { ok: true, deed: d, reward: d.reward };
   }
 
@@ -127,6 +129,8 @@ export class Deeds {
 
   /** Bấm F vào một người: bước đang chờ người này. Trả false nếu không có. Nhận và trả việc là phần của `Tale.talk`. */
   speak(npc) {
+    const post = !this.held && this.jobs.find((o) => { const n = this.#here(o); return n?.do === 'guard' && n.npc === npc; });
+    if (post) { this.use(post, 0); return true; } // người đứng cạnh vật cần giữ: bấm vào ai cũng là bắt đầu giữ
     const j = this.#calls(npc), s = j && this.#now(j), { tale } = this.game.ui;
     if (!j) return false;
     const { at } = j, on = (fn) => (...a) => { if (this.jobs.includes(j) && j.at === at) fn(...a); };
@@ -193,12 +197,21 @@ export class Deeds {
   }
   spots(j) { return this.places.steps[`${j.key}:${j.at}`] ?? []; }
 
-  /** Người ngoài bãi đứng ở đâu lúc này, trong vùng đang đứng. */
+  // Hệ quả của việc đã khép ở vùng này: người ở lại hay vật dựng thêm, theo ngả đã chọn.
+  #stays() {
+    const { id } = this.game.zones, out = [];
+    for (const d of this.defs) if (d.stay && this.closed.includes(d.id)) d.stay.forEach((s, i) => { if (s.region === id && (!s.pick || s.pick === this.choice[d.id])) out.push({ s, key: `${d.id}:stay:${i}` }); });
+    return out;
+  }
+
+  /** Người ngoài bãi đứng ở đâu lúc này, trong vùng đang đứng. Bước giữ có gọi tên ai thì người ấy ra đứng cạnh vật đang giữ. */
   stand(npc) {
-    const def = SETTLERS[npc], own = this.places.folk[npc];
+    const def = SETTLERS[npc], own = this.places.folk[npc], j = this.jobs.find((o) => this.#here(o)?.npc === npc);
+    if (j && this.#now(j).do === 'guard') { const [at] = this.spots(j); return nearestFree(this.game.dungeon, at.x + BESIDE.x, at.z + BESIDE.z); }
     if (own) return own[def.at?.(this.game) ?? 'start'];
-    const j = this.jobs.find((o) => { const s = this.#here(o); return s?.npc === npc; });
-    return j ? this.spots(j).at(-1) ?? null : null;
+    if (j) return this.spots(j).at(-1) ?? null;
+    const left = this.#stays().find(({ s }) => s.npc === npc);
+    return left ? this.places.steps[left.key]?.[0] ?? null : null;
   }
 
   /** Ai đang đứng ở vùng này: người của vùng, và khách mà một bước mời tới. Người đang được đưa đi thì vắng. */
@@ -206,6 +219,7 @@ export class Deeds {
     const g = this.game, out = [], { id } = g.zones, town = g.zones.inTown ? g.town?.npcs ?? [] : [];
     for (const npc in SETTLERS) if (SETTLERS[npc].region === id && (SETTLERS[npc].when?.(g) ?? true)) out.push(npc);
     for (const j of this.jobs) { const s = this.#here(j); if (s?.npc && !out.includes(s.npc) && !town.some((n) => n.id === s.npc)) out.push(s.npc); }
+    for (const { s: { npc } } of this.#stays()) if (npc && !out.includes(npc)) out.push(npc);
     return out.filter((npc) => this.held?.npc !== npc);
   }
 
@@ -226,6 +240,10 @@ export class Deeds {
         });
       });
     }
+    for (const { s, key } of this.#stays()) if (s.prop) this.places.steps[key]?.forEach((at, i) => {
+      const say = s.say?.[i];
+      out.set(`${key}:${i}`, { id: `${key}:${i}`, prop: s.prop, name: s.name, ...at, state: 'kept', say, use: () => this.game.ui.tale.play(lines(say)) });
+    });
     return [...out.values()];
   }
 
@@ -352,6 +370,7 @@ export class Deeds {
 
   #hold(j, more) {
     const { events, player, guide, scenes } = this.game;
+    if (events.current?.phase === 'find' && !events.current.have) events.clear(); // gặp gỡ chưa ai đụng tới thì nhường chỗ, không bắt người chơi đứng đợi nó hết giờ
     if (events.current && events.current !== scenes?.run) { player.deny(`Đang có chuyện khác: ${events.current.title}. Đợi xong đã.`); return false; }
     if (this.held || scenes?.run) return false;
     this.held = events.current = { kind: 'scene', job: j, away: 0, title: j.def.name, text: '', ...more };
@@ -392,6 +411,12 @@ export class Deeds {
     else {
       if (!h.away) g.ui.toast('Đi xa quá. Quay lại!', WARN);
       if ((h.away += dt) >= GUARD.grace) { g.ui.toast('Đã bỏ dở. Bấm lại để giữ từ đầu.', SOFT); return this.drop(); }
+    }
+    if (s.hail && (h.call = (h.call ?? 3) - dt) <= 0) {
+      h.call = HAIL.every;
+      this.say(nameOf(s.npc), s.hail[(h.told = (h.told ?? -1) + 1) % s.hail.length]);
+      for (const m of foes) if (dist(m, h) < HAIL.reach) m.stunUntil = Math.max(m.stunUntil ?? 0, g.time + HAIL.stun);
+      g.effects.shockwave(h.x, h.z, { radius: HAIL.reach, color: 0xe8d8a0, duration: 0.9 });
     }
     h.wait -= dt;
     h.rest = (h.rest ?? GUARD.gap) - dt;
@@ -499,7 +524,7 @@ export class Deeds {
       if (free) this.#pass(j);
     } else if (s.do === 'boss') { if (s.ever && (g.feats?.n[`boss:${s.boss}`] ?? 0) > (g.feats?.n[`rift:${s.boss}`] ?? 0)) this.#pass(j); }
     else if (s.do === 'clear') { if (!this.#left().length) this.#pass(j); }
-    else if (s.do === 'gather' && REGIONS[s.region].side && !g.monsters.active.some((m) => m.alive && m.room)) this.#stir(j); // hầm đã dọn thì không hồi
+    else if (s.do === 'gather' && !g.monsters.active.some((m) => m.alive && m.room && (!this.#kind(s) || m.type === this.#kind(s)))) this.#stir(j); // hầm đã dọn thì không hồi, còn bãi ngoài trời hồi lại có thể ra loài khác
   }
 
   #stepHold(j, s, dt) {
@@ -553,7 +578,7 @@ export class Deeds {
     const h = this.held?.job === j ? this.held : null, spots = s ? this.spots(j) : [];
     if (h?.ward) return to('wait', h.ward, { text: `Đi cùng ${h.ward.name}` });
     if (h) { const foes = this.foes(), raps = foes.filter((m) => m.raider && dist(m, h) < NEAR + 1); return to('foe', near(raps.length ? raps : foes)) ?? to('wait', h, { text: 'Đợi đợt kế' }); }
-    if (npc) return to('npc', this.target(npc), { npc, tale: true });
+    if (npc && s?.do !== 'guard') return to('npc', this.target(npc), { npc, tale: true });
     if (s.do === 'use') return j.run.hold ? to('wait', spots[j.run.hold.i], { text: 'Đứng yên ở đây' }) : to('stage', near(spots.filter((_, i) => !j.run.hit.has(i))));
     if (s.do === 'guard') return to('stage', spots[0]);
     if (s.do === 'slay') return j.run.foe?.alive ? to('foe', j.run.foe) : to('camp', spots[0]);
