@@ -160,7 +160,7 @@ const GROUND = (d) => /* glsl */`
   // Hải đăng quét: vệt sáng trên đất chạy đúng hướng nón sáng.
   if (uLit > 0.0) {
     vec2 rel = p - uLamp; float r = length(rel), a = uTime * 0.5, on = dot(rel / max(r, 0.01), vec2(cos(a), sin(a)));
-    color += vec3(0.62, 0.42, 0.2) * uLit * smoothstep(0.984, 0.998, on) * smoothstep(2.0, 9.0, r) * exp(-r * 0.014) * (0.7 + 0.5 * fine.g);
+    color += vec3(0.44, 0.31, 0.16) * uLit * smoothstep(0.984, 0.998, on) * smoothstep(2.0, 9.0, r) * exp(-r * 0.014) * (0.7 + 0.5 * fine.g);
   }
   // Thủy triều trở lại ở rìa sau khi đò sang sông.
   if (uFate > 0.0) {
@@ -176,7 +176,7 @@ const calm = { rimChance: 0, rim: () => {} }; // bốn bề là nước, không 
 export default {
   ground: 'stone', // vân lục giác phải liền mạch, không xoay từng mảng
   shelf: true,
-  path: [1.8, 1.7, 1.78],
+  path: [1.55, 1.54, 1.64],
   mist: [0.5, 0.33, 0.31, 0.32],
   sea: [[0.3, 0.2, 0.22], [0.5, 0.34, 0.33]],
   shaft: [0.62, 0.36, 0.24],
@@ -184,10 +184,10 @@ export default {
   props: {
     hulk: { w: 2, h: 2, top: 2.45 }, boat: { w: 2, top: 1.3 }, ribs: { w: 2, top: 2.45 }, whale: { w: 2, h: 2, top: 2.45 },
     gem: { top: 1.7 }, pillar: { top: 2.4 }, heap: { top: 1.9 }, cart: { w: 2, top: 1.4 }, anchor: { top: 2.6, slim: true }, waymark: { top: 1.9 },
-    firepot: { top: 1.2, lights: [[0, 1.0, 0, 0.85]] },
+    firepot: { top: 1.2, lights: [[0, 1.0, 0, 0.5]] },
   },
   gate: { post: ribGate, ring: jawRing, light: { color: 0xffc48c } },
-  landmark: { r: 3.1, high: 7, draw: tower, lights: [] }, // không khai đèn: chưa ai thắp thì hải đăng tối om
+  landmark: { r: 3.1, high: 9, draw: tower, lights: [] }, // không khai đèn: chưa ai thắp thì hải đăng tối om
   make: {
     hulk: baked(hulk, ['salt_hulk0'], { spin: 0.1, k: [1, 1] }), boat: baked(boat, ['salt_boat0', 'salt_boat1'], { spin: 0.1 }), ribs: baked(ribs, ['salt_ribs0'], { spin: 0.08 }),
     whale: baked(whale, ['salt_whale0'], { spin: 0.1, k: [1, 1] }), gem: baked(gem, ['salt_gem0', 'salt_gem1'], { spin: 3.14 }), pillar: baked(pillar, ['salt_pillar0', 'salt_pillar1'], { spin: 3.14 }),
@@ -214,21 +214,21 @@ export default {
     pans: {
       names: ['Ruộng Không Người Cào', 'Bãi Muối Hồng', 'Vạt Muối Vỡ', 'Mắt Trời Cạn'], label: '#f0cdbf',
       big: ['whale'], fire: 'firepot', edge: ['heap', 'heap', 'cart', 'gem', 'heap'], stray: ['heap', 'heap', 'cart', 'gem', 'pillar', 'boat'], density: 0.05,
-      soil: [1.72, 1.66, 1.8], cliff: [1.6, 1.45, 1.55], straw: STRAW,
+      soil: [1.5, 1.5, 1.66], cliff: [1.6, 1.45, 1.55], straw: STRAW,
       lush: 0.12, plants: [['mat', SAMPHIRE], ['tuft', STRAW], ['mat', SAGE]],
       litter: 0.2, small: ['crumbs', 'crumbs', 'shells', 'plank'], ...calm,
     },
     hulls: {
       names: ['Xóm Thuyền Khô', 'Hàng Sườn Gãy', 'Chỗ Neo Cũ', 'Bến Nằm Nghiêng'], label: '#d9c1ac',
       big: ['hulk'], fire: 'firepot', edge: ['boat', 'ribs', 'anchor', 'boat'], stray: ['boat', 'boat', 'ribs', 'ribs', 'anchor', 'hulk', 'gem'], density: 0.075,
-      soil: [1.5, 1.46, 1.62], cliff: [1.45, 1.32, 1.42], straw: STRAW,
+      soil: [1.32, 1.33, 1.5], cliff: [1.45, 1.32, 1.42], straw: STRAW,
       lush: 0.2, plants: [['tuft', STRAW], ['mat', SAMPHIRE], ['thorn', SAGE]],
       litter: 0.26, small: ['plank', 'plank', 'shells', 'fish', 'crumbs'], ...calm,
     },
     bones: {
       names: ['Bụng Cá Ông', 'Rừng Cột Muối', 'Cồn Tinh Thể', 'Đáy Biển Cũ'], label: '#e9d4e2',
       big: ['whale'], fire: 'firepot', edge: ['pillar', 'gem', 'pillar', 'gem'], stray: ['pillar', 'pillar', 'gem', 'gem', 'whale', 'anchor'], density: 0.09,
-      soil: [1.55, 1.48, 1.78], cliff: [1.5, 1.32, 1.5], straw: SAGE,
+      soil: [1.34, 1.34, 1.62], cliff: [1.5, 1.32, 1.5], straw: SAGE,
       lush: 0.12, plants: [['mat', SAMPHIRE], ['thorn', SAMPHIRE], ['mat', SAGE]],
       litter: 0.24, small: ['crumbs', 'crumbs', 'fish', 'fish', 'shells'], ...calm,
     },

@@ -98,7 +98,7 @@ function finish(d) {
 }
 
 /** Đò đã sang sông: phần lớn người chờ đi mất, ô họ đứng thành đất trống. */
-function thin(scene, d) {
+export function thin(scene, d) {
   const gone = (x, z) => dice(toCell(x), toCell(z)) > STAY, m = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);
   scene.traverse((o) => {
     if (!o.isInstancedMesh || !o.name.startsWith('coral_person')) return;
@@ -137,7 +137,7 @@ export default {
     arch: { w: 2, h: 2, top: 2.9 }, luggage: { top: 1.3 }, clam: { top: 1.2, lights: [[0, 0.55, 0.15, 1.35, { flame: false, color: 0x4fe6cc }]] },
   },
   gate: { post: coralGate, ring: coralRing, light: { flame: false, color: 0x4fe6cc } },
-  landmark: { r: 3.4, high: 6, draw: mother, lights: [[1.45, 5.2, 0.55, 1.1, { flame: false, color: 0x4fe6cc }], [0, 1.0, 2.6, 0.9, { flame: false, color: 0xc06cff }]] },
+  landmark: { r: 3.4, high: 7.5, draw: mother, lights: [[1.45, 5.2, 0.55, 1.1, { flame: false, color: 0x4fe6cc }], [0, 1.0, 2.6, 0.9, { flame: false, color: 0xc06cff }]] },
   make: {
     queue, loner, rose: baked(tree(0), ['coral_tree0'], { spin: 3.14, k: [0.85, 1.1] }), violet: baked(tree(1), ['coral_tree1'], { spin: 3.14, k: [0.85, 1.15] }), teal: baked(tree(2), ['coral_tree2'], { spin: 3.14, k: [0.85, 1.08] }),
     fan: baked(fan, ['coral_fan0', 'coral_fan1'], { spin: 0.9 }), brain: baked(brain, ['coral_brain0'], { spin: 3.14 }), tubes: baked(tubes, ['coral_tube0'], { spin: 3.14 }), arch: baked(arch, ['coral_arch0'], { spin: 0.1, k: [1, 1] }),
