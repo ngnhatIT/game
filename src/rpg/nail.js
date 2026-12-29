@@ -60,7 +60,7 @@ export class Nail {
       if (!g.ui.hasModal) boss.rest();
       return;
     }
-    const side = { x: at.x - 0.9, z: at.z - 0.9 };
+    const side = { x: at.x - 1.7, z: at.z - 1.7 }; // lùi lên trên khuôn hình, để thấy chiếc đinh
     if (dist(boss, side) > 0.5 && boss.travel(side.x, side.z, 5, dt)) return;
     boss.yaw = yawTo(boss, at);
     Object.assign(boss.anim, { state: 'stun', clip: null, t: 0.5 }); // quỳ gục trên đinh
