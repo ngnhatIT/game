@@ -36,6 +36,7 @@ const TAU = Math.PI * 2, GOLDEN = 2.39996;
 const RESPAWN = 45, LEASH = 30, WAKE = 24, GRAVITY = 22, SLIDE = 9;
 const POUNCE = { radius: 1.35, windup: 0.62, near: 2.4, far: 6 };
 const LUNGE = { near: 0.8, far: 5.6, past: 3, width: 1.3, wait: 2.6 }; // chó: vọt quá người mục tiêu, chờ ra sau lưng tối đa `wait` giây
+const WHITE = new Color(0xffffff);
 const SMASH = { reach: 2.4, radius: 2.9, stuck: 2.8, open: 1.6 }; // đồ tể: đập trượt thì kẹt dao `stuck` giây, chịu sát thương nhân `open`
 const VEIL = { hide: 2.4, show: 3.2, alpha: 0.2, pace: 1.5 }; // oan hồn: mờ tối đa, hiện tối thiểu (giây); lúc mờ lướt nhanh hơn để hiện ra là đã vào tầm
 const MEND = { range: 9, share: 0.24, most: 5, windup: 1.3, every: 7 };
@@ -130,7 +131,7 @@ class Monster extends Actor {
     this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1) * (1 + DIRE.hp * dire));
     this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (1 + DIRE.damage * dire);
     this.pause = 1 - DIRE.haste * Math.min(1, dire);
-    this.affixes = affixes ? [...affixes] : this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
+    this.affixes = affixes?.length ? [...affixes] : this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
     this.armor = def.armor + (this.has('iron') ? 60 : 0);
     this.level = level;
     this.name = this.elite ? [this.affixes.length ? eliteName(rng, this.region, this.affixes[0]) : def.name, ...this.affixes.slice(1).map((id) => AFFIXES[id].name)].join(', ') : def.name;
@@ -231,6 +232,7 @@ class Monster extends Actor {
   dress(hue) {
     const { group } = this.rig, mark = this.elite ? AFFIXES[this.affixes[0]].color : null;
     TONE.set(hue);
+    if (this.def.vivid) TONE.lerp(WHITE, 0.65); // áo dầu, muối, san hô là dấu nhận ra: sắc vùng chỉ phớt qua
     if (mark != null) {
       TONE.lerp(MARK.set(mark), 0.42);
       this.rig.setTint(mark);

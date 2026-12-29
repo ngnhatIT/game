@@ -21,7 +21,7 @@ const SEEN = 26, LEISURE = 1.5, AWAY = 40;
  * `trick`: chiêu riêng trong TRICKS, lặp lại sau `every` giây; phụ tố và đòn của loài vẫn giữ.
  */
 export const WARDENS = {
-  sunken: { type: 'drowned', name: 'Osmund', title: 'Ông Từ Kéo Chuông', affixes: ['iron'], guards: ['ghoul', 'ghoul', 'ghoul', 'ghoul', 'wraith'], trick: 'chains', every: 9, line: 'Ông vẫn giữ sợi dây chuông. Đầu dây kia không còn chuông.' },
+  sunken: { type: 'drowned', name: 'Osmund', title: 'Ông Từ Kéo Chuông', affixes: ['halo'], guards: ['ghoul', 'ghoul', 'ghoul', 'ghoul', 'wraith'], trick: 'chains', every: 9, line: 'Ông vẫn giữ sợi dây chuông. Đầu dây kia không còn chuông.' },
   foundry: { type: 'brute', name: 'Hadrik', title: 'Thợ Cả Chưa Tan Ca', affixes: ['ember'], guards: ['knight', 'cultist', 'cultist', 'ghoul', 'ghoul'], trick: 'pour', every: 8, line: 'Lò nguội hai mươi lăm năm. Ông vẫn đợi mẻ cuối.' },
   ossuary: { type: 'cultist', name: 'Mẹ Aldith', title: 'Người Xếp Xương', affixes: ['bond', 'burst'], guards: ['archer', 'archer', 'archer', 'archer'], trick: 'bones', every: 7, line: 'Bà đếm lại từ đầu mỗi khi có tiếng chân.' },
   icehall: { type: 'revenant', name: 'Torvald', title: 'Người Đi Sau Cùng', affixes: ['swift'], guards: ['shard', 'shard', 'shard', 'shard', 'shard'], trick: 'gale', every: 9, line: 'Đoàn đi qua đủ cả. Ông vẫn đứng ngoái lại.' },
@@ -138,7 +138,7 @@ const TRICKS = {
   },
   // Gió quét vành ngoài: phải chạy vào sát người nó.
   gale(g, m) {
-    const s = { type: 'ring', x: m.x, z: m.z, inner: 3.4, outer: 10 };
+    const s = { type: 'ring', x: m.x, z: m.z, inner: 3.4, outer: 8.5 };
     g.combat.strike(s, 1.6, m.damage * 0.8, m, () => {
       for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, r = 4 + (i % 4) * 1.7; g.particles.emit({ x: m.x + Math.sin(a) * r, y: 0.4, z: m.z + Math.cos(a) * r, count: 2, color: 0xcfeaff, color2: 0x20405c, radius: 0.4, spread: 0.2, dir: [Math.cos(a), 0.4, -Math.sin(a)], speed: 7, drag: 2, size: 0.26, life: 0.7 }); }
       g.audio.play('mist', { x: m.x, z: m.z });
