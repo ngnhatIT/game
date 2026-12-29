@@ -304,7 +304,7 @@ export function pourHall(scene, d, uniforms) {
   if (d.region === 'foundry') scene.add(quads(channels(d).map((c) => [toWorld(c.x) - 0.42, c.z * CELL - 0.1, toWorld(c.x) + 0.42, (c.z + c.len) * CELL]), 0.07,
     liquid(uniforms, { low: [0.2, 0.03, 0.008], high: [1.7, 0.6, 0.1], cut: [0.42, 0.7], scale: 0.24, flow: [0, 0.75] })));
   if (!hall?.open) return null;
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.008, 0.009, 0.016], high: [0.075, 0.08, 0.115], cut: [0.46, 0.7], scale: 0.05, flow: [0.5, 0.35], fade: hall.mood.fog }));
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.008, 0.009, 0.016], high: [0.045, 0.05, 0.08], cut: [0.5, 0.74], scale: 0.05, flow: [0.5, 0.35], fade: hall.mood.fog }));
   river.position.y = RIVER;
   river.frustumCulled = false;
   scene.add(river);
