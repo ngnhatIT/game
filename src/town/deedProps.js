@@ -169,15 +169,7 @@ export const DEED_PROPS = {
     },
   },
   footprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, make: steps },
-  snowprint: { // dấu giẫm trên một vạt tuyết còn sót: nền sáng thì hố chân mới nổi lên
-    color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35,
-    make(k) {
-      const SNOW = mat(0xc4cede, 0, 0.95), CRUST = mat(0x9aa6bc, 0, 1);
-      k.add(ball(1, 22, 6), CRUST, [0.1, -0.01, 0.05], [0, 0.2, 0], [1.25, 0.03, 1.6]);
-      for (let i = 0; i < 9; i++) { const a = i * 0.7 + hash(i) * 0.5; k.add(ball(1, 14, 5), SNOW, [0.1 + Math.sin(a) * 0.62, -0.012, 0.05 + Math.cos(a) * 0.95], [0, a, 0], [0.42 + hash(i + 2) * 0.22, 0.035 + hash(i + 5) * 0.012, 0.5]); }
-      steps(k);
-    },
-  },
+  snowprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, snow: true, make: steps }, // trên một vạt tuyết còn sót
   shavings: { // vụn gỗ thông và một mảnh ván hòm gãy
     color: 0xe8c890, halo: 0.4, bare: true,
     make(k) {
@@ -365,6 +357,7 @@ export const DEED_PROPS = {
 
 const shapes = new Map(); // mỗi hình chỉ dựng một lần cho cả phiên
 const shape = (name, part, make) => { const id = `${name}:${part}`; if (!shapes.has(id)) shapes.set(id, build(make)); return shapes.get(id); };
+const SNOWFIELD = new THREE.PlaneGeometry(6, 6).rotateX(-HALF);
 const RING = new THREE.RingGeometry(1.32, 1.5, 56).rotateX(-HALF);
 const BEAM = new THREE.CylinderGeometry(0.16, 2.6, 15, 18, 1, true).translate(0, -7.5, 0).rotateX(-HALF); // từ ngọn đèn đi về +Z
 
@@ -375,6 +368,12 @@ class DeedProp extends Relic {
     Object.assign(this, { def, thing, k: 0 });
     this.body = solid(shape(id, 'body', def.make), this.mat, this.root);
     if (def.size) this.body.scale.setScalar(def.size);
+    if (def.snow) {
+      const snow = new THREE.Mesh(SNOWFIELD, fxMaterial({ uSeed: { value: thing.x * 1.7 + thing.z } }, 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+        'uniform float uSeed; varying vec2 vP; void main(){ float n = fbm(vP*1.5+uSeed), m = fbm(vP*6.+uSeed*2.), a = smoothstep(1., .72, length(vP*vec2(.52,.42))+(n-.5)*1.1+(m-.5)*.3)*(.72+.28*m); vec3 c = mix(vec3(.13,.17,.24), vec3(.36,.42,.52), smoothstep(.25,.7,m*.6+n*.4)); gl_FragColor = vec4(c*a, a); }'));
+      snow.position.y = 0.015; // dưới hố chân, trên mặt đất
+      this.root.add(snow);
+    }
     if (def.move) {
       this.part = solid(shape(id, 'part', def.move.make), this.mat, this.root);
       this.part.position.set(...def.move.at);

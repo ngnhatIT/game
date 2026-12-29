@@ -219,7 +219,7 @@ const rampart = (k) => { // một quãng tường: gạch so le, lối đi trên
   for (const x of [-3.5, -2.3, 2.3, 3.5]) k.add(box(0.72, 0.62, 0.42), BRICK, [x, TOP + 0.3, 0.62], [0, hash(x + 9) * 0.06, 0], 1, true);
 };
 
-const PALE = new THREE.Color(0xffffff); // màu áo nhân cả lên da nên pha nhạt đi
+const DYES = [0x4a6c90, 0x94483a, 0x5c7846, 0x7c5a90, 0xa88648, 0x5a6470], PALE = new THREE.Color(0xffffff); // màu áo nhân cả lên da nên pha nhạt đi
 const HULL = 1.3, BENCH = 1.1; // `BENCH`: ván ngồi còn trống, sáng đèn, trong hình con đò
 /** Sang Sông: giữ được dây rồi thì đò đậu cạnh chỗ người chơi phải nhìn vào, khách ngồi kín hai đầu, chừa đúng một tấm ván. Cầm lái rồi thì đò của mình đậu đó, còn trống. */
 export class Moored {
@@ -236,7 +236,7 @@ export class Moored {
     this.root.scale.setScalar(HULL);
     solid(build(ferryBoat), this.mat = makeMaterial(0xffb45a), this.root);
     const seats = [], c = new THREE.Color();
-    for (let v = -2.95; v <= 3; v += 0.5) if (Math.abs(v) > 0.85 && Math.abs(v - BENCH) > 0.5) for (const u of Math.abs(v) > 2.3 ? [-0.24, 0.24] : [-0.42, 0.04, 0.5]) seats.push([u, v]);
+    for (let v = -2.95; v <= 3; v += 0.5) if (Math.abs(v) > 0.85 && Math.abs(v - BENCH) > 0.5) for (const u of Math.abs(v) > 2.6 ? [0.12] : Math.abs(v) > 2.3 ? [-0.12, 0.26] : [-0.42, 0.04, 0.5]) seats.push([u, v]);
     this.cold = makeMaterial(0xffa850); // viền sáng của người ăn theo màu đèn đò
     this.cold.userData.u.uTint.value = 1;
     this.folk = FERRY_GUESTS.map((shape, kind) => {
@@ -244,7 +244,7 @@ export class Moored {
       mine.forEach(([u, v], i) => { // ngồi nhìn về tấm ván trống, chếch ra phía người xem
         const n = i * 3 + kind, turn = (u < -0.1 ? 0.35 : 0.95) + (hash(n + 9) - 0.5) * 0.6, yaw = v < BENCH ? -turn : turn - Math.PI; // sát mạn gần thì ít chếch, kẻo gối thò ra ngoài
         place(mesh, i, u + (hash(n) - 0.5) * 0.1, 0.33 + hash(n + 5) * 0.1, v + (hash(n + 2) - 0.5) * 0.1, yaw, 0, 0.6 + hash(n + 4) * 0.14);
-        mesh.setColorAt(i, c.set(TINTS[n % TINTS.length]).lerp(PALE, 0.3).multiplyScalar(0.8 + hash(n + 7) * 0.45));
+        mesh.setColorAt(i, c.set(DYES[n % DYES.length]).lerp(PALE, 0.12).multiplyScalar(0.8 + hash(n + 7) * 0.45));
       });
       mesh.castShadow = true;
       return mesh;
