@@ -13,14 +13,16 @@
 #ui .atlas-sealed { position: absolute; left: 0; right: 0; top: 15%; text-align: center; font-size: 2.3cqw; font-style: italic; color: #d9c49b; text-shadow: 0 0 .5rem #1a0f08, 0 0 1rem #1a0f08; }
 
 .place { position: absolute; padding: 0; border: 0; background: none; cursor: help; }
-.place-name { position: absolute; left: 50%; top: calc(100% + .3cqw); translate: -50% 0; display: flex; align-items: center; gap: .5cqw; padding: 0 .4cqw; white-space: nowrap; font-size: 1.55cqw; line-height: 1.32; color: var(--deep); text-shadow: 0 0 2px #ecd6a8, 0 0 2px #ecd6a8, 0 0 3px #ecd6a8, 0 0 4px #ecd6a8, 0 0 6px #ecd6a8, 0 0 9px #ecd6a8; }
+.place-name { position: absolute; left: 50%; top: calc(100% + .45cqw); translate: -50% 0; display: flex; align-items: center; gap: .5cqw; padding: 0 .4cqw; white-space: nowrap; font-size: 1.55cqw; line-height: 1.32; color: var(--deep); text-shadow: 0 0 2px #ecd6a8, 0 0 2px #ecd6a8, 0 0 3px #ecd6a8, 0 0 4px #ecd6a8, 0 0 6px #ecd6a8, 0 0 9px #ecd6a8; }
+/* Vệt giấy trần sau tên: chữ mực vẫn đọc được trên vùng tô sẫm. */
+.place.seen .place-name { background: radial-gradient(closest-side, #e3c997d9 35%, #e3c99700); }
 .place.beside .place-name { top: 50%; translate: 0 -50%; }
 .place.near .place-name { color: #f0ddb3; text-shadow: 0 0 3px #1d1009, 0 0 5px #1d1009, 0 0 9px #1d1009; }
 .place.far .place-name > * { display: none; }
 .place.far .place-name::before { content: '?'; color: #a58d64; text-shadow: none; }
 .place.far:not(.beside) .place-name { top: 40%; font-size: 2.4cqw; }
 #ui .place:focus-visible { outline: none; }
-.place.picked .place-name { color: #fff3d2; text-shadow: none; }
+.place.picked .place-name { background: none; color: #fff3d2; text-shadow: none; }
 .place.picked .place-name::after { content: ''; position: absolute; z-index: -1; inset: -.12cqw -.5cqw; background: #2b1a10; box-shadow: 0 0 0 1px #c9a45a; }
 .place:focus-visible .place-name::after { box-shadow: 0 0 0 2px #ffe7a6; }
 /* Viên đá của trụ: rỗng khi còn ngủ, xanh khi đã thức. */
