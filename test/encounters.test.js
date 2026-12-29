@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Combat } from '../src/combat/combat.js';
 import { ENCOUNTERS, lineOf } from '../src/rpg/encounters.js';
 import { rumorsOf } from '../src/rpg/rumors.js';
 import { CHAPTERS } from '../src/rpg/story.js';
@@ -77,6 +78,7 @@ test('hai bầy đánh nhau: đứng xa thì chúng tự giết nhau, tới gầ
   assert.equal(s.events.current.have, 0, 'con chết vì đồng loại không tính công người chơi');
   assert.ok(mine().length < 10, 'phải có con gục');
   assert.ok(!e.joined, 'người chơi đứng xa thì chưa bị để ý');
+  assert.equal(new Combat(s.g).hurtHero(mine()[0], 10, mine()[1]), 0, 'cú vung trúng quái bầy kia không được làm sập vòng lặp');
   s.g.player.place(e.x, e.z);
   s.events.update(0.1);
   assert.ok(mine().every((m) => m.target === s.g.player));

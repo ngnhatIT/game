@@ -6,7 +6,7 @@ import { lookOf } from '../fx/looks.js';
 import { MOON_DIR } from './lighting.js';
 import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch, wallDecor } from './props.js';
 import { TOWN, paving, postern } from './townProps.js';
-import { instanceProps } from './propModels.js';
+import { cullProps, instanceProps } from './propModels.js';
 import { WILD, buildBorder, landmarkSite, scatterWild, sigil } from './wildProps.js';
 import { HALLS, dressHall, hallCap, hallHalos, hallLitter, hallProp, dryCells, pourHall } from './themes/halls.js';
 import { GROUND, GROUND_SPAN, SURFACES, TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
@@ -531,15 +531,15 @@ export function buildLevel(scene, dungeon, rng) {
     scene.add(m);
   }
 
-  if (hall) dressHall(d, chunkAt, wallHeight);
+  const panes = hall && dressHall(d, chunkAt, wallHeight);
   if (!hall || d.region === 'den') wallDecor(d, chunkAt, flames);
-  for (const { trim } of chunks) instanceProps(scene, trim.props, uniforms); // gom theo khúc để phần ngoài khung hình bị cắt
+  instanceProps(scene, chunks.flatMap(({ trim }) => trim.props), uniforms);
 
   const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms, d.theme.sea);
   scene.add(mist);
   if (sea) scene.add(sea);
   if (shafts.length) scene.add(moonShafts(shafts, uniforms, moonlight));
-  const river = hall && pourHall(scene, d, uniforms);
+  const river = hall && pourHall(scene, d, uniforms, panes);
   scene.add(createHalos([...sources.filter((s) => s.halo !== false), ...(hall ? hallHalos(d) : [])], uniforms), createFlames(flames, uniforms));
   if (d.town || d.wild) {
     const cloth = new THREE.Mesh(extra.cloth.build(), clothMaterial(uniforms));
@@ -553,6 +553,7 @@ export function buildLevel(scene, dungeon, rng) {
   }
   d.theme?.dress?.(scene, d, uniforms, extra);
   return {
+    cull: (camera) => cullProps(uniforms, camera),
     update(dt, time, focus) {
       uniforms.uTime.value = time;
       uniforms.uFocus.value.set(focus.x, 1.05, focus.z);

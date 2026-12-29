@@ -55,7 +55,7 @@ export class FootShadows {
 
   // Đông tới đâu vòng và viền thân sáng tới đó; vắng thì gần như không thấy.
   #mark(p, idle) {
-    const crowd = 1 - CALM.value, on = this.on.value = idle || p.alive === false || !p.rig.group.visible ? 0 : Math.min(1, 0.3 + crowd * 1.4);
+    const crowd = Math.max(1 - CALM.value, Math.min(0.6, this.mesh.count / 30)), on = this.on.value = idle || p.alive === false || !p.rig.group.visible ? 0 : Math.min(1, 0.3 + crowd * 1.4);
     HERO.value.x = p.x; HERO.value.z = p.z;
     for (const r of this.rings) {
       r.visible = on > 0;

@@ -430,6 +430,7 @@ def add(name, pieces, texel=1.0, yaw=None, tris=None):
     vs, fs, mats, mi, loc, seed = [], [], [], [], [], []
     look = R(0, -yaw, 0) @ CAM if yaw is not None else None
     for p in pieces:
+        p.f = lib.outward(p.v, [tuple(f) for f in p.f])
         if look:
             # Mảnh nhỏ gắn trên vật lớn: bỏ hẳn mặt quay lưng máy quay. Khối lớn giữ lại để đổ bóng.
             size = max(max(v[i] for v in p.v) - min(v[i] for v in p.v) for i in range(3))

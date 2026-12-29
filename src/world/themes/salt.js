@@ -10,7 +10,7 @@ import { SHORE_UV, coast, fieldMap, item, lineRoute, offshore, ribbon, routeOf, 
 
 // Đồng Muối Trắng: đáy biển cạn lúc bình minh. Đất ngả lạnh để người và vùng báo đòn nổi lên; hồng cam dồn vào nước, sương và nắng.
 const SALT = [1.7, 1.62, 1.66], BAND = [1.35, 1.12, 1.14], HULL = [0.74, 0.62, 0.54], RIB = [0.5, 0.42, 0.38], RUST = [0.5, 0.29, 0.2], BONE = [1.7, 1.55, 1.36], NIGHT = [0.42, 0.46, 0.58];
-const TALL = 1.5, LAMP = 4.72 * TALL; // cỡ hải đăng và cao độ buồng đèn trên salt_tower0
+const TALL = 1.2, SINK = 1.25, LAMP = 4.72 * TALL - SINK; // cỡ hải đăng, phần chân ngập, cao độ buồng đèn trên salt_tower0: chóp dưới 5,7 mới lọt khung hình
 
 const drift = (b, rng, rx, rz, h) => b.add(SHAPE.ball, [0, 0, 0], [rx, h, rz], tone(SALT, rng.range(0.8, 1)), null, false);
 /** Sườn tàu cong lên từ sống tàu. */
@@ -49,9 +49,9 @@ function brazier(b) { for (let i = 0; i < 3; i++) limb(b, [Math.cos(i * 2.1) * 0
 
 /** Hải đăng: thân sọc phai, buồng đèn tối om cho tới khi có người thắp. */
 function tower(b, rng) {
-  if (b.prop('salt_tower0', [0, -0.12, 0], 0, TALL)) return;
+  if (b.prop('salt_tower0', [0, -SINK, 0], 0, TALL)) return;
   for (let i = 0; i < 5; i++) b.add(SHAPE.cone, [0, 0.7 + i * 1.16, 0], [1.25 - i * 0.12, 1.2, 1.25 - i * 0.12], i % 2 ? NIGHT : SALT, null, false);
-  b.add(SHAPE.cyl, [0, 6.3, 0], [1.3, 0.2, 1.3], SALT, null, false).add(SHAPE.cyl, [0, LAMP, 0], [0.3, 0.8, 0.3], [0.1, 0.1, 0.12], null, false).add(SHAPE.cone, [0, 7.9, 0], [0.85, 0.6, 0.85], NIGHT, null, false);
+  b.add(SHAPE.cyl, [0, 6.3, 0], [1.3, 0.2, 1.3], SALT, null, false).add(SHAPE.cyl, [0, 7.08, 0], [0.3, 0.8, 0.3], [0.1, 0.1, 0.12], null, false).add(SHAPE.cone, [0, 7.9, 0], [0.85, 0.6, 0.85], NIGHT, null, false);
   for (let i = 0; i < 8; i++) limb(b, [Math.cos(i * 0.785) * 0.7, 6.4, Math.sin(i * 0.785) * 0.7], [Math.cos(i * 0.785) * 0.7, 7.6, Math.sin(i * 0.785) * 0.7], 0.04, IRON);
   for (let i = 0; i < 6; i++) b.add(rng.pick(SHAPE.rocks), [Math.cos(i * 1.05) * 1.8, 0.2, Math.sin(i * 1.05) * 1.8], [0.9, 0.6, 0.8], BAND, [0, i, 0]);
 }

@@ -3,7 +3,7 @@ import { makeRng } from '../core/rng.js';
 import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from './dungeon.js';
 import { BONE, Builder, DARK, DECOR, EMBER, IRON, SHAPE, STONE, WOOD, flat, skull } from './props.js';
-import { prop } from './propModels.js';
+import { prop, tend } from './propModels.js';
 import { SPIRE, OAK, PRISM, sheet, sub, tone } from './townProps.js';
 
 // Đồ vật và bờ vách của hoang dã. Hàm vẽ nhận (b, rng, extra, o) như TOWN.
@@ -507,7 +507,6 @@ function plantMaterial(uniforms) {
   return m;
 }
 
-const PATCH = 12; // số ô mỗi cạnh khúc, bằng khúc của level.js
 /** Thảm thực vật thấp theo `biome.plants` [[loại, màu, cỡ], ...] và `biome.lush`: mọc thành cụm quanh chân vật cản, men mép vách và theo mảng ẩm; chừa đường mòn, bãi quái, vòng tế và mặt băng. */
 export function meadow(scene, d, uniforms) {
   const rng = makeRng(d.start.cx * 977 + d.start.cz * 31 + 5), beds = new Map(), half = CELL / 2;
@@ -522,9 +521,8 @@ export function meadow(scene, d, uniforms) {
     const { plants } = d.theme.biomes[d.biomeAt(x, z)];
     // Mỗi mảng đất một loài chủ đạo, lác đác loài khác chen vào.
     const wave = 0.5 + 0.5 * Math.sin(x * 0.21 + 2 * Math.sin(z * 0.13)) * Math.sin(z * 0.24 + 1.3), i = Math.min(plants.length - 1, Math.floor(wave * plants.length));
-    const [kind, color, size = 1] = rng.chance(0.75) ? plants[i] : rng.pick(plants), key = `${kind},${Math.floor(x / CELL / PATCH)},${Math.floor(z / CELL / PATCH)}`;
-    if (!beds.has(key)) beds.set(key, []);
-    beds.get(key).push({ x, z, s: size * k * rng.range(0.75, 1.25), color: tone(color, rng.range(0.45, 0.95)) });
+    const [kind, color, size = 1] = rng.chance(0.75) ? plants[i] : rng.pick(plants), bed = beds.get(kind) ?? beds.set(kind, []).get(kind);
+    bed.push({ x, z, s: size * k * rng.range(0.75, 1.25), color: tone(color, rng.range(0.45, 0.95)) });
   };
   for (let cz = 0; cz < d.size; cz++) for (let cx = 0; cx < d.size; cx++) {
     if (cellAt(d, cx, cz) !== 1) continue;
@@ -541,9 +539,9 @@ export function meadow(scene, d, uniforms) {
       if (rng.chance((0.3 + lush * 0.7) * open(x, z))) plant(x, z, 0.95);
     }
   }
-  const m = plantMaterial(uniforms), shapes = {}, pose = new THREE.Object3D(), color = new THREE.Color();
-  for (const [key, list] of beds) {
-    const kind = key.split(',')[0], mesh = new THREE.InstancedMesh((shapes[kind] ??= PLANTS[kind]()), m, list.length);
+  const m = plantMaterial(uniforms), pose = new THREE.Object3D(), color = new THREE.Color();
+  for (const [kind, list] of beds) {
+    const mesh = new THREE.InstancedMesh(PLANTS[kind](), m, list.length);
     list.forEach((o, i) => {
       pose.position.set(o.x, 0, o.z);
       pose.rotation.y = i * 2.4;
@@ -554,7 +552,7 @@ export function meadow(scene, d, uniforms) {
     });
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
-    mesh.computeBoundingSphere();
+    tend(mesh, uniforms);
     m.addEventListener('dispose', () => mesh.dispose());
     scene.add(mesh);
   }

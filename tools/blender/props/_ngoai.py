@@ -217,6 +217,8 @@ def finish(meshes, quality=80, small=1024):
     """{tên: [Part]}: nướng chung một atlas rồi xuất GLB, mỗi đạo cụ một mesh, gốc tọa độ ở chân."""
     objs, side = {}, math.ceil(math.sqrt(len(meshes)))
     for i, (n, parts) in enumerate(meshes.items()):
+        for p in parts:
+            p.faces = lib.outward(p.verts, [tuple(f) for f in p.faces])
         o = objs[n] = new_obj(n, parts, None)
         o.location = ((i % side) * 5.5, (i // side) * 5.5, 0)  # tách nhau để không đổ bóng nhau
         sharpen(o, 42)
