@@ -11,17 +11,18 @@ const far = (g, m) => Math.hypot(g.player.x - m.x, g.player.z - m.z);
 
 test('Kẻ Chết Đuối: đứng yên ở tầm ném thì bị móc, lôi về sát người nó', () => {
   const g = field(), m = put(g, 'drowned', 6);
-  g.run(HOOK.windup + 0.4, () => {});
-  g.run(HOOK.drag + 0.3);
+  let near = Infinity;
+  g.run(HOOK.windup + HOOK.drag + 1.2, () => { near = Math.min(near, far(g, m)); });
   assert.ok(lost(g) > 0, 'neo không trúng người đứng yên');
-  assert.ok(far(g, m) < HOOK.stop + 1, `còn cách ${far(g, m)}`);
+  assert.ok(near < HOOK.stop + 0.3, `còn cách ${near}`);
 });
 
 test('Kẻ Chết Đuối: bước ngang khỏi vạch thì neo trượt, nó đứng hở sườn', () => {
   const g = field(), m = put(g, 'drowned', 6);
-  g.run(HOOK.windup + 0.3, () => { if (m.act) g.player.x = C + 4; });
+  let open = false;
+  g.run(HOOK.windup + 1.2, () => { if (m.act) g.player.x = C + 4; open ||= m.openUntil > g.time; }); // nó nghĩ một nhịp ngẫu nhiên rồi mới ném
   assert.equal(lost(g), 0);
-  assert.ok(m.openUntil > g.time, 'ném trượt mà không hở');
+  assert.ok(open, 'ném trượt mà không hở');
 });
 
 test('Kẻ Chết Đuối: đang bị lôi mà lướt là đứt xích, nó chết cũng tuột', () => {
