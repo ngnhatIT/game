@@ -57,7 +57,7 @@ export const ENCOUNTERS = {
       const g = ev.game;
       ask(g, 'Người Đánh Xe', 'Tôi còn một rương hàng với cái mạng. Mạng thì tôi xin giữ. Rương thì tùy ngươi.', [
         { label: 'Lấy rương hàng', run() { give(g, e, { gold: 5, item: 1, xp: 45 }); ev.end('Anh ta tự tay khiêng rương xuống. Không nói thêm câu nào.'); } },
-        { label: 'Giữ lấy mà về', run() { give(g, e, { xp: 110, mats: { soul: 1, cloth: 3 } }); g.player.potions += 2; ev.end('Anh ta dúi cho ngươi hai bình máu, rồi hỏi tên để về kể lại.'); } },
+        { label: 'Giữ lấy mà về', run() { give(g, e, { xp: 110, mats: { soul: 1, cloth: 3 } }); g.player.potions = Math.max(g.player.potions, Math.min(g.shop.potionMax(g.player), g.player.potions + 2)); /* không vượt sức chứa của đai */ ev.end('Anh ta dúi cho ngươi hai bình máu, rồi hỏi tên để về kể lại.'); } },
       ]);
     },
   },

@@ -42,7 +42,7 @@ test('hệ quả bấm F đọc được, đọc lại bao lần cũng được,
   for (let i = 0; i < 2; i++) { press(g, graves[1]); assert.match(g.tales.at(-1)[0], /^Osric/); g.closeTale(); }
 });
 
-test('Mosk và Sơ Áo Xám đi hẳn theo đúng ngả, Ines sang đứng cạnh Brannoc ngay khi được bảo', async () => {
+test('Mosk và Sơ Áo Xám đi hẳn theo đúng ngả, Ines sang đứng cạnh Brannoc khi việc đã khép', async () => {
   for (const [id, pick, npc, zone] of [['stakes', 'exile', 'mosk', 'swamp'], ['emptyslot', 'dead', 'veil', 'abbey']]) {
     const g = await makeGame({ chapter: 'end', zone, deeds: {} });
     g.deeds.choice[id] = pick; // đã chọn mà chưa trả việc thì người ấy còn phải đứng đó
@@ -52,6 +52,8 @@ test('Mosk và Sơ Áo Xám đi hẳn theo đúng ngả, Ines sang đứng cạn
   }
   const g = await makeGame({ chapter: 'end', zone: 'harbor', deeds: {} }), far = g.deeds.stand('ines'), pal = g.deeds.stand('brannoc');
   g.deeds.choice.letters = 'tell';
+  assert.deepEqual(g.deeds.stand('ines'), far, 'chưa trả việc thì chưa dời đi trước mặt người chơi');
+  shut(g, 'letters', 'tell');
   const now = g.deeds.stand('ines');
   assert.ok(Math.hypot(now.x - pal.x, now.z - pal.z) < 20 && Math.hypot(far.x - pal.x, far.z - pal.z) > 60);
   for (const id in OWN) { const { hush } = OWN[id]; if (typeof hush === 'function') assert.equal(typeof hush(g), 'string', id); }

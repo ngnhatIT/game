@@ -28,6 +28,8 @@ test('gặp gỡ: mỗi vùng ngoài trời đều có câu, đoàn xe có câu 
 test('đoàn xe bị vây: hạ hết mới nói chuyện được, chọn ngả nào cũng có thưởng', async () => {
   for (const pick of [0, 1]) {
     const s = await field();
+    s.g.shop ??= { potionMax: () => 5 };
+    s.g.player.potions = 4;
     s.events.start('convoy');
     assert.equal(s.events.current.phase, 'fight');
     s.killAll();
@@ -35,6 +37,7 @@ test('đoàn xe bị vây: hạ hết mới nói chuyện được, chọn ngả
     s.choose(pick);
     assert.equal(s.events.current, null);
     assert.ok(s.events.clock >= 75);
+    assert.equal(s.g.player.potions, pick ? 5 : 4, 'bình không vượt sức chứa của đai');
     assert.ok(s.events.view, 'xe đổ còn nằm lại');
     sane(s);
     s.g.zones.enter('town');
