@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toWorld } from '../src/world/dungeon.js';
-import { findPath } from '../src/world/pathfinding.js';
+import { canStand, findPath } from '../src/world/pathfinding.js';
 import { REGIONS } from '../src/world/regions.js';
 import { generateWild } from '../src/world/wild.js';
+import { forkOf } from '../src/town/forkSign.js';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i * 13 + 1), make = (seed) => generateWild(seed, { ...REGIONS.mill, region: 'mill' });
 
@@ -26,4 +27,13 @@ test('đồi cối xay: lúa chia đất thành ngõ, có ngõ cụt và lối t
     cuts += d.shortcut.short < d.shortcut.long * 0.7;
   }
   assert.ok(stubs > SEEDS.length * 0.9 && cuts > SEEDS.length * 0.9, `ngõ cụt ${stubs}, lối tắt ${cuts}`);
+});
+
+test('ngã rẽ Hoang Dã: biển đứng cạnh đường, hai tay chỉ hai hướng khác nhau', () => {
+  for (const seed of SEEDS) {
+    const d = generateWild(seed, { ...REGIONS.wild, region: 'wild' }), { x, z, ways: [a, b] } = forkOf(d, ['swamp', 'mill']);
+    assert.ok(canStand(d, x, z, 1), `${seed}: biển cắm vào vật khác`);
+    for (const { to } of [a, b]) { const e = d.exits.find((o) => o.to === to); assert.ok(Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) > 6, `${seed}: biển nằm ngay cổng ${to}`); }
+    assert.ok(Math.cos(a.yaw - b.yaw) < 0.9, `${seed}: hai tay chỉ một hướng`);
+  }
 });

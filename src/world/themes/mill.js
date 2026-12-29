@@ -284,7 +284,7 @@ export default {
     wheat: { top: 1.35 }, burnt: { top: 1.05 }, wallX: { w: 2, top: 1.35 }, wallZ: { h: 2, top: 1.35 }, railX: { w: 2, top: 1.35 }, railZ: { h: 2, top: 1.35 },
     windmill: { w: 2, h: 2, top: 5.35 }, hay: { w: 2, h: 2, top: 2.45 }, stook: { top: 1.7 }, scare: { top: 2.6, slim: true }, cart: { w: 2, top: 1.75 }, barn: { w: 2, h: 2, top: 2.1 },
     millstone: { top: 1.35 }, sacks: { top: 1.35 }, shock: { top: 1.4 }, deadTree: { top: 6, slim: true },
-    campfire: { top: 0.5, lights: [[0, 0.22, 0, 1.4]] }, pyre: { top: 1, lights: [[0, 0.35, 0, 1.7]] },
+    campfire: { top: 0.6, lights: [[0, 0.22, 0, 1.4]] }, pyre: { top: 1, lights: [[0, 0.35, 0, 1.7]] },
   },
   gate: { post: sailGate, ring: beamRing, light: { color: 0xffa64c } },
   landmark: {
