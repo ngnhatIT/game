@@ -246,7 +246,7 @@ export class WorldMap {
     if (card.marks?.length) {
       const strip = el('ul', 'slip-marks', slip);
       for (const { key, name, have, all } of card.marks) {
-        const m = el('li', `${key}${have >= all ? ' full' : ''}`, strip);
+        const m = el('li', `mark-${key}${have >= all ? ' full' : ''}`, strip);
         el('i', '', m).setAttribute('aria-hidden', 'true');
         el('span', '', m, name);
         el('b', '', m, all > 1 ? `${have}/${all}` : have ? 'xong' : 'chưa');
