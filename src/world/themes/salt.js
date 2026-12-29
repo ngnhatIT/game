@@ -129,15 +129,16 @@ function beam(site, uniforms) {
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; uniform float uTime, uLit; varying vec3 vWorld; varying float vT, vEdge;
       void main() {
+        // max: khử răng cưa ngoại suy varying ra số âm, pow thành NaN và lóe thành chuỗi hạt trắng.
         float dust = texture2D(uNoise, vWorld.xz * 0.04 + vWorld.y * 0.03 - uTime * 0.01).g;
-        gl_FragColor = vec4(vec3(1.0, 0.8, 0.5) * uLit * pow(vEdge, 2.2) * pow(1.0 - vT, 1.6) * (0.35 + dust) * 0.75, 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.8, 0.5) * uLit * pow(max(vEdge, 0.0), 2.2) * pow(max(1.0 - vT, 0.0), 1.6) * (0.35 + dust) * 0.75, 1.0);
       }`,
   }));
   // Ngọn đèn và quầng của nó.
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { uLit: omens.lit, uTime: uniforms.uTime, uLamp: { value: new THREE.Vector3(site.x, LAMP, site.z) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'uniform vec3 uLamp; varying vec2 vUv; void main() { vUv = position.xy; vec4 p = viewMatrix * vec4(uLamp + normalize(cameraPosition - uLamp) * 1.3, 1.0); p.xy += position.xy * 5.5; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform float uLit; varying vec2 vUv; void main() { float r = length(vUv), k = max(1.0 - r, 0.0); gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * uLit * (k * k * k * 0.9 + smoothstep(0.14, 0.05, r) * 5.0), 1.0); }',
+    vertexShader: 'uniform vec3 uLamp; varying vec2 vUv; void main() { vUv = position.xy; vec4 p = viewMatrix * vec4(uLamp + normalize(cameraPosition - uLamp) * 1.3, 1.0); p.xy += position.xy * 4.4; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform float uLit; varying vec2 vUv; void main() { float r = length(vUv), k = max(1.0 - r, 0.0); gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * uLit * (k * k * k * 0.32 + smoothstep(0.14, 0.05, r) * 5.0), 1.0); }',
   }));
   for (const o of [m, glow]) { o.frustumCulled = false; o.renderOrder = 14; }
   return [m, glow];

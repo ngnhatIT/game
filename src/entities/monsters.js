@@ -238,7 +238,7 @@ class Monster extends Actor {
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);
-    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark == null ? 0.6 : 0.8);
+    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark == null ? 0.5 : 0.7);
     if (this.elite && !this.aura) {
       this.aura = this.game.effects.createAura(0xffffff, 1.6);
       group.add(this.aura);

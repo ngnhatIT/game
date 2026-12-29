@@ -47,11 +47,11 @@ export const HALLS = {
   },
   icehall: {
     look: {
-      grade: grade([0.74, 0.98, 1.24], [0.95, 1.02, 1.08], 0.9, 1.26, 1.08, 0.8, 0.45), weather: ['snow'],
+      grade: grade([0.82, 0.98, 1.16], [1, 1.01, 1.04], 0.88, 1.3, 0.8, 0.85, 0.42), weather: ['snow'],
       ground: { pool: 0, wet: 0, dirt: [[0.2, 0.27, 0.36], 0.3], dust: [[0.24, 0.34, 0.47], 0.45], sky: [0.2, 0.4, 0.5], rain: 0 },
     },
     mood: { fog: 0x0d2a40, density: 0.0165, sky: 0x9fdcff, ground: 0x35587a, ambient: 0.72, moon: 0xb4e0ff, moonPower: 1.6, lamp: 130 },
-    mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.4, 0.85, 1], arch: [0.75, 1, 1.35],
+    mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.16, 0.34, 0.42], arch: [0.75, 1, 1.35],
     glow: 0x58c0ff, wash: [0.6, 0.72, 0.84], mark: { scale: 0.8, y: -2.7 }, // tường tối hơn vật mốc và khối băng
     floor: ['ice', 'snow'], tint: [0.62, 0.72, 0.8], stone: [0.72, 1.1, 1.5],
     fire: { witch: 2, color: 0x58b4ff }, brazier: { y: 1.12, scale: 1.2 }, litter: ['shards', 'shards', 'shards', 'drift', 'drift', 'bones'], loose: 0.06,
@@ -121,7 +121,7 @@ export function hallCap(d, b, px, y, pz, light) {
 export function hallLitter(d, b, rng, flames, kind) {
   if (DECOR[kind]) return DECOR[kind](b, rng, flames);
   const list = models(d.region, kind);
-  if (list.length) b.prop(rng.pick(list), undefined, 0, rng.range(0.85, 1.12));
+  if (list.length) b.prop(rng.pick(list), undefined, 0, rng.range(0.85, 1.12), kind === 'drift' ? [0.45, 0.56, 0.68] : undefined); // tuyết vun phải trầm hơn nền băng một chút, không thành miếng giấy trắng
   else DECOR.rubble(b, rng);
 }
 

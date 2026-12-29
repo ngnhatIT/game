@@ -51,7 +51,7 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
       .replace('#include <opaque_fragment>', `float rim = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
         outgoingLight += (diffuseColor.rgb * 0.6 + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)
         outgoingLight += uEdge * (rim + 0.03 + 0.25 * min(shadeOf, 0.2)); // phớt cả thân: vân sẫm không chìm thành khối đen
-        outgoingLight = mix(outgoingLight, vec3(0.85, 0.1, 0.07), uFlash);
+        outgoingLight = mix(outgoingLight, vec3(0.85, 0.1, 0.07), uFlash * 0.6); // chừa lại hình khối, không thành tượng nhựa đỏ lẫn vào vùng báo đòn
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'skinned-rig';
