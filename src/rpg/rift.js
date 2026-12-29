@@ -136,11 +136,13 @@ export const MODS = {
 const ARENA = 11, HERALD = 2.4, BOSS = { tier: 1.8, hp: 0.8 }; // bán kính bãi đấu; giây báo trước; bậc chung để ba boss ngang sức, phần máu so với bản gốc
 const TRAIL = 0.7; // từ mức này thì chỉ đường tới quái còn lại
 
+/** Boss có bậc gốc cao hơn hẳn: theo bậc chung thì chỉ còn chừng nửa máu. */
+const OWN = { abbess: 3.4, captain: 2.4, ferryman: 2.4 };
+
 /** Chỗ nối boss, nơi duy nhất gọi `game.bosses`. Trả về Promise của boss đã chỉnh theo bậc và thẻ, hoặc null nếu vừa có lệnh khác chen vào. */
 export async function guardian(g, run, room, onDeath) {
   const opts = { map: g.dungeon, room, depth: 1, tier: BOSS.tier, onDeath };
-  // Bậc gốc của Isolde cao hơn hẳn ba boss kia: theo bậc chung thì nàng chỉ còn nửa máu.
-  const b = await g.bosses.summon(run.boss, run.boss === 'abbess' ? { ...opts, tier: 3.4 } : opts).catch((error) => { // mất mạng: Malgrath có sẵn model
+  const b = await g.bosses.summon(run.boss, OWN[run.boss] ? { ...opts, tier: OWN[run.boss] } : opts).catch((error) => { // mất mạng: Malgrath có sẵn model
     console.error(error);
     return g.bosses.summon('malgrath', opts);
   });

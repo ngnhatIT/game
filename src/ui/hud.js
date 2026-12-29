@@ -13,7 +13,7 @@ const STREAK_TIERS = ['#e6d7b0', '#ffd84a', '#ffab3d', '#ff7a36', '#ff4a3a']; //
 // Boss đang giao chiến. Vạch pha là các tỉ lệ máu ở `boss.phases`; Malgrath đổi pha ở nửa máu.
 export const bossOf = (g) => {
   const foe = g.events?.current?.foe;
-  return ('activeBoss' in g ? g.activeBoss : g.boss?.engaged && g.boss.alive ? g.boss : null) ?? (foe?.hp > 0 ? foe : null);
+  return ('activeBoss' in g ? g.activeBoss : g.boss?.engaged && g.boss.alive ? g.boss : null) ?? (foe?.hp > 0 ? foe : null) ?? g.wardens?.here ?? null;
 };
 export const phasesOf = (g, b) => b.phases ?? (b === g.boss ? HALF : NONE);
 const num = (v) => Math.max(0, Math.round(v)).toLocaleString('vi-VN');

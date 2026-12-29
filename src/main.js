@@ -45,6 +45,7 @@ import { Wild } from './town/wild.js';
 import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
+import { Wardens } from './rpg/wardens.js';
 import { Waypoints } from './rpg/waypoints.js';
 import { NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
@@ -167,6 +168,7 @@ game.rift = new Rift(game);
 game.feats = new Feats(game);
 game.waypoints = new Waypoints(game);
 game.den = new Den(game);
+game.wardens = new Wardens(game);
 for (const r of [dungeon, wild]) r.site = new Wild(game, r);
 // Lối đi của vùng đang đứng: [{kind, name, to, x, z}], phần tử đầu là lối về.
 Object.defineProperty(game, 'gates', { get: () => game.zones.current.site?.gates ?? [] });
@@ -244,6 +246,7 @@ game.onKill = (m) => {
   game.events.kill(m);
   game.moon.kill(m);
   game.den.kill(m);
+  game.wardens.kill(m);
   game.scenes.kill(m);
   game.deeds.kill(m);
   game.rift.kill(m);
@@ -387,6 +390,7 @@ game.ui.modal = (cls, ...rest) => { if (!cls.startsWith('pause')) game.ui.tale.d
 game.onZone = () => {
   game.rift.moved();
   game.bosses.settle(game.zones.current);
+  game.wardens.settle(game.zones.current);
   game.weather.set(game.zones.look);
   game.postfx.setRegion(game.zones.look, !game.running);
   game.ui.zoneChanged();
@@ -478,6 +482,7 @@ function update(dt) {
   if (!inTown) {
     game.rift.update(dt);
     game.minions.update(dt);
+    game.wardens.update(dt);
   }
   game.moon.update(dt);
   game.scenes.update(dt);
