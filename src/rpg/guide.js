@@ -4,7 +4,7 @@ import { toWorld } from '../world/dungeon.js';
 import { lineClear } from '../world/pathfinding.js';
 import { CRYPTS, REGIONS, nextRegion } from '../world/regions.js';
 
-const IDS = Object.keys(REGIONS), FIELDS = IDS.filter((id) => !['town', 'den', 'rift'].includes(id)); // hang dọn sạch thì không hồi nên không ai được chỉ tới đó để săn
+const IDS = Object.keys(REGIONS), FIELDS = IDS.filter((id) => !['town', 'rift'].includes(id) && !REGIONS[id].side); // hang dọn sạch thì không hồi nên không ai được chỉ tới đó để săn
 const HOPS = {}, ROSTER = {}; // số cổng giữa hai vùng; các loại quái của mỗi bãi săn
 for (const a of IDS) {
   HOPS[a] = {};

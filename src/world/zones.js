@@ -37,7 +37,7 @@ export class Zones {
 
   #generate(id) {
     if (id === 'rift') return riftMap(this.riftPlan);
-    const def = REGIONS[id], opts = { ...def, region: id };
+    const def = REGIONS[id], opts = { ...def, region: id, caves: def.links.filter((to) => REGIONS[to].side) };
     if (def.gen === 'town') return generateTown();
     return def.gen === 'wild' ? generateWild(this.#seedOf(id), opts) : generateDungeon(this.#seedOf(id), opts);
   }
@@ -137,7 +137,7 @@ export class Zones {
     p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
     // Cầu thang nằm giữa bãi quái, mà vùng dựng lại là quái đầy lại: chừa chỗ đặt chân. Hang thì không: dọn mất con cuối là hết cách hoàn thành.
-    if (fresh && arrive === 'gate' && id !== 'den') g.monsters?.dismiss((m) => !m.quest && Math.hypot(m.x - at.x, m.z - at.z) < 12);
+    if (fresh && arrive === 'gate' && !REGIONS[id].side) g.monsters?.dismiss((m) => !m.quest && Math.hypot(m.x - at.x, m.z - at.z) < 12);
     if (fresh && this.name === 'dungeon') for (const b of g.bots) if (b.alive) { b.act = null; b.warp(); }
     g.minions?.regroup();
     g.audio.setMusic(this.inTown ? 'town' : 'explore');
