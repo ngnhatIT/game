@@ -284,19 +284,19 @@ export const DEED_PROPS = {
     },
   },
   grave: { // mộ có người chăm: đất vun gọn, bia gỗ khắc tên, một ngọn nến
-    color: 0xffd9a0, halo: 0.9,
+    color: 0xffd9a0, halo: 0.3, // sáng hơn thì chữ trên bia chìm mất
     make(k) {
-      k.add(ball(1, 18, 10), LOAM, [0, -0.06, 0.25], [0, 0, 0], [0.55, 0.36, 1.05], true);
+      k.add(ball(1, 18, 10), LOAM, [0, -0.06, 0.25], [0, 0, 0], [0.6, 0.24, 1.1], true);
       for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; k.add(rock(0.1 + hash(i) * 0.05), i % 3 ? PALE : STONE, [Math.sin(a) * 0.7, 0.05, 0.25 + Math.cos(a) * 1.15], [i, i * 2, 0], 1, true); }
       k.add(box(0.62, 0.95, 0.1), PLANK, [0, 0.56, -0.98], [-0.08, 0, 0.03], 1, true);
       k.add(box(0.76, 0.1, 0.16), DARKWOOD, [-0.03, 1.05, -1.02], [-0.08, 0, 0.03], 1, true);
       for (const [y, w] of [[0.88, 0.4], [0.72, 0.28], [0.58, 0.34]]) k.add(box(w, 0.045, 0.02), LIT, [0, y, -0.94 + (0.88 - y) * 0.08], [-0.08, 0, 0.03]);
       candle(k, 0.34, 0.12, -0.55, 0.22); candle(k, -0.3, 0.12, -0.45, 0.14);
-      for (let i = 0; i < 5; i++) k.add(tube([[0.05 + i * 0.03, 0.3, 0.1], [0.1 + i * 0.05, 0.36, 0.35], [0.02 + i * 0.07, 0.31, 0.6]], [0.012, 0.014, 0.006], 4), ROPE); // nhánh cỏ khô
+      for (let i = 0; i < 5; i++) k.add(tube([[0.05 + i * 0.03, 0.19, 0.1], [0.1 + i * 0.05, 0.25, 0.35], [0.02 + i * 0.07, 0.19, 0.6]], [0.012, 0.014, 0.006], 4), ROPE); // nhánh cỏ khô
     },
   },
   bowls: { // bàn thấp xếp bát ngay hàng
-    color: 0xffd9a0, halo: 0.9,
+    color: 0xffd9a0, halo: 0.4,
     make(k) {
       k.add(box(2.3, 0.1, 1.15), PLANK, [0, 0.52, 0], [0, 0, 0], 1, true);
       k.add(box(2.36, 0.02, 0.6), LINEN, [0, 0.58, 0]);
