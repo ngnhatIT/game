@@ -25,8 +25,8 @@ giant.body(SHAPE, EXTRA)
 import ferryman_clips
 from kit import *
 
-ROBE = material('robe', (0.022, 0.026, 0.032), (0.045, 0.052, 0.056), 0.8, bump='weave', scale=40, strength=0.5, edge=(0.15, 0.18, 0.18), edge_amt=0.5, rough2=0.5)
-UNDER = material('under', (0.1, 0.1, 0.085), (0.055, 0.062, 0.058), 0.85, bump='weave', scale=44, strength=0.4, edge=(0.24, 0.25, 0.21), edge_amt=0.4)
+ROBE = material('robe', (0.044, 0.052, 0.064), (0.090, 0.104, 0.112), 0.8, bump='weave', scale=40, strength=0.5, edge=(0.15, 0.18, 0.18), edge_amt=0.5, rough2=0.5)
+UNDER = material('under', (0.200, 0.200, 0.170), (0.110, 0.124, 0.116), 0.85, bump='weave', scale=44, strength=0.4, edge=(0.24, 0.25, 0.21), edge_amt=0.4)
 STRAW = material('straw', (0.3, 0.225, 0.11), (0.15, 0.115, 0.06), 0.9, bump='grain', scale=60, strength=0.6, edge=(0.55, 0.43, 0.23), edge_amt=0.6)
 WETSTRAW = material('wet_straw', (0.13, 0.105, 0.06), (0.07, 0.062, 0.042), 0.7, bump='grain', scale=60, strength=0.6, edge=(0.3, 0.25, 0.15), edge_amt=0.5)
 PALM = material('palm_leaf', (0.42, 0.35, 0.21), (0.26, 0.22, 0.13), 0.75, bump='weave', scale=34, strength=0.5, edge=(0.62, 0.54, 0.35), edge_amt=0.6)

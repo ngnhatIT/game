@@ -34,10 +34,10 @@ export class Ferryman extends BossCore {
     this.coins.length = 0;
     this.tally = this.pull = null;
     this.fx.clear();
-    // Con đò luôn đậu sẵn ở góc bắc của bãi, kể cả khi ông còn đứng yên.
-    const far = this.reach - 1.2, at = nearestFree(this.game.dungeon, this.homeX - far * Math.SQRT1_2, this.homeZ - far * Math.SQRT1_2);
+    // Con đò đậu sẵn ở mép bắc của bãi, giữa cột góc và chậu lửa, kể cả khi ông còn đứng yên.
+    const far = this.reach - 1.6, a = Math.PI * 1.13, at = nearestFree(this.game.dungeon, this.homeX + Math.sin(a) * far, this.homeZ + Math.cos(a) * far);
     this.dock = { x: at.x, z: at.z };
-    this.fx.boat(at.x, at.z, Math.PI * 0.75);
+    this.fx.boat(at.x, at.z, a + Math.PI / 2);
   }
 
   reset() {

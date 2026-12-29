@@ -123,8 +123,8 @@ const FS_RIVER = /* glsl */`
     float body=smoothstep(uR,uR-.5,r)*smoothstep(-.15,.25,vP.y+(n-.5)*.5), front=uR*(1.-uRise);
     float wet=smoothstep(front-1.5,front+1.5,r+(n-.5)*3.), crest=exp(-abs(r-front+(m-.5)*1.6)*1.5)*uRise;
     float foam=smoothstep(.45,.8,m+uHit*.45)*uHit;
-    vec3 col=vec3(.03,.13,.15)*wet*(.6+n)+vec3(.62,.86,.84)*(crest*.35+foam*.8+pow(1.-abs(n*2.-1.),8.)*wet*.16);
-    gl_FragColor=vec4(col, (wet*.34+foam*.45))*body*min(1.,uRise*2.+uHit*3.);
+    vec3 col=vec3(.03,.13,.15)*wet*(.6+n)+vec3(.62,.86,.84)*(crest*.35+foam*.12+pow(1.-abs(n*2.-1.),8.)*wet*.16);
+    gl_FragColor=vec4(col, (wet*.34+foam*.2))*body*min(1.,uRise*2.+uHit*3.);
   }`;
 // Dòng nước bị dây kéo về phía đò: vòng gợn thu vào trong.
 const FS_ROPE = /* glsl */`
@@ -474,8 +474,8 @@ export class BossFx {
   }
 
   coin(x, z) {
-    const o = this.#take(this.coins, x, z);
-    o.mate = this.light(x, z, 1.5, Infinity);
+    const o = this.#take(this.coins, x, z); // không kèm vệt sáng dưới đất: ánh vàng trên đất chỉ dành cho chỗ trống
+    o.obj.scale.setScalar(1.35);
     return o;
   }
 
