@@ -83,7 +83,7 @@ export const LOOKS = {
 // Trời đổi khi truyện qua một mốc (xem omens.js): Khổng Lồ Tro ngã thì tro thưa, trời hé; Thuyền Trưởng ngã thì mưa tạnh.
 export const LOOKS_AFTER = {
   ash: {
-    grade: { shadow: [0.9, 0.95, 1.1], light: [1.08, 1.01, 0.9], exposure: 1.16, contrast: 1.2, sat: 1, vig: 0.7, bloom: 0.55 },
+    grade: { shadow: [0.78, 0.95, 1.24], light: [1.09, 1.01, 0.84], exposure: 1.1, contrast: 1.18, sat: 1.12, vig: 0.62, bloom: 0.55 },
     weather: ['cinder', 'motes'],
     ground: { ...LOOKS.ash.ground, dust: [[0.27, 0.265, 0.26], 0.32] },
   },

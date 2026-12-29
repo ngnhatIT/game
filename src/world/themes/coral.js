@@ -48,11 +48,11 @@ const luggage = (b, rng, extra) => { for (const [x, y, z, w, h, d] of [[-0.3, 0.
 
 /** Vật mốc: người mẹ khổng lồ bế con, giơ đèn, gạc san hô trên đầu. */
 function mother(b, rng, extra) {
-  if (b.prop('coral_mother0', [0, -0.15, 0], 0, 2.6)) return;
-  b.add(SHAPE.cone, [0, 2.2, 0], [1.7, 4.6, 1.4], SKIN, null, false).add(SHAPE.ball, [0, 4.8, 0], [1.05, 0.5, 0.6], SKIN, null, false).add(SHAPE.ball, [0, 5.8, 0.3], [0.45, 0.58, 0.5], SKIN, [0.35, 0, 0], false).add(SHAPE.ball, [-0.4, 4.1, 1.0], [0.65, 0.42, 0.42], SKIN, null, false);
-  limb(b, [0.9, 4.8, 0], [1.8, 6.2, 0.6], 0.24, SKIN);
-  extra.glow.add(SHAPE.ball, [1.8, 6.6, 0.6], [0.35, 0.4, 0.35], [0.45, 1.3, 1.15], null, false);
-  for (let i = 0; i < 3; i++) sprig(b, rng, extra, -0.3 + i * 0.3, 6.2, 0, 1.5, HUES[i]);
+  if (b.prop('coral_mother0', [0, -0.15, 0], 0, 2.05)) return;
+  b.add(SHAPE.cone, [0, 1.75, 0], [1.35, 3.7, 1.1], SKIN, null, false).add(SHAPE.ball, [0, 3.8, 0], [0.85, 0.4, 0.5], SKIN, null, false).add(SHAPE.ball, [0, 4.6, 0.25], [0.36, 0.46, 0.4], SKIN, [0.35, 0, 0], false).add(SHAPE.ball, [-0.3, 3.25, 0.8], [0.52, 0.34, 0.34], SKIN, null, false);
+  limb(b, [0.7, 3.8, 0], [1.45, 4.9, 0.5], 0.19, SKIN);
+  extra.glow.add(SHAPE.ball, [1.45, 5.2, 0.5], [0.28, 0.32, 0.28], [0.45, 1.3, 1.15], null, false);
+  for (let i = 0; i < 3; i++) sprig(b, rng, extra, -0.25 + i * 0.25, 4.95, 0, 1.2, HUES[i]);
 }
 
 /** Trụ cổng: thân san hô vặn vào nhau, hai bên chìa nhánh gần chạm. */
@@ -137,7 +137,7 @@ export default {
     arch: { w: 2, h: 2, top: 2.9 }, luggage: { top: 1.3 }, clam: { top: 1.2, lights: [[0, 0.55, 0.15, 1.35, { flame: false, color: 0x4fe6cc }]] },
   },
   gate: { post: coralGate, ring: coralRing, light: { flame: false, color: 0x4fe6cc } },
-  landmark: { r: 4.2, high: 6, draw: mother, lights: [[1.8, 6.6, 0.7, 1.2, { flame: false, color: 0x4fe6cc }], [0, 1.2, 3.2, 1.0, { flame: false, color: 0xc06cff }]] },
+  landmark: { r: 3.4, high: 6, draw: mother, lights: [[1.45, 5.2, 0.55, 1.1, { flame: false, color: 0x4fe6cc }], [0, 1.0, 2.6, 0.9, { flame: false, color: 0xc06cff }]] },
   make: {
     queue, loner, rose: baked(tree(0), ['coral_tree0'], { spin: 3.14, k: [0.85, 1.1] }), violet: baked(tree(1), ['coral_tree1'], { spin: 3.14, k: [0.85, 1.15] }), teal: baked(tree(2), ['coral_tree2'], { spin: 3.14, k: [0.85, 1.08] }),
     fan: baked(fan, ['coral_fan0', 'coral_fan1'], { spin: 0.9 }), brain: baked(brain, ['coral_brain0'], { spin: 3.14 }), tubes: baked(tubes, ['coral_tube0'], { spin: 3.14 }), arch: baked(arch, ['coral_arch0'], { spin: 0.1, k: [1, 1] }),
@@ -163,21 +163,21 @@ export default {
   biomes: {
     first: {
       names: ['Hàng Thứ Nhất', 'Vườn Quạt Biển', 'Vòm Hồng', 'Lối Vai Kề Vai'], label: '#f2a7c0',
-      big: ['arch'], fire: 'clam', edge: ['loner', 'rose', 'fan', 'loner', 'rose'], stray: ['rose', 'rose', 'loner', 'loner', 'fan', 'tubes', 'brain'], density: 0.13,
+      big: ['arch'], fire: 'clam', edge: ['loner', 'rose', 'fan', 'loner', 'rose'], stray: ['rose', 'rose', 'loner', 'loner', 'fan', 'tubes', 'brain'], density: 0.1,
       soil: [1.02, 0.86, 1.0], cliff: [0.62, 0.5, 0.66], straw: ROSE,
       lush: 0.3, plants: [['mat', ROSE], ['fern', PLUM], ['tuft', ROSE]],
       litter: 0.28, small: ['shells', 'shells', 'twigs', 'star', 'steps'], ...calm,
     },
     baggage: {
       names: ['Bãi Hành Lý', 'Chỗ Để Đèn', 'Khúc Không Ai Chen', 'Gốc Va Li'], label: '#c3adf5',
-      big: ['arch'], fire: 'clam', edge: ['luggage', 'loner', 'violet', 'luggage'], stray: ['violet', 'violet', 'loner', 'loner', 'luggage', 'luggage', 'brain'], density: 0.12,
+      big: ['arch'], fire: 'clam', edge: ['luggage', 'loner', 'violet', 'luggage'], stray: ['violet', 'violet', 'loner', 'loner', 'luggage', 'luggage', 'brain'], density: 0.095,
       soil: [0.88, 0.84, 1.1], cliff: [0.5, 0.46, 0.7], straw: PLUM,
       lush: 0.26, plants: [['fern', PLUM], ['mat', KELP], ['thorn', PLUM]],
       litter: 0.3, small: ['shells', 'shoe', 'steps', 'steps', 'twigs'], ...calm,
     },
     reef: {
       names: ['Rừng Ngọc Lam', 'Ao Trai Thức', 'Ống Sáo Biển', 'Dốc Bào Tử'], label: '#86e4d6',
-      big: ['arch'], fire: 'clam', edge: ['teal', 'tubes', 'brain', 'teal', 'loner'], stray: ['teal', 'teal', 'teal', 'tubes', 'brain', 'loner', 'loner', 'fan'], density: 0.14,
+      big: ['arch'], fire: 'clam', edge: ['teal', 'tubes', 'brain', 'teal', 'loner'], stray: ['teal', 'teal', 'teal', 'tubes', 'brain', 'loner', 'loner', 'fan'], density: 0.11,
       soil: [0.76, 0.96, 1.05], cliff: [0.42, 0.56, 0.64], straw: KELP,
       lush: 0.36, plants: [['tall', KELP, 0.9], ['fern', KELP], ['mat', KELP]],
       litter: 0.28, small: ['shells', 'twigs', 'star', 'star', 'steps'], ...calm,
