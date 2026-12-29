@@ -25,6 +25,7 @@ export const SETTLERS = {
   ines: { name: 'Ines', title: 'Người Đợi Tàu', region: 'harbor', at: (g) => (over(g, 'letters', 'tell') ? 'start' : 'end'), look: { type: 'sorceress', cloth: 0x6a3f4a, trim: 0xc8b48a, hair: 0x7a6a5a, head: 'bun', girth: 0.95, apron: 0xb7a688, held: 'basket' }, hush: told('letters', 'Ông ấy vẫn chưa quay mặt lại. Kệ. Cá thì tôi bán cả ở phía này.', 'Sạp cá tôi để ở đây. Nhìn được cả hai phía.', 'tell') },
   marta: { name: 'Marta', title: 'Chủ Quán Neo Gãy', region: 'harbor', look: { type: 'sorceress', cloth: 0x5e3a2a, trim: 0xd0a860, hair: 0x74371c, head: 'bun', girth: 1.3, apron: 0xc8bca0 }, hush: 'Quán mở. Khách nhỏ nước thì ngồi ghế gỗ.' },
   corvin: { name: 'Thầy Corvin', title: 'Người Dạy Chữ', region: 'coral', look: { type: 'cultist', cloth: 0x4a4a5e, trim: 0xe0a0a0, hair: 0xd8d4cc, head: 'hat', beard: 0.14, old: true, held: 'cane', glow: 0xffb0c8 }, hush: 'Đứng thẳng. Đứng đợi cũng phải đứng thẳng.' },
+  hobb: { name: 'Hobb', title: 'Người Xay Thuê', region: 'mill', look: { type: 'sorceress', cloth: 0x8a8068, trim: 0x6a4a2c, hair: 0xb8b0a0, head: 'cap', beard: 0.1, old: true, girth: 1.2, apron: 0xd8d0bc, held: 'pole' }, hush: told('nobody', 'Tối qua tôi hãm cối lại, ngủ một mạch. Lần đầu sau hai mươi lăm năm.', 'Cối đang quay. Bạn nghe thì nghe, đừng vào.') },
   // Người chỉ có mặt sau khi việc đã khép, xem `stay` của từng việc.
   ada: { name: 'Ada', title: 'Đeo Nhẫn Quấn Chỉ', look: { type: 'cultist', cloth: 0x8a5a4a, trim: 0xc9b27a, hair: 0x4a2f1c, scale: 0.62 }, hush: ['Chú Pell cho em cái nhẫn. Rộng quá, em quấn chỉ.', 'Trong nhẫn có chữ. Em chưa biết đọc.'] },
   jory: { name: 'Jory', title: 'Cầm Muôi', look: { type: 'sorceress', cloth: 0x5a6a4a, trim: 0x8a7a50, hair: 0x7a4a24, head: 'cap', scale: 0.7 }, hush: ['Mỗi đứa một muôi. Em chia, em đếm.', 'Bốn đứa kia đi rửa bát rồi. Thật đấy, bảy đứa.'] },
@@ -37,7 +38,7 @@ export const SETTLERS = {
 };
 
 const say = (id) => (text) => [id, text];
-const [We, Pe, An, Mo, Ha, Ni, Od, Ve, To, Ra, Wu, Br, In, Bc, Ma, Co] = ['wend', 'pell', 'ansel', 'mosk', 'hale', 'nila', 'odo', 'veil', 'tobin', 'ragn', 'wulf', 'bram', 'ines', 'brannoc', 'marta', 'corvin'].map(say);
+const [We, Pe, An, Mo, Ha, Ni, Od, Ve, To, Ra, Wu, Br, In, Bc, Ma, Co, Hb] = ['wend', 'pell', 'ansel', 'mosk', 'hale', 'nila', 'odo', 'veil', 'tobin', 'ragn', 'wulf', 'bram', 'ines', 'brannoc', 'marta', 'corvin', 'hobb'].map(say);
 const G = say('smith');
 
 /**
@@ -465,5 +466,55 @@ export const DEEDS = [
     stay: [{ region: 'coral', npc: 'hanna' }, { region: 'coral', npc: 'berta' }],
     hush: 'Viết ngay hàng. Người ta đọc tên mình lần cuối thì đừng để chữ xiêu.',
     reward: { gold: 1800, xp: 1700, mats: { soul: 8, emerald2: 1 }, item: 3, gift: { points: 1, life: 30 } },
+  },
+  {
+    id: 'nobody', name: 'Chín Người Đứng Gặt', giver: 'hobb', region: 'mill', after: null,
+    why: 'Hobb bảo có bù nhìn đêm đêm bỏ cọc đi phá lúa.',
+    open: [
+      Hb('Đồi này tôi trông một mình. Cối vẫn quay đấy, bạn nghe không. Bột dưới thành ăn là bột nhà tôi.'),
+      Hb('Mà lạ. Lúa chín, tối tôi đi ngủ, sáng ra thấy có người gặt dở một luống. Tôi ngờ mấy con bù nhìn.'),
+      Hb('Bạn ra xem chúng nó giúp tôi. Có chín con. Đừng gỡ áo chúng xuống.'),
+    ],
+    steps: [
+      { do: 'use', region: 'mill', text: 'Xem kỹ mấy con bù nhìn của Hobb', prop: 'scare', name: 'Bù nhìn mặc áo thợ', n: 3, hold: 2, ambush: { foes: ['ghoul', 'hound'], n: 6 }, say: [
+        'Áo thợ gặt, vá vai ba lần, đường kim nhỏ. Trong cổ áo thêu một cái tên: Lysa.',
+        'Túi áo còn nửa củ hành và một que gỗ khắc mười hai vạch. Bù nhìn thì tính công làm gì?',
+        'Cả chín con đều quay mặt về phía tường thành. Quạ đậu kín vai, chẳng con nào sợ.',
+      ] },
+      { do: 'gather', region: 'mill', text: 'Nhặt que tính công trên lũ Xác Sống', item: { id: 'tallystick', name: 'Que Tính Công', color: '#e0c080' }, from: 'ghoul', n: 4 },
+      { do: 'guard', region: 'mill', text: 'Gõ kẻng báo bữa rồi đứng đợi', prop: 'bell', name: 'Kẻng gọi thợ', waves: 2, foes: ['ghoul', 'ghoul', 'archer'], size: 7 },
+      { do: 'choose', region: 'mill', text: 'Đem que tính công về cho Hobb', npc: 'hobb', lines: [
+        'Nghe kẻng, họ bỏ liềm đi về, xếp hàng trước kho, chìa tay ra. Có người còn phủi áo trước khi vào.',
+        Hb('Mùa dịch, chín người ấy ho. Tôi cho nằm riêng ngoài kho thóc. Sáng ra tôi mở cửa, không ai ngồi dậy.'),
+        Hb('Trên thành đêm ngày trông ra đây. Mất người gặt là mất bánh, họ sẽ giẫm nhau mà chết. Nên tôi mắc áo lên cọc cho đủ chín người đứng.'),
+        Hb('Còn cối thì có gì mà xay. Lúa này ăn vào là ốm. Tôi thả cho nó quay không, để dưới ấy nghe tiếng mà ngủ.'),
+      ], options: [
+        { id: 'down', name: 'Hạ áo xuống, chôn cho họ.', sub: 'Dưới thành rồi cũng phải biết.', lines: [
+          Hb('Vậy từ mai trên tường nhìn ra sẽ thấy đồi trống.'), 'Ông gỡ từng cái áo, gấp vuông, để lên trên cùng cái que tính công. Tới áo Lysa thì ông ngồi xuống.',
+        ], reward: { mats: { soul: 4 } } },
+        { id: 'stand', name: 'Cứ để họ đứng.', sub: 'Người dưới thành còn cần ngủ.', lines: [
+          Hb('Ừ. Để tôi vá lại mấy cái áo. Sắp gió rồi.'), 'Ông xỏ kim ngay tại chỗ, tay run mà mũi chỉ vẫn thẳng. Đường kim nhỏ, giống hệt đường vá trên vai áo Lysa.',
+        ], reward: { gold: 320 } },
+      ] },
+    ],
+    close: [
+      Hb('Bột dưới thành là bột mấy xe phía nam chở lên. Tôi sang bao, đóng dấu nhà tôi. Bà hàng bánh biết. Bà ấy chưa hỏi bao giờ.'),
+      Hb('Tiền công chín người, tôi để trong lu hai mươi lăm năm, đủ từng vạch. Không ai tới lấy.'),
+      Hb('Bữa trưa họ hay chừa cho tôi một phần. Đây, cách nấu của Lysa. Bạn ăn cho chắc bụng.'),
+    ],
+    stay: [
+      { region: 'mill', pick: 'down', on: 0, prop: 'grave', name: 'Mộ thợ gặt', say: [
+        'Lysa. Dưới tên khắc mười hai vạch, vạch nào cũng đã gạch ngang: trả đủ.',
+        'Không rõ tên, chỉ nhớ hay hát lúc bó lúa. Chín vạch, trả đủ.',
+        'Mộ quay đầu về phía thành. Có người đã đem lên đây một ổ bánh, còn ấm.',
+      ] },
+      { region: 'mill', pick: 'stand', on: 0, prop: 'scare', name: 'Bù nhìn áo mới vá', say: [
+        'Áo vá thêm một miếng ở khuỷu. Trong túi có củ hành mới.',
+        'Con này được thay nón. Que tính công thêm một vạch, ghi ngày hôm qua.',
+        'Từ đây trông thấy đèn trên tường thành. Có người trên ấy giơ tay chào. Áo rơm phất phơ, như chào lại.',
+      ] },
+    ],
+    hush: 'Xem thì xem cho kỹ, đừng gỡ áo. Tối họ làm, tôi không ra.',
+    reward: { gold: 240, xp: 220, mats: { cloth: 6 }, item: 2, gift: { life: 20 } },
   },
 ];
