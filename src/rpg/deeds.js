@@ -16,7 +16,7 @@ const TAU = Math.PI * 2, GROWN = 5; // từ cấp này thì bầy đông hơn
 const NEAR = 2.8, DRAIN = 0.7; // đứng trong khoảng này thì vật được giữ; rời ra thì tụt, mỗi giây chừng này
 const ARRIVE = 4, PITY = 3; // tới nơi; bao nhiêu con không rơi thì con kế chắc chắn rơi
 const GUARD = { ring: [13, 17], far: 22, grace: 6, rest: 3, every: 0.9, gap: 30, hp: 100, hit: 3, hunters: 3 }; // hunters: cứ ba con thì một con tìm người chơi
-const MOOR = { pull: 36, slack: 26, low: 0.35, hold: 1.2, rap: 0.07 }; // ba dây cùng căng thì chừng `pull` giây đò vào bến; một dây tự chùng hết sau `slack` giây, nước dâng thì nhanh hơn; rap: một cú gặm
+const MOOR = { pull: 30, slack: 26, low: 0.35, hold: 1.2, rap: 0.07 }; // ba dây cùng căng thì chừng `pull` giây đò vào bến; một dây tự chùng hết sau `slack` giây, nước dâng thì nhanh hơn; rap: một cú gặm
 const WARD = { pace: 3.4, rush: 5.6, leash: 8.5, lead: 4.5, scare: 6, hp: 1.6, mend: 0.04, reach: 2.6, ring: [10, 13], legs: [0.2, 0.5, 0.78] }; // legs: đoạn đường bị phục; lead: đi trước xa hơn thì khuất dưới thanh kỹ năng nên đứng chờ; rush: tụt sau người chơi thì chạy theo; mend: phần máu hồi mỗi giây lúc yên
 const REST = 60; // giây không sự kiện nào nổ sau khi giữ hay đưa xong
 const CAMP = 9; // quanh người đứng ngoài bãi thì quái không tới

@@ -14,6 +14,7 @@ import { Settlers } from './settlers.js';
 import { Shrines } from './shrines.js';
 import { Stage } from './stage.js';
 import { WaypointStone } from './waypoint.js';
+import { Signposts } from './wayside.js';
 
 const REACH = 2.6, QUARTER = Math.PI / 2;
 const LOOK = { gate: { color: 0x59c26a, deep: 0x0f5a3a }, stairs: { color: 0x4a7dff, deep: 0x7a2cff }, cave: { color: 0xff5a36, deep: 0x5a0a14 } };
@@ -35,6 +36,7 @@ export class Wild {
     if (map.region === 'ferry') this.parts.push(new Moored(game, record));
     if (map.region === 'crypt3') this.parts.push(new Heart(game, record));
     if (map.arena) this.parts.push(new ArenaRing(game, record));
+    if (map.wild) this.parts.push(new Signposts(game, record));
     if (map.wild) this.#cursedChest(group);
   }
 

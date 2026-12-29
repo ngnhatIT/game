@@ -91,7 +91,7 @@ function forTale(game, ways) {
 /**
  * Chỗ kế tiếp phải tới của một việc, `job` là 'story' hoặc một nhiệm vụ. Vệt dưới đất, bản đồ và tự đi đều hỏi ở đây.
  * Trả về `{kind, at: {x, z}, region: vùng cuối cùng phải tới, to?: vùng ngay sau lối này, home?: nên mở cổng về thành}`,
- * `kind`: gate, stone, rift, npc, foe, camp, loot, boss, post (trụ còn ngủ trên đường đi), stage (vật bấm F của cảnh), wait (đứng đợi ở đó). Null khi chưa có gì để chỉ.
+ * `kind`: gate, stone, rift, npc, foe, camp, loot, boss, post (trụ còn ngủ trên đường đi), aside (thứ cạnh đường đáng ghé, xem wayside.js), stage (vật bấm F của cảnh), wait (đứng đợi ở đó). Null khi chưa có gì để chỉ.
  */
 export function nextStop(game, job, ways = waysOf(game)) {
   if (job === 'story') return forTale(game, ways);
@@ -140,7 +140,7 @@ export function stopText(game, stop) {
   const direct = stop.region === stop.to || stop.at.name === REGIONS[stop.region]?.name; // cổng về lại vùng vừa rời mang luôn tên vùng ấy
   const beyond = !direct && stop.region !== 'town' ? `, rồi tới ${REGIONS[stop.region].name}` : '';
   if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}${beyond}`;
-  if (stop.kind === 'post') return `${stop.at.name}, ${steps}${beyond}`;
+  if (stop.kind === 'post' || stop.kind === 'aside') return `${stop.at.name}, ${steps}${beyond}`;
   if (stop.kind !== 'gate') return `Cách ${steps}`;
   const post = !direct && game.zones.inTown && nearestPost(game, stop.region); // trụ không bớt đường nhưng người chơi vẫn cần biết nó ở đâu
   return `${stop.at.name}, ${steps}${beyond}${post ? `. Trụ gần nhất: ${REGIONS[post].name}` : ''}`;
@@ -184,6 +184,7 @@ export class Guide {
   start() {
     const { game: g } = this, p = g.player;
     this.on = false;
+    if (this.stop?.kind === 'aside' && gapOf(this.stop.at, p) < REACH + 1) this.game.wayside.pass(); // đã dừng ở đó rồi: bấm V là đi tiếp
     this.think();
     if (!g.running || !p.alive) return;
     const no = !this.job ? 'Chưa nhận việc nào để đi' : !this.stop ? 'Chưa rõ phải đi đâu' : this.#barred();
@@ -230,7 +231,7 @@ export class Guide {
   think() {
     this.acc = 0;
     this.here = this.game.zones.id;
-    this.stop = this.job && nextStop(this.game, this.job);
+    this.stop = this.job && (this.game.wayside?.aside(this.on) ?? nextStop(this.game, this.job));
   }
 
   /** Gọi ngay sau `player.update`. */
@@ -332,6 +333,7 @@ export class Guide {
     if (stop.kind === 'gate') return actions.interact(stop.at.spot);
     if (stop.kind === 'stone') return void g.waypoints.travel(stop.to);
     if (stop.kind === 'stage') return this.halt('Tới nơi. Bấm F', SOFT);
+    if (stop.kind === 'aside') return this.halt(stop.text, SOFT);
     this.halt();
     // Việc phụ thì vào thẳng chỗ trả việc, kể cả khi người đó còn chuyện muốn kể.
     if (stop.kind === 'npc' && !stop.tale) ui.shop.open(stop.npc);

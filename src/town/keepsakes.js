@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ball, box, cyl, makeMaterial, mat, ring, robe, rock, surf, tube } from '../entities/models/kit.js';
 import { PAGES, spotsOf } from '../rpg/pages.js';
+import { roadOf } from '../rpg/wayside.js';
 import { build, solid } from './portal.js';
 import { Relic } from './shrines.js';
 
@@ -115,7 +116,7 @@ class Grave extends Relic {
 /** Mảnh thư và cái huyệt của vùng đang dựng; nhặt hay chưa chỉ nằm trong `game.story`. */
 export class Keepsakes {
   constructor(game, record) {
-    this.list = [];
+    Object.assign(this, { game, map: record.map, list: [], moved: record.map.region !== 'wild' });
     if (!PAGES.some((p) => p.region === record.map.region)) return;
     const { pages, grave } = spotsOf(record.map);
     this.list = pages.map((o) => new Scrap(game, record, o));
@@ -123,7 +124,14 @@ export class Keepsakes {
   }
 
   get targets() { return this.list.filter((o) => o.ready).map((o) => o.target); }
-  update(dt, near) { for (const o of this.list) o.update(dt, near); }
+  update(dt, near) {
+    if (!this.moved && this.game.deeds) { // tờ giấy đầu tiên nằm ngay lề đường ra hang, không nằm giữa bãi xa
+      this.moved = true;
+      const at = roadOf(this.map, 'wild', this.game.deeds.plan).page, first = this.list.find((o) => o.id === 'diary1');
+      if (at && first) { Object.assign(first.target, at); first.root.position.set(at.x, 0, at.z); }
+    }
+    for (const o of this.list) o.update(dt, near);
+  }
 }
 
 /** Đổi thay trong thành sau khi chọn: cây xẻng dựng giữa mấy nấm mộ, hoặc cái chuông nhỏ treo cạnh giếng. Dựng sẵn cả hai lúc nạp, chỉ bật tắt. */

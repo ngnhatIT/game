@@ -43,6 +43,7 @@ import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
 import { Wild } from './town/wild.js';
 import { Quests } from './rpg/quests.js';
+import { Wayside } from './rpg/wayside.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { heed } from './world/omens.js';
@@ -186,6 +187,7 @@ game.patrol = new Patrol(game, wild.map);
 game.scenes = new Scenes(game);
 game.deeds = new Deeds(game);
 game.nail = new Nail(game);
+game.wayside = new Wayside(game);
 game.free = params.has('zone'); // vào thẳng một vùng để thử thì cổng khóa cũng mở
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
@@ -508,6 +510,7 @@ function update(dt) {
   game.scenes.update(dt);
   game.deeds.update(dt);
   game.story.update(dt);
+  game.wayside.update(dt);
   game.feats.update(dt);
   game.combat.update();
   game.corpses.update();
