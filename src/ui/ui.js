@@ -104,6 +104,8 @@ export class UI {
 
   /** Màn tối khi dựng vùng mới. */
   fade(on) { this.curtain.classList.toggle('on', on); }
+  /** Tối rồi sáng lại ngay, che lúc cảnh đổi. */
+  blink() { this.curtain.animate?.([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], 900); }
 
   modeChanged(mode) { this.hud.modeChanged(mode); }
   /** `target`: thứ trúng đòn, để các số dồn dập trên cùng một mục tiêu gộp làm một. */

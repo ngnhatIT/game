@@ -176,7 +176,7 @@ export class BossCore extends Actor {
       this.anim.t = Math.min(1, this.deadFor / (this.def.dying ?? 2.2));
     } else if (!this.engaged) {
       this.idle();
-      if (g.player.alive && this.contains(g.player)) this.engage();
+      if (g.player.alive && this.contains(g.player) && !g.deeds?.held?.ward) this.engage(); // đang dắt người đi ngang bãi thì nó chưa thèm để ý
     } else if (!g.player.alive || Math.hypot(g.player.x - this.homeX, g.player.z - this.homeZ) > this.def.leash) {
       this.disengage();
     } else this.fight(dt);

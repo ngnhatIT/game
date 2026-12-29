@@ -57,6 +57,17 @@
 .slip-art.near { opacity: .4; filter: sepia(1) blur(1px); }
 #ui .atlas-slip h2 { font-size: 1.6rem; line-height: 1.25; text-wrap: balance; }
 #ui .slip-sub { margin-top: .15rem; font-style: italic; line-height: 1.4; color: #553a22; text-wrap: pretty; }
+/* Bốn dấu tiến độ: ô rỗng khi chưa, đổ màu khi đã trọn. */
+#ui .slip-marks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .3rem; margin: .75rem 0 0; padding: 0; list-style: none; text-align: center; font-size: .88rem; line-height: 1.25; }
+.slip-marks i { display: block; width: 1.05rem; height: 1.05rem; margin: 0 auto .35rem; border: 2px solid #6b482a; --c: #2f8fb5; }
+.slip-marks .mark-stone i { rotate: 45deg; }
+.slip-marks .mark-cave i { border-radius: 50% 50% 0 0; --c: #4d3320; }
+.slip-marks .mark-boss i { border-radius: 50%; --c: #b5542f; }
+.slip-marks .mark-page i { width: .85rem; --c: #fbf1d8; }
+.slip-marks .full i { background: var(--c); }
+.slip-marks span, .slip-marks b { display: block; }
+.slip-marks b { font-weight: 600; }
+.slip-marks li:not(.full) b { color: #6b482a; }
 #ui .atlas-slip dl { display: grid; gap: .32rem; margin-top: .75rem; padding-top: .7rem; border-top: 1px solid #6b482a80; }
 .atlas-slip dl div { display: grid; grid-template-columns: 5.6rem 1fr; gap: .5rem; line-height: 1.35; }
 .atlas-slip dt { color: #6b482a; }

@@ -54,6 +54,19 @@ async function arena({ map = MAP, room = map.arena, seed = 3, off = 6 } = {}) {
   g.run(2);
   return g;
 }
+test('đang dắt người đi ngang bãi thì boss không nổi dậy; người ấy tới nơi rồi nó mới để ý', async () => {
+  const g = await arena(), { b, player: p } = g;
+  assert.ok(b.engaged);
+  g.combat.cancelOwner(b);
+  b.engaged = false;
+  g.deeds = { held: { ward: {} } };
+  g.run(1);
+  assert.equal(b.engaged, false);
+  assert.ok(b.contains(p));
+  g.deeds.held = null;
+  g.run(0.5);
+  assert.ok(b.engaged);
+});
 const calm = (g) => { g.b.next = Infinity; g.b.act = null; g.combat.cancelOwner(g.b); g.b.tidy(); g.hits.length = 0; };
 const cast = (g, move) => { const { b } = g; calm(g); b.yaw = Math.atan2(g.player.x - b.x, g.player.z - b.z); b[move](g.player, 1); };
 const drop = (g, share) => { g.b.invulnerable = false; g.b.hp = g.b.maxHp * share; g.b.onHit(); };

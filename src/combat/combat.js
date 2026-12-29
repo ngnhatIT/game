@@ -254,7 +254,7 @@ export class Combat {
   // Trả về lượng máu mất thật để đòn hút máu biết mà hồi.
   hurtHero(h, raw, source = null) {
     const g = this.game;
-    if (!h.alive || !h.stats) return 0; // hai bầy đang cắn nhau (encounters.feud): đích là quái, vết thương tính ở đó
+    if (!h.alive || !h.stats) return 0; // hai bầy cắn nhau cũng vung tới đây: quái không có giáp, vết thương tính ở encounters.js
     if (h.invulnerable) { h.graze?.(); return 0; }
     if (source) h.wounded?.(source);
     const weak = source?.weakUntil > g.time ? 1 - source.weak : 1;

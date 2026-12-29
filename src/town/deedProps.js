@@ -283,6 +283,56 @@ export const DEED_PROPS = {
       k.add(ring(0.2, 0.05, 16), ROPE, [0.85, 0.1, 0.3], FLAT); k.add(ball(0.07), LIT, [0.02, 0.26, 0.05]);
     },
   },
+  grave: { // mộ có người chăm: đất vun gọn, bia gỗ khắc tên, một ngọn nến
+    color: 0xffd9a0, halo: 0.9,
+    make(k) {
+      k.add(ball(1, 18, 10), LOAM, [0, -0.06, 0.25], [0, 0, 0], [0.6, 0.24, 1.1], true);
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; k.add(rock(0.1 + hash(i) * 0.05), i % 3 ? PALE : STONE, [Math.sin(a) * 0.7, 0.05, 0.25 + Math.cos(a) * 1.15], [i, i * 2, 0], 1, true); }
+      k.add(box(0.62, 0.95, 0.1), PLANK, [0, 0.56, -0.98], [-0.08, 0, 0.03], 1, true);
+      k.add(box(0.76, 0.1, 0.16), DARKWOOD, [-0.03, 1.05, -1.02], [-0.08, 0, 0.03], 1, true);
+      for (const [y, w] of [[0.88, 0.4], [0.72, 0.28], [0.58, 0.34]]) k.add(box(w, 0.045, 0.02), LIT, [0, y, -0.94 + (0.88 - y) * 0.08], [-0.08, 0, 0.03]);
+      candle(k, 0.34, 0.12, -0.55, 0.22); candle(k, -0.3, 0.12, -0.45, 0.14);
+      for (let i = 0; i < 5; i++) k.add(tube([[0.05 + i * 0.03, 0.19, 0.1], [0.1 + i * 0.05, 0.25, 0.35], [0.02 + i * 0.07, 0.19, 0.6]], [0.012, 0.014, 0.006], 4), ROPE); // nhánh cỏ khô
+    },
+  },
+  bowls: { // bàn thấp xếp bát ngay hàng
+    color: 0xffd9a0, halo: 0.9,
+    make(k) {
+      k.add(box(2.3, 0.1, 1.15), PLANK, [0, 0.52, 0], [0, 0, 0], 1, true);
+      k.add(box(2.36, 0.02, 0.6), LINEN, [0, 0.58, 0]);
+      for (const x of [-0.95, 0.95]) for (const z of [-0.42, 0.42]) k.add(box(0.1, 0.5, 0.1), DARKWOOD, [x, 0.25, z], [0, 0, 0], 1, true);
+      for (let i = 0; i < 14; i++) { const x = -0.95 + (i % 5) * 0.4, z = -0.36 + Math.floor(i / 5) * 0.34; k.add(cyl(0.13, 0.07, 0.1, 12), i % 4 ? BONE : STONE, [x, 0.63, z]); k.add(cyl(0.105, 0.105, 0.012, 12), PAPER, [x, 0.68, z]); }
+      k.add(cyl(0.2, 0.11, 0.15, 14), WOOD, [0.72, 0.65, 0.34]);
+      candle(k, 1.02, 0.57, -0.4, 0.24); candle(k, -1.05, 0.57, 0.44, 0.16);
+    },
+  },
+  stakes: {
+    color: 0xc8e0a0, halo: 1,
+    make(k) {
+      for (let i = 0; i < 9; i++) {
+        const x = -1.6 + i * 0.4, z = Math.sin(i * 0.8) * 0.35, h = 1.05 + hash(i) * 0.35, lean = (hash(i + 4) - 0.5) * 0.2;
+        k.add(cyl(0.045, 0.07, h, 7), i % 3 ? WOOD : PLANK, [x, h / 2, z], [lean, 0, lean], 1, true);
+        k.add(ball(1, 8, 5), LOAM, [x, 0.02, z], [0, 0, 0], [0.17, 0.08, 0.17]);
+        k.add(ring(0.065, 0.02, 9), i === 4 ? LIT : LINEN, [x, h * 0.78, z], FLAT);
+      }
+      k.add(tube([[-1.6, 0.85, 0], [-0.8, 0.7, 0.3], [0, 0.82, 0.1], [0.8, 0.68, -0.25], [1.6, 0.86, 0]], [0.014, 0.014, 0.014, 0.014, 0.014], 5), ROPE);
+    },
+  },
+  saltman: { // người hóa muối đang khom lưng kéo thừng
+    color: 0xffe2d8, halo: 1.3,
+    make(k) {
+      const SALT = mat(0xe6dcd6, 0, 0.8), CRUST = mat(0xc9b4ae, 0, 0.95);
+      for (let i = 0; i < 12; i++) k.add(rock(0.14 + hash(i) * 0.16), i % 2 ? SALT : CRUST, [Math.sin(i * 2.4) * (0.35 + hash(i + 3) * 0.4), 0.05, Math.cos(i * 2.4) * (0.35 + hash(i + 7) * 0.45)], [i, i * 2, 0], [1, 0.7, 1], true);
+      k.add(tube([[-0.16, 0, -0.55], [-0.15, 0.48, -0.16], [-0.12, 0.9, -0.12]], [0.1, 0.12, 0.15], 8), SALT, [0, 0, 0], [0, 0, 0], 1, true);
+      k.add(tube([[0.16, 0, 0.34], [0.17, 0.5, 0.3], [0.12, 0.9, -0.1]], [0.1, 0.12, 0.15], 8), SALT, [0, 0, 0], [0, 0, 0], 1, true);
+      k.add(tube([[0, 0.82, -0.14], [0, 1.15, 0.12], [0, 1.48, 0.42]], [0.24, 0.29, 0.22], 10), SALT, [0, 0, 0], [0, 0, 0], 1, true);
+      k.add(ball(1, 14, 11), SALT, [0, 1.6, 0.62], [0.5, 0, 0], [0.15, 0.19, 0.17], true);
+      k.add(cyl(0.12, 0.29, 0.13, 12), CRUST, [0, 1.75, 0.6], [0.5, 0, 0]);
+      for (const s of [-1, 1]) k.add(tube([[s * 0.27, 1.42, 0.36], [s * 0.34, 1.12, 0.5], [s * 0.1, 1.22, 0.72]], [0.09, 0.08, 0.06], 8), SALT, [0, 0, 0], [0, 0, 0], 1, true);
+      k.add(tube([[0.06, 1.18, 0.76], [0.2, 1.52, 0.3], [0.05, 1.1, -0.35], [0, 0.35, -1.2], [0.05, 0.05, -1.7]], [0.03, 0.035, 0.035, 0.03, 0.03], 6), ROPE);
+      k.add(ball(0.045), LIT, [0.1, 1.22, 0.74]);
+    },
+  },
   nameplate: {
     color: 0xd8e8ff, halo: 1.1,
     make(k) {
@@ -329,17 +379,17 @@ class DeedProp extends Relic {
   }
 
   get used() { return this.thing.state !== 'on'; }
-  get active() { const { job, i, state } = this.thing; return state === 'on' && this.game.deeds.ready(job, i); }
+  get active() { const { job, i, state, say } = this.thing; return state === 'on' ? this.game.deeds.ready(job, i) : Boolean(say) && !this.game.deeds.held; }
 
   update(dt, near) {
     const { def, thing: { job, i, state }, game: { deeds, player: p, running } } = this, { held } = deeds, holding = state === 'on' && job?.run.hold?.i === i, guarding = held?.prop && held.job === job && state === 'on';
     const goal = Number(this.used || Boolean(def.lamp && guarding));
     this.k = this.snap ? goal : this.k + (goal - this.k) * (1 - Math.exp(-dt * 5));
     this.snap = false;
-    this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used, holding || guarding || near === this.target);
+    this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
     this.aura.scale.multiplyScalar(def.wide ?? 0.62); // vật nhỏ: vòng sáng chỉ được viền quanh, không được át hình
     this.halo.scale.setScalar(def.wide ? 1 : 0.6);
-    this.halo.visible &&= !(def.take && this.used);
+    this.halo.visible &&= !(def.take && this.used) && !this.thing.say; // vật để đọc lại: có quầng thì chữ chìm mất
     this.root.visible = !(def.take && this.used && this.k > 0.97);
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);
     def.move?.pose(this.part, this.k, this.time);
