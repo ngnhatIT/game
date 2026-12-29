@@ -229,7 +229,7 @@ def outward(verts, faces):
     for f in faces:
         for a, b in zip(f, f[1:] + f[:1]):
             use[min(a, b), max(a, b)] = use.get((min(a, b), max(a, b)), 0) + 1
-    if not faces or sum(n == 1 for n in use.values()) > 0.25 * len(use):
+    if not faces or sum(n == 1 for n in use.values()) > 0.45 * len(use):
         return faces
     mid = sum((V(v) for v in verts), V()) / len(verts)
     vol = sum((verts[f[0]] - mid).dot((verts[f[i]] - mid).cross(verts[f[i + 1]] - mid)) for f in faces for i in range(1, len(f) - 1))

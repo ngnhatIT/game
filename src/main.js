@@ -409,6 +409,7 @@ game.onZone = () => {
   else if (first) {
     // Vật mốc cao thì nhìn quá ra sau lưng cho ngọn khỏi bị cắt; vật mốc hầm tựa vách thì đứng từ trong phòng nhìn vào.
     const { map } = game.zones.current, far = landmarkSite(map), wall = hallMark(map), sign = () => game.ui.arrival(id, sub);
+    game.ui.bannerNode?.remove(); // biển của vùng vừa rời
     if (calm() || threatened() || !(far || wall)) sign();
     else if (far) rig.visit(far.x - 2.4, far.z - 2.4, sign);
     else rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
