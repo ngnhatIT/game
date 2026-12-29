@@ -50,18 +50,20 @@ const SKULL = SHAPES.findIndex((s) => s.skull);
 const BOUNCE = { bone: 0.46, stone: 0.3, ice: 0.4 };
 
 // Tan theo từng mảnh: thay uniform dùng chung bằng giá trị riêng của instance.
-function debrisMaterial() {
+function debrisMaterial(uNow) {
   const m = makeMaterial(0xffffff), base = m.onBeforeCompile;
   m.userData.u.uGlow.value = 0;
+  m.userData.u.uNow = uNow;
   m.onBeforeCompile = function debris(shader) {
     base.call(this, shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aFx; varying float vMelt; varying vec3 vEdge;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMelt = aFx.x; vEdge = mix(vec3(.12,.9,.6), vec3(1.,.34,.08), aFx.y) * .55;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aFx; uniform float uNow; varying float vMelt, vDim; varying vec3 vEdge;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMelt = aFx.x; vDim = smoothstep(.7, 2.6, uNow-aFx.z); vEdge = mix(vec3(.12,.9,.6), vec3(1.,.34,.08), aFx.y) * .55;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('uTint, uDissolve; uniform vec3 uGlowColor;', 'uTint; varying float vMelt; varying vec3 vEdge;')
+      .replace('uTint, uDissolve; uniform vec3 uGlowColor;', 'uTint; varying float vMelt, vDim; varying vec3 vEdge;')
       .replaceAll('uDissolve', 'vMelt')
-      .replaceAll('uGlowColor', 'vEdge');
+      .replaceAll('uGlowColor', 'vEdge')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.-.66*vDim;\n#include <opaque_fragment>'); // vừa vỡ thì sáng, nằm xuống là sạm vào nền
   };
   return m;
 }
@@ -82,7 +84,9 @@ export class Debris {
     this.shape = new Uint8Array(MAX);
     this.asleep = new Uint8Array(MAX);
     this.dirty = false;
-    const material = debrisMaterial();
+    this.now = { value: 0 }; // đồng hồ riêng: shader tự tính tuổi nên mảnh nằm yên khỏi gửi lại
+    this.born = new Float32Array(MAX);
+    const material = debrisMaterial(this.now);
     this.half = [];
     this.meshes = SHAPES.map((s) => {
       const geo = s.build().build();
@@ -90,7 +94,7 @@ export class Debris {
       const b = geo.boundingBox, c = b.getCenter(new THREE.Vector3());
       geo.translate(-c.x, -c.y, -c.z);
       this.half.push([(b.max.x - b.min.x) / 2, (b.max.y - b.min.y) / 2, (b.max.z - b.min.z) / 2]);
-      const fx = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2).setUsage(THREE.DynamicDrawUsage);
+      const fx = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3).setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aFx', fx);
       const mesh = new THREE.InstancedMesh(geo, material, MAX);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -123,7 +127,8 @@ export class Debris {
       this.shape[i] = kind === 'bone' && n === 0 && count >= 8 ? SKULL : pick[(Math.random() * pick.length) | 0];
       this.scale[i] = kind === 'stone' ? 0.6 + 1.5 * Math.random() ** 2.2 : 1.15 + Math.random() * 0.45;
       this.age[i] = 0;
-      this.life[i] = 5 + Math.random() * 2.5;
+      this.born[i] = this.now.value;
+      this.life[i] = 4.2 + Math.random() * 1.6;
       this.asleep[i] = 0;
       pos[j + 1] = Math.max(pos[j + 1], this.support(i));
     }
@@ -188,6 +193,7 @@ export class Debris {
   }
 
   update(dt) {
+    this.now.value += dt;
     let moved = this.dirty;
     for (let i = 0; i < MAX; i++) {
       if (!this.life[i]) continue;
@@ -214,7 +220,7 @@ export class Debris {
       e[o + 12] = pos[j]; e[o + 13] = pos[j + 1] - melt * melt * 0.05; e[o + 14] = pos[j + 2]; e[o + 15] = 1;
       const c = mesh.instanceColor.array, f = mesh.geometry.attributes.aFx.array;
       c[n * 3] = tint[j]; c[n * 3 + 1] = tint[j + 1]; c[n * 3 + 2] = tint[j + 2];
-      f[n * 2] = melt; f[n * 2 + 1] = SHAPES[shape].kind === 'stone' ? 1 : 0;
+      f[n * 3] = melt; f[n * 3 + 1] = SHAPES[shape].kind === 'stone' ? 1 : 0; f[n * 3 + 2] = this.born[i];
     }
     for (const m of meshes) {
       if (!m.count) continue;

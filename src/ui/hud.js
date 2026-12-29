@@ -22,6 +22,8 @@ const seconds = (v) => (v < 1 ? v.toFixed(1).replace('.', ',') : String(Math.cei
 export class Hud {
   constructor(game, root, tip) {
     this.game = game;
+    this.root = root;
+    this.fightUntil = 0;
     this.tip = tip;
     this.hp = new Globe(root, 'hp', { top: '#a5160f', deep: '#2b0403', glow: [255, 70, 38], edge: '#e2664a' });
     this.shield = el('div', 'globe-shield', this.hp.node);
@@ -143,9 +145,19 @@ export class Hud {
     while (this.buffs.children.length > i) this.buffs.lastChild.remove();
   }
 
+  // Đang đánh: còn quái vừa trúng đòn quanh đây. Giữ thêm hai giây rưỡi để giao diện không chớp tắt giữa hai nhát.
+  watchFight(g, p) {
+    let n = 0;
+    for (const m of g.enemyList ?? []) if (m.alive && g.time - m.lastHit < 3 && Math.abs(m.x - p.x) < 14 && Math.abs(m.z - p.z) < 14) n++;
+    if (n >= 3 || this.foe) this.fightUntil = g.time + 2.5;
+    this.fighting = g.time < this.fightUntil;
+    flag(this.root, 'fighting', this.fighting);
+  }
+
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
+    this.watchFight(g, p);
     this.hp.update(dt, p.hp / p.stats.maxHp);
     this.energy.update(dt, p.energy / p.maxEnergy);
     const shield = g.time < p.shieldUntil ? p.shield : 0;
