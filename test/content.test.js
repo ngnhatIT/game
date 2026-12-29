@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../src/classes/index.js';
 import { TYPES } from '../src/entities/types.js';
-import { DEEDS, SETTLERS } from '../src/rpg/deedsData.js';
+import { DEEDS, SETTLERS as GIVERS } from '../src/rpg/deedsData.js';
 import { noMaterials } from '../src/rpg/materials.js';
 import { PAGES, SETS_OF_PAGES } from '../src/rpg/pages.js';
 import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
@@ -12,7 +12,9 @@ import { REGIONS } from '../src/world/regions.js';
 const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint lantern crate altar statue well chest bones herb wreckage nameplate'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
-const CAST = { ...FOLK, ...Object.fromEntries(Object.values(SETTLERS).map((s) => [s.id, s.name])) };
+// Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.
+const SETTLERS = { ...GIVERS, orsel: { region: 'salt' }, brannoc: { region: 'harbor' }, man: { region: 'coral' }, malgrath: {}, ferryman: {} };
+const CAST = { ...FOLK, ...Object.fromEntries(Object.entries(SETTLERS).map(([id, s]) => [id, s.name ?? id])) };
 const SIDES = ['sunken', 'foundry', 'ossuary', 'icehall', 'wreck'];
 const NEEDS = {
   use: ['prop', 'name', 'n'], slay: ['name', 'type'], gather: ['item', 'n'], guard: ['prop', 'name', 'waves', 'foes', 'size'], escort: ['npc', 'to', 'foes'],
@@ -41,7 +43,7 @@ function stepOk(s, where) {
   if (s.do === 'boss') assert.equal(LAIRS[s.boss], s.region, `${where}: ${s.boss}`);
   if (s.do === 'clear') assert.ok(REGIONS[s.region].side, where);
   // Người đứng ngoài bãi chỉ nói chuyện ở chỗ mình đứng; ai không có chỗ thì hiện ra tại bước.
-  if (s.npc) assert.ok([null, s.region].includes(SETTLERS[s.npc].region), `${where}: ${s.npc} không đứng ở ${s.region}`);
+  if (s.npc) assert.ok([undefined, s.region].includes(SETTLERS[s.npc].region), `${where}: ${s.npc} không đứng ở ${s.region}`);
   for (const line of [].concat(s.say ?? [], s.lines ?? [], ...(s.options ?? []).map((o) => o.lines ?? []))) lineOk(line);
   for (const o of s.options ?? []) { assert.ok(o.id && o.name && o.sub && o.reward, where); assert.ok(!o.reward.gift, `${where}: quà vĩnh viễn không nằm ở lựa chọn`); mats(o.reward); }
 }
@@ -129,16 +131,15 @@ test('lời riêng: chèn đúng chỗ có thật, lớp và lựa chọn không
 });
 
 test('chữ: không gạch ngang dài, không lẫn nghề của lớp khác, id người giao khai đủ', () => {
-  const { necromancer, ...rest } = WEAVE2, all = JSON.stringify([ACT2, CHAPTER_STEPS, FATES, FATE_ASK, rest, DEEDS, SETTLERS, PAGES, SETS_OF_PAGES]);
+  const { necromancer, ...rest } = WEAVE2, all = JSON.stringify([ACT2, CHAPTER_STEPS, FATES, FATE_ASK, rest, DEEDS, GIVERS, PAGES, SETS_OF_PAGES]);
   assert.ok(necromancer);
   assert.doesNotMatch(all, /[–—]| - |\.\.\.\.|tử linh sư|nói chuyện với xác/i);
-  for (const s of Object.values(SETTLERS)) {
-    assert.ok(s.name && s.title && s.wear.cloth && s.wear.trim, s.id);
-    assert.ok(s.region === null || (REGIONS[s.region] && ['near', 'mid', 'far', 'end'].includes(s.at) && s.idle), s.id);
-    assert.ok([undefined, 'hood', 'hat', 'cap', 'bun'].includes(s.wear.head), s.id);
+  for (const [id, s] of Object.entries(GIVERS)) {
+    assert.ok(s.name && s.title && s.look.cloth && s.look.trim && s.look.hair, id);
+    assert.ok(!s.region || (REGIONS[s.region] && s.hush), id);
+    assert.ok([undefined, 'end'].includes(s.at?.()), id);
+    assert.ok(!('id' in s) && !(id in FOLK), id);
   }
-  const spots = Object.values(SETTLERS).filter((s) => s.region).map((s) => `${s.region}.${s.at}`);
-  assert.equal(new Set(spots).size, spots.length, 'hai người đứng cùng một chỗ');
 });
 
 test('mảnh thư mới chỉ nằm ở vùng trước đây chưa có trang', () => {

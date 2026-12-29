@@ -2,33 +2,27 @@
 // Quà vĩnh viễn chỉ nằm ở `reward.gift`, không nằm ở lựa chọn, để chọn ngả nào cũng không hụt. Phần trăm ghi bằng số lẻ (0.06 là 6%).
 
 /**
- * Người đứng ngoài bãi. `region: null`: chỉ hiện ra ở bước nào gọi tới tên. `after`: chương phải khép xong mới thấy người này.
- * `idle`: câu bâng quơ khi việc của người này đã xong, hoặc vốn không có việc. Việc còn khóa thì đừng dùng, nó nói hớ mất.
+ * Người giao việc phụ, gộp vào bảng chung ở town/settlers.js (trang phục `look` cũng xem ở đó). Không khai `region`: khách, chỉ hiện ra ở bước nào gọi tên.
+ * `hush`: câu bâng quơ lúc không có việc. Ai có việc còn khóa thì câu này phải nghe được cả trước lẫn sau.
  */
+const end = () => 'end';
 export const SETTLERS = {
-  wend: { name: 'Wend', title: 'Người Bán Nến', region: 'wild', at: 'near', wear: { cloth: 0x5a4a5e, trim: 0xc9b27a, head: 'hood', girth: 0.95, prop: 'lantern' }, idle: 'Đêm nay tôi chỉ thắp một ngọn, trong nhà.' },
-  pell: { name: 'Pell', title: 'Người Bán Đồ Cũ', region: 'wild', at: 'mid', wear: { cloth: 0x6d5a34, trim: 0x8a3f2a, head: 'cap', beard: 0.06, pack: true, girth: 1.1, prop: 'cane' }, idle: 'Hàng tốt, người dùng trước không phàn nàn gì.' },
-  ansel: { name: 'Ansel', title: 'Người Giữ Đồ Lễ', region: 'swamp', at: 'near', wear: { cloth: 0x3f4a3a, trim: 0x9a9070, head: 'bun', old: true, girth: 0.9, prop: 'basket' }, idle: 'Tôi vẫn nấu mười lăm suất. Quen tay rồi.' },
-  mosk: { name: 'Mosk', title: 'Người Đánh Lươn', region: 'swamp', at: 'mid', wear: { cloth: 0x37504a, trim: 0x5e4a30, head: 'hat', beard: 0.1, girth: 1.15, prop: 'pole' }, idle: 'Đi theo cọc của tôi là khỏi lạc.' },
-  hale: { name: 'Hale', title: 'Thợ Khắc Khuôn', region: 'ash', at: 'near', wear: { cloth: 0x4a3a34, trim: 0xb0622e, head: 'cap', beard: 0.08, old: true, prop: 'cane' }, idle: 'Giờ tôi khắc bia mộ. Khắc xong là đọc lại ba lần.' },
-  nila: { name: 'Nila', title: 'Người Gánh Nước', region: 'ash', at: 'mid', wear: { cloth: 0x7a5a48, trim: 0x4f6a72, head: 'bun', old: true, girth: 1.05, prop: 'pole' }, idle: 'Gánh có một thùng, vai cứ lệch. Rồi cũng quen.' },
-  odo: { name: 'Odo', title: 'Em Trai Của Nila', region: null, wear: { cloth: 0x6a6258, trim: 0x8a7a50, head: 'cap', beard: 0.12, old: true } },
-  veil: { name: 'Sơ Áo Xám', title: 'Người Tìm Bạn', region: 'abbey', at: 'near', wear: { cloth: 0x6f7078, trim: 0x3a3a42, head: 'hood', old: true, girth: 0.9 }, idle: 'Hôm nay có gió mà không nghe chuông. Lần đầu đấy.' },
-  tobin: { name: 'Tobin', title: 'Người Chép Kinh', region: 'abbey', at: 'mid', wear: { cloth: 0x4a3f34, trim: 0xd0c09a, head: 'bun', beard: 0.05, girth: 0.95, prop: 'basket' }, idle: 'Hết mực thì tôi viết bằng than. Tên người thì không được viết tắt.' },
-  ragn: { name: 'Ragn', title: 'Người Dẫn Đường', region: 'frost', at: 'near', wear: { cloth: 0x5c6f80, trim: 0xd8d2c4, head: 'hood', beard: 0.16, pack: true, girth: 1.25, prop: 'cane' }, idle: 'Giờ tôi buộc dây vào cả hai đầu, rồi mới dắt người đi.' },
-  wulf: { name: 'Wulf', title: 'Lính Gác Đèo', region: 'frost', at: 'mid', wear: { cloth: 0x3c4658, trim: 0x9a8a5c, head: 'cap', beard: 0.18, old: true, girth: 1.1, prop: 'pole' }, idle: 'Đèo thông. Không có gì để báo.' },
-  orsel: { name: 'Orsel', title: 'Người Giữ Đèn', region: 'salt', at: 'end', wear: { cloth: 0x3e5262, trim: 0xd8c48a, head: 'hood', beard: 0.16, old: true, prop: 'lantern' }, idle: 'Đèn sáng thì mắt ta mờ cũng được.' },
-  bram: { name: 'Bram', title: 'Người Mất Thuyền', region: 'salt', at: 'mid', wear: { cloth: 0x7a6e58, trim: 0x3f6470, head: 'hat', beard: 0.12, old: true, girth: 1.05, prop: 'cane' }, idle: 'Thuyền trên cạn thì cũng phải trét lại mỗi năm.' },
-  brannoc: { name: 'Brannoc', title: 'Người Mót Đồ Trôi', region: 'harbor', at: 'near', wear: { cloth: 0x2f4654, trim: 0x8a6a42, head: 'cap', beard: 0.1, pack: true, girth: 1.12, prop: 'pole' }, idle: 'Ván sồi thì để riêng. Còn lại đem đốt.' },
-  ines: { name: 'Ines', title: 'Người Đợi Tàu', region: 'harbor', at: 'mid', wear: { cloth: 0x6a3f4a, trim: 0xc8b48a, head: 'bun', girth: 0.95, prop: 'basket' }, idle: 'Tôi dọn sạp cá ra đầu cầu rồi. Chỗ ấy nhìn được cả hai phía.' },
-  marta: { name: 'Marta', title: 'Chủ Quán Neo Gãy', region: 'harbor', at: 'far', wear: { cloth: 0x5e3a2a, trim: 0xd0a860, head: 'bun', girth: 1.3, prop: 'basket' }, idle: 'Quán mở. Khách nhỏ nước thì ngồi ghế gỗ.' },
-  man: { name: 'Mận', title: 'Đứa Bé Một Chiếc Giày', region: 'coral', at: 'near', wear: { cloth: 0x8a4a5a, trim: 0xd8c8a0, head: 'bun', girth: 0.6 }, idle: 'Tớ đếm được tới hai mươi. Sau hai mươi là nhiều.' },
-  corvin: { name: 'Thầy Corvin', title: 'Người Dạy Chữ', region: 'coral', at: 'mid', wear: { cloth: 0x4a4a5e, trim: 0xe0a0a0, head: 'hat', beard: 0.14, old: true, prop: 'cane' }, idle: 'Đứng thẳng. Đứng đợi cũng phải đứng thẳng.' },
-  tilda: { name: 'Tilda', title: 'Người Từ Trong Lồng', region: 'town', at: 'mid', after: 'kiln', wear: { cloth: 0x7a7066, trim: 0x5a3a2e, head: 'bun', girth: 0.9 }, idle: 'Đêm tôi ngủ ngồi. Nằm xuống thì cứ tưởng sắp có người bế.' },
-  ferryman: { name: 'Người Lái Đò', title: 'Người Đếm', region: null, wear: { cloth: 0x1e2430, trim: 0x6a7484, head: 'hood', old: true, girth: 1.1, prop: 'pole' } },
-  malgrath: { name: 'Malgrath', title: 'Người Gác Mộ', region: null, wear: { cloth: 0x3a342e, trim: 0x6a5a40, beard: 0.1, old: true, prop: 'lantern' } },
+  wend: { name: 'Wend', title: 'Người Bán Nến', region: 'wild', look: { type: 'sorceress', cloth: 0x5a4a5e, trim: 0xc9b27a, hair: 0x4a3428, hood: true, girth: 0.95, held: 'lantern' }, hush: 'Đêm nay tôi chỉ thắp một ngọn, trong nhà.' },
+  pell: { name: 'Pell', title: 'Người Bán Đồ Cũ', region: 'wild', look: { type: 'sorceress', cloth: 0x6d5a34, trim: 0x8a3f2a, hair: 0x5a3a20, head: 'cap', beard: 0.06, pack: true, girth: 1.1, held: 'cane' }, hush: 'Hàng tốt, người dùng trước không phàn nàn gì.' },
+  ansel: { name: 'Ansel', title: 'Người Giữ Đồ Lễ', region: 'swamp', look: { type: 'cultist', cloth: 0x3f4a3a, trim: 0x9a9070, hair: 0xb8b4a8, head: 'cap', beard: 0.08, old: true, girth: 0.9, held: 'basket' }, hush: 'Tôi vẫn nấu mười lăm suất. Quen tay rồi.' },
+  mosk: { name: 'Mosk', title: 'Người Đánh Lươn', region: 'swamp', at: end, look: { type: 'sorceress', cloth: 0x37504a, trim: 0x5e4a30, hair: 0x2a221a, head: 'hat', beard: 0.1, girth: 1.15, held: 'pole' }, hush: 'Đi theo cọc thì khỏi lạc. Tôi thề đấy.' },
+  hale: { name: 'Hale', title: 'Thợ Khắc Khuôn', region: 'ash', at: end, look: { type: 'sorceress', cloth: 0x4a3a34, trim: 0xb0622e, hair: 0x9a948a, head: 'cap', beard: 0.08, old: true, apron: 0x3a2a20, held: 'hammer' }, hush: 'Giờ tôi khắc bia mộ. Khắc xong là đọc lại ba lần.' },
+  nila: { name: 'Nila', title: 'Người Gánh Nước', region: 'ash', look: { type: 'cultist', cloth: 0x7a5a48, trim: 0x4f6a72, hair: 0xa8a49a, head: 'bun', old: true, girth: 1.05, held: 'pole' }, hush: 'Gánh có một thùng, vai cứ lệch. Rồi cũng quen.' },
+  odo: { name: 'Odo', title: 'Em Trai Của Nila', look: { type: 'sorceress', cloth: 0x6a6258, trim: 0x8a7a50, hair: 0x8a8478, head: 'cap', beard: 0.12, old: true } },
+  veil: { name: 'Sơ Áo Xám', title: 'Người Tìm Bạn', region: 'abbey', look: { type: 'cultist', cloth: 0x6f7078, trim: 0x3a3a42, hair: 0xb0aca4, hood: true, old: true, girth: 0.9, beads: true }, hush: 'Có gió là tôi bịt tai. Quen thôi.' },
+  tobin: { name: 'Tobin', title: 'Người Chép Kinh', region: 'abbey', at: end, look: { type: 'cultist', cloth: 0x4a3f34, trim: 0xd0c09a, hair: 0x6a5a44, beard: 0.05, girth: 0.95, held: 'basket' }, hush: 'Hết mực thì tôi viết bằng than. Tên người thì không được viết tắt.' },
+  ragn: { name: 'Ragn', title: 'Người Dẫn Đường', region: 'frost', look: { type: 'barbarian', cloth: 0x5c6f80, trim: 0xd8d2c4, hair: 0x9a6a3a, hood: true, beard: 0.16, pack: true, girth: 1.2, held: 'cane' }, hush: 'Giờ tôi buộc dây vào cả hai đầu, rồi mới dắt người đi.' },
+  wulf: { name: 'Wulf', title: 'Lính Gác Đèo', region: 'frost', at: end, look: { type: 'paladin', cloth: 0x3c4658, trim: 0x9a8a5c, hair: 0xc8c4bc, beard: 0.18, old: true, girth: 1.1, held: 'halberd' }, hush: 'Đèo thông. Không có gì để báo.' },
+  bram: { name: 'Bram', title: 'Người Mất Thuyền', region: 'salt', at: end, look: { type: 'sorceress', cloth: 0x7a6e58, trim: 0x3f6470, hair: 0xd0ccc0, head: 'hat', beard: 0.12, old: true, girth: 1.05, held: 'cane' }, hush: 'Sáng nay tôi ra chào bốn câu. Một câu chào thuyền.' },
+  ines: { name: 'Ines', title: 'Người Đợi Tàu', region: 'harbor', at: end, look: { type: 'sorceress', cloth: 0x6a3f4a, trim: 0xc8b48a, hair: 0x7a6a5a, head: 'bun', girth: 0.95, apron: 0xb7a688, held: 'basket' }, hush: 'Sạp cá tôi để ở đây. Nhìn được cả hai phía.' },
+  marta: { name: 'Marta', title: 'Chủ Quán Neo Gãy', region: 'harbor', look: { type: 'sorceress', cloth: 0x5e3a2a, trim: 0xd0a860, hair: 0x74371c, head: 'bun', girth: 1.3, apron: 0xc8bca0 }, hush: 'Quán mở. Khách nhỏ nước thì ngồi ghế gỗ.' },
+  corvin: { name: 'Thầy Corvin', title: 'Người Dạy Chữ', region: 'coral', look: { type: 'cultist', cloth: 0x4a4a5e, trim: 0xe0a0a0, hair: 0xd8d4cc, head: 'hat', beard: 0.14, old: true, held: 'cane', glow: 0xffb0c8 }, hush: 'Đứng thẳng. Đứng đợi cũng phải đứng thẳng.' },
 };
-for (const id in SETTLERS) SETTLERS[id].id = id;
 
 const say = (id) => (text) => [id, text];
 const [We, Pe, An, Mo, Ha, Ni, Od, Ve, To, Ra, Wu, Br, In, Bc, Ma, Co] = ['wend', 'pell', 'ansel', 'mosk', 'hale', 'nila', 'odo', 'veil', 'tobin', 'ragn', 'wulf', 'bram', 'ines', 'brannoc', 'marta', 'corvin'].map(say);
