@@ -22,6 +22,7 @@ export const VOICES = {
       'engage:keeper': ['Cái xẻng đó nặng. Con đừng vác một mình.', 'Ta tới trễ. Năm nay ta hết chỗ để đào.'],
       'engage:bell': ['Ta nghe chuông. Bảy mươi tư tiếng. Con đếm à?', 'Ta tới trễ. Năm nay ta hết chỗ để đào.'],
       phase2: ['Đưa ta chiếc đinh.', 'Một năm nữa thôi. Ta tính kỹ rồi.'],
+      phase3: ['Thôi. Ta không đánh con nữa.', 'Để ta đóng nốt chiếc này rồi ta nằm.'],
       fall: ['Vậy năm nay... ai trả?'],
       slay: ['Thấy chưa. Ta đã bảo phải có người trả.'],
     },

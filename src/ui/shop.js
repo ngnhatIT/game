@@ -427,9 +427,10 @@ export class ShopPanel {
       const deal = this.deal(box, () => this.settle(buy(), 'buy', done));
       return () => {
         const n = this.game.player[key] ?? 0;
-        put(have, `Trên đai: ${n} / ${shop.POTION_MAX}`);
-        mark(n, shop.POTION_MAX);
-        deal('Mua', shop.potionCost, name.toLowerCase(), n >= shop.POTION_MAX ? 'Đai bình đã đầy' : '');
+        const most = shop.potionMax(this.game.player);
+        put(have, `Trên đai: ${n} / ${most}`);
+        mark(n, most);
+        deal('Mua', shop.potionCost, name.toLowerCase(), n >= most ? 'Đai bình đã đầy' : '');
       };
     };
     const belts = [

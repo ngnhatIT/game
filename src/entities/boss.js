@@ -4,6 +4,7 @@ import { menace, roomLevel } from './monsters.js';
 import { moveCircle, nearestFree } from '../world/pathfinding.js';
 import { CELL } from '../core/config.js';
 import { toWorld } from '../world/dungeon.js';
+import { Nail } from '../rpg/nail.js';
 
 const SPEED = 3.6;
 // Phần cộng vào boss khi vòng dữ hết mức; `call` là số quân kéo tới mỗi `every` giây: thêm sức ép, và nuôi các lối chơi cần xác.
@@ -140,7 +141,8 @@ export class BossCore extends Actor {
     this.rig.setGlow(1);
   }
 
-  die() {
+  /** `quiet`: ngã xuống không nổ, không gầm; trận khép bằng lời. */
+  die(quiet = false) {
     const g = this.game;
     this.alive = false;
     this.engaged = false;
@@ -153,13 +155,15 @@ export class BossCore extends Actor {
     g.monsters.clearSummons();
     g.projectiles.clear();
     Object.assign(this.anim, { state: 'dead', clip: null, t: 0 });
-    g.combat.hitStop(0.35, true);
-    g.camera.shake(1);
-    g.audio.play('roar', this);
-    g.audio.play('explosion', this);
+    if (quiet !== true) {
+      g.combat.hitStop(0.35, true);
+      g.camera.shake(1);
+      g.audio.play('roar', this);
+      g.audio.play('explosion', this);
+      g.effects.shockwave(this.x, this.z, { radius: 16, color: 0xffb060, duration: 1.4 });
+      g.particles.emit({ x: this.x, y: 2, z: this.z, count: 260, color: 0xffb060, color2: 0x501000, radius: 2, spread: 1, speed: 13, up: 5, gravity: 6, drag: 1, size: 0.35, life: 2.2 });
+    }
     g.audio.setMusic('victory');
-    g.effects.shockwave(this.x, this.z, { radius: 16, color: 0xffb060, duration: 1.4 });
-    g.particles.emit({ x: this.x, y: 2, z: this.z, count: 260, color: 0xffb060, color2: 0x501000, radius: 2, spread: 1, speed: 13, up: 5, gravity: 6, drag: 1, size: 0.35, life: 2.2 });
     this.onDeath ? this.onDeath(this) : this.finale();
     g.ui.chat.event('bossDead', { text: this.def.fall });
     if (this.onDeath) g.combat.after(14, () => g.audio.setMusic('explore'));
@@ -250,6 +254,9 @@ const MALGRATH = {
   phases: [0.5], title: 'MALGRATH', sub: 'Chúa Tể Hài Cốt đã thức giấc', hint: 'Malgrath kiệt sức! Dồn sát thương ngay!',
 };
 
+const LET_GO = 0.35; // máu còn chừng này thì ông buông tay
+const STROKES = { n: 3, gap: 1.25, warn: 1.05 }; // ba nhát búa đóng đinh, mỗi nhát một vòng chấn động
+
 export class Boss extends BossCore {
   constructor(game, makeRig = createRig, map = game.zones.dungeon.map, depth = 1) {
     super(game, makeRig('boss'), MALGRATH);
@@ -260,10 +267,40 @@ export class Boss extends BossCore {
 
   reset() {
     this.wheeled = false;
+    this.grip = null; // xem rpg/nail.js
+    this.phases = this.def.phases;
     super.reset();
   }
 
+  engage() {
+    const g = this.game;
+    super.engage();
+    if (this.onDeath || !g.nail?.on) return;
+    this.grip = 'held';
+    this.phases = [...this.def.phases, LET_GO];
+    g.ui.banner('CHIẾC ĐINH THỨ HAI MƯƠI LĂM', 'Người gác mộ đang đóng nó vào tim thành');
+  }
+
+  // Trận giằng đinh không kết thúc bằng một nhát chém, dù nhát ấy mạnh tới đâu.
+  die(source) { this.grip === 'held' ? this.letGo() : super.die(source); }
+  rest() { this.grip = null; super.die(true); }
+
+  letGo() {
+    const g = this.game;
+    g.combat.cancelOwner(this);
+    this.hp = Math.max(this.hp, Math.round(this.maxHp * LET_GO));
+    this.act = this.rush = null;
+    this.grip = 'open';
+    this.phase = 3;
+    this.invulnerable = true;
+    this.recover();
+    g.nail.begin(this);
+  }
+
+  fight(dt) { this.grip === 'open' || this.grip === 'done' ? this.game.nail.hold(this, dt) : super.fight(dt); }
+
   onHit() {
+    if (this.grip === 'held' && this.hp <= this.maxHp * LET_GO) return this.letGo();
     this.bleed();
     if (this.phase === 1 && this.hp <= this.maxHp * this.phases[0]) this.enterPhase2();
   }
@@ -314,9 +351,9 @@ export class Boss extends BossCore {
   chooseAttack(t, d) {
     const g = this.game, p2 = this.phase === 2;
     if (this.beats >= CHAIN) {
-      if (!p2 || this.wheeled) return this.exhaust(p2 ? 3 : 2.4);
+      if ((!p2 && !this.grip) || this.wheeled) return this.exhaust(p2 ? 3 : 2.4);
       this.wheeled = true;
-      this.wheel();
+      this.grip ? this.hammer() : this.wheel();
       this.next = g.time + this.act.windup + this.act.recover;
       return;
     }
@@ -436,6 +473,26 @@ export class Boss extends BossCore {
         }
       }, this);
     }
+  }
+
+  // Chỉ có ở trận giằng đinh: về bên tim thành đóng ba nhát, chấn động lan từ đinh, trong ngoài xen kẽ. Xong là hụt hơi.
+  hammer() {
+    const g = this.game, { n, gap, warn } = STROKES, lead = 0.8, at = Nail.heart(this.map), dx = at.x - 0.9 - this.x, dz = at.z - 0.9 - this.z, d = Math.hypot(dx, dz);
+    if (d > 0.6) {
+      this.yaw = Math.atan2(dx, dz);
+      this.rush = { speed: d / 0.6, time: 0.6, end: () => { this.yaw = yawTo(this, at); } };
+    }
+    this.perform('cast', lead, (n - 1) * gap + warn + 0.3, null, 'charge');
+    for (let i = 0; i < n; i++) g.combat.after(lead + i * gap, () => {
+      const shape = i % 2 ? { type: 'circle', x: at.x, z: at.z, radius: 5 } : { type: 'ring', x: at.x, z: at.z, inner: 4, outer: 13 };
+      this.perform('attack', warn, 0.2, null, 'slam');
+      g.combat.strike(shape, warn, 44 * this.power, this, () => {
+        g.effects.shockwave(at.x, at.z, { radius: i % 2 ? 6 : 14, color: 0xff4a20, duration: 0.6 });
+        g.effects.boneSpikes(at.x, at.z, { radius: 2, duration: 0.6 });
+        g.audio.play('slam', at);
+        g.camera.shake(0.6);
+      });
+    }, this);
   }
 
   scorch(yaw, k) {

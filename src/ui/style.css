@@ -262,3 +262,26 @@ kbd { font: inherit; color: var(--bone); }
 @media (prefers-reduced-motion: reduce) { .globe.low canvas:first-child, .modal, .xp.up { animation: none; } .hint, .streak { transition: none; } }
 
 .load-error { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 2rem; text-align: center; font: 1.3rem Baskerville, Cambria, 'Times New Roman', serif; color: #e2d3b0; background: #0b0808; }
+
+/* Chuyện dọc đường: màu ngọc để tách khỏi truyện (trắng) và việc vặt (nâu vàng). */
+.track.side-track { border-right-color: #8fe8c8; }
+.track.side-track b { color: #c8f2e2; }
+.track.side-track.done { border-right-color: #ffd84a; }
+.steps { margin: .25rem 0 .35rem; padding: 0; list-style: none; font-size: .95rem; }
+.steps .past { color: #8f8470; }
+.steps .past::before { content: '✓ '; color: #8fe8c8; }
+.steps .now { color: #ffe3a0; font-variant-numeric: tabular-nums; }
+.heard, .closed { margin-top: .4rem; }
+.heard summary, .closed > summary { cursor: pointer; padding: .15rem 0; font-size: .9rem; color: #b9ab8c; }
+.heard summary:hover, .closed > summary:hover { color: #fff2d0; }
+.heard summary:focus-visible, .closed > summary:focus-visible { outline: 1px solid #d3a765; outline-offset: 2px; }
+#ui .heard p { margin: .2rem 0; font-size: .95rem; line-height: 1.4; color: #d5c9ae; }
+#ui .heard .told { font-style: italic; color: #b9c4c8; }
+.heard b { font-weight: normal; color: #d3a765; }
+.closed-tale { padding: .4rem .7rem; border-left: 3px solid #453d32; }
+.closed-tale + .closed-tale { margin-top: .3rem; }
+#ui .gifts { max-width: none; margin: .3rem .9rem 0; font-size: .92rem; line-height: 1.35; color: #8fe8c8; }
+.gifts:empty { display: none; }
+#ui .tale-page .past-step { margin: 0; color: #8f8470; }
+.story-book .tabs { flex-wrap: wrap; }
+.tab-act { flex-basis: 100%; padding: .35rem .2rem 0; font-size: .9rem; color: var(--bone-dim); }
