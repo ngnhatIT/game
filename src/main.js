@@ -45,6 +45,7 @@ import { Wild } from './town/wild.js';
 import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
+import { heed } from './world/omens.js';
 import { Wardens } from './rpg/wardens.js';
 import { Waypoints } from './rpg/waypoints.js';
 import { NODES } from './rpg/tree.js';
@@ -547,6 +548,7 @@ function frame(now) {
   if (!game.running) drift(now / 1000);
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
+  heed(game, real);
   game.weather.update(real, focus);
   game.footShadows.update(game);
   game.guideTrail.update(dt, game);

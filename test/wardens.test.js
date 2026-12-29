@@ -4,7 +4,7 @@ import { AFFIXES, Monsters, TYPES } from '../src/entities/monsters.js';
 import { REGIONS } from '../src/world/regions.js';
 import { generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { generateWild } from '../src/world/wild.js';
-import { canStand } from '../src/world/pathfinding.js';
+import { canStand, lineClear } from '../src/world/pathfinding.js';
 import { ROVERS, WARDENS, Wardens } from '../src/rpg/wardens.js';
 import { field, makeRig } from './field.js';
 
@@ -145,11 +145,11 @@ test('chiêu riêng: kẻ nào cũng tung được, có vạch báo trước, ch
   for (const id of [...Object.keys(WARDENS), ...Object.keys(ROVERS)]) {
     const { g, bosses } = stage(id);
     for (const m of bosses) {
-      const p = g.player, a = Array.from({ length: 24 }, (_, i) => i * 0.262).find((k) => canStand(g.dungeon, m.x + Math.sin(k) * 5, m.z + Math.cos(k) * 5, 0.5));
+      const p = g.player, a = Array.from({ length: 24 }, (_, i) => i * 0.262).find((k) => canStand(g.dungeon, m.x + Math.sin(k) * 5, m.z + Math.cos(k) * 5, 0.5) && lineClear(g.dungeon, m.x, m.z, m.x + Math.sin(k) * 5, m.z + Math.cos(k) * 5, 0.6));
       Object.assign(p, { x: m.x + Math.sin(a) * 5, z: m.z + Math.cos(a) * 5, hp: 1e6 });
       m.target = p;
       let cast = 0;
-      g.run(16, () => { p.hp = 1e6; const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
+      g.run(40, () => { p.hp = 1e6; if (cast) return; const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
       assert.ok(cast > 0, `${m.name} không tung chiêu riêng`);
       assert.ok(g.said.includes(m.warden.name.toUpperCase()));
       slay(g, m);

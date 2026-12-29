@@ -337,7 +337,7 @@ export class Wardens {
         g.ui.banner(def.name.toUpperCase(), def.line);
         g.audio.play('roar', { x: m.x, z: m.z, volume: 0.8 });
       }
-      if (now < m.trickAt || m.act || m.invulnerable || now < m.stunUntil || !m.sees || Math.hypot(t.x - m.x, t.z - m.z) > 11) continue;
+      if (now < m.trickAt || m.act || m.invulnerable || now < m.stunUntil || !m.sees || Math.hypot(t.x - m.x, t.z - m.z) > 14) continue; // 14: kẻ bắn xa lùi quá 11 vẫn phải tung được
       m.trickAt = now + def.every;
       m.yaw = yawTo(m, t);
       const wind = TRICKS[def.trick](g, m, t);
