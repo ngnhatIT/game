@@ -29,7 +29,7 @@ export class Overlay {
     this.cursor = 0;
     this.labels = [];
     this.labelCount = 0;
-    this.walls = [{}, { aside: 1 }, { aside: -1 }]; // khung chat, khung tổ đội, cột bản đồ và việc bên phải: nhãn đồ phải tránh
+    this.walls = [{}, { aside: 1 }, { aside: -1 }, {}]; // khung chat, khung tổ đội, cột bản đồ và việc bên phải, chồng lời báo: nhãn đồ phải tránh
     this.hover = null;
     this.widths = new Map();
     this.plates = []; // tên tinh anh của khung này, để tấm sau né tấm trước
@@ -280,12 +280,14 @@ export class Overlay {
   // Trang bị giành chỗ trước và xếp chồng lên nhau; vàng, nguyên liệu nhỏ hơn và chỉ hiện khi còn chỗ trống.
   drawLabels(near) {
     if (this.widths.size > 400) this.widths.clear();
-    const { chat, hud, quests } = this.game.ui;
+    const { chat, hud, quests, toasts } = this.game.ui;
     this.wall(0, chat.box, chat.isTyping ? chat.box.offsetHeight : chat.log.offsetHeight); // ô nhập đang ẩn thì không chiếm chỗ
     this.wall(1, hud.party, hud.party.offsetHeight);
     const right = this.wall(2, quests.box, quests.box.offsetHeight || 1);
     right.h += right.y; // liền một cột từ mép trên: bản đồ góc, số vàng, bảng việc
     right.y = 0;
+    const news = this.wall(3, toasts, toasts.offsetHeight);
+    news.x -= news.w / 2; // canh giữa bằng transform nên offsetLeft là tâm
     // Huyền Thoại trở lên giành chỗ đầu tiên và luôn hiện.
     this.labelPass(near, (i) => i?.rarity >= 3, true, 16 * this.k, 24 * this.k);
     const busy = !this.showAll && hud.fighting; // đang đánh chỉ gọi tên món từ Hiếm trở lên, giữ Alt thì hiện hết như cũ

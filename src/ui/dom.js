@@ -143,3 +143,10 @@ export class Tooltip {
     this.node.classList.remove('on');
   }
 }
+
+/** Những dòng phải nhường khi thêm `text` vào chồng nhiều nhất `max` dòng: dòng trùng lời hoặc cùng `slot`, rồi tới dòng có `slot`, rồi dòng cũ nhất. */
+export function crowdedOut(rows, text, slot, max) {
+  const twin = (r) => (text !== undefined && r.said === text) || (slot !== undefined && r.slot === slot), out = rows.filter(twin), rest = rows.filter((r) => !twin(r));
+  while (rest.length >= max) out.push(...rest.splice(Math.max(0, rest.findIndex((r) => r.slot !== undefined)), 1));
+  return out;
+}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Overlay } from '../src/ui/overlay.js';
+import { crowdedOut } from '../src/ui/dom.js';
 
 const node = (offsetLeft, offsetTop, offsetWidth, offsetHeight, more) => ({ offsetLeft, offsetTop, offsetWidth, offsetHeight, ...more });
 const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -8,10 +9,10 @@ const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && 
 // Tọa độ world của món đồ chính là pixel, để đặt nhãn thẳng vào chỗ cần thử.
 function build(drops = [], typing = false) {
   const drawn = [], chat = { box: node(16, 250, 330, 190), log: node(0, 0, 330, 150), isTyping: typing };
-  const ui = { chat, hud: { party: node(16, 16, 180, 200), bossOn: false }, quests: { box: node(780, 260, 210, 120) } };
+  const ui = { chat, hud: { party: node(16, 16, 180, 200), bossOn: false }, quests: { box: node(780, 260, 210, 120) }, toasts: node(500, 440, 260, 60) };
   const g = { measureText: (s) => ({ width: s.length * 8 }), fillRect() {}, strokeRect() {}, strokeText() {}, fillText: (s, x, y) => drawn.push({ s, x, y }) };
   const o = Object.assign(Object.create(Overlay.prototype), {
-    game: { ui, drops: { active: drops }, nearest: null }, g, k: 1, w: 1000, h: 600, rem: 15, labels: [], labelCount: 0, widths: new Map(), walls: [{}, { aside: 1 }, { aside: -1 }], plates: [], plateCount: 0,
+    game: { ui, drops: { active: drops }, nearest: null }, g, k: 1, w: 1000, h: 600, rem: 15, labels: [], labelCount: 0, widths: new Map(), walls: [{}, { aside: 1 }, { aside: -1 }, {}], plates: [], plateCount: 0,
   });
   return { o, ui, drawn };
 }
@@ -68,4 +69,13 @@ test('tên cổng xuống dưới biểu ngữ, hết biểu ngữ thì về ch�
   ui.bannerNode.isConnected = false;
   o.place(gate, '#fff');
   assert.deepEqual(drawn.map((d) => Math.round(d.y)), [253, 268, 200, 215]);
+});
+
+test('chồng lời báo: dòng trùng và dòng tự đi thay chỗ nhau, chật thì tự đi nhường trước', () => {
+  const row = (said, slot) => ({ said, slot }), stop = row('Đã dừng tự đi', 'guide'), boss = row('Triều độc dâng!'), old = row('Đã bật tiếng');
+  assert.deepEqual(crowdedOut([stop, boss], 'Tự đi', 'guide', 3), [stop]);
+  assert.deepEqual(crowdedOut([boss, old], 'Triều độc dâng!', undefined, 3), [boss], 'trùng lời thì làm mới dù không nằm cuối');
+  assert.deepEqual(crowdedOut([old, boss, stop], 'Đi xa quá', undefined, 3), [stop]);
+  assert.deepEqual(crowdedOut([old, boss, row('Còn 3 con')], 'Đi xa quá', undefined, 3), [old]);
+  assert.deepEqual(crowdedOut([row(undefined), row(undefined)], undefined, undefined, 2).length, 1, 'biển mừng không có lời thì chỉ tính theo số dòng');
 });
