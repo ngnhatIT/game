@@ -380,7 +380,7 @@ export class DeedProps {
       for (const thing of now) {
         const o = list.get(thing.id);
         if (!o) { const made = new DeedProp(g, this.record, thing); list.set(thing.id, made); continue; }
-        if (!first && o.thing.state === 'on' && thing.state === 'spent') o.burst();
+        if (!first && o.thing.state === 'on' && thing.state === 'spent' && !o.def.bare) o.burst(); // chớp sáng phủ đúng lúc lời kể đang tả vật
         o.thing = thing;
       }
     }
