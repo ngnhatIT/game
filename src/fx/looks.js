@@ -41,12 +41,12 @@ export const LOOKS = {
   },
   // Muối sáng màu dưới nắng bình minh: phơi thấp như tuyết, bóng ngả tím, chỗ sáng ngả đào.
   salt: {
-    grade: { shadow: [0.94, 0.88, 1.2], light: [1.05, 0.985, 0.95], exposure: 0.95, contrast: 1.2, sat: 1.1, vig: 0.66, bloom: 0.5 },
+    grade: { shadow: [0.94, 0.88, 1.2], light: [0.99, 0.98, 0.98], exposure: 0.93, contrast: 1.2, sat: 1.1, vig: 0.66, bloom: 0.5 },
     weather: ['saltdust', 'glint'],
     ground: { pool: 0.5, wet: 0.45, dirt: [[0.34, 0.27, 0.34], 0.3], dust: [[0.66, 0.59, 0.63], 0.6], sky: [0.66, 0.38, 0.35], rain: 0 },
   },
   harbor: {
-    grade: { shadow: [0.76, 1.0, 1.12], light: [1.05, 1.01, 0.88], exposure: 1.1, contrast: 1.22, sat: 0.96, vig: 0.8, bloom: 0.55 },
+    grade: { shadow: [0.76, 1.0, 1.12], light: [1.05, 1.01, 0.88], exposure: 1.17, contrast: 1.22, sat: 0.96, vig: 0.8, bloom: 0.55 },
     weather: ['rain', 'squall', 'splash', 'spray'],
     ground: { pool: 0.55, wet: 1, dirt: [[0.035, 0.045, 0.04], 0.55], dust: [[0, 0, 0], 0], sky: [0.27, 0.29, 0.24], rain: 1 },
   },
@@ -85,7 +85,7 @@ export const LOOKS = {
 // Trời đổi khi truyện qua một mốc (xem omens.js): Khổng Lồ Tro ngã thì tro thưa, trời hé; Thuyền Trưởng ngã thì mưa tạnh.
 export const LOOKS_AFTER = {
   ash: {
-    grade: { shadow: [0.9, 0.95, 1.1], light: [1.08, 1.01, 0.9], exposure: 1.16, contrast: 1.2, sat: 1, vig: 0.7, bloom: 0.55 },
+    grade: { shadow: [0.78, 0.95, 1.24], light: [1.09, 1.01, 0.84], exposure: 1.1, contrast: 1.18, sat: 1.12, vig: 0.62, bloom: 0.55 },
     weather: ['cinder', 'motes'],
     ground: { ...LOOKS.ash.ground, dust: [[0.27, 0.265, 0.26], 0.32] },
   },

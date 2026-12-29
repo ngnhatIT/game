@@ -172,7 +172,7 @@ export function sea(d, uniforms, shore, { y, shallow, deep, low, high, foam, haz
         vec3 n = normalize(vec3(slope.x, 1.0, slope.y)), ray = reflect(eye, n);
         // Trời soi: chân trời một màu, đỉnh trời một màu, mây trôi ở giữa.
         float cloud = texture2D(uNoise, p * 0.0065 + ray.xz * 0.42 + uTime * 0.0012).r * 0.65 + texture2D(uNoise, p * 0.017 + ray.xz * 0.9).g * 0.35;
-        vec3 sky = mix(uLow, uHigh, smoothstep(0.32, 0.8, ray.y + (cloud - 0.5) * 0.9)) * (0.65 + 0.8 * smoothstep(0.35, 0.72, cloud));
+        vec3 sky = mix(uLow, uHigh, smoothstep(0.32, 0.8, ray.y + (cloud - 0.5) * 0.9)) * (0.65 + 0.8 * smoothstep(0.35, 0.72, cloud) * (1.0 - 0.6 * min(rough, 1.0)));
         float grazing = 0.25 + 0.75 * pow(1.0 - max(dot(-eye, n), 0.0), 2.0), deepness = smoothstep(0.8, 9.0, far + (a.g - 0.5) * 5.0);
         vec3 color = mix(uShallow, uDeep, deepness) * (0.75 + 0.5 * b.r) + sky * uMirror * grazing;
         color *= 1.0 + 0.45 * min(rough, 1.0) * (sin(roll) * 0.6 + sin(dot(p, vec2(-0.35, 0.8)) + a.g * 7.0 - uTime * 1.2) * 0.4 + (c.g - 0.5) * 1.6); // lưng sóng sáng, lòng sóng tối
@@ -182,6 +182,10 @@ export function sea(d, uniforms, shore, { y, shallow, deep, low, high, foam, haz
         float breath = 0.35 * sin(uTime * 0.8 + a.r * 9.0), lap = smoothstep(1.75 + breath, 1.0, far + (c.r - 0.5) * 1.5) * (0.35 + 0.65 * smoothstep(0.35, 0.65, c.g));
         float ring = pow(0.5 + 0.5 * sin(far * 1.7 + uTime * 0.95 + a.g * 7.0), 9.0) * smoothstep(6.5, 1.2, far) * smoothstep(0.34, 0.6, b.g + (c.b - 0.5) * 0.4);
         float crest = smoothstep(0.62, 0.86, sin(roll) * 0.35 + b.r * 0.75) * smoothstep(0.4, 0.62, c.r) * smoothstep(0.35, 0.7, rough);
+        // Biển động: gân sóng nhỏ xiên theo gió, thay cho mặt gương loang mây.
+        vec2 w = vec2(dot(p, vec2(0.86, 0.51)), dot(p, vec2(-0.51, 0.86))) * vec2(0.17, 0.06) + (b.rg - 0.5) * 0.25;
+        float fold = 1.0 - abs(2.0 * texture2D(uNoise, w - vec2(uTime * 0.03, 0.0)).r - 1.0), vein = pow(max(fold, 0.0), 7.0) * smoothstep(0.4, 1.0, rough);
+        color *= 1.0 + 0.35 * vein; crest += vein * smoothstep(0.52, 0.72, c.b) * 0.5;
         float white = lap * 0.75 + ring * 0.6 + crest * 0.5, wet = mix(1.0, uTide, uCrust);
         color = mix(color, uFoam, clamp(white, 0.0, 1.0) * wet);
         if (uCrust > 0.0) {

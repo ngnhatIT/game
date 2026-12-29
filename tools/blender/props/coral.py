@@ -24,7 +24,7 @@ def sprig(rng, p, d, length, r, hue, depth=2, spread=0.5, seg=4):
     q = p + (d + V((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0))).normalized() * length
     if not depth:
         e = p.lerp(q, 0.72)
-        return [pole(p, e, r, r * 0.82, CORAL[hue], seg=seg, n=1), pole(e, q, r * 0.84, r * 0.5, TIP[hue], seg=seg, n=1), ellipsoid(q, (r * 0.5, r * 0.5, r * 0.5), TIP[hue], 'r', seg=seg, rings=3)]
+        return [pole(p, e, r, r * 0.82, CORAL[hue], seg=seg, n=1), pole(e, q, r * 0.84, r * 0.34, TIP[hue], seg=seg, n=1)]
     out, a = [pole(p, q, r, r * 0.76, CORAL[hue], seg=seg + (depth > 1), n=1)], rng.uniform(0, TAU)
     side = lambda t, k: (d + V((math.cos(t) * k, math.sin(t) * k, 0.22))).normalized()
     for i in range(2):
@@ -46,7 +46,7 @@ def body(rng, h, hue, *, bow=0.12, girth=1.0, arms='down', skirt=True, growth=5,
         parts += [lathe([(h * 0.13, 0), (h * 0.125, h * 0.012), (h * 0.075, h * 0.02), (h * 0.07, h * 0.075), (0.001, h * 0.085)], SKIN, seg=14, c=P(0, -bow * 0.55, 0.985), turn=rot3(bow, 0, 0))]
     if veil:  # khăn trùm rủ sau gáy
         parts.append(tube([P(0, -bow * 0.5, 1.02), P(0, 0.05 - bow * 0.3, 0.95), P(0, 0.085, 0.76), P(0, 0.1, 0.55)], [h * 0.045, h * 0.07, h * 0.1, h * 0.06], SKIN, 'r', seg=12, n=7, flat=0.4))
-    out = [blob(parts, SKIN, 'r', voxel=0.022, smooth=1, tris=900)]
+    out = [blob(parts, SKIN, 'r', voxel=0.022, smooth=1, tris=620)]
     for i in range(growth):  # san hô mọc từ vai, lưng, đỉnh đầu
         a = rng.uniform(0.2, 2.9)
         at = [P(0.1, 0.02, 0.8), P(-0.12, 0.02, 0.79), P(0.02, 0.06, 0.74), P(0.06, 0.07, 0.62), P(-0.08, 0.07, 0.5), P(0.13, 0.02, 0.35)][i % 6]
@@ -90,7 +90,7 @@ def tree(seed, h, hue):
     out = []
     for i in range(4):
         a = TAU * i / 4 + rng.uniform(-0.4, 0.4)
-        out += sprig(rng, polar(a, 0.12, -0.05), (math.cos(a) * 0.45, math.sin(a) * 0.45, 1), h * 0.25, 0.15 - 0.012 * i, hue, 3, 0.46, 5)
+        out += sprig(rng, polar(a, 0.12, -0.05), (math.cos(a) * 0.45, math.sin(a) * 0.45, 1), h * 0.25, 0.15 - 0.012 * i, hue, 3, 0.46)
     return out + [mound(rng, 0.85, 0.8, 0.26, REEF)] + sprig(rng, (0.6, -0.4, 0), (0.3, -0.2, 1), 0.28, 0.04, hue, 1)
 
 
@@ -181,7 +181,7 @@ def mother(rng):
     parts += [tube([P(-0.13, -0.01, 0.74), P(-0.19, -0.07, 0.6), P(-0.03, -0.17, 0.56)], [h * 0.05, h * 0.045, h * 0.035], SKIN, 'r', seg=9, n=8), ellipsoid(P(-0.06, -0.16, 0.63), (h * 0.095, h * 0.06, h * 0.07), SKIN, 'r'), ellipsoid(P(-0.11, -0.17, 0.715), (h * 0.045, h * 0.048, h * 0.05), SKIN, 'r')]
     parts += [tube([P(0.13, -0.01, 0.74), P(0.24, -0.05, 0.78), P(0.27, -0.09, 0.95)], [h * 0.05, h * 0.04, h * 0.03], SKIN, 'r', seg=9, n=8)]
     veil = tube([P(0, 0.02, 0.97), P(0, 0.09, 0.82), P(0, 0.13, 0.5), P(0, 0.2, 0.05)], [h * 0.05, h * 0.1, h * 0.14, h * 0.2], SKIN, 'r', seg=22, n=12, flat=0.35, section=ridged(9, 0.08))
-    out = [blob(parts + [veil], SKIN, 'r', voxel=0.034, smooth=2, tris=3600)]
+    out = [blob(parts + [veil], SKIN, 'r', voxel=0.034, smooth=2, tris=2600)]
     out += [lathe([(0.1, -0.12), (0.15, 0), (0.1, 0.13), (0.03, 0.2)], PEARL, seg=12, c=P(0.27, -0.09, 1.02))]
     for i, (x, dx) in enumerate(((-0.03, -0.5), (0.02, 0.1), (0.05, 0.55), (-0.05, -0.15))):
         out += sprig(rng, P(x, -0.04, 0.965), (dx, 0.25 - 0.1 * i, 1), 0.26, 0.05, ('rose', 'violet', 'teal', 'rose')[i], 3)

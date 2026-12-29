@@ -45,7 +45,7 @@ function shed(b, rng) {
 
 /** Con tàu ba buồm nằm nghiêng bên bến, vật mốc của cảng. Nằm trong hõm nước, nên thân chìm một phần. */
 function ship(b, rng, extra) {
-  if (b.prop('harbor_ship0', [0, -0.75, 0], 0, 2.4)) return;
+  if (b.prop('harbor_ship0', [0, -0.7, 0], 0, 2.1)) return;
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.add(SHAPE.box, [0, -0.6 + i * 0.6, s * (0.7 + i * 0.25)], [8 - i * 0.1, 0.56, 0.14], tone(DARK, rng.range(0.9, 1.4)), [s * 0.4, 0, 0], false);
   b.add(SHAPE.box, [0, 1.2, 0], [7.6, 0.1, 2.6], WOOD, null, false).add(SHAPE.box, [-3.2, 1.9, 0], [1.8, 1.4, 2.4], DARK, null, false);
   for (const [x, h] of [[-2.6, 5.6], [-0.2, 7.2], [2.3, 6.2]]) {
@@ -176,7 +176,7 @@ export default {
     stormLamp: { top: 1.85, slim: true, lights: [[0, 1.2, 0, 1.35, { flame: false, ...AMBER }]] },
   },
   gate: { post: pileGate, ring: pileRing, light: { flame: false, ...AMBER } },
-  landmark: { r: 4.6, high: 6, floor: -2.6, draw: ship, lights: [[-4.3, 3.1, 0.4, 0.9, { flame: false, ...AMBER }]] },
+  landmark: { r: 4.2, high: 6, floor: -2.6, draw: ship, lights: [[-3.7, 2.7, 0.35, 0.9, { flame: false, ...AMBER }]] },
   make: {
     crates: baked(crates, ['harbor_crate0', 'harbor_crate1'], { spin: 0.4 }), barrels: baked(barrels, ['harbor_barrel0', 'harbor_barrel1'], { spin: 0.6 }), net: baked(net, ['harbor_net0'], { spin: 0.1 }),
     mast: baked(mast, ['harbor_mast0'], { spin: 0.5 }), crane: baked(crane, ['harbor_crane0'], { spin: 0.12, k: [1, 1] }), skiff: baked(skiff, ['harbor_skiff0'], { spin: 0.08 }),
