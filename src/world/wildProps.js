@@ -321,16 +321,17 @@ export function landmarkSite(d) {
   for (let cz = -2; cz < d.size; cz++) for (let cx = -2; cx < d.size; cx++) {
     if (cellAt(d, cx, cz)) continue;
     const x = toWorld(cx), z = toWorld(cz);
-    // Trước mặt phải là đất đi được, sau lưng thì không.
-    if (![1.6, 2.6, 3.6].some((k) => walk(x + (r + k) * h, z + (r + k) * h)) || d.exits.some((e) => Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) < r + 8)) continue;
+    // Trước mặt phải là đất đi được, sau lưng thì không. Đất ven biển không có vách nên ưu tiên đứng lệch hai bên màn hình: vật cao mới lọt trọn khung.
+    const front = (d.theme.shelf ? [[h, -h], [-h, h], [h, h]] : [[h, h]]).find(([u, v]) => [1.6, 2.6, 3.6].some((k) => walk(x + (r + k) * u, z + (r + k) * v)));
+    if (!front || d.exits.some((e) => Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) < r + 8)) continue;
     let gap = Infinity, clear = true;
     for (let j = -near; j <= near; j++) for (let i = -near; i <= near; i++) if (cellAt(d, cx + i, cz + j)) gap = Math.min(gap, Math.hypot(Math.max(Math.abs(i) * CELL - 1, 0), Math.max(Math.abs(j) * CELL - 1, 0)));
     if (gap < r || gap > r + 2.2) continue;
     for (let k = 0; clear && k <= r + high; k++) for (let s = -r; s <= r; s += r / 2) if (walk(x - (k - s) * h, z - (k + s) * h)) clear = false;
     if (!clear) continue;
-    const fx = x + (r + 3) * h, fz = z + (r + 3) * h;
+    const fx = x + (r + 3) * front[0], fz = z + (r + 3) * front[1];
     const camp = Math.min(...d.rooms.slice(1).map((c) => Math.hypot(Math.max(c.x * CELL - fx, 0, fx - (c.x + c.w) * CELL), Math.max(c.z * CELL - fz, 0, fz - (c.z + c.h) * CELL))));
-    const score = d.trailAt(fx, fz) + camp * 0.3;
+    const score = d.trailAt(fx, fz) + camp * 0.3 + (d.theme.shelf && front[0] === front[1] ? 8 : 0);
     if (!best || score < best.score) best = { x, z, r, high, score };
   }
   SITES.set(d, best);

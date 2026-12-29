@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
+import { CALM, note, settle, soften } from './calm.js';
 import { createComet } from './visuals.js';
 import { Kit, makeMaterial, mat, tube } from '../entities/models/kit.js';
 
@@ -26,12 +27,13 @@ const FS_TELEGRAPH = /* glsl */`
     else { float mid=(uShape.x+uShape.y)*.5, h=(uShape.y-uShape.x)*.5; d=abs(r-mid)-h; f=(r-uShape.x)/(uShape.y-uShape.x); unit=h*2.; }
     float aa=fwidth(d)+.001, in1=smoothstep(aa,-aa,d);
     float n=fbm(p*1.3+uTime*.35), veins=1.-abs(fbm(p*2.2-uTime*.25)*2.-1.);
-    float edge=smoothstep(.1+aa,.1-aa,abs(d+.1)), glow=exp(-abs(d+.1)*4.)*.45;
+    float edge=smoothstep(.065+aa,.065-aa,abs(d+.065)), glow=exp(-abs(d+.065)*5.)*.4;
     float filled=in1*smoothstep(aa/unit,-aa/unit,f-uK);
     float front=in1*exp(-max(0.,uK-f)*unit*2.6)*step(f,uK);
-    float I=edge*2.3+glow+in1*.1+filled*(.22+.3*n+.7*smoothstep(.86,1.,veins))+front*1.5+in1*uFlash*2.5;
+    // Viền sắc nói chỗ nguy, lõi trong để còn thấy người đứng bên trong.
+    float I=edge*2.+glow*.5+in1*.02+filled*(.045+.06*n+.16*smoothstep(.86,1.,veins))+front*.45+in1*uFlash*.7;
     float beat=.88+.12*sin(uTime*14.);
-    gl_FragColor=vec4((uColor*I*beat+(edge*.12+front*front*.25)*uColor.r)*uFade, (in1*.66+filled*.1+edge*.2)*uFade); // che vòng của người chơi và tinh anh nằm dưới
+    gl_FragColor=vec4((uColor*I*beat+(edge*.07+front*front*.12)*uColor.r)*uFade, (in1*.2+filled*.06+edge*.6)*uFade); // viền che hẳn các vòng khác nằm dưới, lõi chỉ nhuộm
   }`;
 
 const FS_SHOCK = /* glsl */`
@@ -207,7 +209,7 @@ export class Effects {
   }
 
   flat(fs, extra) {
-    const u = { uTime: this.uTime, uExt: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color() }, ...extra };
+    const u = { uTime: this.uTime, uExt: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color() }, uCalm: CALM, ...extra };
     const mesh = new THREE.Mesh(FLAT, fxMaterial(u, VS_FLAT, fs));
     mesh.position.y = 0.05;
     mesh.renderOrder = 1;
@@ -219,7 +221,7 @@ export class Effects {
     const obj = new THREE.Group();
     const { mesh, u } = this.flat(FS_SHOCK, { uK: { value: 0 }, uSeed: { value: 0 } });
     const wall = new THREE.Mesh(this.wallGeo ??= new THREE.CylinderGeometry(1, 0.93, 1, 64, 1, true).translate(0, 0.5, 0),
-      fxMaterial({ uK: u.uK, uSeed: u.uSeed, uColor: u.uColor }, 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', FS_WALL));
+      fxMaterial({ uK: u.uK, uSeed: u.uSeed, uColor: u.uColor, uCalm: CALM }, 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', FS_WALL));
     wall.renderOrder = 3;
     obj.add(mesh, wall);
     return { obj, mesh, wall, u, r: 1 };
@@ -246,7 +248,7 @@ export class Effects {
 
   // ---- Vệt chém
   makeSlash() {
-    const u = { uK: { value: 0 }, uSeed: { value: 0 }, uR: { value: 1 }, uArc: { value: 1 }, uColor: { value: new THREE.Color() } };
+    const u = { uK: { value: 0 }, uSeed: { value: 0 }, uR: { value: 1 }, uArc: { value: 1 }, uColor: { value: new THREE.Color() }, uCalm: CALM };
     const obj = new THREE.Mesh(this.slashGeo ??= new THREE.PlaneGeometry(1, 1, 48, 5), fxMaterial(u, VS_SLASH, FS_SLASH));
     obj.frustumCulled = false;
     obj.renderOrder = 4;
@@ -301,7 +303,7 @@ export class Effects {
           vPbr = vec3(0., .55, smoothstep(.7, 0., transformed.y)*.85); vObj = position;`)
         .replace('vPbr = aPbr; vObj = position;', '');
     };
-    const obj = new THREE.InstancedMesh(geo, m, SPIKES);
+    const obj = new THREE.InstancedMesh(geo, soften(m), SPIKES);
     obj.frustumCulled = false;
     obj.receiveShadow = true;
     return { obj, delay, u: m.userData.u };
@@ -366,7 +368,7 @@ export class Effects {
       this.beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       this.beamGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     }
-    const u = { uTime: this.uTime, uFade: { value: 0 }, uWide: { value: 1 }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color() } };
+    const u = { uTime: this.uTime, uFade: { value: 0 }, uWide: { value: 1 }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color() }, uCalm: CALM };
     const obj = new THREE.Mesh(this.beamGeo, fxMaterial(u, VS_BEAM, FS_BEAM));
     obj.frustumCulled = false;
     obj.renderOrder = 4;
@@ -422,7 +424,7 @@ export class Effects {
     const rock = new THREE.Mesh(this.rockGeo, rockMat);
     const comet = createComet();
     comet.u.uTime = comet.mesh.material.uniforms.uTime = this.uTime;
-    const fu = { uTime: this.uTime, uT: { value: 0 }, uColor: u.uColor };
+    const fu = { uTime: this.uTime, uT: { value: 0 }, uColor: u.uColor, uCalm: CALM };
     const fire = new THREE.Mesh(this.fireGeo ??= new THREE.IcosahedronGeometry(1, 12), fxMaterial(fu, VS_FIRE, FS_FIRE, THREE.FrontSide));
     fire.renderOrder = 3;
     obj.add(ground, rock, comet.mesh, fire);
@@ -621,9 +623,9 @@ export class Effects {
 
   // ---- Vùng cảnh báo
   makeTelegraph() {
-    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 } });
+    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uCalm: { value: 1 } }); // báo đòn không bao giờ mờ theo chiêu
     mesh.position.y = 0.07;
-    mesh.renderOrder = 2;
+    mesh.renderOrder = 6; // vẽ sau mọi chiêu của mình
     return { obj: mesh, u, gen: 0, cancelT: -1 };
   }
 
@@ -687,7 +689,9 @@ export class Effects {
 
   update(dt, time) {
     this.uTime.value = time;
+    if (this.tells) settle(dt); // bộ chung chạy đầu khung; các lớp mượn hàm này chỉ góp số
     for (const pool of this.kinds) {
+      if (pool !== this.tells) note(pool.active.length);
       for (let i = pool.active.length - 1; i >= 0; i--) {
         const o = pool.active[i];
         o.t += dt;

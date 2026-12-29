@@ -241,6 +241,7 @@ export class Tale {
     n.replaceChildren();
     el('b', '', n, name);
     speak(el('span', '', n), text);
+    this.game.ui.chat?.say?.(name, text);
   }
 }
 

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { makeRng } from '../src/core/rng.js';
 import { CELL } from '../src/core/config.js';
 import { LOOKS, LOOKS_AFTER, lookOf } from '../src/fx/looks.js';
@@ -11,7 +13,7 @@ import { REGIONS } from '../src/world/regions.js';
 import model from '../src/world/themes/frost.js';
 import salt from '../src/world/themes/salt.js';
 import harbor from '../src/world/themes/harbor.js';
-import coral from '../src/world/themes/coral.js';
+import coral, { thin } from '../src/world/themes/coral.js';
 import ash from '../src/world/themes/ash.js';
 import { generateWild } from '../src/world/wild.js';
 import { cliffs, landmarkSite } from '../src/world/wildProps.js';
@@ -112,4 +114,27 @@ test('trời đổi theo truyện: vào bản lưu là đúng ngay, đang chơi 
     heed(game, 0.016);
     assert.deepEqual([omens.calm.value, omens.fate.value, lookOf('harbor')], [1, 1, LOOKS_AFTER.harbor]);
   } finally { omens.at = -1; for (const k of ['lit', 'fate', 'calm']) omens[k].value = 0; }
+});
+
+test('hình nướng của vật mốc nằm trong chỗ trống đã xét che khuất', () => {
+  const tall = { salt: ['salt_tower0', 1.5, -0.12], harbor: ['harbor_ship0', 2.1, -0.7], coral: ['coral_mother0', 2.05, -0.15] };
+  each((id, t) => {
+    const file = readFileSync(new URL(`../public/models/props/${id}.glb`, import.meta.url)), json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+    const [name, k, y] = tall[id], mesh = json.meshes.find((m) => m.name === name), { max } = json.accessors[mesh.primitives[0].attributes.POSITION];
+    assert.ok(max, `${id}: tệp không ghi khung bao`);
+    assert.ok(max[1] * k + y <= t.landmark.high, `${id}: ${max[1] * k + y}`);
+    for (const need of [`${t.pebble}0`, `${t.pebble}1`]) assert.ok(json.meshes.some((m) => m.name === need), need);
+  });
+});
+
+test('đò sang sông: phần lớn người chờ biến mất cả hình lẫn chỗ đứng, lối đi vẫn thông', () => {
+  const d = make('coral', 7), crowd = () => d.obstacles.filter((o) => ['queue', 'loner'].includes(o.kind)), before = crowd(), others = d.obstacles.length - before.length;
+  const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.Material(), before.length), scene = new THREE.Scene().add(mesh);
+  mesh.name = 'coral_person0';
+  before.forEach((o, i) => mesh.setMatrixAt(i, new THREE.Matrix4().setPosition(toWorld(o.x), 0, toWorld(o.z))));
+  thin(scene, d);
+  const left = crowd(), m = new THREE.Matrix4();
+  assert.ok(left.length > 0 && left.length < before.length * 0.35, `${left.length}/${before.length}`);
+  assert.equal(d.obstacles.length - left.length, others);
+  before.forEach((o, i) => { mesh.getMatrixAt(i, m); assert.equal(m.determinant() > 0, left.includes(o)); assert.equal(cellAt(d, o.x, o.z), left.includes(o) ? 2 : 1); });
 });

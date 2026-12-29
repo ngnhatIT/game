@@ -238,7 +238,7 @@ class Monster extends Actor {
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);
-    this.rig.setEdge?.(mark ?? hue, mark == null ? 0.55 : 1.1);
+    this.rig.setEdge?.(mark ?? hue, mark == null ? 0.55 : 0.7);
     if (this.elite && !this.aura) {
       this.aura = this.game.effects.createAura(0xffffff, 2.2);
       group.add(this.aura);
@@ -410,7 +410,7 @@ class Monster extends Actor {
     this.deadFor = Math.max(this.deadFor, 2);
     const ice = { shard: 0xa8e4ff, salter: ROSE }[this.type];
     g.debris.burst(this.x, this.y + 0.9, this.z, { kind: ice ? 'ice' : 'bone', count: this.elite ? 30 : 13, speed: 5.5, up: 5, color: ice ?? 0xe6d9b8 });
-    g.audio.play('shatter', { x: this.x, z: this.z, volume: 0.6 });
+    g.audio.play(this.type === 'salter' ? 'saltcrack' : 'shatter', { x: this.x, z: this.z, volume: 0.6 });
   }
 
   // Vòng cảnh báo không gắn chủ vì chủ đã chết và có thể được tái sử dụng.
@@ -723,7 +723,7 @@ class Monster extends Actor {
     this.token = true;
     this.hookAt = g.time + HOOK.every;
     this.caught = null;
-    g.audio.play('launch', { x, z, volume: 0.7 });
+    g.audio.play('anchor', { x, z, volume: 0.8 });
     g.combat.strike({ type: 'line', x, z, yaw, length, width }, windup * k, this.damage * share, this, () => {
       g.audio.play('slam', { x: x + Math.sin(yaw) * length, z: z + Math.cos(yaw) * length, volume: 0.45 });
       g.particles.emit({ x: x + Math.sin(yaw) * length, y: 0.2, z: z + Math.cos(yaw) * length, count: 18, color: WATER, color2: 0x16343c, radius: 0.5, spread: 0.7, speed: 5, up: 2.5, gravity: 11, size: 0.16, life: 0.6 });
@@ -836,7 +836,7 @@ class Monster extends Actor {
         else show();
       }
     }
-    this.perform('cast', windup * k, (recover + long) * k, () => g.audio.play('spirit', { x, z, volume: 0.9 }));
+    this.perform('cast', windup * k, (recover + long) * k, () => g.audio.play('chorus', { x, z, volume: 0.9 }));
   }
 
   // Gợn sáng chạy theo vành vừa nổ.

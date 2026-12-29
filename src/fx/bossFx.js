@@ -39,7 +39,7 @@ const FS_AIM = /* glsl */`
   void main(){
     float side=abs(vP.x), along=vP.y, chev=fract((along-side*.6)*.42-uTime*1.7);
     float edge=exp(-abs(side-1.6)*9.), arrow=smoothstep(.5,.62,chev)*smoothstep(.92,.8,chev)*smoothstep(1.6,.4,side);
-    gl_FragColor=vec4(uColor*(edge*1.5+arrow*.8+.06)*smoothstep(1.9,1.7,side), .22*step(side,1.7));
+    gl_FragColor=vec4(uColor*(edge*1.4+arrow*.5+.03)*smoothstep(1.9,1.7,side), .22*step(side,1.7));
   }`;
 
 // Vòng Kinh Cầu: mào băng trắng kéo bóng xanh sẫm (nền tuyết vẫn thấy), khe hở là lối vàng chạy trước mặt sóng.

@@ -158,7 +158,8 @@ export const mixOf = (region) => MIX[region] ?? BASE;
 
 // Hai loại quái của đợt tràn ngoài trời: đông, và xen kẽ.
 const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['shard', 'revenant'],
-  salt: ['salter', 'hound'], harbor: ['ghoul', 'drowned'], coral: ['salter', 'siren'] };
+  salt: ['salter', 'hound'], harbor: ['ghoul', 'drowned'], coral: ['salter', 'siren'],
+  sunken: ['wraith', 'ghoul'], foundry: ['cultist', 'brute'], ossuary: ['archer', 'cultist'], icehall: ['shard', 'wraith'], wreck: ['salter', 'drowned'], ferry: ['drowned', 'siren'] };
 export const raidOf = (region) => RAIDS[region] ?? ['ghoul', 'cultist'];
 
 /** Các loại quái chắc chắn gặp ở vùng này. */

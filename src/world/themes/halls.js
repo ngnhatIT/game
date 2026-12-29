@@ -39,9 +39,9 @@ export const HALLS = {
       grade: grade([0.92, 0.95, 1.12], [1.02, 1.01, 1], 0.94, 1.24, 0.8, 0.8, 0.5), weather: ['dust'],
       ground: { pool: 0, wet: 0.2, dirt: [[0.12, 0.1, 0.08], 0.4], dust: [[0.32, 0.29, 0.25], 0.3], sky: [0.1, 0.1, 0.12], rain: 0 },
     },
-    mood: { fog: 0x0e0f14, density: 0.0165, sky: 0xc9cede, ground: 0x6a6258, ambient: 0.66, moon: 0xdfe6ff, moonPower: 1.7, lamp: 190 },
+    mood: { fog: 0x0e0f14, density: 0.0165, sky: 0xc9cede, ground: 0x6a6258, ambient: 0.66, moon: 0xdfe6ff, moonPower: 1.5, lamp: 130 },
     mist: [0.12, 0.12, 0.14, 0.7], shaft: [0.72, 0.78, 1], arch: [1.25, 1.2, 1.1],
-    glow: 0x9a7648, mark: { scale: 0.7, y: -2.35, behind: true }, // sau tượng vẫn thấy tường sọ
+    glow: 0x8a5c2c, wash: [0.66, 0.62, 0.58], mark: { scale: 0.74, y: -2.5, behind: 0.22 }, // tường sọ sau tượng tối hẳn để tượng nổi
     floor: ['knuckle', 'flag'], tint: [1, 0.97, 0.92], stone: [1.15, 1.05, 0.88],
     fire: { witch: 3, color: 0xffe6c0 }, brazier: { y: 1.38, scale: 0.75 }, litter: ['candles', 'candles', 'skulls', 'skulls', 'bones', 'skeleton'], loose: 0.05,
   },
@@ -52,7 +52,7 @@ export const HALLS = {
     },
     mood: { fog: 0x0d2a40, density: 0.0165, sky: 0x9fdcff, ground: 0x35587a, ambient: 0.72, moon: 0xb4e0ff, moonPower: 1.6, lamp: 130 },
     mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.4, 0.85, 1], arch: [0.75, 1, 1.35],
-    glow: 0x58c0ff, wash: [0.5, 0.62, 0.74], mark: { scale: 0.8, y: -2.7 }, // tường tối hơn vật mốc và khối băng
+    glow: 0x58c0ff, wash: [0.6, 0.72, 0.84], mark: { scale: 0.8, y: -2.7 }, // tường tối hơn vật mốc và khối băng
     floor: ['ice', 'snow'], tint: [0.62, 0.72, 0.8], stone: [0.72, 1.1, 1.5],
     fire: { witch: 2, color: 0x58b4ff }, brazier: { y: 1.12, scale: 1.2 }, litter: ['shards', 'shards', 'shards', 'drift', 'drift', 'bones'], loose: 0.06,
   },
@@ -113,7 +113,8 @@ export function hallCap(d, b, px, y, pz, light) {
   if (!list.length) return false;
   const r = hash(Math.round(px * 2), Math.round(pz * 2), 3);
   b.at(px, 0, pz);
-  return b.prop(r.pick(list), [0, y, 0], r.int(0, 3) * Math.PI / 2, 1, (HALLS[d.region].wash ?? [1, 1, 1]).map((k) => k * light));
+  const dim = d.region === 'icehall' ? Math.max(light, 0.7) : light; // băng tự sáng, tuyết trên nó tối quá sẽ thành đen
+  return b.prop(r.pick(list), [0, y, 0], r.int(0, 3) * Math.PI / 2, 1, (HALLS[d.region].wash ?? [1, 1, 1]).map((k) => k * dim));
 }
 
 /** Vật nhỏ rải nền: tên cũ trong DECOR hoặc đạo cụ riêng của hầm. */
@@ -175,9 +176,10 @@ export function markSite(d) {
 
 /** Chỗ đặt rương lớn của phòng cuối: sát hai vách xa, cách mọi cổng và tâm phòng từ 3 ô. */
 export function chestSite(d) {
-  const r = d.end, mark = markSite(d), spots = [];
+  const r = d.end, mark = markSite(d), runs = channels(d), spots = [];
   for (let z = r.z; z < r.z + r.h; z++) for (let x = r.x; x < r.x + r.w; x++) {
     if (cellAt(d, x, z) !== 1 || Math.min(x - r.x, z - r.z) !== 1 || [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => cellAt(d, x + i, z + j) !== 1)) continue;
+    if (runs.some((c) => Math.abs(c.x - x) < 2 && z >= c.z && z < c.z + c.len)) continue; // không đè lên máng
     if ([...d.exits, { x: r.cx, z: r.cz }, ...(mark ? [mark.cells[1]] : [])].every((e) => Math.hypot(e.x - x, e.z - z) >= 3)) spots.push({ x, z });
   }
   // Gần góc xa nhất nhưng chừa góc cho vật mốc.
@@ -188,7 +190,7 @@ export function chestSite(d) {
 export function dressHall(d, chunkAt, wallHeight) {
   const id = d.region, hall = HALLS[id], torches = new Set(d.torches.map((t) => `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`));
   const walls = models(id, 'wall'), lows = models(id, 'low'), art = models(id, 'art'), spout = models(id, 'spout'), runs = channels(d);
-  const site = markSite(d), mark = models(id, 'mark'), hidden = new Set(mark.length && site && !hall.mark?.behind ? site.cells.map((c) => `${c.x},${c.z},${site.nx}`) : []);
+  const site = markSite(d), mark = models(id, 'mark'), hidden = new Set(mark.length && site ? site.cells.map((c) => `${c.x},${c.z},${site.nx}`) : []);
   let bag = [];
   for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
     const h = wallHeight(d, x, z);
@@ -199,9 +201,10 @@ export function dressHall(d, chunkAt, wallHeight) {
         chunkAt(x + nx, z + nz).trim.at(toWorld(x) + nx, 0, toWorld(z) + nz, Math.atan2(nx, nz)).prop(hash(x * 2 + nx, z * 2 + nz, 1).pick(walls), undefined, 0, 1, hall.wash);
         continue;
       }
-      if (!cellAt(d, x + nx, z + nz) || (!hall.open && hidden.has(`${x},${z},${nx}`))) continue;
+      if (!cellAt(d, x + nx, z + nz) || (!hall.open && !hall.mark?.behind && hidden.has(`${x},${z},${nx}`))) continue;
       const r = hash(x * 2 + nx, z * 2 + nz, 1), b = chunkAt(x + nx, z + nz).trim.at(toWorld(x) + nx, 0, toWorld(z) + nz, Math.atan2(nx, nz));
       if (h < 2) { if (lows.length) b.prop(r.pick(lows), undefined, 0, 1, hall.wash); continue; }
+      if (hidden.has(`${x},${z},${nx}`) && hall.mark?.behind) { b.prop(walls[0] ?? '', undefined, 0, 1, hall.wash.map((k) => k * hall.mark.behind)); continue; }
       if (nz && spout.length && runs.some((c) => c.x === x && c.z === z + 1)) { b.prop(spout[0]); continue; }
       const flat = cellAt(d, x + nx + nz, z + nz + nx) === 1 && cellAt(d, x + nx - nz, z + nz - nx) === 1 && !cellAt(d, x + nz, z + nx) && !cellAt(d, x - nz, z - nx);
       const busy = torches.has(`${x + nx},${z + nz}`) || d.exits?.some((e) => Math.abs(e.x - x) + Math.abs(e.z - z) < 3);

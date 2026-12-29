@@ -65,6 +65,16 @@ for (const id of Object.keys(WARDENS)) {
   });
 }
 
+test('kẻ giữ hầm gục ngay trên cổng: rương dạt ra ngoài tầm bấm của cổng', () => {
+  for (const id of Object.keys(WARDENS)) {
+    const { g, map, record, bosses: [m] } = stage(id), e = map.exits.at(-1), x = toWorld(e.x), z = toWorld(e.z);
+    m.place(x, z);
+    slay(g, m);
+    const { hoard } = record.memo;
+    assert.ok(Math.hypot(hoard.x - x, hoard.z - z) >= 3 && canStand(map, hoard.x, hoard.z, 0.9), `${id}: ${JSON.stringify(hoard)}`);
+  }
+});
+
 test('hạ kẻ giữ hầm: chắc chắn món Hiếm và vàng, để lại rương mở đúng một lần, cả vòng không trở lại', () => {
   const { g, record, bosses: [m] } = stage('sunken');
   slay(g, m);
