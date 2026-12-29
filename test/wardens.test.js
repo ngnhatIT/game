@@ -145,11 +145,12 @@ test('chiêu riêng: kẻ nào cũng tung được, có vạch báo trước, ch
   for (const id of [...Object.keys(WARDENS), ...Object.keys(ROVERS)]) {
     const { g, bosses } = stage(id);
     for (const m of bosses) {
-      const p = g.player, a = Array.from({ length: 24 }, (_, i) => i * 0.262).find((k) => canStand(g.dungeon, m.x + Math.sin(k) * 5, m.z + Math.cos(k) * 5, 0.5) && lineClear(g.dungeon, m.x, m.z, m.x + Math.sin(k) * 5, m.z + Math.cos(k) * 5, 0.6));
-      Object.assign(p, { x: m.x + Math.sin(a) * 5, z: m.z + Math.cos(a) * 5, hp: 1e6 });
+      const p = g.player, spots = [5, 4, 3, 2].flatMap((r) => Array.from({ length: 24 }, (_, i) => ({ x: m.x + Math.sin(i * 0.262) * r, z: m.z + Math.cos(i * 0.262) * r })));
+      Object.assign(p, spots.find((q) => canStand(g.dungeon, q.x, q.z, 0.5) && lineClear(g.dungeon, m.x, m.z, q.x, q.z, 0.6)), { hp: 1e6 });
       m.target = p;
       let cast = 0;
-      g.run(40, () => { p.hp = 1e6; if (cast) return; const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
+      const near = { x: p.x, z: p.z }, home = { x: m.x, z: m.z }; // kẻ đánh xa hay lùi khuất: kéo nó về cho trận không trôi đi mất
+      g.run(40, () => { p.hp = 1e6; if (cast) return; if (!m.act && Math.hypot(m.x - near.x, m.z - near.z) > 9) m.place(home.x, home.z); const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
       assert.ok(cast > 0, `${m.name} không tung chiêu riêng`);
       assert.ok(g.said.includes(m.warden.name.toUpperCase()));
       slay(g, m);
