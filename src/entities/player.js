@@ -63,6 +63,7 @@ export class Player extends Actor {
     this.xp = 0;
     this.xpNext = xpNeed(1);
     this.mats = noMaterials();
+    this.gifts = {}; // phúc phần vĩnh viễn từ việc viết tay, xem rpg/gifts.js
     this.aspects = []; // Kho Quyền Năng: id trong POWERS, có một lần là dùng mãi
     this.wardrobe = new Wardrobe();
     this.boon = null; // phúc lành bàn thờ {id, until}
@@ -229,8 +230,10 @@ export class Player extends Actor {
   refreshStats() {
     const bonus = this.paragon.extend(this.tree.bonus());
     for (const k of ['armor', 'crit', 'lifeShare', 'regen']) if (this.sum(k)) bonus[k] = (bonus[k] ?? 0) + this.sum(k);
+    const { life = 0, energy = 0, armor = 0, crit = 0 } = this.gifts ?? {}; // phúc phần vĩnh viễn, xem rpg/gifts.js
+    for (const [k, v] of [['maxHp', life], ['energy', energy], ['crit', crit]]) if (v) bonus[k] = (bonus[k] ?? 0) + v;
     this.stats = computeStats(baseAt(this.cls.base, this.level), this.inventory.equipment, bonus);
-    this.stats.armor += this.blessing?.armor ?? 0;
+    this.stats.armor = this.stats.armor * (1 + armor) + (this.blessing?.armor ?? 0);
     this.stats.luck += this.game.rift?.luck ?? 0;
     this.sets = setCounts(this.inventory.equipment);
     this.powers = equippedPowers(this.inventory.equipment);

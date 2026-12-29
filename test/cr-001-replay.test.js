@@ -16,7 +16,7 @@ const cleanDen = (g) => { g.den.rewarded = true; g.zones.record('den').map.clear
 const slainBefore = (g) => { g.feats.n['boss:matron'] = 1; g.zones.record('swamp').memo.boss = true; };
 const enter = async (g, id) => { g.zones.enter(id); await settled(g); };
 
-test('AC-16, AC-25: vẫn chín chương theo thứ tự cũ, chỉ ba chương đầu đã qua là chơi lại được cảnh', async () => {
+test('AC-16, AC-25: chín chương hồi một theo thứ tự cũ, chỉ ba chương đầu đã qua là chơi lại được cảnh', async () => {
   const g = await makeGame({ chapter: 'mire' });
   refused(g.scenes.replay('mire'), 'chương đang dở');
   refused(g.scenes.replay('kiln'), 'chương không có cảnh');
@@ -26,7 +26,7 @@ test('AC-16, AC-25: vẫn chín chương theo thứ tự cũ, chỉ ba chương 
   for (const id of ['knock', 'gate', 'mire']) refused(early.scenes.replay(id), id);
   const over = await makeGame({ chapter: 'end' });
   const ids = ['knock', 'gate', 'mire', 'kiln', 'bells', 'malgrath', 'debt', 'winter', 'sleep'];
-  assert.deepEqual(CHAPTERS.map((c) => c.id), ids);
+  assert.deepEqual(CHAPTERS.slice(0, 9).map((c) => c.id), ids);
   for (const id of ids.slice(3)) refused(over.scenes.replay(id), id);
   for (const id of ids.slice(0, 3)) { ok(over.scenes.replay(id), id); assert.equal(over.scenes.replaying, id); }
 });

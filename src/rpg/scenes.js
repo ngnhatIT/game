@@ -49,7 +49,7 @@ export class Scenes {
   get region() { return REGION[this.main] ?? null; }
   get line() { return this.main ? this.lineOf(this.main) : ''; }
   /** Sự kiện, toán tuần tra và Đêm Huyết Nguyệt phải đợi. */
-  get quiet() { return Boolean(this.run) || (this.game.zones.id === REGION.mire && this.on('mire')); }
+  get quiet() { return Boolean(this.run || this.game.deeds?.quiet) || (this.game.zones.id === REGION.mire && this.on('mire')); }
 
   lineOf(id) {
     if (id === 'knock') return !this.run ? 'Ra cổng thành ở Hoang Dã, thắp đèn canh cổng' : this.mother ? 'Có người đang tới cổng' : `Giữ cổng: đợt ${this.run.wave}/${WATCH.waves}`;
@@ -261,10 +261,11 @@ export class Scenes {
   /** Chưa dập đủ ổ trứng thì bãi còn trống. */
   holds({ id }) { return id === REGION.mire && this.on('mire') && this.part.mire.hit.size < 3; }
   /** Vòng này đã hạ rồi: thả lại để diễn, không thưởng. */
-  encore({ id, memo }) { return id === REGION.mire && this.replaying === 'mire' && Boolean(memo.boss); }
+  encore(record) { const { id, memo } = record; return (id === REGION.mire && this.replaying === 'mire' && Boolean(memo.boss)) || Boolean(this.game.deeds?.encore(record)); }
   /** Gọi sau khi đã vào sổ đếm nên `on` đã tắt; còn ở 'quest' tức là vừa xong chính cảnh này. */
-  felled({ id }) {
-    const { story } = this.game;
+  felled(record) {
+    const { story, deeds } = this.game, { id } = record;
+    deeds?.felled(record);
     if (id === REGION.mire && (this.replaying === 'mire' || (story.chapter?.id === 'mire' && story.phase === 'quest'))) this.finish('mire');
   }
 

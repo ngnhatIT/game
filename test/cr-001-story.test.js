@@ -57,7 +57,7 @@ test('AC-15: giữ cổng xong thì bản lưu nhớ, thêm đúng một trườ
   guardAll(a);
   const saved = wire(a);
   assert.deepEqual([saved.v, saved.story.guarded], [1, true]);
-  assert.deepEqual(Object.keys(saved.story).sort(), ['at', 'buried', 'choice', 'done', 'from', 'guarded', 'known', 'met', 'pages']);
+  assert.deepEqual(Object.keys(saved.story).sort(), ['at', 'buried', 'choice', 'done', 'fate', 'from', 'guarded', 'known', 'met', 'pages']);
   const b = await makeGame({ saved });
   assert.equal(b.story.have, 1);
   for (const junk of [undefined, null, 0]) { b.story.load({ ...saved.story, guarded: junk }); assert.equal(b.story.have, 0, String(junk)); }
@@ -206,8 +206,8 @@ test('AC-24: bốn lớp có câu riêng thì câu riêng vẫn đứng đúng c
   } finally { hero.id = 'necromancer'; }
 });
 
-test('giữ như cũ: vẫn chín chương, đúng thứ tự cũ', () => {
-  assert.deepEqual(CHAPTERS.map((c) => c.id), ['knock', 'gate', 'mire', 'kiln', 'bells', 'malgrath', 'debt', 'winter', 'sleep']);
+test('giữ như cũ: chín chương hồi một, đúng thứ tự cũ', () => {
+  assert.deepEqual(CHAPTERS.slice(0, 9).map((c) => c.id), ['knock', 'gate', 'mire', 'kiln', 'bells', 'malgrath', 'debt', 'winter', 'sleep']);
 });
 
 test('AC-31: lưu rồi nạp lại giữa cảnh thì làm lại từ đầu, bản lưu không có gì của cảnh dở', async () => {

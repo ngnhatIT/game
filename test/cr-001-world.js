@@ -13,6 +13,7 @@ import { Bosses } from '../src/entities/worldBoss.js';
 import { Effects } from '../src/fx/effects.js';
 import { Drops } from '../src/loot/drops.js';
 import { BloodMoon } from '../src/rpg/bloodMoon.js';
+import { Deeds } from '../src/rpg/deeds.js';
 import { Den } from '../src/rpg/den.js';
 import { Patrol, WildEvents } from '../src/rpg/events.js';
 import { Feats } from '../src/rpg/feats.js';
@@ -138,7 +139,7 @@ async function sceneSystem(need) {
  * `chapter`: chương đang dở (mặc định đã nghe kể), 'end' là hết truyện. `need: false`: ca giữ hành vi cũ, chạy được cả khi chưa có hệ cảnh.
  * Thứ tự trong `frame`, `onKill`, `onZone` chép của main.js; `scenes.update` đứng sau trăng và trước truyện, `scenes.kill` ngay sau `den.kill`.
  */
-export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth = 1, chapter = 'knock', met = true, zone = 'town', keepPacks = false, soldiers = false, need = true, saved = null } = {}) {
+export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth = 1, chapter = 'knock', met = true, zone = 'town', keepPacks = false, soldiers = false, need = true, saved = null, deeds = { deeds: [], chapters: {} } } = {}) {
   const Scenes = await sceneSystem(need);
   dice.rng = makeRng(seed);
   const { g, p } = hero([], [], {}, [], cls);
@@ -195,6 +196,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
   g.patrol = new Patrol(g, g.zones.wild.map);
   g.events.clock = g.moon.clock = FAR_OFF;
   if (Scenes) g.scenes = new Scenes(g);
+  g.deeds = new Deeds(g, deeds); // mặc định không có việc nào và chương chạy theo `aim`, như trước khi có bước
   Object.defineProperty(g, 'gates', { get: () => g.zones.current.site?.gates ?? [] });
   g.interactAt = (x, z, range) => (g.zones.inTown ? null : g.zones.current.site.interactAt(x, z, range));
   Object.defineProperty(g, 'nearest', { get: () => g.interactAt(p.x, p.z) });
@@ -206,7 +208,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
     },
     interact(o) {
       if (g.zones.settling && (o.to || o.kind === 'portal' || o.kind === 'exit')) return;
-      if (g.scenes?.bars(o)) return;
+      if (g.scenes?.bars(o) || g.deeds.bars(o)) return;
       if (o.kind === 'exit') g.zones.enter(g.zones.outside, 'back');
       else if (o.kind === 'portal') g.zones.enter('crypt1', 'back');
       else if (o.to) g.zones.enter(o.to, 'gate');
@@ -226,6 +228,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
     g.moon.kill(m);
     g.den.kill(m);
     g.scenes?.kill(m);
+    g.deeds.kill(m);
     g.feats.kill(m);
     g.quests.kill(m);
   };
@@ -261,6 +264,7 @@ function frame(g, dt) {
   if (!zones.inTown) g.minions.update?.(dt);
   g.moon.update(dt);
   g.scenes?.update(dt);
+  g.deeds.update(dt);
   g.story.update(dt);
   g.feats.update(dt);
   g.combat.update();

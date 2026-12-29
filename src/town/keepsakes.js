@@ -128,12 +128,12 @@ export class Keepsakes {
 
 /** Đổi thay trong thành sau khi chọn: cây xẻng dựng giữa mấy nấm mộ, hoặc cái chuông nhỏ treo cạnh giếng. Dựng sẵn cả hai lúc nạp, chỉ bật tắt. */
 export class VerdictMark {
-  constructor(game, group, { grave, well }) {
+  constructor(game, group, { grave, well, stall, oar }) {
     this.game = game;
     this.time = 0;
     this.mat = makeMaterial(CANDLE);
     const root = (at) => { const o = new THREE.Group(); o.position.set(at.x, 0, at.z); o.rotation.y = Math.PI / 4; o.visible = false; group.add(o); return o; };
-    this.marks = { keeper: root(grave), bell: root(well) };
+    this.marks = { keeper: root(grave), bell: root(well), father: root(stall), ferry: root(oar) };
     solid(build((k) => {
       k.add(heap(), LOAM, [0, -0.1, 0], [0, 0, 0], [0.6, 0.36, 1], true);
       shovel(k, [0, 0.42, -0.5], [-0.08, 0.2, 0.06]);
@@ -147,15 +147,28 @@ export class VerdictMark {
       k.add(tube([[0, 2.1, 0], [0.2, 2.32, 0], [0.42, 2.48, 0]], [0.035, 0.03, 0.03], 6), WOOD, [0, 0, 0], [0, 0, 0], 1, true);
       for (let i = 0; i < 12; i++) { const a = i * 0.5236, d = 0.62 + (i % 3) * 0.13; candle(k, Math.sin(a) * d, Math.cos(a) * d, 0.12 + (i % 4) * 0.07); }
     }), this.mat, this.marks.bell);
+    // Hồi Hai: hai cái bát úp trên bàn cạnh lò rèn, hoặc mái chèo ướt dựng ở giếng.
+    solid(build((k) => {
+      k.add(box(0.95, 0.08, 0.6), WOOD, [0, 0.72, 0], [0, 0, 0.01], 1, true);
+      for (const [x, z] of [[-0.4, -0.22], [0.4, -0.22], [-0.4, 0.22], [0.4, 0.22]]) k.add(cyl(0.035, 0.045, 0.7, 6), DARK, [x, 0.35, z]);
+      for (const x of [-0.2, 0.2]) { k.add(ball(0.15, 16, 9), WAX, [x, 0.76, 0.04], [0, 0, 0], [1, 0.72, 1]); k.add(ring(0.148, 0.014, 20), IRON, [x, 0.775, 0.04], [Math.PI / 2, 0, 0]); k.add(cyl(0.055, 0.06, 0.04, 12), WAX, [x, 0.875, 0.04]); }
+      k.add(cyl(0.05, 0.06, 0.16, 8), WAX, [0.4, 0.84, -0.18]); k.add(ball(0.035, 7, 6), FLAME, [0.4, 0.98, -0.18], [0, 0, 0], [1, 2.1, 1]);
+    }), this.mat, this.marks.father);
+    solid(build((k) => {
+      k.add(tube([[0.32, 0, 0.3], [0.1, 1.2, 0.02], [-0.06, 2.05, -0.16]], [0.045, 0.042, 0.04], 8), WOOD);
+      k.add(box(0.27, 0.85, 0.05), WOOD, [-0.13, 2.42, -0.25], [-0.2, 0, 0.18], 1, true);
+      k.add(ball(1, 18, 6), mat(0x101c22, 0.4, 0.08), [0.34, 0.01, 0.34], [0, 0, 0], [0.5, 0.015, 0.38]); // vũng nước dưới chân
+      for (const [x, z, h] of [[0.72, 0.1, 0.2], [0.6, -0.16, 0.13]]) candle(k, x, z, h);
+    }), this.mat, this.marks.ferry);
     this.bell = solid(build((k) => littleBell(k, -0.2)), this.mat, this.marks.bell);
     this.bell.position.set(0.7, 2.47, 0);
     this.bell.scale.setScalar(1.5);
   }
 
   update(dt) {
-    const { choice } = this.game.story ?? {}, { uTime, uGlow } = this.mat.userData.u;
-    for (const id in this.marks) this.marks[id].visible = id === choice;
-    if (!choice) return;
+    const { choice, fate } = this.game.story ?? {}, { uTime, uGlow } = this.mat.userData.u;
+    for (const id in this.marks) this.marks[id].visible = id === choice || id === fate;
+    if (!choice && !fate) return;
     uTime.value = this.time += dt;
     uGlow.value = 0.9 + Math.sin(this.time * 7) * 0.08;
     this.bell.rotation.z = Math.sin(this.time * 1.9) * 0.16 * (1 + Math.sin(this.time * 0.37));

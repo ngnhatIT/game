@@ -56,6 +56,7 @@ import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
 import { Guide } from './rpg/guide.js';
 import { Scenes } from './rpg/scenes.js';
+import { Deeds } from './rpg/deeds.js';
 import { BloodAltar } from './town/bloodAltar.js';
 import { gearActions } from './rpg/gearActions.js';
 import { Familiar } from './entities/familiar.js';
@@ -173,6 +174,8 @@ game.story = new Story(game);
 game.guide = new Guide(game);
 game.patrol = new Patrol(game, wild.map);
 game.scenes = new Scenes(game);
+game.deeds = new Deeds(game);
+game.free = params.has('zone'); // vào thẳng một vùng để thử thì cổng khóa cũng mở
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
   const { wild: r } = game.zones;
@@ -237,12 +240,13 @@ game.onKill = (m) => {
   game.moon.kill(m);
   game.den.kill(m);
   game.scenes.kill(m);
+  game.deeds.kill(m);
   game.rift.kill(m);
   game.feats.kill(m);
   for (const relic of quests.relics(m)) game.drops.spawn(m.x, m.z, 0, null, relic);
   quests.kill(m).forEach(advanced);
 };
-game.onRelic = (id) => (id === 'moon' ? game.moon.gather() : advanced(game.quests.collect(id)));
+game.onRelic = (id) => (id === 'moon' ? game.moon.gather() : String(id).startsWith('deed:') ? game.deeds.collect(id) : advanced(game.quests.collect(id)));
 // ShopPanel tự báo lỗi và phát tiếng nên ở đây chỉ trả nguyên kết quả.
 const traded = (result) => {
   if (result.ok) {
@@ -303,7 +307,7 @@ game.actions = {
   interact(target) {
     const { actions } = game;
     if (game.zones.settling && (target.to || target.kind === 'portal' || target.kind === 'exit')) return;
-    if (game.scenes.bars(target)) return;
+    if (game.scenes.bars(target) || game.deeds.bars(target)) return;
     if (target.kind === 'portal') actions.enterDungeon();
     else if (target.kind === 'exit') actions.travel(game.zones.outside, 'back');
     else if (target.to) actions.travel(target.to, 'gate');
@@ -468,6 +472,7 @@ function update(dt) {
   }
   game.moon.update(dt);
   game.scenes.update(dt);
+  game.deeds.update(dt);
   game.story.update(dt);
   game.feats.update(dt);
   game.combat.update();

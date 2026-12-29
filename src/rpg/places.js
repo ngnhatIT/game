@@ -1,0 +1,72 @@
+import { makeRng } from '../core/rng.js';
+import { cellAt, toCell, toWorld } from '../world/dungeon.js';
+import { findPath } from '../world/pathfinding.js';
+import { spotsOf } from './pages.js';
+
+const GAP = 3; // ô, tới mọi thứ bấm F được khác
+const TRAIL = 0.7; // dấu chân đi được chừng này đường tới bãi xa nhất
+const hash = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const cache = new WeakMap();
+
+/** Số chỗ đứng mà một bước cần. */
+const seats = (step) => (step.do === 'use' ? step.n ?? 1 : ['boss', 'clear'].includes(step.do) ? 0 : 1);
+
+/**
+ * Chỗ đứng của người ngoài bãi và vật của mọi bước trong vùng `region`: suy từ bản đồ đã sinh nên không đổi địa hình,
+ * cùng seed thì cùng chỗ, việc thêm sau không dời chỗ của việc có trước. `jobs`: [{key, steps}], `folk`: {id: {region, at}}.
+ */
+export function placesOf(map, region, jobs, folk) {
+  if (cache.has(map)) return cache.get(map);
+  const { start, size } = map, rooms = (map.rooms ?? []).filter((r) => r.kind === 'normal'), own = map.rooms ? spotsOf(map) : {};
+  const cell = (p) => ({ x: toCell(p.x), z: toCell(p.z) }), lair = map.arena;
+  const taken = [...(map.exits ?? []), map.exit, map.portal, map.rift, map.waypoint, map.chest, ...(map.npcs ?? []), ...(map.shrines ?? []),
+    ...[own.grave, ...(own.pages ?? []), ...(own.stage ?? [])].filter(Boolean).map(cell)].filter(Boolean);
+  const open = [];
+  for (let z = 2; z < size - 2; z++) for (let x = 2; x < size - 2; x++) {
+    let free = !(lair && Math.hypot(toCell(lair.x) - x, toCell(lair.z) - z) < lair.radius / 2 + 1);
+    for (let j = -1; free && j <= 1; j++) for (let i = -1; free && i <= 1; i++) free = cellAt(map, x + i, z + j) === 1;
+    if (free) open.push({ x, z });
+  }
+  // Bản đồ chật thì nới dần khoảng cách: thiếu vật là kẹt việc.
+  const near = (cx, cz) => {
+    let best = null, least = Infinity;
+    for (let gap = GAP; !best && gap > 0; gap--) for (const p of open) {
+      const d = Math.hypot(p.x - cx, p.z - cz);
+      if (d < least && taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= gap)) { best = p; least = d; }
+    }
+    best ??= { x: start.cx, z: start.cz };
+    taken.push(best);
+    return { x: toWorld(best.x), z: toWorld(best.z) };
+  };
+  const away = (r) => Math.hypot(r.cx - start.cx, r.cz - start.cz), ranked = [...rooms].sort((a, b) => away(a) - away(b));
+  const gates = (map.exits ?? []).slice(1).map((e) => ({ cx: e.x, cz: e.z })).sort((a, b) => away(b) - away(a));
+  const nook = { cx: start.cx + 4, cz: start.cz + 1 };
+  const MARKS = { start: nook, mid: ranked[ranked.length >> 1] ?? nook, far: ranked.at(-1) ?? nook, end: map.end ?? gates[0] ?? ranked.at(-1) ?? nook };
+  const seed = hash(`${region}${rooms.map((r) => `${r.cx},${r.cz}`)}`);
+  const out = { folk: {}, steps: {}, marks: {} };
+  for (const id in folk) if (folk[id].region === region) out.folk[id] = { start: near(MARKS.start.cx, MARKS.start.cz), end: near(MARKS.end.cx, MARKS.end.cz) };
+  for (const { key, steps } of jobs) steps.forEach((step, i) => {
+    if (step.region !== region) return;
+    // Lắp đèn rồi giữ đèn: cùng một vật thì cùng một chỗ.
+    const same = seats(step) === 1 && step.prop ? steps.findIndex((s) => s.region === region && s.prop === step.prop && s.name === step.name && seats(s) === 1) : i;
+    if (same < i) { out.steps[`${key}:${i}`] = out.steps[`${key}:${same}`]; return; }
+    const host = step.npc && step.do !== 'escort' && !step.at; // khách đứng ở đầu vùng, hoặc cạnh bãi boss vừa đấu xong
+    const n = seats(step), rng = makeRng((seed + hash(`${key}:${i}`)) >>> 0), turn = rng.range(0.1, 0.9);
+    const list = [];
+    if (!ranked.length) for (let k = 0; k < n; k++) list.push(near(start.cx + rng.range(-7, 7), start.cz + rng.range(-7, 7)));
+    else if (host) { const by = steps[i - 1]?.do === 'boss' && steps[i - 1].region === region && lair; list.push(by ? near(toCell(lair.x), toCell(lair.z)) : near(MARKS.start.cx, MARKS.start.cz)); }
+    else if (step.at ?? step.to) list.push(near(MARKS[step.at ?? step.to].cx, MARKS[step.at ?? step.to].cz));
+    else if (step.prop === 'footprint') {
+      const to = MARKS.far, path = findPath(map, toWorld(start.cx), toWorld(start.cz), toWorld(to.cx), toWorld(to.cz), 0.5);
+      for (let k = 0; k < n; k++) { const p = path[Math.floor((path.length - 1) * TRAIL * ((k + 0.6) / n))] ?? { x: toWorld(to.cx), z: toWorld(to.cz) }; list.push(near(toCell(p.x), toCell(p.z))); }
+    } else for (let k = 0; k < n; k++) {
+      const r = ranked[Math.min(ranked.length - 1, Math.floor(((k + turn) / n) * ranked.length))], loose = step.do === 'use' ? 1 : 0;
+      list.push(near(r.cx + loose * rng.range(3 - r.w / 2, r.w / 2 - 3), r.cz + loose * rng.range(3 - r.h / 2, r.h / 2 - 3)));
+    }
+    if (step.do === 'escort') list.push(near(MARKS.start.cx, MARKS.start.cz)); // chỗ người ấy đứng đợi, khi không phải người sẵn có của vùng
+    out.steps[`${key}:${i}`] = list;
+  });
+  for (const at in MARKS) out.marks[at] = { x: toWorld(MARKS[at].cx), z: toWorld(MARKS[at].cz) };
+  cache.set(map, out);
+  return out;
+}
