@@ -5,6 +5,7 @@ import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
 import { DYES, OUTFITS } from '../loot/outfits.js';
+import { MARK } from '../fx/calm.js';
 
 const models = {}, loader = new GLTFLoader();
 
@@ -35,7 +36,7 @@ export const hasModel = (type) => type in DEFS;
 const NO_DYE = { value: new THREE.Vector4() }; // xyz màu nhuộm, w độ ăn màu
 function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
   const m = source.clone();
-  m.userData = { edge: { value: new THREE.Color(0) } }; // màu viền thân, đen là không có
+  m.userData = { edge: { value: new THREE.Color(0) }, mark: { value: 1 } }; // màu viền thân, đen là không có; `mark`: alpha ghi vào ảnh cảnh
   m.side = THREE.DoubleSide;
   m.color.setScalar(SKIN);
   m.onBeforeCompile = (shader) => {
@@ -43,8 +44,9 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
     shader.uniforms.uRim = { value: rim };
     shader.uniforms.uDye = uDye;
     shader.uniforms.uEdge = m.userData.edge;
+    shader.uniforms.uMark = m.userData.mark;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim;\nuniform vec3 uEdge;\nuniform vec4 uDye;')
+      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge;\nuniform vec4 uDye;')
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
         diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không`)
@@ -52,7 +54,10 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
         outgoingLight += (diffuseColor.rgb * 0.6 + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)
         outgoingLight += uEdge * (rim + 0.03 + 0.25 * min(shadeOf, 0.2)); // phớt cả thân: vân sẫm không chìm thành khối đen
         outgoingLight = mix(outgoingLight, vec3(0.85, 0.1, 0.07), uFlash * 0.6); // chừa lại hình khối, không thành tượng nhựa đỏ lẫn vào vùng báo đòn
-        #include <opaque_fragment>`);
+        #include <opaque_fragment>
+        #ifdef OPAQUE
+        gl_FragColor.a = uMark; // không trộn nên alpha rảnh: postfx đọc lại để biết chỗ nào có quái dưới lớp chiêu
+        #endif`);
   };
   m.customProgramCacheKey = () => 'skinned-rig';
   return m;
@@ -191,6 +196,7 @@ export class SkinnedRig {
 
   update(dt, anim) {
     this.time += dt;
+    if (anim.state === 'dead') this.material.userData.mark.value = 1; // xác không còn là mối nguy, khỏi kẻ bóng dáng
     let name = this.actions[anim.clip] ? anim.clip : this.clips[anim.state]; // lớp chưa có động tác riêng thì diễn theo trạng thái
     if (this.hurt < 1) {
       this.hurt += dt / 0.32;
@@ -253,8 +259,12 @@ export class SkinnedRig {
   // Nhuộm cả da lẫn áo; null là trả màu gốc.
   dye(hex) { this.material.color.set(hex ?? 0xffffff).multiplyScalar((this.def.shade ?? SKIN) * (hex == null ? 1 : 1.6)); }
 
-  // Viền sáng quanh thân: tinh anh mang màu dấu ấn, đứng trong tối vẫn nhận ra.
-  setEdge(hex, k = 1) { this.material.userData.edge.value.set(hex).multiplyScalar(k); }
+  // Viền sáng quanh thân: tinh anh mang màu dấu ấn, đứng trong tối vẫn nhận ra. Chỉ quái có viền này nên ghi dấu luôn cho postfx.
+  setEdge(hex, k = 1) {
+    const { edge, mark } = this.material.userData;
+    edge.value.set(hex).multiplyScalar(k);
+    mark.value = hex ? MARK : 1;
+  }
 
   reset() {
     for (const k in this.actions) this.actions[k].weight = k === 'idle' ? 1 : 0;

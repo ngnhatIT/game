@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CALM, HERO } from './calm.js';
+import { CALM, HERO, gather } from './calm.js';
 
 const MAX = 96, REACH = 20;
 const M = new THREE.Matrix4();
@@ -94,7 +94,9 @@ export class FootShadows {
     this.focus = game.player;
     this.mesh.count = 0;
     for (const e of game.heroes) this.#add(e);
+    const { count } = this.mesh;
     for (const e of game.enemyList) this.#add(e);
+    gather(this.mesh.count - count);
     if (game.zones.inTown) for (const e of game.town.people) this.#add(e);
     this.mesh.instanceMatrix.needsUpdate = true;
     this.#mark(game.player, game.zones.inTown);

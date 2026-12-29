@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { CROWD, MARK } from './calm.js';
 import { lookOf } from './looks.js';
 import { MOON_DIR } from '../world/lighting.js';
 import { GROUND } from '../world/textures.js';
@@ -69,8 +70,10 @@ void main() {
 }`;
 
 const GRADE = /* glsl */`
-uniform sampler2D tScene, tBloom, tAo, tGlare; uniform float uTime, uHurt, uPulse, uAspect, uAo, uBloom, uSharp; uniform vec2 uTexel; uniform vec3 uShadow, uLight; uniform vec4 uTone; varying vec2 vUv;
+uniform sampler2D tScene, tBloom, tAo, tGlare; uniform float uTime, uHurt, uPulse, uAspect, uAo, uBloom, uSharp, uCrowd; uniform vec2 uTexel; uniform vec3 uShadow, uLight; uniform vec4 uTone; varying vec2 vUv;
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+// Phần thân quái còn lộ qua các lớp chiêu: quái ghi alpha rất lớn, nền là 1, chiêu phủ dày thì nhỏ dần.
+float seen(vec2 o) { return (texture2D(tScene, vUv + o).a - 1.0) / ${(MARK - 1).toFixed(1)}; }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec2 d = vUv - 0.5;
@@ -103,6 +106,17 @@ void main() {
   c *= 1.0 - smoothstep(0.1, 0.62, r2) * uTone.w;
   float beat = 0.75 + 0.25 * sin(uTime * 6.0);
   c = mix(c, vec3(0.30, 0.0, 0.0) * (0.3 + l), smoothstep(0.05, 0.42, r2) * uHurt * beat * 0.85);
+  if (uCrowd > 0.01) {
+    // Bóng dáng quái lúc đông: ngoài mép là nét tối, trong mép là nét sáng, thân bị chiêu phủ thì trầm xuống cho tách khỏi lửa.
+    vec2 w = uTexel * max(0.8, 0.0011 / uTexel.y);
+    vec4 far = max(vec4(seen(w), seen(-w), seen(vec2(-w.x, w.y)), seen(vec2(w.x, -w.y))), 0.0);
+    float raw = max(seen(vec2(0.0)), 0.0), most = max(raw, max(max(far.x, far.y), max(far.z, far.w))), least = min(min(far.x, far.y), min(far.z, far.w));
+    // Chia cho chỗ lộ rõ nhất quanh đó: chiêu phủ dày hay mỏng thì mép vẫn mịn như nhau.
+    float near = smoothstep(0.02, 0.06, most), here = raw / max(most, 0.02), rim = here * smoothstep(0.7, 0.0, least / max(most, 0.02));
+    float veil = 1.0 - smoothstep(0.35, 0.95, most);
+    c *= 1.0 - uCrowd * near * ((0.45 + 0.35 * veil) * (1.0 - here) + 0.35 * veil * here * (1.0 - rim));
+    c += uCrowd * near * rim * (0.05 + 0.25 * veil) * vec3(0.95, 0.97, 1.0);
+  }
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   c += (hash(gl_FragCoord.xy + fract(uTime) * 971.0) - 0.5) * 0.022;
   gl_FragColor = vec4(c, 1.0);
@@ -142,7 +156,7 @@ export class PostFX {
       uShadow: { value: new THREE.Vector3() }, uLight: { value: new THREE.Vector3() }, uTone: { value: new THREE.Vector4() },
       tGlare: { value: this.mips[LEVELS - 1].texture }, uSharp: { value: 0 }, uTexel: { value: new THREE.Vector2() },
       tScene: { value: this.sceneRT.texture }, tBloom: { value: this.mips[0].texture },
-      uTime: { value: 0 }, uHurt: { value: 0 }, uPulse: { value: 0 }, uAspect: { value: 1 },
+      uTime: { value: 0 }, uHurt: { value: 0 }, uPulse: { value: 0 }, uAspect: { value: 1 }, uCrowd: CROWD,
     });
     this.quad = new FullScreenQuad(this.down);
     this.hurt = 0;
