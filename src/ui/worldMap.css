@@ -104,7 +104,7 @@
 .act-lamps circle { animation: act-lamp 1.8s ease-out both; animation-delay: calc(.5s + var(--i) * .22s); }
 @keyframes act-lamp { from { opacity: 0; } }
 .act-text { position: relative; margin-top: -26vh; text-align: center; }
-.act-text p { font-size: 1.7rem; color: #b9a67e; animation: fade 1.6s .9s both; }
+#ui .act-text p { max-width: none; margin: 0; font-size: clamp(1.3rem, 2.4vw, 2.3rem); letter-spacing: .28em; text-indent: .28em; text-align: center; text-transform: uppercase; color: #cdb98c; animation: fade 1.6s .9s both; }
 #ui .modal.act h1 { font-size: clamp(3.4rem, 8.6vw, 8.5rem); line-height: 1.22; animation: sign-name 2.2s 1.7s ease-out both; }
 .act-skip { position: absolute; right: 2rem; bottom: 1.4rem; padding: .3rem .6rem; border: 0; background: none; cursor: pointer; animation: fade 1s 3.4s both; }
 #ui .act-skip { color: #a3977d; }
