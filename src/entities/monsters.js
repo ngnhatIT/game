@@ -454,6 +454,7 @@ class Monster extends Actor {
   chooseTarget() {
     let best = null, bestD = this.def.aggro;
     for (const h of this.game.heroes) {
+      if (h.escorted) continue; // người được dắt đi luôn gần hơn ta: chỉ toán phục kích mới nhắm vào họ
       const d = dist(this, h);
       if (h.alive && d < bestD && lineClear(this.game.dungeon, this.x, this.z, h.x, h.z, 0.1)) { best = h; bestD = d; }
     }

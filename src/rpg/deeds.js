@@ -41,6 +41,7 @@ class Ward extends Actor {
   constructor(game, at) {
     super(game, { group: new Object3D(), height: 1.8, flash() {} }, 0.4);
     this.maxHp = this.hp = Math.round(game.player.maxHp * WARD.hp);
+    this.escorted = true;
     this.stats = { armor: game.player.stats.armor };
     this.place(at.x, at.z);
   }
