@@ -47,7 +47,7 @@ import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { heed } from './world/omens.js';
 import { landmarkSite } from './world/wildProps.js';
-import { markSite } from './world/themes/halls.js';
+import { hallMark } from './world/themes/halls.js';
 import { Wardens } from './rpg/wardens.js';
 import { Waypoints } from './rpg/waypoints.js';
 import { NODES } from './rpg/tree.js';
@@ -391,7 +391,7 @@ game.applySettings();
 game.ui = new UI(game);
 // Hộp thoại nào cũng gỡ khung thoại đang mở; phải tháo đúng cách trước, nếu không game dừng mãi. Nhóm Tạm Dừng thì chừa: nó tự giữ game dừng, và không mở được khi đang đọc.
 game.ui.modal = (cls, ...rest) => { if (!cls.startsWith('pause')) game.ui.tale.drop(); return UI.prototype.modal.call(game.ui, cls, ...rest); };
-const threatened = () => game.enemyList.some((m) => m.alive && Math.hypot(m.x - game.player.x, m.z - game.player.z) < 11);
+const threatened = () => game.enemyList.some((m) => m.alive && Math.hypot(m.x - game.player.x, m.z - game.player.z) < 16);
 game.onZone = () => {
   rig.tour = null;
   game.rift.moved();
@@ -408,7 +408,7 @@ game.onZone = () => {
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
   else if (first) {
     // Vật mốc cao thì nhìn quá ra sau lưng cho ngọn khỏi bị cắt; vật mốc hầm tựa vách thì đứng từ trong phòng nhìn vào.
-    const { map } = game.zones.current, far = landmarkSite(map), wall = !map.town && !map.wild && markSite(map), sign = () => game.ui.arrival(id, sub);
+    const { map } = game.zones.current, far = landmarkSite(map), wall = hallMark(map), sign = () => game.ui.arrival(id, sub);
     if (calm() || threatened() || !(far || wall)) sign();
     else if (far) rig.visit(far.x - 2.4, far.z - 2.4, sign);
     else rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
@@ -557,8 +557,8 @@ function frame(now) {
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
   if (!game.running) drift(now / 1000);
-  else if (rig.tour && (!live || game.input.held.size || game.input.pressed.size || game.input.mouse.down || threatened())) rig.leave(); // phím nào cũng bỏ qua
-  rig.scout(real, focus);
+  else if (rig.tour && !trip && (game.paused || game.input.pressed.size || game.input.mouse.clicked || threatened())) rig.leave(); // bấm gì cũng bỏ qua; phím còn giữ từ lúc bước vào cổng thì không tính
+  rig.scout(trip ? 0 : real, focus); // màn còn tối thì đứng chờ ở vật mốc
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);
   heed(game, real);

@@ -174,6 +174,9 @@ export function markSite(d) {
   return spots.sort((p, q) => p.far - q.far)[0] ?? null;
 }
 
+/** Vật mốc thật sự có dựng ở hầm này; hầm mộ chính không có thì null. */
+export const hallMark = (d) => (HALLS[d.region] && models(d.region, 'mark').length ? markSite(d) : null);
+
 /** Chỗ đặt rương lớn của phòng cuối: sát hai vách xa, cách mọi cổng và tâm phòng từ 3 ô. */
 export function chestSite(d) {
   const r = d.end, mark = markSite(d), runs = channels(d), spots = [];
