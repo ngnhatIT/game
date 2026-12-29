@@ -67,8 +67,10 @@ test('Tobin đứng cạnh bàn thờ đọc tên, quái gần đó dừng tay l
   assert.ok(l > 2.7 && l < 9, `đứng cách ${l}`);
   assert.equal(deeds.stop('readnames').kind, 'stage');
   run(g, 0.2);
-  press(g, g.zones.current.site.targets.find((o) => o.kind === 'deed' && o.name === 'Bàn thờ ngoài trời'));
+  g.player.place(at.x + 1, at.z + 1);
+  assert.ok(deeds.speak('tobin'), 'bấm vào Tobin cũng là bắt đầu giữ bàn thờ');
   assert.ok(deeds.held);
+  assert.equal(deeds.speak('tobin'), false, 'đang giữ rồi thì không gọi lại');
   assert.ok(deeds.folk().includes('tobin'));
   let still = false;
   run(g, 25, () => { still ||= alive(g).some((m) => m.room?.deed && m.stunUntil > g.time + 2); return still; });

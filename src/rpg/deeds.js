@@ -129,6 +129,8 @@ export class Deeds {
 
   /** Bấm F vào một người: bước đang chờ người này. Trả false nếu không có. Nhận và trả việc là phần của `Tale.talk`. */
   speak(npc) {
+    const post = !this.held && this.jobs.find((o) => { const n = this.#here(o); return n?.do === 'guard' && n.npc === npc; });
+    if (post) { this.use(post, 0); return true; } // người đứng cạnh vật cần giữ: bấm vào ai cũng là bắt đầu giữ
     const j = this.#calls(npc), s = j && this.#now(j), { tale } = this.game.ui;
     if (!j) return false;
     const { at } = j, on = (fn) => (...a) => { if (this.jobs.includes(j) && j.at === at) fn(...a); };
