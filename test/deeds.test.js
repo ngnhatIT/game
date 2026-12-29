@@ -151,6 +151,7 @@ test('escort: đi theo đường, đợi khi người chơi ở xa, tới nơi t
   g.player.place(far.x, far.z);
   run(g, 2);
   assert.ok(gap(w, from) < 1, 'người chơi ở xa thì đứng đợi');
+  assert.ok(g.toasts.some((t) => /đang đợi ngươi/.test(t.text ?? t)), 'đứng đợi thì phải có lời nhắc');
   for (let i = 0; i < 400 && at(g) === 0; i++) { g.player.place(w.x, w.z); run(g, 0.5); cull(g); }
   assert.equal(at(g), 1);
   assert.deepEqual(g.says.filter((s) => s.name === 'Malgrath').map((s) => s.text), ['Một.', 'Hai.']);
