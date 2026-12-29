@@ -171,11 +171,11 @@ test('CR-003: câu riêng của năm lớp và hai lựa chọn ở phần mở 
 });
 
 test('CR-003: ký ức và lời khép, gồm câu riêng của năm lớp và hai lựa chọn, giữ nguyên chữ', () => {
-  // Dấu vân của memory và close mọi chương, mọi lựa chọn, chụp trước khi sửa.
+  // Dấu vân của memory và close mọi chương hồi một, mọi lựa chọn, chụp trước khi sửa.
   const before = { necromancer: '1bf801de67391b61', barbarian: '1477692fcf9df41a', sorceress: 'd5dc254a2847c561', paladin: '75922e6d6f684bbf', amazon: 'f0ba4b41b1084efc' };
   const now = {};
   everyone((cls) => {
-    const all = CHOICES.map((choice) => CHAPTERS.map((c) => { const t = Story.prototype.telling.call({ choice }, c); return [t.memory, t.close]; }));
+    const all = CHOICES.map((choice) => CHAPTERS.slice(0, 9).map((c) => { const t = Story.prototype.telling.call({ choice }, c); return [t.memory, t.close]; }));
     now[cls] = createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16);
   });
   assert.deepEqual(now, before);

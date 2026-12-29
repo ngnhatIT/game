@@ -6,12 +6,11 @@ import { Pool } from '../core/pool.js';
 import { inShape } from '../combat/shapes.js';
 import { lineClear, moveCircle, canStand } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
+import { eliteName } from './eliteNames.js';
 import { PACKS, mixOf } from './packs.js';
 import { TYPES } from './types.js';
 
 export { PACKS, TYPES };
-
-const TITLES = ['Vorgath', 'Azmorr', 'Skarn', 'Ulthrek', 'Morvane', 'Drazhul', 'Keth', 'Ormund'];
 
 // Mỗi thuộc tính của tinh anh có màu và hình riêng, bay quanh thân thành ấn.
 export const AFFIXES = {
@@ -37,6 +36,7 @@ const TAU = Math.PI * 2, GOLDEN = 2.39996;
 const RESPAWN = 45, LEASH = 30, WAKE = 24, GRAVITY = 22, SLIDE = 9;
 const POUNCE = { radius: 1.35, windup: 0.62, near: 2.4, far: 6 };
 const LUNGE = { near: 0.8, far: 5.6, past: 3, width: 1.3, wait: 2.6 }; // chó: vọt quá người mục tiêu, chờ ra sau lưng tối đa `wait` giây
+const WHITE = new Color(0xffffff);
 const SMASH = { reach: 2.4, radius: 2.9, stuck: 2.8, open: 1.6 }; // đồ tể: đập trượt thì kẹt dao `stuck` giây, chịu sát thương nhân `open`
 const VEIL = { hide: 2.4, show: 3.2, alpha: 0.2, pace: 1.5 }; // oan hồn: mờ tối đa, hiện tối thiểu (giây); lúc mờ lướt nhanh hơn để hiện ra là đã vào tầm
 const MEND = { range: 9, share: 0.24, most: 5, windup: 1.3, every: 7 };
@@ -45,11 +45,20 @@ const HALO = { inner: 2.6, outer: 6 }, BOND = { range: 9, keep: 0.35 }, RAGE = {
 const GUARD = { arc: 1.15, share: 0.88, stun: 1.6, open: 4, stages: 3 };
 const SHIVER = { radius: 2.2, delay: 0.6, chill: 1.6, color: 0x1e90ff }; // vòng băng khi Mảnh Khóc vỡ: xanh để phân biệt với đòn đau
 const ICE = 0x9ae8ff;
+// Mỏ neo của Kẻ Chết Đuối: ném theo đường thẳng tới hết `length`, móc trúng thì lôi về còn cách `stop`. Lướt là đứt xích. Trượt thì nó đứng hở sườn `miss` giây.
+export const HOOK = { near: 3, far: 7, length: 8, width: 1.2, windup: 1.2, recover: 1.25, share: 0.6, every: 8, drag: 0.42, stop: 1.9, miss: 1.3 };
+const BRITTLE = { from: 0.22, more: 1.6 }; // muối giòn: một đòn từ `from` máu tối đa trở lên thì vỡ thêm
+const BRINE = { radius: 2.3, life: 5, chill: 0.3 }; // vũng muối Xác Muối để lại: chỉ chậm khi còn đứng trong
+// Bài ca của San Hô Hát: từng vành nối nhau lan ra. Đứng ở vành ngoài, đợi vành trong tắt rồi bước vào là thoát.
+export const SONG = { from: 1.1, band: 1.25, count: 6, step: 0.3, lead: 0.8, every: 2.6 };
+const CORAL = 0x5affe0, ROSE = 0xffb8c4, WATER = 0x7fc4cc;
 const HEX_RADIUS = 3, BURST_RADIUS = 3.6;
 // Sắc da áo theo vùng, xám 0xcccccc là giữ nguyên; mỗi con lấy một sắc theo chỗ nó sinh ra.
-const HUES = {
+export const HUES = {
   wild: [0xecd0a8, 0xaec496, 0x9a98a8], swamp: [0x8cd070, 0x5ea090, 0xdcd870], ash: [0xf49060, 0x807478, 0xf8c880], abbey: [0xb8a6ea, 0x88a0d8, 0xf0d4c8], frost: [0xacd6fa, 0xe0f0f8, 0x94b8e4],
-  crypt1: [0xcccccc, 0xf0cc90, 0x909cac], crypt2: [0x98d4c4, 0x8098c8, 0xe8d8b0], crypt3: [0xf08878, 0xa87880, 0xe0ccb8], den: [0xf09058, 0xa88850, 0xdcb0a0], rift: [0xb496f4, 0x8c94e4, 0xeca8e4],
+  crypt1: [0xcccccc, 0xf0cc90, 0x909cac], crypt2: [0x98d4c4, 0x8098c8, 0xe8d8b0], crypt3: [0xf08878, 0xa87880, 0xe0ccb8], den: [0xf09058, 0xa88850, 0xdcb0a0], sunken: [0x78c8a0, 0xc8d8a0, 0x5c98a0], foundry: [0xffa868, 0xa08088, 0xe8d0a0], ossuary: [0xf0e4c0, 0xb0b0d8, 0xd8b8b0], icehall: [0x8ccaf4, 0xe8eef8, 0xb0a8e8],
+  // Hồi Hai: nhạt màu để sắc riêng của muối, áo dầu và san hô không bị nhuộm mất.
+  salt: [0xf4d8cc, 0xe0dce4, 0xf0c8b0], harbor: [0xb4d8dc, 0xe0d4b8, 0x9cb8cc], coral: [0xe0c0ec, 0xb4e0e4, 0xf0c4d4], wreck: [0xc0b898, 0xa4c4c0, 0xd8c4a8], ferry: [0xc4c8d8, 0x9ca4bc, 0xe4d8b0], rift: [0xb496f4, 0x8c94e4, 0xeca8e4],
 };
 const TONE = new Color(), MARK = new Color(), SHINE = 1.8; // mắt và lõi tinh anh sáng hơn chừng này lần
 const scatter = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); }; // không đụng tới rng của trận
@@ -92,7 +101,7 @@ class Front {
   constructor() {
     this.list = [];
     this.melee = this.ranged = 0;
-    this.nextAt = this.planAt = this.spin = 0;
+    this.nextAt = this.planAt = this.spin = this.songAt = 0;
   }
 }
 
@@ -107,7 +116,7 @@ class Monster extends Actor {
     this.rig.group.rotation.order = 'YXZ'; // ngả người theo hướng đang nhìn
   }
 
-  spawn(x, z, room, level, { elite = false, yaw = Math.random() * TAU } = {}) {
+  spawn(x, z, room, level, { elite = false, yaw = Math.random() * TAU, affixes = null } = {}) {
     const { rng } = this.game, { def } = this, { dire } = this;
     this.rig.reset();
     this.room = room;
@@ -122,10 +131,10 @@ class Monster extends Actor {
     this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1) * (1 + DIRE.hp * dire));
     this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (1 + DIRE.damage * dire);
     this.pause = 1 - DIRE.haste * Math.min(1, dire);
-    this.affixes = this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
+    this.affixes = affixes?.length ? [...affixes] : this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
     this.armor = def.armor + (this.has('iron') ? 60 : 0);
     this.level = level;
-    this.name = this.elite ? `${rng.pick(TITLES)} ${this.affixes.map((id) => AFFIXES[id].name).join(', ')}` : def.name;
+    this.name = this.elite ? [this.affixes.length ? eliteName(rng, this.region, this.affixes[0]) : def.name, ...this.affixes.slice(1).map((id) => AFFIXES[id].name)].join(', ') : def.name;
     this.alive = true;
     this.byPlayer = this.shatter = this.broken = this.token = this.sees = this.clear = this.settled = false;
     this.target = this.act = this.leap = this.tell = null;
@@ -138,6 +147,8 @@ class Monster extends Actor {
     this.invulnerable = this.bonded = this.raged = this.landed = false;
     if (this.opening) this.opening.visible = false;
     this.titan = this.barren = false; // `barren`: không cho kinh nghiệm hay đồ
+    this.hookAt = this.drip = 0;
+    this.warden = this.caught = null; // `warden`: dòng của nó trong bảng kẻ có tên
     this.vy = this.kx = this.kz = this.lag = this.deadFor = this.slot = 0;
     this.slotR = 3.3;
     this.post = rng.range(-1.2, 1.2); // chỗ đứng trên vòng gác của bầy tế lễ
@@ -161,6 +172,7 @@ class Monster extends Actor {
   /** Phần sát thương lọt qua khiên băng, Combat gọi trước khi trừ máu. Sau lưng, đang choáng hoặc đang bay thì khiên không đỡ được. */
   parry(source, force) {
     const g = this.game;
+    if (this.def.brittle) return this.crack(force);
     this.guarded = this.shield > 0 && !this.y && g.time >= this.stunUntil && Math.abs(wrap(yawTo(this, source) - this.yaw)) < GUARD.arc;
     if (!this.guarded) return force;
     const before = this.guardStage(), x = this.x + Math.sin(this.yaw) * 0.9, z = this.z + Math.cos(this.yaw) * 0.9;
@@ -174,6 +186,15 @@ class Monster extends Actor {
     }
     if (!this.shield) this.unguard();
     return Math.max(1, Math.round(force * (1 - GUARD.share)));
+  }
+
+  // Muối giòn: đòn nặng làm vỡ thêm một mảng.
+  crack(force) {
+    if (force < this.maxHp * BRITTLE.from) return force;
+    const g = this.game;
+    g.debris?.burst(this.x, 1.3, this.z, { kind: 'ice', count: 6, speed: 4.5, up: 3.5, color: ROSE });
+    g.audio.play('shatter', { x: this.x, z: this.z, volume: 0.4 });
+    return Math.round(force * BRITTLE.more);
   }
 
   guardStage() {
@@ -211,14 +232,15 @@ class Monster extends Actor {
   dress(hue) {
     const { group } = this.rig, mark = this.elite ? AFFIXES[this.affixes[0]].color : null;
     TONE.set(hue);
+    if (this.def.vivid) TONE.lerp(WHITE, 0.65); // áo dầu, muối, san hô là dấu nhận ra: sắc vùng chỉ phớt qua
     if (mark != null) {
       TONE.lerp(MARK.set(mark), 0.42);
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);
-    this.rig.setEdge?.(mark ?? hue, mark == null ? 0.16 : 1.1);
+    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark != null ? 0.7 : this.def.vivid ? 0.25 : 0.5);
     if (this.elite && !this.aura) {
-      this.aura = this.game.effects.createAura(0xffffff, 2.2);
+      this.aura = this.game.effects.createAura(0xffffff, 1.6);
       group.add(this.aura);
     }
     while (this.sigils.length < this.affixes.length) {
@@ -233,7 +255,7 @@ class Monster extends Actor {
     });
     if (!this.aura) return;
     this.aura.visible = this.elite;
-    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark);
+    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark).multiplyScalar(0.35); // vòng nhận mặt, không được sáng ngang vùng báo đòn
   }
 
   hideMarks() {
@@ -242,6 +264,10 @@ class Monster extends Actor {
   }
 
   ornament(dt) {
+    if (this.type === 'drowned' && this.alive && (this.drip -= dt) <= 0) {
+      this.drip = 0.16;
+      this.game.particles.emit({ x: this.x, y: 1.5, z: this.z, count: 2, color: WATER, color2: 0x16343c, radius: 0.6, spread: 0.2, speed: 0.4, gravity: 13, size: 0.12, life: 0.45 });
+    }
     if (!this.elite || !this.alive) return;
     const { time, particles } = this.game, n = this.affixes.length;
     for (let i = 0; i < n; i++) {
@@ -330,6 +356,7 @@ class Monster extends Actor {
 
   onDealt(h, amount) {
     this.landed = true;
+    if (this.act?.state === 'cast' && this.type === 'drowned') this.caught ??= h;
     if (!this.alive || !this.has('leech')) return;
     this.hp = Math.min(this.maxHp, this.hp + Math.min(amount * 2, this.maxHp * 0.03)); // chặn trên để không thành bất tử
     this.game.effects.beam(h, this, { color: AFFIXES.leech.color, duration: 0.45 });
@@ -361,6 +388,10 @@ class Monster extends Actor {
       this.shatter = true;
       if (source !== this) this.shiver();
     }
+    if (this.type === 'salter') {
+      this.shatter = true;
+      if (source !== this) this.game.monsters.brine(this.x, this.z);
+    }
     if (room?.pack === 'warband' && this.type === 'knight') this.rout();
     if (this.byPlayer && !this.barren) g.drops.fromMonster(this);
     if (this.byPlayer) g.onKill?.(this);
@@ -377,9 +408,9 @@ class Monster extends Actor {
     this.broken = true;
     this.rig.group.visible = false;
     this.deadFor = Math.max(this.deadFor, 2);
-    const ice = this.type === 'shard';
-    g.debris.burst(this.x, this.y + 0.9, this.z, { kind: ice ? 'ice' : 'bone', count: this.elite ? 30 : 13, speed: 5.5, up: 5, color: ice ? 0xa8e4ff : 0xe6d9b8 });
-    g.audio.play('shatter', { x: this.x, z: this.z, volume: 0.6 });
+    const ice = { shard: 0xa8e4ff, salter: ROSE }[this.type];
+    g.debris.burst(this.x, this.y + 0.9, this.z, { kind: ice ? 'ice' : 'bone', count: this.elite ? 30 : 13, speed: 5.5, up: 5, color: ice ?? 0xe6d9b8 });
+    g.audio.play(this.type === 'salter' ? 'saltcrack' : 'shatter', { x: this.x, z: this.z, volume: 0.6 });
   }
 
   // Vòng cảnh báo không gắn chủ vì chủ đã chết và có thể được tái sử dụng.
@@ -423,6 +454,7 @@ class Monster extends Actor {
   chooseTarget() {
     let best = null, bestD = this.def.aggro;
     for (const h of this.game.heroes) {
+      if (h.escorted) continue; // người được dắt đi luôn gần hơn ta: chỉ toán phục kích mới nhắm vào họ
       const d = dist(this, h);
       if (h.alive && d < bestD && lineClear(this.game.dungeon, this.x, this.z, h.x, h.z, 0.1)) { best = h; bestD = d; }
     }
@@ -544,6 +576,7 @@ class Monster extends Actor {
   // ---- Cận chiến: có lượt thì áp sát, chưa có thì giữ vòng vây.
   brawl(t, d, speed, dt) {
     const g = this.game, now = g.time, front = g.monsters.front(t);
+    if (this.type === 'drowned' && now >= this.hookAt && now >= this.coolUntil && now >= front.nextAt && d > HOOK.near && d < HOOK.far && this.clear && (this.token || g.monsters.open(t, this))) return this.hook(t, front);
     if (d > 8) this.flankAt = now + LUNGE.wait;
     if (this.token && now > this.tokenUntil && !this.elite) {
       this.token = false;
@@ -648,7 +681,7 @@ class Monster extends Actor {
       });
       return this.perform('attack', windup * k, recover * k, null);
     }
-    if (this.type === 'brute') return this.smash(windup * k, recover * k);
+    if (this.type === 'brute' || this.type === 'drowned') return this.smash(windup * k, recover * k);
     return this.perform('attack', windup * k, recover * k, () => {
       if (t.alive && dist(this, t) - t.r - this.r < range + 0.6) g.combat.hurtHero(t, this.damage, this);
     });
@@ -682,6 +715,35 @@ class Monster extends Actor {
       this.coolUntil = Math.max(this.coolUntil, this.openUntil);
     });
     this.perform('attack', windup, recover, null);
+  }
+
+  // Ném neo theo đường báo trước, trúng thì móc.
+  hook(t, front) {
+    const g = this.game, { windup, recover, length, width, share } = HOOK, k = this.commit(t, front, windup, recover), { x, z, yaw } = this;
+    if (!this.token && !this.elite) front.melee++;
+    this.token = true;
+    this.hookAt = g.time + HOOK.every;
+    this.caught = null;
+    g.audio.play('anchor', { x, z, volume: 0.8 });
+    g.combat.strike({ type: 'line', x, z, yaw, length, width }, windup * k, this.damage * share, this, () => {
+      g.audio.play('slam', { x: x + Math.sin(yaw) * length, z: z + Math.cos(yaw) * length, volume: 0.45 });
+      g.particles.emit({ x: x + Math.sin(yaw) * length, y: 0.2, z: z + Math.cos(yaw) * length, count: 18, color: WATER, color2: 0x16343c, radius: 0.5, spread: 0.7, speed: 5, up: 2.5, gravity: 11, size: 0.16, life: 0.6 });
+      if (this.caught) this.reel(this.caught);
+      else if (this.act) {
+        this.expose(HOOK.miss);
+        this.coolUntil = Math.max(this.coolUntil, this.openUntil);
+      }
+    });
+    this.perform('cast', windup * k, recover * k, null);
+  }
+
+  // Lôi người về trước mặt. Lướt, nó chết hoặc nó choáng thì xích tuột.
+  reel(h) {
+    const g = this.game, from = dist(this, h), flow = g.combat.during(HOOK.drag, (k) => {
+      if (!this.alive || !h.alive || h.invulnerable || g.time < this.stunUntil) { flow.on = false; return; }
+      const d = dist(this, h), want = Math.max(HOOK.stop, from + (HOOK.stop - from) * k), pull = d - want;
+      if (pull > 0) moveCircle(g.dungeon, h, ((this.x - h.x) / d) * pull, ((this.z - h.z) / d) * pull);
+    });
   }
 
   // Vọt thẳng qua người mục tiêu theo dải báo trước; trượt thì đáp ra phía bên kia.
@@ -721,8 +783,12 @@ class Monster extends Actor {
   harass(t, d, speed, dt) {
     const g = this.game, now = g.time, front = g.monsters.front(t);
     const { keep, shy = 0, range } = this.def, close = d < shy && now >= this.corneredUntil; // bị áp sát thì lo chạy, dồn góc mới bắn liều
-    if (!close && this.sees && d < range && now >= this.coolUntil && now >= front.nextAt && g.monsters.open(t, this)) {
+    if (this.def.song && now < front.songAt && this.sees && d < range) { // mỗi lúc một giọng, nghe mới ra nhịp
+      turn(this, yawTo(this, t), 10, dt);
+      if (d >= keep) return this.idle();
+    } else if (!close && this.sees && d < range && now >= this.coolUntil && now >= front.nextAt && g.monsters.open(t, this)) {
       front.ranged++;
+      if (this.def.song) return this.sing(t, front);
       if (this.room?.pack === 'ritual' && this.room.casters > 1 && now >= this.room.hexAt) return this.hex(t, front);
       return this.bolt(t, front);
     }
@@ -749,6 +815,38 @@ class Monster extends Actor {
       for (let i = -shots; i <= shots; i++) g.projectiles.fire({ x: this.x, z: this.z, yaw: this.yaw + i * 0.26, speed: shot.speed, color: shot.color, damage: this.damage, owner: this });
       g.audio.play('shoot', this);
     });
+  }
+
+  // Từng vành nổ nối nhau từ trong ra ngoài; một bài chỉ trúng mỗi người một lần.
+  sing(t, front, voices = this.elite ? 2 : 1) {
+    const g = this.game, { windup, recover } = this.def, { from, band, count, step, lead, every } = SONG, long = (voices - 1) * step * 4;
+    const k = this.commit(t, front, windup, recover + long), { x, z } = this;
+    this.coolUntil += every;
+    front.songAt = g.time + windup + count * step * 0.5 + long;
+    for (let v = 0; v < voices; v++) {
+      const heard = new Set();
+      for (let i = 0; i < count; i++) {
+        const shape = { type: 'ring', x, z, inner: from + i * band, outer: from + (i + 1) * band };
+        // Mỗi vành chỉ hiện `lead` giây trước khi nổ: trên sàn luôn có hai ba vành, nhìn ra ngay vành nào tới trước.
+        const due = windup * k + (i + v * 4) * step, wait = Math.max(0, due - lead);
+        const show = () => g.combat.strike(shape, due - wait, 0, this, () => {
+          for (const h of g.heroes) if (h.alive && !heard.has(h) && inShape(shape, h.x, h.z, h.r * 0.6) && g.combat.hurtHero(h, this.damage, this)) heard.add(h);
+          this.ripple(shape.outer);
+        }, i + v > 0);
+        if (wait) g.combat.after(wait, show, this);
+        else show();
+      }
+    }
+    this.perform('cast', windup * k, (recover + long) * k, () => g.audio.play('chorus', { x, z, volume: 0.9 }));
+  }
+
+  // Gợn sáng chạy theo vành vừa nổ.
+  ripple(r) {
+    const { particles } = this.game, n = Math.ceil(r * 3);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU, dx = Math.sin(a), dz = Math.cos(a);
+      particles.emit({ x: this.x + dx * r, y: 0.15, z: this.z + dz * r, count: 1, color: i % 3 ? CORAL : 0xff7ac0, color2: 0x0c2a4a, radius: 0.1, spread: 0.1, dir: [dx * 0.5, 1, dz * 0.5], speed: 2.6, gravity: 5, drag: 1.5, size: 0.2, life: 0.45 });
+    }
   }
 
   // ---- Oan hồn: mờ thì lướt tới và không trúng đòn, hiện ra mới hồi máu cho bầy hoặc thét.
@@ -913,9 +1011,22 @@ export class Monsters {
     room.pz = toWorld(room.cz + rng.range(-mz, mz));
     const yaw = Math.atan2(start.cx - room.cx, start.cz - room.cz), sin = Math.sin(yaw), cos = Math.cos(yaw);
     for (const p of PACKS[pack](packSize(room.w * room.h, this.depth), rng)) {
-      const at = this.seat(room, room.px + p.x * cos + p.z * sin, room.pz - p.x * sin + p.z * cos, p.elite ? 0.8 : TYPES[p.type].r + 0.1);
+      const at = this.seat(room, room.px + p.x * cos + p.z * sin, room.pz - p.x * sin + p.z * cos, p.elite ? Math.max(0.8, TYPES[p.type].r * 1.35) : TYPES[p.type].r + 0.1);
       if (at) this.spawn(p.type, at.x, at.z, room, room.level, { elite: p.elite, yaw: yaw + (p.yaw ?? rng.range(-0.5, 0.5)) });
     }
+  }
+
+  // Vũng muối: đứng trong thì chậm, bước ra là hết. Của bãi chứ không của xác, vì xác được dùng lại.
+  brine(x, z) {
+    const g = this.game, shape = { type: 'circle', x, z, radius: BRINE.radius };
+    g.decals?.add(x, z, { kind: 'blood', radius: BRINE.radius, life: BRINE.life, color: ROSE });
+    g.particles.emit({ x, y: 0.2, z, count: 22, color: 0xfff0f0, color2: 0xa86a74, blend: 'normal', radius: BRINE.radius * 0.6, spread: 0.6, speed: 2.4, up: 1.4, gravity: 5, drag: 2, size: 0.3, life: 0.8 });
+    g.combat.during(BRINE.life, () => {
+      const p = g.player;
+      if (p.invulnerable || !inShape(shape, p.x, p.z, 0)) return;
+      if (g.time >= p.chillUntil) p.chill?.(BRINE.chill); // lần đầu bước vào mới có tiếng
+      else p.chillUntil = Math.max(p.chillUntil, g.time + BRINE.chill);
+    });
   }
 
   summon(x, z, level) {

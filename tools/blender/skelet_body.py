@@ -32,6 +32,19 @@ def long_bone(a, b, r, w, seg=6, off=(0, 0, 0)):
     return solid(curve([a, a.lerp(b, 0.5), b], [r * 1.55, r * 1.3, r * 0.85, r * 0.85, r * 1.3, r * 1.6], IVORY, w, seg=seg, n=5))
 
 
+def crystal(rnd, base, tip, r, mat, w, seg=5, waist=0.62):
+    """Lăng trụ băng hoặc muối: phình ở `waist` rồi vót nhọn, mỗi cạnh lệch một chút."""
+    a, b = V(base), V(tip)
+    d = (b - a).normalized()
+    s = d.cross(V((0, 0, 1)) if abs(d.z) < 0.9 else V((1, 0, 0))).normalized()
+    q = d.cross(s)
+    turn, wob = rnd.random() * 6.28, [0.8 + 0.4 * rnd.random() for _ in range(seg)]
+    ringed = lambda k, f: [C(a.lerp(b, k + 0.05 * (wob[i] - 1)) + (s * math.cos(turn + i / seg * 6.283) + q * math.sin(turn + i / seg * 6.283)) * r * f * wob[i]) for i in range(seg)]
+    vs = ringed(0, 0.82) + ringed(waist, 1) + [C(b)]
+    n = seg
+    return solid(Part(vs, [tuple(range(n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [(n + i, n + (i + 1) % n, 2 * n) for i in range(n)], mat, w))
+
+
 def flame(base, tip, r, w, mat=SOUL, sway=(0.02, 0, 0), seg=5):
     m = [V(base).lerp(V(tip), k) for k in (0, 0.35, 0.7, 1)]
     return solid(curve([m[0], m[1] - V(sway), m[2] + V(sway), m[3]], [r * 0.6, r, r * 0.5, 0.001], mat, w, seg=seg, n=4))

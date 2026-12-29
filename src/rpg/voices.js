@@ -22,6 +22,7 @@ export const VOICES = {
       'engage:keeper': ['Cái xẻng đó nặng. Con đừng vác một mình.', 'Ta tới trễ. Năm nay ta hết chỗ để đào.'],
       'engage:bell': ['Ta nghe chuông. Bảy mươi tư tiếng. Con đếm à?', 'Ta tới trễ. Năm nay ta hết chỗ để đào.'],
       phase2: ['Đưa ta chiếc đinh.', 'Một năm nữa thôi. Ta tính kỹ rồi.'],
+      phase3: ['Thôi. Ta không đánh con nữa.', 'Để ta đóng nốt chiếc này rồi ta nằm.'],
       fall: ['Vậy năm nay... ai trả?'],
       slay: ['Thấy chưa. Ta đã bảo phải có người trả.'],
     },
@@ -81,6 +82,26 @@ export const VOICES = {
         known: { engage: ['Con biết rồi. Ta nhìn là ta biết.', 'Vậy con lên đây để kéo chuông, hay để hỏi tội?'], fall: ['Con kéo đều lắm. Ta chưa bao giờ khen con.'] },
       },
     },
+  },
+  captain: {
+    name: 'Ysmay Vorr',
+    before: {
+      engage: ['Người trên cầu tàu kia. Tránh ra.', 'Đèn sáng rồi. Tàu tôi vào bến đây.'],
+      phase2: ['Kéo chuông. Gọi hết lên boong.', 'Ba trăm mười hai người. Tôi hứa sáng nay họ được xuống.'],
+      fall: ['Đèn vẫn sáng à... Vậy là vào được rồi.', 'Cho trẻ con xuống trước.'],
+      slay: ['Dọn cầu tàu đi. Người ta còn phải xuống.'],
+    },
+    known: { engage: ['Áo ngươi khô. Vậy ngươi là người trên bờ.', 'Thả dây xuống. Ngoài này lạnh lắm.'] },
+  },
+  ferryman: {
+    name: 'Người Lái Đò',
+    before: {
+      engage: ['Hai mươi hai. Hai mươi ba. Hai mươi bốn.', 'Còn một chỗ.'],
+      phase2: ['Khách đứng xa quá.', 'Ta giữ dây cho khách lâu rồi.'],
+      fall: ['Thôi. Ta không đếm nữa.', 'Chỗ ấy vẫn để trống. Muốn thì ngồi.'],
+      slay: ['Đủ rồi. Chèo thôi.'],
+    },
+    known: { engage: ['Khách tới trễ hai mươi lăm năm.', 'Cả đò ngồi đợi. Không ai phàn nàn.'] },
   },
 };
 

@@ -35,7 +35,7 @@ function placeRooms(rng) {
 }
 
 /** Vùng ngoài trời: cùng cấu trúc với generateTown, một vùng đất liền mạch không tường không hành lang. `links[0]` là lối về, `links[1]` lối ra chính. */
-export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, links = ['town', 'swamp', 'den'], lair = null, late = 0 } = {}) {
+export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, links = ['town', 'swamp', 'den'], lair = null, late = 0, caves = [] } = {}) {
   // Lối ra, trụ, bàn thờ gieo bằng chuỗi riêng để địa hình và vật cản của cùng seed giữ như trước.
   const rng = makeRng(seed), extra = makeRng(seed + 77), size = GRID, cells = new Uint8Array(size * size);
   const { biomes } = theme, kinds = Object.keys(biomes);
@@ -197,17 +197,18 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
     place(rng.pick(b.stray), x, z);
   }
 
+  const den = lair && lairCamp(); // chọn trước khi mở lối thêm, để lối mới không đẩy bãi boss của ván cũ đi chỗ khác
   if (late) placeLate();
-  if (lair) clearLair();
+  if (lair) clearLair(den);
 
   // Lối thêm sau: gieo chuỗi riêng, chọn chỗ bờ xa cổng mà sát một bãi nhất nên chỉ vài ô đất và vật cản quanh đó đổi.
   function placeLate() {
     const own = makeRng(seed + 303);
     for (const to of links.slice(-late)) {
       const near = (c) => Math.min(...rooms.map((r) => far(r, c)));
-      const free = shoreline().filter((c) => c.z > gate.z + 10 && Math.hypot(c.x - gate.x, c.z - gate.z) > 36 && keep.every((k) => Math.hypot(k.x - c.x, k.z - c.z) > 7));
+      const free = shoreline().filter((c) => c.z > gate.z + 10 && Math.hypot(c.x - gate.x, c.z - gate.z) > 36 && keep.every((k) => Math.hypot(k.x - c.x, k.z - c.z) > 7) && !(den && far(den, c) < lair.radius / CELL + 5));
       const exit = free.reduce((a, b) => (near(b) < near(a) ? b : a));
-      d.exits.push({ x: exit.x, z: exit.z, to, kind: 'gate' });
+      d.exits.push({ x: exit.x, z: exit.z, to, kind: caves.includes(to) ? 'cave' : 'gate' });
       keep.push(exit);
       walk(rooms.reduce((a, b) => (far(b, exit) < far(a, exit) ? b : a)), exit, own);
     }
@@ -222,10 +223,13 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
   }
 
   // Bãi của boss: lấy một bãi quái có sẵn, dọn trống vòng đấu. Làm sau cùng để địa hình của cùng seed giữ như trước, bản lưu cũ không lệch.
-  function clearLair() {
+  function lairCamp() {
     const R = lair.radius / CELL, apart = (r) => Math.min(...keep.map((k) => Math.hypot(k.x - r.cx, k.z - r.cz)));
     const fit = camps.slice(0, -1).filter((r) => apart(r) > R + 3);
-    const camp = fit.length ? fit.at(-1) : camps.slice(0, -1).reduce((a, b) => (apart(b) > apart(a) ? b : a));
+    return fit.length ? fit.at(-1) : camps.slice(0, -1).reduce((a, b) => (apart(b) > apart(a) ? b : a));
+  }
+  function clearLair(camp) {
+    const R = lair.radius / CELL;
     const reach = (x, z) => Math.hypot(x - camp.cx, z - camp.cz);
     const inside = (o) => { for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) if (reach(o.x + i, o.z + j) < R + 1) return true; return false; };
     for (const o of d.obstacles) if (inside(o)) for (let j = 0; j < o.h; j++) cells.fill(1, (o.z + j) * size + o.x, (o.z + j) * size + o.x + o.w);

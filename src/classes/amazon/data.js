@@ -90,7 +90,7 @@ export default {
     { id: 'ama_prey_pack', skill: 'ama_prey', name: 'Thực Đơn Ba Món', desc: 'Ấn Con Mồi dính luôn 2 quái gần mục tiêu nhất trong 6 mét.' },
     { id: 'ama_valk_twin', skill: 'ama_valk', name: 'Hai Chị Em', desc: 'Gọi hai Nữ Thần Chiến Tranh, nhưng mỗi nàng chỉ ở lại nửa thời gian.' },
   ],
-  uniques: { boss: ['ama_valk_twin', 'ama_rain_walk'], matron: ['ama_venom_cloud', 'ama_decoy_pair'], colossus: ['ama_shot_burst', 'ama_dive_echo'], abbess: ['ama_frost_trio', 'ama_slow_turn'] },
+  uniques: { boss: ['ama_valk_twin', 'ama_rain_walk'], matron: ['ama_venom_cloud', 'ama_decoy_pair'], colossus: ['ama_shot_burst', 'ama_dive_echo'], abbess: ['ama_frost_trio', 'ama_slow_turn'], captain: ['ama_rod_end', 'ama_guided_hunt'], ferryman: ['ama_vault_ghost', 'ama_prey_pack'] },
   weapons: {
     bases: ['Cung Săn', 'Cung Xương', 'Trường Cung', 'Cung Trận'],
     legends: [['Tiếng Khóc Của Rừng', 'Dây cung bện từ tóc của những người chị đã ngã.'], ['Đường Chân Trời', 'Bắn về phía mặt trời lặn. Sáng hôm sau, có thứ rơi xuống.']],

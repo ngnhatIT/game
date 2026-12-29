@@ -29,6 +29,23 @@ const LOOK = {
     for (const [x, z, s, r] of [[0, 0, 1, 0.42], [0.55, 0.2, 0.6, 0.3], [-0.5, 0.25, 0.45, 0.32]]) k.add(cyl(0.04, r, h * s, 6), ICE, [x, h * s / 2, z], [x * 0.3, i, -x * 0.4], 1, true);
     rune(k, lit, [-0.05, h * 0.42, -0.4], 0.36, i % 6);
   } },
+  captain: { color: 0xffc56a, stones: 9, stone(k, lit, i) { // cọc bến buộc thừng, cọc treo đèn báo
+    const PILE = mat(0x2b2a26, 0, 0.9), ROPE = mat(0x7a6a4a, 0, 0.95), h = 1.7 + ((i * 5) % 3) * 0.4;
+    for (const [x, z, s] of [[0, 0, 1], [0.5, 0.15, 0.7], [-0.42, 0.3, 0.52]]) {
+      k.add(cyl(0.2, 0.25, h * s, 7), PILE, [x, h * s / 2, z], [0.05 * x, i, 0.06 * x], 1, true);
+      for (let j = 0; j < 3; j++) k.add(cyl(0.27, 0.27, 0.07, 9), ROPE, [x, h * s * 0.62 + j * 0.08, z], [0.08, 0, 0.05 * (j - 1)]);
+    }
+    k.add(box(0.07, 0.07, 0.62), PILE, [0, h - 0.12, -0.38]);
+    k.add(cyl(0.11, 0.13, 0.28, 6), lit, [0, h - 0.42, -0.62]);
+    k.add(cyl(0.03, 0.18, 0.12, 6), PILE, [0, h - 0.22, -0.62]);
+  } },
+  ferryman: { color: 0x8fe0d2, stones: 8, stone(k, lit, i) { // cọc neo đò, đèn giấy treo thấp, đá sông
+    const POST = mat(0x2a2119, 0, 0.95), PEBBLE = mat(0x353c3c, 0, 0.8), h = 1.9 + ((i * 3) % 4) * 0.25;
+    k.add(tube([[0, 0, 0.1], [0.06, h * 0.55, 0], [-0.05, h, -0.12], [0, h + 0.12, -0.5]], [0.15, 0.12, 0.08, 0.03], 6), POST, [0, 0, 0], [0, 0, 0], 1, true);
+    k.add(cyl(0.16, 0.16, 0.36, 8), lit, [0, h - 0.2, -0.5]);
+    for (const y of [0.03, -0.41]) k.add(cyl(0.17, 0.17, 0.04, 8), POST, [0, h + y, -0.5]);
+    for (let j = 0; j < 5; j++) k.add(rock(0.2 + 0.07 * (j % 2)), PEBBLE, [Math.cos(j * 1.3 + i) * 0.5, 0.06, Math.sin(j * 1.3 + i) * 0.4], [j, i, 0], 1, true);
+  } },
 };
 
 // Vòng đá quanh bãi boss, và vạch ranh giới trên đất. Boss đã hạ thì tắt hết, chỉ còn đá.

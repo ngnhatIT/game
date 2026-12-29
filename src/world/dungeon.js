@@ -12,7 +12,7 @@ const overlaps = (a, b, pad) =>
 
 /** Hầm: phòng và hành lang. `opts` lấy từ REGIONS, `rooms` là số phòng quái; không truyền thì ra đúng hầm một tầng có boss như trước. */
 export function generateDungeon(seed, opts = {}, attempt = 0) {
-  const { region, size = GRID, rooms = 10, boss = !region } = opts;
+  const { region, size = GRID, rooms = 10, boss = !region, lair = null } = opts;
   const rng = makeRng(seed + attempt * 7000003);
   const cells = new Uint8Array(size * size);
   const d = { size, cells, rooms: [], obstacles: [], torches: [], start: null, boss: null };
@@ -21,8 +21,8 @@ export function generateDungeon(seed, opts = {}, attempt = 0) {
   const flipX = rng.chance(0.5), flipZ = rng.chance(0.5);
   const corner = (s, flip) => (flip ? size - 2 - s : 2);
   d.start = makeRoom(corner(9, flipX), corner(9, flipZ), 9, 9, 'start');
-  const widest = Math.min(13, size >> 2), last = boss ? 17 : widest; // lưới nhỏ thì phòng nhỏ theo cho đủ chỗ
-  const end = makeRoom(corner(last, !flipX), corner(last, !flipZ), last, last, boss ? 'boss' : 'normal');
+  const widest = Math.min(13, size >> 2), last = boss || lair ? 17 : widest; // lưới nhỏ thì phòng nhỏ theo cho đủ chỗ
+  const end = makeRoom(corner(last, !flipX), corner(last, !flipZ), last, last, boss ? 'boss' : lair ? 'lair' : 'normal');
   if (boss) d.boss = end;
   d.rooms.push(d.start, end);
   const want = rooms + (boss ? 2 : 1);
@@ -74,7 +74,7 @@ export function generateDungeon(seed, opts = {}, attempt = 0) {
   };
   for (const r of d.rooms) {
     const x1 = r.x + r.w - 1, z1 = r.z + r.h - 1;
-    if (r.kind === 'boss') {
+    if (r.kind === 'boss' || r.kind === 'lair') {
       for (const x of [r.x + 3, x1 - 3]) for (const z of [r.z + 3, r.cz, z1 - 3]) place(x, z, z === r.cz ? 'brazier' : 'pillar');
       continue;
     }
@@ -122,8 +122,8 @@ function stepsFrom(d, room) {
 }
 
 // Lối đi, trụ và bàn thờ của một tầng. Tâm phòng không bao giờ có vật cản nên luôn đứng được.
-function dress(d, end, near, { region, tier, links, waypoint = false, respawn }) {
-  const { start } = d, den = region === 'den';
+function dress(d, end, near, { region, tier, links, waypoint = false, respawn, side: den = false, lair = null }) {
+  const { start } = d;
   const far = stepsFrom(d, end);
   // Bàn thờ ở phòng phải đi vòng xa nhất so với đường thẳng xuống tầng dưới.
   const detour = (r) => near[r.cz * d.size + r.cx] + far[r.cz * d.size + r.cx];
@@ -134,5 +134,7 @@ function dress(d, end, near, { region, tier, links, waypoint = false, respawn })
     waypoint: waypoint ? { x: start.cx + 3, z: start.cz } : null,
     shrines: den ? [] : [{ x: side.cx, z: side.cz }],
     ...(respawn === undefined ? {} : { respawn }),
+    ...(lair && { arena: { boss: lair.boss, name: lair.name, cx: end.cx, cz: end.cz, x: toWorld(end.cx), z: toWorld(end.cz), radius: lair.radius } }),
+    ...(den && { end }), // phòng cuối của hầm phụ: chủ hầm đứng đây
   });
 }

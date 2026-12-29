@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { AudioEngine, SOUNDS, bpm, drumAt, pluckWave } from '../src/audio/audio.js';
+import { AudioEngine, MOODS, SOUNDS, bpm, drumAt, pluckWave } from '../src/audio/audio.js';
 
 // AudioContext giả, bắt đúng các lỗi mà trình duyệt sẽ ném trong lúc chơi.
 function fakeAudio() {
@@ -39,7 +39,8 @@ const playFor = (e, seconds) => { for (let t = 0; t < seconds; t += 0.4) { e.a.t
 test('đủ mọi tên tiếng trong hợp đồng', () => {
   const names = ('slash hit crit hurt explosion bone drain dash shoot cast gold drop legendary equip meteor roar slam telegraph death step ui levelgate ' +
     'slash2 slash3 cleave charge novaCharge meteorFall portal buy upgrade upgradeMax gamble reveal potion shield shatter launch deny ' +
-    'boneSpear boneCage spirit boneStorm corpseBlast tendrils mist bloodWave raise golem curse army').split(' ');
+    'boneSpear boneCage spirit boneStorm corpseBlast tendrils mist bloodWave raise golem curse army ' +
+    'anchor saltcrack chorus shipBell shipHorn hull surge splash poleKnock coin beacon').split(' ');
   assert.deepEqual(names.filter((n) => !Object.hasOwn(SOUNDS, n)), []);
 });
 
@@ -213,4 +214,15 @@ test('mọi vùng có nhạc và nền chạy được; đổi vùng làm lặng
     playFor(e, 45);
     assert.ok(e.a.tunes.size < 12, `${id}: tiếng nhạc dồn lại ${e.a.tunes.size}`);
   }
+  // Tầng hầm mộ và khe nứt cố ý dùng sắc thái hầm mộ chung.
+  assert.deepEqual(Object.keys(REGIONS).filter((id) => !MOODS[id] && !/^(crypt|rift)/.test(id)), []);
+});
+
+test('tiếng sóng chỉ có ở vùng nước và tắt khi lên bờ', () => {
+  const { a } = engine(), surf = a.air[3].gain;
+  assert.equal(surf.value, 0);
+  a.setRegion('harbor');
+  assert.equal(surf.value, 1);
+  a.setRegion('salt');
+  assert.equal(surf.value, 0);
 });

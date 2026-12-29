@@ -136,7 +136,7 @@ def ball(c, r, mat, seg=10, rings=7, rot=None, j=0.0):
     # ellipsoid của lib có cực trên Z; đổi trục cho cực nằm trên Y của game.
     e = lib.ellipsoid((0, 0, 0), (r[0], r[2], r[1]), 'x', {}, seg=seg, rings=rings)
     m = rot if isinstance(rot, Matrix) else R(*(rot or (0, 0, 0)))
-    out = Piece([V(c) + m @ V((v.x, v.z, -v.y)) for v in e.verts], e.faces, mat)
+    out = Piece([V(c) + m @ V((v.x, v.z, -v.y)) for v in e.verts], [tuple(reversed(f)) for f in e.faces], mat)  # lib.ellipsoid quay mặt vào trong; lật từ gốc vì cầu cắt dở thì lib.outward không nhận ra
     return rough(out, j) if j else out
 
 
@@ -430,6 +430,7 @@ def add(name, pieces, texel=1.0, yaw=None, tris=None):
     vs, fs, mats, mi, loc, seed = [], [], [], [], [], []
     look = R(0, -yaw, 0) @ CAM if yaw is not None else None
     for p in pieces:
+        p.f = lib.outward(p.v, [tuple(f) for f in p.f])
         if look:
             # Mảnh nhỏ gắn trên vật lớn: bỏ hẳn mặt quay lưng máy quay. Khối lớn giữ lại để đổ bóng.
             size = max(max(v[i] for v in p.v) - min(v[i] for v in p.v) for i in range(3))

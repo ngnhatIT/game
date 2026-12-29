@@ -1,10 +1,11 @@
 import { stopText, nextStop, waysOf } from '../rpg/guide.js';
 import { MATERIALS } from '../rpg/materials.js';
 import { clock, el, flag, num, panelKey, put, questLine, rebuild, rewardList } from './dom.js';
+import { nameOf, whereIs } from '../rpg/story.js';
 import { ICONS } from './icons.js';
 import { paintMat } from './itemArt.js';
 
-const TICK = 0.2, ROWS = 3;
+const TICK = 0.2, ROWS = 3, TALES = 2; // TALES: số chuyện dọc đường hiện cùng lúc ở góc màn hình
 
 // Thẻ việc dùng chung cho NPC và sổ nhiệm vụ; nơi gọi tự gắn nút.
 export function questCard(parent, q, giver, offer = false) {
@@ -38,15 +39,18 @@ export class QuestBook {
     this.eventLeft = el('span', 'left', head);
     this.eventText = el('div', 'track-text', this.event);
     this.eventAim = el('div', 'track-aim', this.event);
-    this.rows = Array.from({ length: ROWS }, () => {
-      const row = el('div', 'track', box);
+    const rows = (n, cls) => Array.from({ length: n }, () => {
+      const row = el('div', cls, box);
       return { row, title: el('b', '', row), aim: el('div', 'track-aim', row) };
     });
+    this.taleRows = rows(TALES, 'track side-track');
+    this.rows = rows(ROWS, 'track');
     // Bấm một việc là theo dõi và đi luôn. Dòng cốt truyện do story.js gắn vào sau nên bắt bấm ở khung.
     box.addEventListener('mousedown', (e) => e.preventDefault()); // không giữ focus, để Space vẫn là lướt
     box.addEventListener('click', (e) => {
-      const row = e.target.closest('.track'), i = this.rows.findIndex((r) => r.row === row);
+      const row = e.target.closest('.track'), i = this.rows.findIndex((r) => r.row === row), t = this.taleRows.findIndex((r) => r.row === row);
       if (row?.classList.contains('tale-track')) game.guide.toggle('story');
+      else if (t >= 0) game.guide.toggle(this.shown[t].id);
       else if (i >= 0) game.guide.toggle(game.quests.active[i].id);
     });
     this.ways = new Map(); // dòng việc -> dòng chỉ đường gắn thêm ở cuối
@@ -64,6 +68,10 @@ export class QuestBook {
     close.setAttribute('aria-label', 'Đóng sổ nhiệm vụ');
     close.addEventListener('click', () => this.close());
     const body = el('div', 'shop-body', panel);
+    this.head = el('h3', 'shelf-title', body, 'Truyện');
+    el('h3', 'shelf-title', body, 'Chuyện dọc đường');
+    this.tales = el('div', '', body);
+    el('h3', 'shelf-title', body, 'Việc vặt');
     this.list = el('div', '', body);
     el('h3', 'shelf-title', body, 'Kho nguyên liệu');
     const store = el('div', 'store', body);
@@ -113,8 +121,9 @@ export class QuestBook {
   update(dt) {
     if ((this.acc += dt) < TICK) return;
     this.acc = 0;
-    const { quests, events, town, player } = this.game, active = quests?.active ?? [];
-    for (const n of town?.npcs ?? []) this.marks[n.id] = quests?.state?.(n.id) ?? null;
+    const { quests, events, town, player, deeds } = this.game, active = quests?.active ?? [];
+    for (const n of town?.npcs ?? []) this.marks[n.id] = deeds?.mark(n.id) ?? quests?.state?.(n.id) ?? null;
+    for (const id of deeds?.folk() ?? []) this.marks[id] = deeds.mark(id);
 
     const ev = events?.current;
     flag(this.event, 'on', Boolean(ev));
@@ -133,11 +142,24 @@ export class QuestBook {
       put(title, q.title);
       put(aim, questLine(q, this.giver(q)));
     });
+    // Việc đang theo dõi luôn có mặt, rồi tới việc mới nhận gần nhất.
+    const mine = this.game.guide?.job, jobs = deeds?.active ?? [];
+    this.shown = [...jobs.filter((j) => j === mine), ...jobs.filter((j) => j !== mine).reverse()].slice(0, TALES);
+    this.taleRows.forEach(({ row, title, aim }, i) => {
+      const j = this.shown[i];
+      flag(row, 'on', Boolean(j));
+      if (!j) return;
+      flag(row, 'done', deeds.state(j.id) === 'ready');
+      put(title, j.def.name);
+      put(aim, deeds.line(j.id));
+    });
     if (this.game.guide) this.lead(active);
 
     if (!this.isOpen) return;
     for (const [id, n] of this.mats) put(n, num(player.mats?.[id] ?? 0));
-    put(this.count, `Đang giữ ${active.length}/${quests?.MAX_ACTIVE ?? ROWS} việc`);
+    put(this.count, [jobs.length && `${jobs.length} chuyện dọc đường`, `${active.length}/${quests?.MAX_ACTIVE ?? ROWS} việc vặt`].filter(Boolean).join(', '));
+    const told = deeds && `${jobs.map((j) => `${j.id}:${deeds.line(j.id)}`)}|${deeds.closed}|${mine?.id}`;
+    if (deeds && told !== this.told) { this.told = told; rebuild(this.tales, () => this.fillTales()); }
     const seen = `${this.unsure}|${active.map((q) => `${q.id}:${q.have}:${q.done}`)}`;
     if (seen === this.seen) return;
     this.seen = seen;
@@ -158,10 +180,46 @@ export class QuestBook {
       flag(row, 'tracked', mine);
       flag(row, 'going', on);
       row.setAttribute('aria-pressed', String(on));
-      put(this.ways.get(row), on && guide.fighting ? 'Dọn bãi xong sẽ đi tiếp' : stopText(game, mine && guide.here === zones.id ? guide.stop : nextStop(game, job, here)));
+      put(this.ways.get(row), on && guide.fighting && !game.nail?.live ? 'Dọn bãi xong sẽ đi tiếp' : stopText(game, mine && guide.here === zones.id ? guide.stop : nextStop(game, job, here)));
     };
     show(tale, (game.story?.chapter || game.scenes?.replaying) && 'story');
+    this.taleRows.forEach(({ row }, i) => show(row, this.shown[i]));
     this.rows.forEach(({ row }, i) => show(row, active[i]));
+  }
+
+  // Chuyện đang làm hiện đủ bước; chuyện đã khép gấp lại, mở ra thì đọc lại được lời đã nghe.
+  fillTales() {
+    const { deeds, guide } = this.game, { active, closed } = deeds;
+    if (!active.length && !closed.length) el('p', 'sold-out', this.tales, 'Chưa nhận chuyện nào. Ngoài bãi có người đứng cạnh đống lửa, tìm dấu !.');
+    const tell = (parent, d) => {
+      const lines = deeds.heard(d);
+      if (!lines.length) return;
+      const box = el('details', 'heard', parent);
+      el('summary', '', box, 'Lời đã nghe');
+      for (const line of lines) {
+        const [who, text] = Array.isArray(line) ? line : [null, line], p = el('p', who ? '' : 'told', box);
+        if (who) el('b', '', p, `${nameOf(who)}. `);
+        p.append(text);
+      }
+    };
+    for (const j of active) {
+      const d = j.def, ready = deeds.state(d.id) === 'ready', card = el('article', ready ? 'errand done' : 'errand', this.tales), info = el('div', 'info', card);
+      el('h4', '', info, d.name);
+      el('p', '', info, d.why ?? `Việc của ${nameOf(d.giver)}`);
+      const list = el('ol', 'steps', info);
+      j.steps.slice(0, j.at).forEach((s) => el('li', 'past', list, s.text));
+      el('li', 'now', list, ready ? `Về gặp ${whereIs(d.giver)}` : deeds.line(d.id));
+      const chips = el('div', 'chips', info);
+      for (const r of rewardList(d.reward)) el('span', '', chips, r.text).style.color = r.color;
+      tell(info, d);
+      const on = guide?.job === j, b = el('button', 'deal', card, on ? 'Đang theo dõi' : 'Theo dõi');
+      b.disabled = on;
+      b.addEventListener('click', () => { guide.id = d.id; this.game.audio?.play('ui'); this.refresh(); });
+    }
+    if (!closed.length) return;
+    const past = el('details', 'closed', this.tales);
+    el('summary', '', past, `Đã khép: ${closed.length}`);
+    for (const id of closed) { const d = deeds.def(id), row = el('div', 'closed-tale', past); el('h4', '', row, d.name); el('p', '', row, d.why ?? ''); tell(row, d); }
   }
 
   fill(active) {

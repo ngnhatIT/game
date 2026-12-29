@@ -2,6 +2,7 @@ import './inventory.css';
 import { GEMS } from '../loot/gems.js';
 import { BAG_SIZE, GROUPS, itemScore, MYTHIC, potentialOf, RARITIES, SLOTS, STAT_LABELS, formatStat } from '../loot/items.js';
 import { POWERS } from '../loot/powers.js';
+import { giftLines } from '../rpg/gifts.js';
 import { RECIPES, SETS, setCounts } from '../rpg/sets.js';
 import { compareStats, el, flag, fullName, itemColor, num, put } from './dom.js';
 import { paintItem } from './itemArt.js';
@@ -79,6 +80,7 @@ export class Inventory {
       el('dt', '', stats, label);
       return [key, el('dd', '', stats)];
     });
+    this.gifts = el('p', 'gifts', panel);
     const tools = el('div', 'bag-tools', panel), tool = (run) => { const b = el('button', '', tools); b.addEventListener('click', run); return b; };
     put(tool(() => game.actions.sortBag()), 'Sắp xếp');
     this.sellJunk = tool(() => game.actions.sellJunk());
@@ -166,6 +168,8 @@ export class Inventory {
       if (this.tip.anchor === b) this.showTip(entry);
     }
     for (const [key, node] of this.stats) { put(node, formatStat(key, p.stats[key] ?? 0)); flag(node, 'none', !p.stats[key]); }
+    const lasting = giftLines(p.gifts);
+    put(this.gifts, lasting.length ? `Phúc phần vĩnh viễn: ${lasting.join(', ')}` : '');
     put(this.count, `${bag.filter(Boolean).length} / ${bag.length} ô`);
     put(this.sellJunk, junk.length ? `Bán ${junk.length} món rác` : 'Không có đồ rác');
     put(this.meltJunk, atSmith ? 'Phân giải đồ rác' : 'Phân giải: gặp Thợ Rèn');

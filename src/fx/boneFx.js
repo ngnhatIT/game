@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { Effects } from './effects.js';
 import { fxMaterial } from './particles.js';
+import { CALM, soften } from './calm.js';
 import { createComet } from './visuals.js';
 import { skinMaterial, wingBones, wingSkin } from './wings.js';
 import { Kit, makeMaterial, mat, ball, box, tube } from '../entities/models/kit.js';
@@ -430,7 +431,7 @@ export class BoneFx {
     };
     // Mọi hàm bone() giống chữ nhau nên three sẽ dùng nhầm chung một program nếu không có khóa riêng.
     m.customProgramCacheKey = () => `bone-${key}`;
-    return m;
+    return soften(m);
   }
 
   swarm(geo, n, material) {
@@ -552,7 +553,7 @@ export class BoneFx {
 
   // ---- Hồn Xương: tới đúng chỗ `to` đang đứng sau `duration`
   makeSpirit() {
-    const obj = new THREE.Group(), m = makeMaterial(SOUL);
+    const obj = new THREE.Group(), m = soften(makeMaterial(SOUL));
     m.userData.u.uTime = this.uTime;
     m.userData.u.uGlow.value = 1;
     m.userData.u.uTint.value = 1;
@@ -611,7 +612,7 @@ export class BoneFx {
   makeCyclone() {
     const obj = new THREE.Group(), { mesh, u } = this.flat(FS_VORTEX, { uFade: val(0) });
     u.uExt.value.setScalar(MARGIN);
-    const wall = new THREE.Mesh(this.wallGeo, fxMaterial({ uTime: this.uTime, uColor: u.uColor, uFade: u.uFade }, VS_WALL, FS_WALL));
+    const wall = new THREE.Mesh(this.wallGeo, fxMaterial({ uTime: this.uTime, uCalm: CALM, uColor: u.uColor, uFade: u.uFade }, VS_WALL, FS_WALL));
     wall.renderOrder = 3;
     const su = { uT: val(0), uR: val(1), uIn: val(0), uOut: val(0) };
     const decl = 'attribute vec4 aOrb; uniform float uR, uIn, uOut, uUpright;';
@@ -660,7 +661,7 @@ export class BoneFx {
   makeGrave() {
     const obj = new THREE.Group(), { mesh, u } = this.flat(FS_CRACK, { uOpen: val(0), uFade: val(1), uRim: val(0), uSeed: val(0), uHot: val(0) });
     mesh.scale.set(1.35, 1, 1.35);
-    const m = makeMaterial(SOUL), hands = [];
+    const m = soften(makeMaterial(SOUL)), hands = [];
     m.userData.u.uTime = this.uTime;
     for (let i = 0; i < 2; i++) {
       const h = new THREE.Mesh(this.handGeo, m);
@@ -713,7 +714,7 @@ export class BoneFx {
   // ---- Rồng Xương: chui lên từ đất ở `x, z`, mũi bay đều và chạm `length` đúng lúc hết `duration`, rồi vút lên tan
   makeWyrm() {
     const obj = new THREE.Group(), u = { uT: val(0), uFly: val(1), uHalf: val(3.5), uLen: val(20) };
-    const path = this.flat(FS_PATH, { ...u, uSeed: val(0) }), m = makeMaterial(SOUL), mu = m.userData.u;
+    const path = this.flat(FS_PATH, { ...u, uSeed: val(0) }), m = soften(makeMaterial(SOUL)), mu = m.userData.u;
     mu.uTime = this.uTime;
     mu.uGlow.value = 1.5;
     mu.uTint.value = 1;
@@ -810,7 +811,7 @@ export class BoneFx {
   makeGate() {
     const obj = new THREE.Group(), fade = val(0), open = val(0), { mesh, u } = this.flat(FS_ABYSS, { uFade: fade, uOpen: open });
     u.uExt.value.setScalar(MARGIN);
-    const m = makeMaterial(SOUL), mu = m.userData.u, door = new THREE.Group();
+    const m = soften(makeMaterial(SOUL)), mu = m.userData.u, door = new THREE.Group();
     mu.uTime = this.uTime;
     mu.uTint.value = 1;
     const arch = new THREE.Mesh(this.archGeo ??= archGeo(), m), skull = new THREE.Mesh(this.skullGeo, m);
@@ -818,7 +819,7 @@ export class BoneFx {
     skull.position.set(0, 4.75, 0.15);
     skull.scale.setScalar(2.5);
     skull.rotation.x = 0.35;
-    const veil = new THREE.Mesh(this.veilGeo ??= new THREE.PlaneGeometry(4.6, 4.8), fxMaterial({ uTime: this.uTime, uColor: u.uColor, uFade: fade, uOpen: open }, VS_WALL, FS_VEIL));
+    const veil = new THREE.Mesh(this.veilGeo ??= new THREE.PlaneGeometry(4.6, 4.8), fxMaterial({ uTime: this.uTime, uCalm: CALM, uColor: u.uColor, uFade: fade, uOpen: open }, VS_WALL, FS_VEIL));
     veil.position.set(0, 2.15, -0.05);
     veil.renderOrder = 2;
     door.add(arch, skull, veil);
@@ -864,7 +865,7 @@ export class BoneFx {
   makeThrone() {
     const obj = new THREE.Group(), { mesh, u } = this.flat(FS_CRACK, { uOpen: val(0), uFade: val(1), uRim: val(1), uSeed: val(0), uHot: val(0) });
     u.uExt.value.setScalar(MARGIN);
-    const m = makeMaterial(SOUL), mu = m.userData.u, chair = new THREE.Group();
+    const m = soften(makeMaterial(SOUL)), mu = m.userData.u, chair = new THREE.Group();
     mu.uTime = this.uTime;
     const frame = new THREE.Mesh(this.throneGeo ??= throneGeo(), m), skull = new THREE.Mesh(this.skullGeo, m);
     frame.castShadow = skull.castShadow = true;
@@ -908,9 +909,9 @@ export class BoneFx {
   makePassage() {
     const obj = new THREE.Group(), fade = val(0), open = val(0), { mesh, u } = this.flat(FS_ABYSS, { uFade: fade, uOpen: open });
     u.uExt.value.setScalar(MARGIN);
-    const column = new THREE.Mesh(this.wallGeo, fxMaterial({ uTime: this.uTime, uColor: u.uColor, uFade: fade }, VS_SOULS, FS_SOULS));
+    const column = new THREE.Mesh(this.wallGeo, fxMaterial({ uTime: this.uTime, uCalm: CALM, uColor: u.uColor, uFade: fade }, VS_SOULS, FS_SOULS));
     column.renderOrder = 3;
-    const m = makeMaterial(SOUL), skull = new THREE.Mesh(this.skullGeo, m), mu = m.userData.u;
+    const m = soften(makeMaterial(SOUL)), skull = new THREE.Mesh(this.skullGeo, m), mu = m.userData.u;
     mu.uTime = this.uTime;
     mu.uTint.value = 1;
     mu.uGlow.value = 1.3;
@@ -944,7 +945,7 @@ export class BoneFx {
 
   // ---- Cọc Huyết: đâm lên trong nháy mắt, đứng một nhịp rồi tan
   makeStake() {
-    const m = makeMaterial(0xff1420), obj = new THREE.Mesh(this.stakeGeo ??= stakeGeo(), m);
+    const m = soften(makeMaterial(0xff1420)), obj = new THREE.Mesh(this.stakeGeo ??= stakeGeo(), m);
     m.userData.u.uTime = this.uTime;
     m.userData.u.uGlow.value = 1.4;
     obj.castShadow = true;

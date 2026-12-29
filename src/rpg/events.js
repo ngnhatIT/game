@@ -4,6 +4,8 @@ import { raidOf } from '../entities/packs.js';
 import { roomLevel } from '../entities/monsters.js';
 import { generateItem, itemPower } from '../loot/items.js';
 import { matDrop } from '../loot/drops.js';
+import { EncounterView } from '../town/encounterView.js';
+import { ENCOUNTERS, lineOf } from './encounters.js';
 import { RECIPES, makeSetItem } from './sets.js';
 
 const FIRST = 35, GAP = [75, 120], TAU = Math.PI * 2;
@@ -12,6 +14,10 @@ const HORDE = { waves: 3, size: 9, few: 5, grown: 5, // dưới cấp `grown` ch
 const CHEST = { find: 90, guard: 50, foes: 13, reach: 2.6 };
 const TITAN = { warn: 7, time: 150, hp: 5, scale: 1.55 };
 const TITANS = ['Gorvak, Kẻ Gác Nghĩa Địa', 'Ulmar Nghìn Xiềng', 'Thống Soái Bất Tử Varn'];
+const FRESH = 4; // dưới cấp này mà chương đầu chưa khép thì chưa có chuyện bất ngờ: người mới đã đủ việc để hiểu
+const KINDS = ['horde', 'chest', ...Object.keys(ENCOUNTERS)], MEMORY = 4; // bốn chuyện gần nhất không lặp lại
+export const CALM = 30; // tới giờ mà đang bị giữ lại thì hẹn thêm chừng này giây, kẻo vừa xong chuyện lớn đã nổ vào mặt
+const FINALE = { sleep: ['wild'], crossing: ['wild', 'coral', 'ferry'] }; // đoạn kết của hai hồi: suốt chặng này không chuyện gì khác chen vào
 const FAR = 30; // ngoài khoảng này người chơi không thấy
 
 export const newBand = (x, z, level) => ({ left: 0, casters: 0, rallyUntil: 0, hexAt: 0, pack: 'swarm', px: x, pz: z, level });
@@ -23,12 +29,21 @@ export class WildEvents {
     this.game = game;
     this.current = null;
     this.clock = FIRST;
-    this.last = null;
+    this.recent = [];
     this.quiet = 0; // số sự kiện liền trước không phải boss
+    this.view = null; // hình của gặp gỡ gần nhất, xong chuyện vẫn nằm lại cho tới chuyện sau hoặc đổi vùng
+  }
+
+  /** Cảnh truyện đang diễn hoặc sắp diễn ở vùng này, hay đứng cạnh boss còn sống: sự kiện, gặp gỡ và Đêm Huyết Nguyệt đều đợi. */
+  get barred() {
+    const { scenes, deeds, story, zones, bosses, player: p } = this.game, boss = bosses?.here;
+    return Boolean(scenes?.quiet || deeds?.quiet || deeds?.looming || (story?.met && FINALE[story.chapter?.id]?.includes(zones.id)) || (boss?.alive && Math.hypot(boss.x - p.x, boss.z - p.z) < 36));
   }
 
   clear() {
     const { current } = this;
+    this.view?.drop();
+    this.view = null;
     if (!current) return;
     this.current = null;
     this.clock = this.game.rng.range(...GAP);
@@ -52,11 +67,14 @@ export class WildEvents {
     return m;
   }
 
+  near(x, z) { return nearestFree(this.game.dungeon, x, z); }
+
   start(kind) {
     const g = this.game, { player: p } = g;
-    kind ??= this.quiet >= 2 ? 'boss' : g.rng.pick(['horde', 'chest'].filter((k) => k !== this.last));
-    this.last = kind;
+    kind ??= this.quiet >= 3 ? 'boss' : g.rng.pick(KINDS.filter((k) => !this.recent.includes(k)));
+    this.recent = [...this.recent, kind].slice(-MEMORY);
     this.quiet = kind === 'boss' ? 0 : this.quiet + 1;
+    if (ENCOUNTERS[kind]) return this.meet(kind);
     const at = kind === 'horde' ? { x: p.x, z: p.z } : this.spot(14, 22);
     const e = (this.current = { kind, x: at.x, z: at.z, have: 0, goal: 0, wait: 0, wave: 0, band: newBand(at.x, at.z, levelAt(g.dungeon, at.x, at.z, g.zones.depth)) });
     if (kind === 'horde') Object.assign(e, { title: 'Bầy Tràn', text: 'Mặt đất rung lên. Trụ vững qua ba đợt!', left: HORDE.time, wait: HORDE.warn, size: p.level < HORDE.grown ? HORDE.few : HORDE.size });
@@ -66,6 +84,35 @@ export class WildEvents {
     g.audio.play('roar', p);
     g.camera.shake(0.4);
     g.ui.banner(e.title.toUpperCase(), e.text);
+  }
+
+  // Gặp gỡ nhỏ: không rung màn hình, không biểu ngữ; chỉ một dòng trong nhật ký và một dấu trên bản đồ.
+  meet(kind) {
+    const g = this.game, def = ENCOUNTERS[kind], at = this.spot(def.far ? 15 : 12, 20), text = lineOf(kind, g.dungeon.region);
+    this.view?.drop();
+    const e = (this.current = {
+      kind, name: def.name, title: def.title, text, left: def.left, x: at.x, z: at.z, have: 0, goal: 0, phase: 'find',
+      band: newBand(at.x, at.z, levelAt(g.dungeon, at.x, at.z, g.zones.depth)), use: () => this.current === e && def.use?.(this, e),
+    });
+    const { group } = g.zones.current ?? {};
+    this.view = group?.isObject3D ? new EncounterView(g, group, kind, at) : null;
+    def.open?.(this, e);
+    g.audio.play('gamble', e);
+    g.ui.toast(text, '#e6d3a4');
+    g.ui.chat?.system?.(text);
+  }
+
+  // Hạ hết quái của gặp gỡ đang diễn.
+  won() { ENCOUNTERS[this.current.kind].won(this, this.current); }
+
+  /** Khép gặp gỡ; `text` là câu cuối. */
+  end(text) {
+    const g = this.game;
+    g.audio.play('reveal', this.current);
+    g.ui.toast(text, '#e6d3a4');
+    g.ui.chat?.system?.(text);
+    this.current = null;
+    this.clock = g.rng.range(...GAP);
   }
 
   // Người chơi mở rương: canh gác tỉnh dậy, hạ hết thì rương mới bật nắp.
@@ -85,6 +132,7 @@ export class WildEvents {
     const e = this.current;
     if (!e || e.kind === 'moon' || m.room !== e.band) return;
     e.have++;
+    if (ENCOUNTERS[e.kind]) { if (e.have >= e.goal) this.won(); return; }
     if (e.have >= e.goal) this.win();
   }
 
@@ -110,21 +158,26 @@ export class WildEvents {
   }
 
   lose() {
-    const g = this.game;
+    const g = this.game, meet = ENCOUNTERS[this.current.kind];
+    if (meet) { g.ui.toast(meet.gone, '#c9a86a'); return this.clear(); }
     g.ui.toast({ horde: 'Bầy tràn rút vào bóng tối', chest: 'Rương nguyền rủa đã tan biến', boss: `${this.current.title} chìm lại xuống đất` }[this.current.kind], '#c9a86a');
     this.clear();
   }
 
   update(dt) {
     const g = this.game, e = this.current;
+    this.view?.update(dt);
     if (!g.player.alive) return;
     if (!e) {
-      if (g.scenes?.quiet) return;
-      if ((this.clock -= dt) <= 0) this.start();
+      if (g.moon?.run || (g.story?.at === 0 && g.player.level < FRESH)) return;
+      if ((this.clock -= dt) > 0) return;
+      if (this.barred) this.clock = CALM;
+      else this.start();
       return;
     }
     if (e.kind === 'moon' || e.kind === 'scene') return; // tự lo ở bloodMoon.js và scenes.js
     if ((e.left -= dt) <= 0) return this.lose();
+    if (ENCOUNTERS[e.kind]) return ENCOUNTERS[e.kind].step?.(this, e, dt);
     if (e.kind === 'chest') return;
     e.wait -= dt;
     if (e.kind === 'boss') {

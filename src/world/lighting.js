@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HALLS } from './themes/halls.js';
 import { flameSources, flicker } from './torches.js';
 
 /** Hướng từ mặt đất lên mặt trăng: chiếu xiên qua mặt tường +X và đổ bóng tường vào phòng. */
@@ -62,7 +63,7 @@ export class Lighting {
   }
 
   setMap(map) {
-    const mood = map.mood ?? MOODS[map.region] ?? MOODS[map.town ? 'town' : map.wild ? 'wild' : 'dungeon'], { scene, sky, moon, lamp } = this;
+    const mood = map.mood ?? HALLS[map.region]?.mood ?? MOODS[map.region] ?? MOODS[map.town ? 'town' : map.wild ? 'wild' : 'dungeon'], { scene, sky, moon, lamp } = this;
     scene.fog.color.set(mood.fog);
     scene.fog.density = mood.density;
     scene.background.set(mood.fog);

@@ -2,6 +2,7 @@
 
 Khiên tách thành ba mảng `guard1..3` rụng dần từ 3 về 1, `cracks` là vết nứt sáng trên mảng lõi.
 """
+import functools
 import math
 import os
 import random
@@ -39,17 +40,7 @@ COLD = material('cold', (0.3, 0.6, 0.75), (0.3, 0.6, 0.75), 0.5, strength=0.0, g
 skelet_body.IVORY = kit.BONE = CORPSE
 
 
-def crystal(base, tip, r, mat, w, seg=5, waist=0.62):
-    """Lăng trụ băng: phình ở `waist` rồi vót nhọn, mỗi cạnh lệch một chút."""
-    a, b = V(base), V(tip)
-    d = (b - a).normalized()
-    s = d.cross(V((0, 0, 1)) if abs(d.z) < 0.9 else V((1, 0, 0))).normalized()
-    q = d.cross(s)
-    turn, wob = rnd.random() * 6.28, [0.8 + 0.4 * rnd.random() for _ in range(seg)]
-    ringed = lambda k, f: [C(a.lerp(b, k + 0.05 * (wob[i] - 1)) + (s * math.cos(turn + i / seg * 6.283) + q * math.sin(turn + i / seg * 6.283)) * r * f * wob[i]) for i in range(seg)]
-    vs = ringed(0, 0.82) + ringed(waist, 1) + [C(b)]
-    n = seg
-    return solid(Part(vs, [tuple(range(n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [(n + i, n + (i + 1) % n, 2 * n) for i in range(n)], mat, w))
+crystal = functools.partial(skelet_body.crystal, rnd)
 
 
 def boxy(prof, mat, w, nu=16, power=0.55, rag=0.0, drop=0.0):

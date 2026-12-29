@@ -1,5 +1,7 @@
 import './story.css';
-import { artOf, CHAPTERS, FOLK, INTRO, intro, ROMAN, VERDICTS } from '../rpg/story.js';
+import { artOf as artFor, CHAPTERS, INTRO, intro, nameOf, ROMAN, VERDICTS, whereIs } from '../rpg/story.js';
+import { FATES } from '../rpg/story2.js';
+import { SETTLERS } from '../town/settlers.js';
 import { origin } from '../rpg/origins.js';
 import { PAGES, pagesOf, SETS_OF_PAGES } from '../rpg/pages.js';
 import { REGION } from '../rpg/scenes.js';
@@ -8,15 +10,18 @@ import { OUTFITS } from '../loot/outfits.js';
 import { REGIONS } from '../world/regions.js';
 import { el, flag, put, rewardList } from './dom.js';
 import { ICONS } from './icons.js';
-import { plate, setBeat } from './plates.js';
+import { plate, PLATE_IDS, setBeat } from './plates.js';
 import { calm } from './settings.js';
 import { Sheet } from './sheet.js';
 
 const TITLES = { smith: 'Thợ Rèn', merchant: 'Thương Nhân', seer: 'Bà Đồng' };
 const TOLLS = { knock: 2, bells: 1, debt: 2, 'own-paladin': 1 }; // tranh nào có chuông rung ở câu thứ mấy
+/** Tranh của một câu; chương chưa có tranh thì chỉ có lời. */
+const artOf = (text) => { const art = artFor(text); return art && PLATE_IDS.includes(art.id) ? art : null; };
+const EARLY = 350; // ms: đang đánh dở mà cảnh hiện ra thì cú bấm ấy là đánh, không phải qua câu
 const NEXT = ['Enter', ' ', 'f', 'F', 'ArrowRight'];
 const spoils = ({ item, outfit, ...rest }) => [
-  ...rewardList(rest), { text: `1 món ${RARITIES[item].name}`, color: RARITIES[item].color },
+  ...rewardList(rest), ...(item ? [{ text: `1 món ${RARITIES[item].name}`, color: RARITIES[item].color }] : []),
   ...(outfit ? [{ text: `trang phục ${OUTFITS[outfit].name}`, color: '#d9b8ff' }] : []),
 ];
 
@@ -59,6 +64,7 @@ export class Tale {
     if (hold) g.paused = true;
     const leave = (this.leave = (then) => {
       this.leave = null;
+      if (this.actor) this.actor.facing = this.actor = null;
       m.remove();
       if (hold) { g.paused = false; g.input?.reset(); }
       then?.();
@@ -70,11 +76,19 @@ export class Tale {
   drop() { this.leave?.(); }
 
   #look(who) {
-    const { town, player: p } = this.game, n = town?.npcs.find((o) => o.id === who);
-    if (!n || calm() || !this.game.zones.inTown) return (this.view = null);
+    const { deeds, player: p } = this.game, n = deeds?.target(who);
+    if (this.actor) this.actor.facing = this.actor = null;
+    if (!n || calm()) return (this.view = null);
     // Người chơi đứng chắn giữa máy và người nói thì lệch máy để họ nằm bên phải khung: vũ khí ở tay phải, đứng bên trái sẽ che mặt người nói.
     const a = Math.atan2(p.x - n.x, p.z - n.z) - Math.PI / 4, off = Math.atan2(Math.sin(a), Math.cos(a));
-    return (this.view = { x: n.x, z: n.z, turn: Math.abs(off) < 1.6 ? Math.max(-0.8, Math.min(0.6, off - 0.8)) : 0 });
+    const turn = Math.abs(off) < 1.6 ? Math.max(-0.8, Math.min(0.6, off - 0.8)) : 0, d = off - turn;
+    // Người chơi đứng phía sau người nói thì họ chỉ xoay nửa người, để máy còn thấy mặt.
+    if (n.kind === 'npc') {
+      n.facing = Math.PI / 4 + turn + Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d))));
+      if (this.game.paused) n.yaw = n.facing; // ngoài bãi thời gian đứng, không ai tự xoay được
+      this.actor = n;
+    }
+    return (this.view = { x: n.x, z: n.z, turn });
   }
 
   /** `lines`: chuỗi là lời kể, `[ai, câu]` là lời thoại. `then` gọi đúng một lần, kể cả khi bỏ qua. */
@@ -87,6 +101,7 @@ export class Tale {
     const foot = el('div', 'tale-foot', box), pips = el('span', 'tale-pips', foot), skip = el('button', 'tale-skip', foot, 'Bỏ qua (Esc)'), next = el('button', 'tale-next', foot);
     for (const _ of lines) el('i', '', pips);
     let at = -1, shown = null;
+    const born = performance.now(), early = (e) => at === 0 && e.timeStamp - born < EARLY;
     const end = () => leave(then);
     const paint = (art) => {
       if (art?.id !== shown) {
@@ -94,7 +109,7 @@ export class Tale {
         if (art) { const f = el('div', 'tale-plate', stage); f.innerHTML = plate(art.id); }
         shown = art?.id;
       }
-      if (art) setBeat(stage.lastChild, art.beat, g.story?.choice);
+      if (art) setBeat(stage.lastChild, art.beat, [g.story?.choice, g.story?.fate]);
       flag(m, 'dream', Boolean(art));
     };
     const step = () => {
@@ -103,14 +118,14 @@ export class Tale {
       flag(m, 'told', !who);
       paint(art);
       if (who) this.#look(who);
-      put(name, who ? `${FOLK[who]}, ${TITLES[who]}` : art && !['intro', 'coda'].includes(art.id) ? 'Ký ức' : '');
+      put(name, who ? [nameOf(who), TITLES[who] ?? SETTLERS[who]?.title].filter(Boolean).join(', ') : art && !/^(intro|coda)/.test(art.id) ? 'Ký ức' : '');
       speak(text, said);
       [...pips.children].forEach((n, i) => flag(n, 'on', i <= at));
       put(next, at === lines.length - 1 ? 'Xong' : 'Tiếp');
       if (art && TOLLS[art.id] === art.beat) g.audio.play('bell', { volume: 0.5 });
       else if (at) g.audio.play('ui');
     };
-    m.addEventListener('click', (e) => (e.target === skip ? end() : step()));
+    m.addEventListener('click', (e) => { if (!early(e)) e.target === skip ? end() : step(); });
     m.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === next ? skip : next).focus(); return; }
@@ -118,27 +133,31 @@ export class Tale {
       if (e.target === skip && (e.key === 'Enter' || e.key === ' ')) return; // để nút tự bấm
       if (!NEXT.includes(e.key)) return;
       e.preventDefault();
-      if (!e.repeat) step();
+      if (!e.repeat && !early(e)) step();
     });
     step();
     next.focus({ preventScroll: true });
   }
 
-  /** Hai ngả, phải chọn một; Esc không bỏ qua được. */
-  #choose(who, then) {
+  /** Nghe `lines` rồi chọn một trong `options` `[{id, name, sub}]`; `then(id)`. */
+  ask(lines, options, npc, then) { this.play(lines, () => this.#choose(npc, options, then)); }
+
+  /** Vài ngả, phải chọn một; Esc không bỏ qua được. */
+  #choose(who, options, then) {
     const { m, leave } = this.#stage('choice', 'Lựa chọn'), row = el('div', 'tale-choices', m);
     this.#look(who);
-    for (const [id, v] of Object.entries(VERDICTS)) {
+    const born = performance.now();
+    for (const { id, ...v } of options) {
       const b = el('button', '', row);
       el('b', '', b, v.name);
-      el('span', '', b, v.sub);
-      b.addEventListener('click', () => leave(() => then(id)));
+      if (v.sub) el('span', '', b, v.sub);
+      b.addEventListener('click', (e) => { if (!(e.timeStamp - born < EARLY)) leave(() => then(id)); }); // chọn rồi không đổi được: cú bấm qua câu không được trúng nút
     }
     const all = [...row.children];
     m.addEventListener('keydown', (e) => {
       e.stopPropagation();
       const step = { Tab: e.shiftKey ? -1 : 1, ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-      if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + 2) % 2].focus(); }
+      if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus(); }
     });
     // Người đang bấm Space liên tục để qua thoại không được lỡ tay chọn: phải tự đưa focus vào nút.
     m.tabIndex = -1;
@@ -147,18 +166,19 @@ export class Tale {
 
   /** Nói chuyện với `npc`; false nếu người này chưa có gì để kể (mở cửa hàng như thường). */
   talk(npc, then) {
-    const { game: g } = this, { story, ui } = g;
-    if (!story.waits(npc)) return false;
-    if (story.blocked) { ui.toast(story.blocked, '#ff8a6a'); return false; }
+    const { game: g } = this, { story, ui, deeds } = g;
+    if (deeds?.speak(npc)) return true;
+    if (!story.waits(npc)) return this.#errand(npc);
+    if (story.blocked) { ui.toast(story.blocked, '#ff8a6a'); return Boolean(SETTLERS[npc]); }
     if (story.asks) {
-      this.play(story.before(), () => this.#choose(npc, (id) => {
+      this.ask(story.before(), Object.entries(story.asks).map(([id, v]) => ({ id, ...v })), npc, (id) => {
         const v = story.choose(id);
         g.audio.play(id === 'bell' ? 'bell' : 'reveal', g.player);
         this.talk(npc, () => ui.feat('tale', `Danh hiệu: ${v.title}`, `${v.told} Nhận ${rewardList(v).map((r) => r.text).join(', ')}`));
-      }));
+      });
       return true;
     }
-    this.play([...story.scene(), ...((story.done && story.chapter.coda) || [])], () => {
+    this.play([...story.scene(), ...(story.done ? story.coda() : [])], () => {
       const over = story.hear();
       then?.();
       if (!over) return void ui.feat('tale', `${ROMAN[story.at]}: ${story.chapter.name}`, story.chapter.aim.text);
@@ -168,6 +188,30 @@ export class Tale {
       ui.feat('tale', `${ROMAN[CHAPTERS.indexOf(over.chapter)]} đã khép`, over.reward ? `Nhận ${spoils(over.reward).map((r) => r.text).join(', ')}` : 'Việc này ngươi đã làm từ trước');
       if (story.waits(npc)) this.talk(npc); // cùng người kể tiếp chương sau
     });
+    return true;
+  }
+
+  // Người này không có chuyện chính: trả việc đã xong, nhận việc mới, không thì vài câu bâng quơ. Người trong thành thì mở quầy.
+  #errand(npc) {
+    const { game: g } = this, { ui, deeds, story } = g, find = (state) => deeds?.defs.find((d) => d.giver === npc && deeds.state(d.id) === state);
+    const ready = find('ready'), offer = !ready && find('offer');
+    if (ready) this.play(ready.close, () => {
+      const r = deeds.claim(ready.id);
+      if (r.ok && ready.stay) ui.blink?.(); // người và vật đổi chỗ trong một cái chớp mắt
+      if (!r.ok) return ui.toast(r.reason, '#ff8a6a');
+      ui.inventory.refresh();
+      g.audio.play('legendary', g.player);
+      ui.feat('tale', `Đã khép: ${ready.name}`, `Nhận ${rewardList(ready.reward).map((o) => o.text).join(', ')}`);
+    });
+    else if (offer) this.play(offer.open, () => {
+      if (!deeds.accept(offer.id).ok) return;
+      g.audio.play('reveal', g.player);
+      ui.feat('tale', offer.name, deeds.line(offer.id));
+    });
+    else if (SETTLERS[npc]) {
+      const own = deeds?.defs.find((d) => d.giver === npc && deeds.state(d.id) === 'active')?.hush ?? story.hush(npc) ?? SETTLERS[npc].hush ?? '...', list = [typeof own === 'function' ? own(g) : own].flat();
+      this.play([[npc, list[(this.turn = (this.turn ?? -1) + 1) % list.length]]]);
+    } else return false;
     return true;
   }
 
@@ -210,6 +254,7 @@ export class Tale {
     n.replaceChildren();
     el('b', '', n, name);
     speak(el('span', '', n), text);
+    this.game.ui.chat?.say?.(name, text);
   }
 }
 
@@ -236,7 +281,7 @@ export class StoryTrack {
     this.text = el('div', 'aim', info);
     const b = el('button', 'deal', card, 'Sổ Truyện');
     b.addEventListener('click', () => game.ui.storyBook.open());
-    quests.list.before(card);
+    quests.head.after(card);
   }
 
   update() {
@@ -275,7 +320,8 @@ export class StoryBook extends Sheet {
     const tabs = el('div', 'tabs', body);
     tabs.setAttribute('role', 'group');
     CHAPTERS.forEach((_, i) => {
-      const b = el('button', 'tab', tabs, ROMAN[i].replace('Chương ', '')), shut = i > story.at;
+      if (CHAPTERS[i].act === 2 && CHAPTERS[i - 1].act !== 2) el('span', 'tab-act', tabs, 'Hồi Hai');
+      const b = el('button', 'tab', tabs, ROMAN[i].replace(/^.*[Cc]hương /, '')), shut = i > story.at;
       b.setAttribute('aria-selected', String(i === this.page));
       b.setAttribute('aria-label', ROMAN[i]);
       b.disabled = shut;
@@ -289,19 +335,27 @@ export class StoryBook extends Sheet {
     el('small', '', page, ROMAN[this.page]);
     el('h3', '', page, c.name);
     if (past && Object.hasOwn(REGION, c.id)) this.encore(page, c.id);
-    const said = (lines) => { for (const [who, text] of lines) { const p = el('p', 'said', page); el('b', '', p, `${FOLK[who]}. `); p.append(text); } };
+    const said = (lines) => { for (const [who, text] of lines) { const p = el('p', 'said', page); el('b', '', p, `${nameOf(who)}. `); p.append(text); } };
     const recall = (lines, name = 'Ký ức') => {
-      const quote = el('blockquote', '', page), art = artOf(lines[0]), again = el('button', 'tale-again', quote);
-      again.innerHTML = plate(art.id);
-      setBeat(again, lines.length, story.choice);
-      again.setAttribute('aria-label', 'Xem lại ký ức này');
-      again.addEventListener('click', () => { this.close(); this.game.ui.tale.play(lines); });
+      if (!lines.length) return;
+      const quote = el('blockquote', '', page), art = artOf(lines[0]);
+      if (art) {
+        const again = el('button', 'tale-again', quote);
+        again.innerHTML = plate(art.id);
+        setBeat(again, lines.length, [story.choice, story.fate]);
+        again.setAttribute('aria-label', 'Xem lại ký ức này');
+        again.addEventListener('click', () => { this.close(); this.game.ui.tale.play(lines); });
+      }
       el('small', '', quote, name);
       for (const text of lines) el('p', '', quote, text);
     };
     if (past || (now && story.met)) said(open);
-    else el('p', 'said', page, `${FOLK[c.giver]} có chuyện muốn nói. Tìm ở trong thành.`);
-    if (now && story.phase === 'quest') el('p', 'todo', page, story.line);
+    else el('p', 'said', page, `${nameOf(c.giver)} có chuyện muốn nói. Tìm ${whereIs(c.giver).slice(nameOf(c.giver).length + 1).replace(/^trong/, 'ở trong')}.`);
+    if (now && story.phase === 'quest') {
+      const { deeds } = this.game, steps = deeds?.stepsOf(c.id);
+      if (steps) deeds.tale?.steps.slice(0, deeds.tale.at).forEach((s) => el('p', 'past-step', page, s.text)); // bước đã qua, để biết mình đang ở đâu
+      el('p', 'todo', page, story.line);
+    }
     if (past || (now && story.done)) {
       const { own, from } = origin(), mine = memory.filter((text) => !own.includes(text));
       recall(mine);
@@ -309,8 +363,8 @@ export class StoryBook extends Sheet {
     }
     if (past) said(close);
     else if (now && story.done) el('p', 'todo', page, story.line);
-    if (past && c.coda) recall(c.coda, 'Đoạn kết');
-    const v = c.id === 'debt' && VERDICTS[story.choice];
+    if (past) recall(story.coda(c), 'Đoạn kết');
+    const v = c.id === 'debt' ? VERDICTS[story.choice] : c.id === 'crossing' && past && FATES[story.fate];
     if (!v) return;
     const { feats } = this.game, on = feats.title === v.title, row = el('p', 'verdict', page, `${v.name} ${v.told} `);
     const wear = el('button', 'deal', row, `${on ? 'Đang đeo' : 'Đeo'} danh hiệu ${v.title}`);

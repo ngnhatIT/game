@@ -81,6 +81,54 @@ export const PACKS = {
       return { type: 'shard', elite: champion && i === 1, x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a };
     });
   },
+  // Đội vớt xác: Kẻ Chết Đuối đi hàng đầu ném neo, xác sống tràn theo, xạ thủ đứng sau.
+  crew(size, rng) {
+    const heavy = size > 13 ? 3 : 2, archers = 2, champion = rng.chance(0.35);
+    return Array.from({ length: size }, (_, i) => {
+      if (i < heavy) return { type: 'drowned', elite: champion && i === 0, x: (i - (heavy - 1) / 2) * 2.6, z: 2.6 };
+      if (i < heavy + archers) return { type: 'archer', x: (i - heavy) * 3.2 - 1.6, z: -3, yaw: 0 };
+      const n = i - heavy - archers;
+      return { type: 'ghoul', x: ((n % 4) - 1.5) * 1.5, z: 0.6 - (n >> 2) * 1.5 };
+    });
+  },
+  // Ruộng muối: Xác Muối mọc thành ba cụm như gò muối, hạ gọn một cụm là đứng giữa vũng chậm.
+  brine(size, rng) {
+    const champion = rng.chance(0.4);
+    return Array.from({ length: size }, (_, i) => {
+      const heap = (i % 3) * (TAU / 3), k = Math.floor(i / 3), a = k * GOLDEN, r = 0.95 * Math.sqrt(k);
+      return { type: 'salter', elite: champion && i === 0, x: Math.sin(heap) * 3 + Math.sin(a) * r, z: Math.cos(heap) * 3 + Math.cos(a) * r };
+    });
+  },
+  // Thủy triều: chó chạy hai cánh, Xác Muối giữa, một Kẻ Chết Đuối lội sau cùng.
+  tide(size, rng) {
+    const dogs = Math.round(size * 0.4), champion = rng.chance(0.4);
+    return Array.from({ length: size }, (_, i) => {
+      if (!i) return { type: 'drowned', x: 0, z: -2.8 };
+      if (i <= dogs) return { type: 'hound', x: (i % 2 ? 1 : -1) * (2.8 + ((i - 1) >> 1) * 0.9), z: 2.2 - ((i - 1) >> 1) * 0.9 };
+      const n = i - dogs - 1;
+      return { type: 'salter', elite: champion && !n, x: ((n % 3) - 1) * 1.5, z: 1.6 - Math.floor(n / 3) * 1.5 };
+    });
+  },
+  // Dàn đồng ca: ba San Hô Hát đứng cung sau, Xác Muối và oan hồn quây trước mặt.
+  choir(size, rng) {
+    const voices = size > 12 ? 3 : 2, champion = rng.chance(0.5);
+    return Array.from({ length: size }, (_, i) => {
+      if (i < voices) { const x = (i - (voices - 1) / 2) * 3; return { type: 'siren', elite: champion && i === 0, x, z: -2.6 + Math.abs(x) * 0.3, yaw: 0 }; }
+      if (i === voices) return { type: 'wraith', x: 0, z: 0 };
+      const n = i - voices - 1, a = (n / (size - voices - 2) - 0.5) * 2.6;
+      return { type: 'salter', x: Math.sin(a) * 3.8, z: Math.cos(a) * 3.8 - 0.6 };
+    });
+  },
+  // Hàng người chờ: đứng hai hàng dọc quay ra bến, San Hô Hát ở đầu hàng, Kẻ Chết Đuối giữ trật tự.
+  queue(size, rng) {
+    const champion = rng.chance(0.4);
+    return Array.from({ length: size }, (_, i) => {
+      if (!i) return { type: 'siren', elite: champion, x: 0, z: 3.6, yaw: 0 };
+      if (i === 1) return { type: 'drowned', x: 3.2, z: 0 };
+      const n = i - 2;
+      return { type: n % 5 === 4 ? 'cultist' : 'ghoul', x: n % 2 ? 0.9 : -0.9, z: 2.2 - (n >> 1) * 1.15, yaw: 0 };
+    });
+  },
 };
 
 // Bầy của từng vùng; tên lặp lại là hay gặp hơn. Bãi xếp theo thứ tự này từ gần ra xa nên kiểu dễ đọc đứng trước.
@@ -94,13 +142,24 @@ export const MIX = {
   crypt2: ['haunt', 'hunt', 'volley', 'warband'],
   crypt3: ['butchery', 'haunt', 'warband', 'volley', 'ritual'],
   den: ['swarm', 'hunt', 'butchery'],
+  sunken: ['haunt', 'crew', 'swarm', 'haunt'],
+  foundry: ['butchery', 'warband', 'butchery', 'volley'],
+  ossuary: ['volley', 'ritual', 'haunt', 'ritual'],
+  icehall: ['weeping', 'caravan', 'haunt', 'caravan'],
+  salt: ['brine', 'tide', 'hunt', 'brine', 'warband', 'tide'],
+  harbor: ['crew', 'tide', 'volley', 'crew', 'brine', 'butchery'],
+  coral: ['queue', 'choir', 'brine', 'choir', 'haunt', 'queue'],
+  wreck: ['crew', 'queue', 'swarm', 'crew'],
+  ferry: ['queue', 'choir', 'crew', 'warband'],
   rift: ['swarm', 'volley', 'butchery', 'haunt', 'hunt', 'ritual', 'warband'], // khe trộn đủ mọi kiểu
 };
 const BASE = ['swarm', 'ritual', 'warband']; // bản đồ không thuộc vùng nào
 export const mixOf = (region) => MIX[region] ?? BASE;
 
 // Hai loại quái của đợt tràn ngoài trời: đông, và xen kẽ.
-const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['shard', 'revenant'] };
+const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['shard', 'revenant'],
+  salt: ['salter', 'hound'], harbor: ['ghoul', 'drowned'], coral: ['salter', 'siren'],
+  sunken: ['wraith', 'ghoul'], foundry: ['cultist', 'brute'], ossuary: ['archer', 'cultist'], icehall: ['shard', 'wraith'], wreck: ['salter', 'drowned'], ferry: ['drowned', 'siren'] };
 export const raidOf = (region) => RAIDS[region] ?? ['ghoul', 'cultist'];
 
 /** Các loại quái chắc chắn gặp ở vùng này. */

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { NICKNAMES, eliteName } from '../src/entities/eliteNames.js';
 import { Object3D, Scene } from 'three';
 import { makeRng } from '../src/core/rng.js';
 import { generateDungeon, toWorld } from '../src/world/dungeon.js';
@@ -103,7 +104,8 @@ test('tinh anh có 3 đến 4 thuộc tính khác nhau, đều có trong tên v�
     for (const m of elites) {
       assert.ok(m.affixes.length >= 3 && m.affixes.length <= 4);
       assert.equal(new Set(m.affixes).size, m.affixes.length);
-      for (const id of m.affixes) assert.ok(m.name.includes(AFFIXES[id].name));
+      assert.ok(NICKNAMES[m.affixes[0]].some((n) => m.name.includes(n)), m.name); // phụ tố đầu nói bằng biệt danh
+      for (const id of m.affixes.slice(1)) assert.ok(m.name.includes(AFFIXES[id].name));
       assert.equal(m.sigils.filter((s) => s.visible).length, m.affixes.length);
     }
   }
@@ -617,4 +619,18 @@ test('ba thuộc tính tinh anh mới: vành chừa ruột, xiềng che khi còn
   g.combat.hitEnemy(m, g.player, 0.01);
   g.combat.hitEnemy(m, g.player, 0.01);
   assert.ok(m.damage > damage && m.damage < damage * 1.5, 'chỉ điên một lần');
+});
+
+test('tên tinh anh: vùng nào cũng có bảng riêng, hết bảng mới gặp lại một tên, không gạch ngang dài', () => {
+  const rng = makeRng(3), seen = {};
+  for (const id in REGIONS) {
+    if (!REGIONS[id].slot || REGIONS[id].gen === 'town') continue;
+    const names = Array.from({ length: 14 }, () => eliteName(rng, id, 'iron'));
+    const bare = names.map((n) => NICKNAMES.iron.reduce((s, k) => s.replace(` ${k}`, ''), n));
+    assert.equal(new Set(bare).size, 14, id);
+    assert.ok(names.every((n) => !/[–—]/.test(n)));
+    if (REGIONS[id].gen === 'wild') for (const other in seen) assert.ok(!bare.some((n) => seen[other].includes(n)), `${id} trùng tên với ${other}`);
+    if (REGIONS[id].gen === 'wild') seen[id] = bare;
+  }
+  assert.deepEqual(Object.keys(NICKNAMES).sort(), Object.keys(AFFIXES).sort());
 });

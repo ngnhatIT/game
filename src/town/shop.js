@@ -94,9 +94,13 @@ export class Shop {
     return this.buyFlask(player, 'energyPotions', 'bình năng lượng');
   }
 
+  /** Sức chứa mỗi loại bình, tính cả phúc phần vĩnh viễn. */
+  potionMax(player) { return POTION_MAX + (player.gifts?.potions ?? 0); }
+
   // Hai loại bình cùng giá, cùng hạn mức, đếm riêng ở `player[key]`.
   buyFlask(player, key, name) {
-    if ((player[key] ?? 0) >= POTION_MAX) return fail(`Chỉ mang được ${POTION_MAX} ${name}`);
+    const most = this.potionMax(player);
+    if ((player[key] ?? 0) >= most) return fail(`Chỉ mang được ${most} ${name}`);
     if (player.gold < this.potionCost) return fail(`Còn thiếu ${this.potionCost - player.gold} vàng`);
     player.gold -= this.potionCost;
     player[key] = (player[key] ?? 0) + 1;

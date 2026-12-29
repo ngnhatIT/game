@@ -3,7 +3,7 @@ import { matDrop } from '../loot/drops.js';
 import { rollGem } from '../loot/gems.js';
 import { raidOf } from '../entities/packs.js';
 import { nearestFree } from '../world/pathfinding.js';
-import { levelAt, newBand } from './events.js';
+import { CALM, levelAt, newBand } from './events.js';
 import { makeSetItem, RECIPES } from './sets.js';
 
 const TAU = Math.PI * 2, RED = 0xff1f3d;
@@ -118,13 +118,14 @@ export class BloodMoon {
     if (!g.zones.inWild || !g.player.alive || g.activeBoss) return;
     if (this.run) this.step(dt);
     else if (this.clock > 0) this.clock -= dt;
+    else if (g.events.barred) this.clock = CALM;
     else if (this.clear) this.start();
   }
 
-  // Người mới, đang có chuyện khác, hoặc đứng cạnh bãi boss thì trăng đợi.
+  // Người mới hoặc đang có chuyện khác thì trăng đợi.
   get clear() {
-    const { player: p, events, bosses, scenes } = this.game, boss = bosses?.here;
-    return p.level >= MIN_LEVEL && !events.current && !scenes?.quiet && !(boss?.alive && Math.hypot(boss.x - p.x, boss.z - p.z) < 36);
+    const { player: p, events } = this.game;
+    return p.level >= MIN_LEVEL && !events.current;
   }
 
   step(dt) {

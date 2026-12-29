@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+const HOLD = 1.5, HOME = 1.2, REACH = 14; // ngắm vật mốc, rồi lướt chừng này về nhân vật
 const OFFSET = new THREE.Vector3(13, 18.5, 13), CLOSE = new THREE.Vector3();
 
 export class CameraRig {
@@ -13,6 +14,7 @@ export class CameraRig {
     this.wide = 1;
     this.shot = null; // góc cận của cảnh thoại {x, z, turn}, null là theo nhân vật
     this.near = 0;
+    this.tour = null; // cú lướt qua vật mốc khi mới tới vùng {x, z, t}
     this.scale = this.goalScale = 0.72; // gần hơn bản đầu để thấy rõ trang phục và động tác
   }
 
@@ -46,6 +48,29 @@ export class CameraRig {
       c.lookAt(this.x, 0.95 * k, this.z);
     }
     c.updateMatrixWorld();
+  }
+
+  /** Mở vùng mới: ngắm điểm {x, z} rồi về với nhân vật; `then` chạy đúng một lần khi xong hoặc bị bỏ qua. */
+  visit(x, z, then) { this.tour = { x, z, then, t: 0 }; }
+
+  leave() {
+    const { tour } = this;
+    this.tour = null;
+    tour?.then?.();
+  }
+
+  /** Đang lướt thì dời `focus` (đèn, sương, bóng đi theo) và trả true. */
+  scout(dt, focus) {
+    const { tour } = this;
+    if (!tour) return false;
+    this.x = NaN; // theo sát, và lúc bỏ ngang thì cắt thẳng về nhân vật
+    if ((tour.t += dt) >= HOLD + HOME) { this.leave(); return false; }
+    const dx = focus.x - tour.x, dz = focus.z - tour.z, far = Math.hypot(dx, dz) || 1, left = 1 - (tour.t - HOLD) / HOME;
+    const back = tour.t < HOLD ? Math.max(0, far - tour.t * 2) : Math.min(REACH, far - HOLD * 2) * left * left * (3 - 2 * left); // xa quá thì cắt cảnh, chỉ lướt đoạn cuối
+    focus.x -= (dx / far) * Math.max(0, back);
+    focus.z -= (dz / far) * Math.max(0, back);
+    focus.y = 1; // cờ cho level.update: không có ai dưới chân máy
+    return true;
   }
 
   shake(amount) { this.trauma = Math.min(1, Math.max(this.trauma, amount)); }

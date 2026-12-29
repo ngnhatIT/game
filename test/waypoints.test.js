@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Waypoints } from '../src/rpg/waypoints.js';
 import { WaypointStone } from '../src/town/waypoint.js';
-import { rowOf } from '../src/ui/waypoints.js';
+import { tripTo } from '../src/ui/worldMap.js';
 import { REGIONS } from '../src/world/regions.js';
 import { toWorld } from '../src/world/dungeon.js';
 
-const PLACES = ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt2', 'frost'];
+const PLACES = ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt2', 'frost', 'salt', 'harbor', 'coral'];
 
 function makeGame(at = 'town') {
   const log = [], g = {
@@ -22,7 +22,7 @@ function makeGame(at = 'town') {
 }
 const record = (id, waypoint = { x: 5, z: 6 }) => ({ id, map: { waypoint }, group: new THREE.Group() });
 
-test('danh sách: đủ bảy nơi có trụ, chỉ thành mở sẵn', () => {
+test('danh sách: đủ mười nơi có trụ, chỉ thành mở sẵn', () => {
   const g = makeGame('wild'), list = g.waypoints.list();
   assert.deepEqual(list.map((w) => w.id), PLACES);
   assert.deepEqual(list.filter((w) => w.open).map((w) => w.id), ['town']);
@@ -54,15 +54,22 @@ test('đi: chỉ gọi travel khi được phép, còn lại nói rõ lý do', (
   assert.deepEqual(g.log, [['swamp', 'waypoint']]);
 });
 
-test('dòng của bảng: nơi đi được tả vùng, nơi chưa đi được nói lý do', () => {
-  const g = makeGame('swamp'), { waypoints: w } = g, row = (id) => rowOf(w, id);
+test('hải đồ: chỉ đi được khi đứng cạnh trụ đã thức hoặc trong thành, còn lại nói lý do', () => {
+  const g = makeGame('swamp'), { waypoints: w } = g, stone = { x: 5, z: 6 };
+  g.zones.current = { map: { waypoint: stone } };
+  Object.assign(g.player, { x: toWorld(5) + 1, z: toWorld(6) });
+  assert.match(tripTo(g, 'town').reason, /Đứng cạnh trụ/); // trụ này chưa thức
   w.unlock('swamp');
-  assert.deepEqual(row('town'), { ok: true, line: REGIONS.town.sub, tag: 'Đi' });
-  assert.deepEqual(row('swamp'), { ok: false, line: 'Bạn đang ở đây', tag: '' });
-  assert.equal(row('ash').ok, false);
-  assert.match(row('ash').line, /Chưa mở.*chạm vào trụ/);
+  assert.deepEqual(tripTo(g, 'town'), { ok: true });
+  assert.match(tripTo(g, 'swamp').reason, /đang ở đây/);
+  assert.match(tripTo(g, 'ash').reason, /Chưa mở.*chạm vào trụ/);
+  assert.match(tripTo(g, 'den').reason, /không có trụ/);
+  g.player.x += 9;
+  assert.match(tripTo(g, 'town').reason, /Đứng cạnh trụ/);
+  g.zones.id = 'town';
+  assert.deepEqual(tripTo(g, 'swamp'), { ok: true });
   g.boss.engaged = true;
-  assert.match(row('town').line, /boss/);
+  assert.match(tripTo(g, 'swamp').reason, /boss/);
 });
 
 test('trụ đá: chạm lần đầu thì mở và sáng dần, dựng lại thì sáng sẵn; không thêm đèn', () => {
@@ -71,6 +78,15 @@ test('trụ đá: chạm lần đầu thì mở và sáng dần, dựng lại th
   stone.update(0.1, null);
   assert.equal(stone.power, 0);
   assert.equal(stone.sigil.visible, false);
+  const passer = makeGame('wild'), way = new WaypointStone(passer, record('wild'));
+  Object.assign(passer, { running: true });
+  Object.assign(passer.player, { x: t.x + 20, z: t.z });
+  way.update(0.1, null);
+  assert.equal(passer.waypoints.open.has('wild'), false);
+  passer.player.x = t.x + 6;
+  way.update(0.1, null);
+  assert.ok(passer.waypoints.open.has('wild'), 'đi ngang thì trụ tự thức');
+  assert.ok(!passer.log.includes('bảng'), 'đi ngang thì không bật bảng');
   t.use();
   assert.deepEqual(g.log, ['hạt', 'toast', 'bảng']);
   t.use();

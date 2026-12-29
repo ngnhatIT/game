@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CALM } from './calm.js';
 
 // Noise 2D dùng chung cho mọi shader hiệu ứng.
 export const NOISE = /* glsl */`
@@ -7,11 +8,13 @@ float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+17.3; a*=.5; } return s/.9375; }`;
 
+// `uCalm` trong uniforms: chiêu phe mình, tự trong bớt khi nhiều chiêu chồng nhau (calm.js).
 // Mọi shader xuất màu premultiplied: alpha 0 = cộng sáng, alpha > 0 = che nền, nên chỉ cần 1 kiểu blend.
 export function fxMaterial(uniforms, vertexShader, fragmentShader, side = THREE.DoubleSide) {
+  const calm = uniforms.uCalm && !fragmentShader.includes('uCalm');
   return new THREE.ShaderMaterial({
     uniforms, vertexShader, side,
-    fragmentShader: `${NOISE}\n${fragmentShader.replace(/}\s*$/, '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}')}`,
+    fragmentShader: `${calm ? 'uniform float uCalm;' : ''}${NOISE}\n${fragmentShader.replace(/}\s*$/, `\n${calm ? 'gl_FragColor *= uCalm;' : ''}\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`)}`,
     transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
@@ -38,7 +41,7 @@ export class Particles {
     const g = new THREE.BufferGeometry();
     const attr = (name, n, off) => g.setAttribute(name, new THREE.InterleavedBufferAttribute(buf, n, off));
     attr('position', 3, 0); attr('aVel', 3, 3); attr('aCol', 3, 6); attr('aCol2', 3, 9); attr('aLife', 4, 12); attr('aMisc', 3, 16);
-    this.uniforms = { uTime: { value: 0 }, uScale: { value: 900 } };
+    this.uniforms = { uTime: { value: 0 }, uScale: { value: 900 }, uCalm: CALM };
     const m = fxMaterial(this.uniforms, /* glsl */`
       attribute vec3 aVel, aCol, aCol2, aMisc; attribute vec4 aLife;
       uniform float uTime, uScale;
@@ -56,7 +59,7 @@ export class Particles {
         float grow = aMisc.y > .5 ? mix(1.,.25,k*k) : mix(.6,1.7,sqrt(k));
         gl_PointSize = aLife.z*grow*uScale*projectionMatrix[1][1]*.5/-mv.z;
       }`, /* glsl */`
-      varying vec3 vCol; varying vec4 vK;
+      varying vec3 vCol; varying vec4 vK; uniform float uCalm;
       void main(){
         vec2 q = gl_PointCoord*2.-1.; float r = length(q);
         if (r > 1.) discard;
@@ -64,10 +67,10 @@ export class Particles {
         if (vK.y > .5) {
           float core = exp(-r*r*9.), halo = (1.-r)*(1.-r)*.55;
           // Lõi trắng chỉ dành cho tia nhỏ (vK.w); quầng to giữ nguyên màu, nếu không sẽ cháy trắng.
-          gl_FragColor = vec4((vCol*(core*mix(1.3,3.,vK.w)+halo)+core*core*.9*vK.w)*min(1.,fade*2.5), 0.);
+          gl_FragColor = vec4((vCol*(core*mix(1.3,3.,vK.w)+halo)+core*core*.9*vK.w)*min(1.,fade*2.5)*mix(.5,1.,uCalm), 0.);
         } else {
           float n = fbm(q*1.8+vK.z*91.+vK.x*.7);
-          float a = smoothstep(1.,.25,r+(n-.5)*.9)*smoothstep(0.,.5,fade)*.62;
+          float a = smoothstep(1.,.25,r+(n-.5)*.9)*smoothstep(0.,.5,fade)*.62*mix(.6,1.,uCalm);
           gl_FragColor = vec4(vCol*(.55+.8*n)*a, a);
         }
       }`);

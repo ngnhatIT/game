@@ -1,6 +1,8 @@
 import { RARITIES, STAT_LABELS, formatStat, itemStats } from '../loot/items.js';
 import { GEMS } from '../loot/gems.js';
 import { MATERIALS } from '../rpg/materials.js';
+import { UNIQUES } from '../loot/uniques.js';
+import { giftLines } from '../rpg/gifts.js';
 import { SETS } from '../rpg/sets.js';
 import { REGIONS } from '../world/regions.js';
 
@@ -41,7 +43,9 @@ export function rewardList(reward = {}) {
   if (reward.gold) out.push({ text: `${num(reward.gold)} vàng`, color: '#dcb75a' });
   if (reward.xp) out.push({ text: `${num(reward.xp)} kinh nghiệm`, color: XP });
   for (const id in reward.mats) if (reward.mats[id]) { const { name, color } = MATERIALS[id] ?? GEMS[id]; out.push({ text: `${reward.mats[id]} ${name}`, color }); }
-  if (reward.item) out.push({ text: '1 món Hiếm', color: RARITIES[2].color });
+  if (reward.item) { const r = RARITIES[Math.max(2, Number(reward.item) || 0)]; out.push({ text: `1 món ${r.name}`, color: r.color }); }
+  if (reward.unique) { const name = Object.values(UNIQUES).flat().find((u) => [u.id, u.name].includes(reward.unique))?.name; out.push({ text: name ?? `1 món ${RARITIES[3].name}`, color: RARITIES[3].color }); }
+  for (const text of giftLines(reward.gift)) out.push({ text: `${text} vĩnh viễn`, color: '#8fe8c8' });
   return out;
 }
 

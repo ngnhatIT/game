@@ -8,7 +8,8 @@ import { Inventory } from './inventory.js';
 import { ShopPanel } from './shop.js';
 import { Chat } from './chat.js';
 import { QuestBook } from './quests.js';
-import { WaypointPanel } from './waypoints.js';
+import { WorldMap } from './worldMap.js';
+import { ActWatch, placeSign } from './actCard.js';
 import { TreePanel } from './tree.js';
 import { Overlay } from './overlay.js';
 import { Hints, deathReport } from './hints.js';
@@ -38,7 +39,7 @@ export class UI {
     this.shop = new ShopPanel(game, root);
     this.quests = new QuestBook(game, root);
     this.tree = new TreePanel(game, root, this.tip);
-    this.waypoints = new WaypointPanel(game, root);
+    this.waypoints = new WorldMap(game, root); // hải đồ cũng là bảng của trụ dịch chuyển
     this.rift = new RiftPanel(game, root);
     this.riftHud = new RiftHud(game, root);
     this.paragon = new ParagonPanel(game, root);
@@ -48,6 +49,7 @@ export class UI {
     this.storyTrack = new StoryTrack(game, this.quests);
     this.storyBook = new StoryBook(game, root);
     this.moonBar = new MoonBar(game, root);
+    this.acts = new ActWatch(game, root);
     this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.storyBook, this.wardrobe, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
     this.hints = new Hints(game.settings, root);
     this.feats = el('div', 'feats', root);
@@ -64,7 +66,7 @@ export class UI {
     this.resize(innerWidth, innerHeight);
   }
 
-  get hasModal() { return Boolean(this.root.querySelector('.modal')); }
+  get hasModal() { return Boolean(this.root.querySelector('.modal')) || Boolean(this.waypoints?.isOpen); }
   get isTyping() { return this.chat.isTyping; }
 
   resize(w, h) {
@@ -85,7 +87,7 @@ export class UI {
     this.tree.update(dt);
     this.overlay.update(dt);
     this.shop.update();
-    this.waypoints.update(dt);
+    this.acts.update(dt);
     for (const p of [this.rift, this.riftHud, this.paragon, this.featBook, this.wardrobe]) p.update(dt);
     if (this.game.running && !this.game.paused && !this.hasModal) this.hints.update(dt, this.game);
   }
@@ -102,6 +104,8 @@ export class UI {
 
   /** Màn tối khi dựng vùng mới. */
   fade(on) { this.curtain.classList.toggle('on', on); }
+  /** Tối rồi sáng lại ngay, che lúc cảnh đổi. */
+  blink() { this.curtain.animate?.([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], 900); }
 
   modeChanged(mode) { this.hud.modeChanged(mode); }
   /** `target`: thứ trúng đòn, để các số dồn dập trên cùng một mục tiêu gộp làm một. */
@@ -148,6 +152,12 @@ export class UI {
     el('div', 'banner-title', n, title);
     if (sub) el('div', 'banner-sub', n, sub);
     n.addEventListener('animationend', (e) => e.target === n && n.remove());
+  }
+
+  /** Lần đầu đặt chân tới một vùng: biển tên lớn thay cho `banner`. */
+  arrival(id, sub) {
+    this.bannerNode?.remove();
+    this.bannerNode = placeSign(this.root, id, sub);
   }
 
   /**

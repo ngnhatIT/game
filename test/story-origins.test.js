@@ -4,7 +4,7 @@ import { CLASSES, hero } from '../src/classes/index.js';
 import { noMaterials } from '../src/rpg/materials.js';
 import { ORIGINS } from '../src/rpg/origins.js';
 import { PAGES, pagesOf, SETS_OF_PAGES, spotsOf } from '../src/rpg/pages.js';
-import { artOf, CHAPTERS, FOLK, intro, Story, VERDICTS } from '../src/rpg/story.js';
+import { artOf, CHAPTERS, intro, nameOf, Story, VERDICTS } from '../src/rpg/story.js';
 import { linesFor, Voice, VOICES } from '../src/rpg/voices.js';
 import { plate, PLATE_IDS } from '../src/ui/plates.js';
 import { findPath } from '../src/world/pathfinding.js';
@@ -35,8 +35,8 @@ test('lớp nào cũng có gốc gác riêng, chữ vừa khung, không lời n�
       story.choice = choice;
       for (const c of CHAPTERS) {
         const { open, memory, close } = story.telling(c);
-        for (const [who, text] of [...open, ...close]) { assert.ok(FOLK[who] && text.length < 170, text); all.push(text); }
-        for (const text of [...memory, ...(c.coda ?? [])]) { assert.ok(typeof text === 'string' && text.length < 190, text); assert.ok(PLATE_IDS.includes(artOf(text)?.id), `thiếu tranh: ${text}`); all.push(text); }
+        for (const [who, text] of [...open, ...close]) { assert.ok(nameOf(who) !== who && text.length < 170, text); all.push(text); }
+        for (const text of [...memory, ...(c.coda ?? [])]) { assert.ok(typeof text === 'string' && text.length < 190, text); assert.ok(artOf(text) && PLATE_IDS.includes(artOf(text).id), `thiếu tranh: ${text}`); all.push(text); }
       }
     }
     for (const text of intro()) assert.equal(artOf(text).id, 'intro');
@@ -78,7 +78,7 @@ test('bản lưu đã xong truyện trước khi có chương mới: vào tiếp
 
 test('mảnh thư: đủ bộ mới có thưởng, nhặt một lần', () => {
   const g = makeGame(), { story } = g;
-  assert.ok(PAGES.length >= 12 && PAGES.length <= 16);
+  assert.ok(PAGES.length >= 12 && PAGES.length <= 27);
   for (const set in SETS_OF_PAGES) {
     const list = pagesOf(set);
     assert.ok(list.length >= 3, set);
