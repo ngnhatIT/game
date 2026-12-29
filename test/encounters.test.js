@@ -70,10 +70,13 @@ test('hai bầy đánh nhau: đứng xa thì chúng tự giết nhau, tới gầ
   s.events.start('feud');
   const e = s.events.current, mine = () => s.g.monsters.active.filter((m) => m.alive && m.room === e.band);
   assert.equal(mine().length, 10);
-  for (const side of e.sides) side.forEach((m, i) => m.place(e.x + (side === e.sides[0] ? -1 : 1), e.z + i * 0.5));
-  s.g.player.place(e.x + 60, e.z);
-  for (let i = 0; i < 60; i++) s.events.update(0.5);
+  s.g.player.place(e.x + 13, e.z);
+  const from = mine().map((m) => [m, m.x, m.z]);
+  for (let i = 0; i < 200 && mine().length > 8; i++) { s.g.time += 0.05; s.events.update(0.05); s.g.monsters.update(0.05); }
+  assert.ok(from.some(([m, x, z]) => Math.hypot(m.x - x, m.z - z) > 0.3), 'chúng phải tự bước tới nhau');
+  assert.equal(s.events.current.have, 0, 'con chết vì đồng loại không tính công người chơi');
   assert.ok(mine().length < 10, 'phải có con gục');
+  assert.ok(!e.joined, 'người chơi đứng xa thì chưa bị để ý');
   s.g.player.place(e.x, e.z);
   s.events.update(0.1);
   assert.ok(mine().every((m) => m.target === s.g.player));

@@ -4,7 +4,7 @@ import { matDrop } from '../loot/drops.js';
 
 // Năm gặp gỡ nhỏ dọc đường. `events.current` vẫn là thứ duy nhất giao diện đọc; hình nằm ở town/encounterView.js.
 // Mỗi loại: `left` giây chờ, `lines` câu theo vùng (thiếu thì lấy `any`), `open` lúc bày ra, `use` lúc bấm F, `step` mỗi khung, `won` khi hạ hết `goal`.
-const TAU = Math.PI * 2, RAID = 7, GRAVE = 4, FEUD = 5, BITE = 0.7, SPLIT = 6.5, ROUNDS = 3;
+const TAU = Math.PI * 2, RAID = 7, GRAVE = 4, FEUD = 5, BITE = 0.7, SPLIT = 6.5, TOUCH = 3, REACH = 8, ROUNDS = 3;
 const wordOf = (table, region) => table[region] ?? table.any;
 const levelOf = (e) => e.band.level;
 
@@ -104,7 +104,7 @@ export const ENCOUNTERS = {
       const g = ev.game, p = g.player, mine = (m) => m.alive && m.room === e.band, sides = e.sides;
       for (const s of sides) for (let i = s.length - 1; i >= 0; i--) if (!mine(s[i])) s.splice(i, 1);
       if (!sides[0].length && !sides[1].length) return ev.won();
-      const near = sides.some((s) => s.some((m) => m.byPlayer || Math.hypot(m.x - p.x, m.z - p.z) < SPLIT));
+      const near = Math.hypot(e.x - p.x, e.z - p.z) < SPLIT || sides.some((s) => s.some((m) => m.byPlayer || Math.hypot(m.x - p.x, m.z - p.z) < TOUCH));
       if (near || !sides[0].length || !sides[1].length) {
         if (!e.joined) { e.joined = true; e.text = 'Chúng thấy ngươi rồi.'; for (const s of sides) for (const m of s) m.target = p; }
         return;
@@ -117,7 +117,7 @@ export const ENCOUNTERS = {
       if ((e.bite -= dt) > 0) return;
       e.bite = BITE;
       const k = g.rng.int(0, 1), m = g.rng.pick(sides[k]), o = m.target;
-      if (!o || Math.hypot(o.x - m.x, o.z - m.z) > 4.5) return;
+      if (!o || Math.hypot(o.x - m.x, o.z - m.z) > REACH) return;
       o.hp -= o.maxHp * 0.34;
       o.lastHit = g.time;
       o.rig.flash?.(0.3);
