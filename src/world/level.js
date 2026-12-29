@@ -556,7 +556,8 @@ export function buildLevel(scene, dungeon, rng) {
     cull: (camera) => cullProps(uniforms, camera),
     update(dt, time, focus) {
       uniforms.uTime.value = time;
-      uniforms.uFocus.value.set(focus.x, 1.05, focus.z);
+      const up = focus.y ? 6.5 : 0; // máy đang lướt ngắm vật mốc: dời điểm nhìn xuyên lên lưng chừng trời để tháp không bị khoét
+      uniforms.uFocus.value.set(focus.x + up, 1.05 + up * 1.4, focus.z + up);
       mist.position.set(focus.x, 0.24, focus.z);
       river?.position.set(focus.x, river.position.y, focus.z);
       if (sea) sea.position.set(focus.x, -4.2, focus.z);

@@ -69,6 +69,7 @@ export class CameraRig {
     const back = tour.t < HOLD ? Math.max(0, far - tour.t * 2) : Math.min(REACH, far - HOLD * 2) * left * left * (3 - 2 * left); // xa quá thì cắt cảnh, chỉ lướt đoạn cuối
     focus.x -= (dx / far) * Math.max(0, back);
     focus.z -= (dz / far) * Math.max(0, back);
+    focus.y = 1; // cờ cho level.update: không có ai dưới chân máy
     return true;
   }
 
