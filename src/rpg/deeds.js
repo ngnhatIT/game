@@ -217,11 +217,11 @@ export class Deeds {
       const j = this.jobs.find((o) => o.key === key), tale = key.startsWith('tale:');
       const done = tale ? story.at > CHAPTERS.findIndex((c) => `tale:${c.id}` === key) : this.closed.includes(key);
       steps.forEach((s, i) => {
-        if (s.region !== zones.id || !['use', 'guard'].includes(s.do) || !(this.lingers.has(`${key}:${i}`) || (done ? s.keep : j && (j.at === i || (j.at > i && s.keep))))) return;
+        if (s.region !== zones.id || !(['use', 'guard'].includes(s.do) || (s.do === 'reach' && s.prop)) || !(this.lingers.has(`${key}:${i}`) || (done ? s.keep : j && (j.at === i || (j.at > i && s.keep))))) return;
         (this.places.steps[`${key}:${i}`] ?? []).forEach((at, k) => {
           const now = !done && j.at === i, spent = now && j.run.hit.has(k);
           if (spent && s.keep === false) return;
-          const state = !now ? 'kept' : spent ? 'spent' : 'on';
+          const state = !now || s.do === 'reach' ? 'kept' : spent ? 'spent' : 'on';
           const id = `${key}:${s.prop}:${at.x},${at.z}`; // lắp đèn rồi giữ đèn là cùng một cái đèn, bước sau thế bước trước
           out.set(id, { id, prop: s.prop, name: s.name ?? 'Đồ vật', ...at, state, job: j, i: k, use: () => this.use(j, k) });
         });
