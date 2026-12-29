@@ -362,6 +362,7 @@ game.actions = {
     upgrade: (slot) => traded(game.shop.upgrade(game.player, slot)),
     gamble: (slot) => traded(game.shop.gamble(game.player, slot, game.zones.depth)),
     potion: () => traded(game.shop.buyPotion(game.player)),
+    energyPotion: () => traded(game.shop.buyEnergyPotion(game.player)),
   },
 };
 game.applySettings = () => {

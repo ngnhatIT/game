@@ -23,7 +23,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const icon = (cls, parent, name) => { const n = el('span', cls, parent); n.innerHTML = ICONS[name]; return n; };
 const tint = (n, item) => n.style.setProperty('--r', itemColor(item));
 
-// Dãy khấc dùng chung cho cấp rèn, bình máu và bảo hiểm.
+// Dãy khấc dùng chung cho cấp rèn, hai loại bình và bảo hiểm.
 function notches(parent, cls) {
   const box = el('div', `notches ${cls}`, parent);
   box.setAttribute('aria-hidden', 'true');
@@ -414,16 +414,29 @@ export class ShopPanel {
     const { shop } = this.game;
     let picked = 0;
     const counter = el('section', 'counter', body), tray = el('div', 'tray', counter), look = el('article', 'look', counter);
-    const belt = el('section', 'belt', body);
-    icon('flask', belt, 'potion');
-    const info = el('div', 'info', belt);
-    el('h3', '', info, 'Bình máu');
-    el('div', 'meta', info, 'Hồi 45% máu tối đa, hồi chiêu 6 giây');
-    const have = el('div', 'have', info), mark = notches(info, 'vials');
-    const deal = this.deal(belt, () => this.settle(this.game.actions.shop.potion(), 'buy', 'Thêm một bình vào đai'));
+    // Một khay cho mỗi loại bình; `key` là số bình đang mang trên người chơi. Trả về hàm vẽ lại.
+    const belt = (art, name, meta, key, buy, done) => {
+      const box = el('section', 'belt', body);
+      icon('flask', box, art);
+      const info = el('div', 'info', box);
+      el('h3', '', info, name);
+      el('div', 'meta', info, meta);
+      const have = el('div', 'have', info), mark = notches(info, `vials ${art}`);
+      const deal = this.deal(box, () => this.settle(buy(), 'buy', done));
+      return () => {
+        const n = this.game.player[key] ?? 0;
+        put(have, `Trên đai: ${n} / ${shop.POTION_MAX}`);
+        mark(n, shop.POTION_MAX);
+        deal('Mua', shop.potionCost, name.toLowerCase(), n >= shop.POTION_MAX ? 'Đai bình đã đầy' : '');
+      };
+    };
+    const belts = [
+      belt('potion', 'Bình máu', 'Hồi 45% máu tối đa, hồi chiêu 6 giây', 'potions', () => this.game.actions.shop.potion(), 'Thêm một bình vào đai'),
+      belt('ether', 'Bình năng lượng', 'Hồi 45% năng lượng tối đa, hồi chiêu 6 giây', 'energyPotions', () => this.game.actions.shop.energyPotion(), 'Thêm một bình năng lượng vào đai'),
+    ];
 
     return () => {
-      const { stock } = shop, potions = this.game.player.potions ?? 0;
+      const { stock } = shop;
       if (!stock.merchant[picked]) picked = stock.merchant.findIndex(Boolean);
       rebuild(tray, () => stock.merchant.forEach((item, i) => {
         if (!item) return;
@@ -442,9 +455,7 @@ export class ShopPanel {
         this.describe(look, item);
         this.deal(look, () => this.buy(index, item))('Mua', shop.price(item), fullName(item), this.bagFull);
       });
-      put(have, `Trên đai: ${potions} / ${shop.POTION_MAX}`);
-      mark(potions, shop.POTION_MAX);
-      deal('Mua', shop.potionCost, 'bình máu', potions >= shop.POTION_MAX ? 'Đai bình đã đầy' : '');
+      for (const draw of belts) draw();
     };
   }
 

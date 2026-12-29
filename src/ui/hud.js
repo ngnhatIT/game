@@ -34,6 +34,7 @@ export class Hud {
     this.dash = this.addSlot(bar, 'dash', () => this.showTip(this.dash.slot, 'Lướt Bóng', 'Lao nhanh theo hướng di chuyển, thoát khỏi vùng nguy hiểm.', this.game.player.dash));
     this.pips = el('div', 'pips', this.dash.slot);
     this.potion = this.addSlot(bar, 'elixir', () => this.showTip(this.potion.slot, 'Bình Máu', 'Hồi 45% máu tối đa. Mua thêm ở Thương Nhân trong thành.', this.game.player.potion));
+    this.ether = this.addSlot(bar, 'ether', () => this.showTip(this.ether.slot, 'Bình Năng Lượng', 'Hồi 45% năng lượng tối đa. Mua thêm ở Thương Nhân trong thành.', this.game.player.energyPotion));
 
     this.xp = el('div', 'xp', bar);
     this.xp.dataset.tip = 'above';
@@ -98,6 +99,7 @@ export class Hud {
     });
     put(this.dash.key, 'Space');
     put(this.potion.key, 'G');
+    put(this.ether.key, 'C');
   }
 
   showTip(slot, name, text, s) {
@@ -193,6 +195,8 @@ export class Hud {
     }
     this.drawSlot(this.potion, p.potion, 'potion', !p.potions);
     put(this.potion.cost, String(p.potions));
+    this.drawSlot(this.ether, p.energyPotion, 'ether', !p.energyPotions || p.parched);
+    put(this.ether.cost, String(p.energyPotions));
     this.drawStreak(g, p.streak);
     this.drawBoss(g);
 
