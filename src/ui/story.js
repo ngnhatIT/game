@@ -98,7 +98,7 @@ export class Tale {
         if (art) { const f = el('div', 'tale-plate', stage); f.innerHTML = plate(art.id); }
         shown = art?.id;
       }
-      if (art) setBeat(stage.lastChild, art.beat, g.story?.choice);
+      if (art) setBeat(stage.lastChild, art.beat, [g.story?.choice, g.story?.fate]);
       flag(m, 'dream', Boolean(art));
     };
     const step = () => {
@@ -328,7 +328,7 @@ export class StoryBook extends Sheet {
       if (art) {
         const again = el('button', 'tale-again', quote);
         again.innerHTML = plate(art.id);
-        setBeat(again, lines.length, story.choice);
+        setBeat(again, lines.length, [story.choice, story.fate]);
         again.setAttribute('aria-label', 'Xem lại ký ức này');
         again.addEventListener('click', () => { this.close(); this.game.ui.tale.play(lines); });
       }

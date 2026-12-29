@@ -8,7 +8,7 @@ import { press } from './cr-002-dom.js';
 const { CLASSES, hero } = await import('../src/classes/index.js');
 const { makeRng } = await import('../src/core/rng.js');
 const { generateItem, SLOTS } = await import('../src/loot/items.js');
-const { rollUnique, UNIQUES } = await import('../src/loot/uniques.js');
+const { rollUnique } = await import('../src/loot/uniques.js');
 const { makeSetItem, RECIPES } = await import('../src/rpg/sets.js');
 const { Shop } = await import('../src/town/shop.js');
 
@@ -28,7 +28,7 @@ function chain(cls) {
   const rng = makeRng(2027), shop = new Shop(rng), items = [];
   for (let i = 0; i < 60; i++) items.push(generateItem(rng, 1 + i / 10, i % 4));
   for (const slot in SLOTS) for (let rarity = 0; rarity < 5; rarity++) items.push(generateItem(rng, 2, 0, { slot, rarity }));
-  for (const type in UNIQUES) for (let i = 0; i < 8; i++) items.push(rollUnique(rng, type, 2));
+  for (const type of ['boss', 'matron', 'colossus', 'abbess']) for (let i = 0; i < 8; i++) items.push(rollUnique(rng, type, 2));
   for (const r of RECIPES) items.push(makeSetItem(rng, r, 2));
   shop.restock(3);
   items.push(...shop.stock.smith, ...shop.stock.merchant);

@@ -84,6 +84,7 @@ export default {
   uniques: {
     boss: ['pal_judge_hunt', 'pal_hammer_ring'], matron: ['pal_prayer_echo', 'pal_thorns_storm'],
     colossus: ['pal_smite_disc', 'pal_fire_burst'], abbess: ['pal_freeze_shatter', 'pal_salvation_walk'],
+    captain: ['pal_charge_twice', 'pal_dawn_fall'], ferryman: ['pal_vigor_trail', 'pal_redeem_nova'],
   },
   weapons: {
     bases: ['Trường Kiếm', 'Chùy Thánh', 'Kiếm Hành Lễ', 'Búa Phán Quyết'],

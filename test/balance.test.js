@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { menace } from '../src/entities/monsters.js';
-import { STAGES, crawl, duel, horde } from './sim.js';
+import { STAGES, crawl, duel, guardian, horde } from './sim.js';
+import { ROVERS, WARDENS } from '../src/rpg/wardens.js';
+import { REGIONS } from '../src/world/regions.js';
 
 // Lối mạnh nhất mỗi nhánh mà máy leo đồi tìm được, dọn lại cho gọn. `order`: thứ tự ưu tiên bấm.
 const n = (id, times) => Array(times).fill(id);
@@ -101,13 +103,14 @@ test('phòng đầu: 1 chiêu và 2 điểm không chậm quá 1,5 lần bản c
 
 // Đường cong khó. Vòng 1-2 để tập chơi; từ vòng 4 người mặc đồ Hiếm đi một mình hạ boss trong 45-75 giây.
 const EIGHT = [1, 2, 3, 4, 5, 6, 7, 8], NAMES = Object.keys(BUILDS);
-for (const boss of ['malgrath', 'matron', 'colossus', 'abbess']) {
-  test(`đường cong: ${boss} ở vòng 4 và 12 tốn 45-75 giây, đòn nào cũng còn đường sống, thắng gần hết`, () => {
+// Hai boss Hồi Hai có luật phải làm giữa trận (thắp đèn, nhặt xu) nên dài hơn: 60-120 giây.
+for (const [boss, from, to] of [['malgrath', 45, 75], ['matron', 45, 75], ['colossus', 45, 75], ['abbess', 45, 75], ['captain', 60, 120], ['ferryman', 60, 120]]) {
+  test(`đường cong: ${boss} ở vòng 4 và 12 tốn ${from}-${to} giây, đòn nào cũng còn đường sống, thắng gần hết`, () => {
     for (const level of [12, 30]) {
       const fights = NAMES.map((b) => EIGHT.map((seed) => duel(BUILDS[b][level], level, seed, { boss }))), all = fights.flat();
       const times = fights.map((list) => mean(list.map((r) => r.time)));
-      assert.ok(mean(times) > 45 && mean(times) < 75, `cấp ${level}: trung bình ${mean(times)} giây`);
-      times.forEach((t, i) => assert.ok(t > 38 && t < 90, `cấp ${level} ${NAMES[i]}: ${t} giây`));
+      assert.ok(mean(times) > from && mean(times) < to, `cấp ${level}: trung bình ${mean(times)} giây`);
+      times.forEach((t, i) => assert.ok(t > from - 7 && t < to + 15, `cấp ${level} ${NAMES[i]}: ${t} giây`));
       assert.ok(all.filter((r) => r.won).length >= all.length * 0.8, `cấp ${level}: thắng ${all.filter((r) => r.won).length}/${all.length}`);
       assert.ok(Math.max(...all.map((r) => r.worst)) < 0.3, `cấp ${level}: một đòn mất ${Math.max(...all.map((r) => r.worst))} máu`);
       assert.ok(mean(all.map((r) => r.taken / r.time)) > 0.004, `cấp ${level}: boss hiền quá`);
@@ -146,6 +149,34 @@ test('bầy theo vùng: vùng nào cũng dọn xong đúng hạn, kể cả vùn
     assert.ok(r.won, `${region} cấp ${level} ${branch}: ${r.alive ? 'không dứt' : 'gục'}`);
     const longest = Math.max(...r.marks.map((t, i) => t - (r.marks[i - 1] ?? 0)));
     assert.ok(longest < 60, `${region} cấp ${level} ${branch}: một phòng ${longest} giây`);
+  }
+});
+
+// Người mới tới vùng: cấp 22 ở vòng 2 hoặc cấp 30 ở vòng 4, đồ Hiếm nhặt từ vùng liền trước (bậc thấp hơn chừng 0,7), đi một mình, không uống bình.
+const newcomer = (branch, region, level, depth) => {
+  const { tier } = REGIONS[region], b = BUILDS[branch][30];
+  return [{ ...b, learn: b.learn.slice(0, level + 1) }, { depth, gear: 2, tier, power: (tier - 0.7) * (1 + (depth - 1) * 0.3) }];
+};
+test('Hồi Hai và hầm phụ: người mới tới dọn được, không đòn nào quá bốn phần mười máu', () => {
+  for (const region of ['sunken', 'foundry', 'ossuary', 'icehall', 'salt', 'harbor', 'coral', 'wreck', 'ferry']) for (const [level, depth] of [[22, 2], [30, 4]]) for (const branch of NAMES) {
+    const [build, stage] = newcomer(branch, region, level, depth), r = crawl(build, level, 1, { rooms: 4, region, stage });
+    assert.ok(r.won && r.worst < 0.4, `${region} cấp ${level} ${branch}: ${r.won ? 'xong' : 'gục'}, đòn nặng nhất ${r.worst}`);
+  }
+});
+
+// Cấp người chơi thường có khi lần đầu tới từng vùng cũ; vùng Hồi Hai và hầm phụ dùng cấp 24 ở vòng 2.
+const FIRST = { wild: 5, swamp: 9, ash: 13, abbey: 16, frost: 20 };
+test('kẻ có tên: ai tới đúng tầm cũng hạ được, đủ lâu để thấy chiêu riêng', () => {
+  for (const [region, def] of [...Object.keys(WARDENS).map((id) => [id]), ...Object.entries(ROVERS).flatMap(([id, list]) => list.map((d) => [id, d]))]) {
+    const level = FIRST[region] ?? 24, { tier } = REGIONS[region];
+    const list = NAMES.flatMap((branch) => [1, 2].map((seed) => {
+      if (level === 24) { const [build, stage] = newcomer(branch, region, 24, 2); return guardian(build, 24, seed, { region, def, stage }); }
+      const b = BUILDS[branch][level < 9 ? 6 : level < 16 ? 12 : 30];
+      return guardian({ ...b, learn: b.learn.slice(0, level + 1) }, level, seed, { region, def, stage: { depth: 1, gear: level < 9 ? 1 : 2, tier, power: Math.max(1.2, tier * 0.9) } });
+    }));
+    const { name } = def ?? WARDENS[region], time = mean(list.map((r) => r.time));
+    assert.ok(list.every((r) => r.won && r.worst < 0.3), `${name}: có người gục hoặc một đòn quá nặng`);
+    assert.ok(time > 6 && time < 60, `${name}: ${time} giây`);
   }
 });
 

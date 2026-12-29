@@ -1,4 +1,4 @@
-"""Nướng vân mặt đất ra public/textures: npm run models -- ground. Đất rễ cây, đá lát, tro nứt, bùn, tuyết.
+"""Nướng vân mặt đất ra public/textures: npm run models -- ground. Đất rễ cây, đá lát, tro nứt, bùn, tuyết, muối nứt, đá bến cảng, ván cầu tàu, cát san hô.
 
 Mỗi chất hai ảnh WebP lặp được: <tên>.webp = màu + độ cao (alpha), <tên>-n.webp = pháp tuyến x, y + độ nhám.
 Mặt đất là lưới cao thấp thật cùng đá, rễ, lá rải lên, chụp thẳng từ trên xuống; chín bản kề nhau nên mép tự khớp.
@@ -11,9 +11,9 @@ import bpy
 import numpy as np
 
 SIZE = int(os.environ.get('SIZE', 1024))
-ONLY = os.environ.get('GROUND', 'soil flag ash mud snow').split()
+ONLY = os.environ.get('GROUND', 'soil flag ash mud snow salt quay pier reef').split()
 OUT = 'public/textures'
-MEAN = {'ash': 0.125}  # độ sáng trung bình (tuyến tính), còn lại 0.19 để màu đỉnh của từng miền nhuộm lên như nhau; tro tối hơn kẻo nuốt vùng cảnh báo
+MEAN = {'ash': 0.125, 'quay': 0.15}  # độ sáng trung bình (tuyến tính), còn lại 0.19 để màu đỉnh của từng miền nhuộm lên như nhau; tro tối hơn kẻo nuốt vùng cảnh báo
 R = None
 
 
@@ -268,7 +268,7 @@ def render(name, g):
     save(name + '-n', np.stack([normal[..., 0], normal[..., 1], rough[..., 0]], -1))
 
 
-# ---------- năm chất ----------
+# ---------- từng chất ----------
 
 def soil():
     wx, wy = fbm(3, 1.2) * 0.012, fbm(3, 1.2) * 0.012
@@ -421,6 +421,119 @@ def snow():
         g.stone(R.uniform(0.02, 0.07), rgb(0.86, 0.88, 0.93), 0.85, sink=0.4)
     for _ in range(70):
         g.twig(R.uniform(0.1, 0.35), 0.007, rgb(0.24, 0.21, 0.18))
+    return g
+
+
+def comb(cols, rows, jitter, wx=0, wy=0):
+    """Như voronoi nhưng điểm xếp so le thành tổ ong; `rows` chẵn thì khép kín vòng lặp."""
+    g = (np.arange(SIZE) + 0.5) / SIZE
+    x, y = g[None, :] + wx, g[:, None] + wy
+    f1, f2, who = np.full((SIZE, SIZE), 9.0), np.full((SIZE, SIZE), 9.0), np.zeros((SIZE, SIZE), int)
+    for n in range(cols * rows):
+        j, i = divmod(n, cols)
+        px, py = (i + (j % 2) / 2 + R.uniform(-jitter, jitter)) / cols, (j + R.uniform(-jitter, jitter)) / rows
+        d = np.hypot((x - px + 0.5) % 1 - 0.5, (y - py + 0.5) % 1 - 0.5)
+        near = d < f1
+        f2 = np.where(near, f1, np.minimum(f2, d))
+        f1 = np.where(near, d, f1)
+        who[near] = n
+    return f1, f2, who, cols * rows
+
+
+def salt():
+    # Mặt ruộng muối: mảng sáu cạnh, muối đùn thành gờ trắng dọc đường nứt.
+    f1, f2, who, m = comb(6, 6, 0.13, fbm(4, 1.1) * 0.006, fbm(4, 1.1) * 0.006)
+    s1, s2, _, _ = voronoi(900, fbm(6, 1) * 0.004, fbm(6, 1) * 0.004)
+    e, mid, fine, big = f2 - f1, fbm(7, 0.8), fbm(70, 0.3), fbm(2, 1.3, 12)
+    ridge = step(0.05, 0.012, e + mid * 0.004) * (0.75 + 0.25 * np.clip(mid, -1, 1))
+    split = step(0.007, 0.001, e) * step(-0.9, 0.3, fbm(5, 0.9))
+    skin = step(0.0, 0.006, s2 - s1) * step(0.2, 1.1, fbm(3, 1))
+    h = R.normal(0, 0.008, m)[who] + ridge * 0.05 - split * 0.05 + skin * 0.009 + mid * 0.004 + fine * 0.0016 + big * 0.012
+    plate = rgb(0.5, 0.47, 0.47) * (R.uniform(0.86, 1.12, m)[who] * (1 + 0.07 * mid + 0.05 * fine))[..., None]
+    col = mix(plate, rgb(0.62, 0.6, 0.6), skin * 0.6)
+    col = mix(col, rgb(0.86, 0.85, 0.85), ridge * 0.9)
+    col = mix(col, rgb(0.17, 0.13, 0.13), split * 0.85)
+    g = Ground(8.0, h, col, 0.82 - 0.22 * ridge)
+    for _ in range(950):  # hạt muối thô bám trên gờ
+        p = g.spot()
+        k = (p / g.span * SIZE).astype(int) % SIZE
+        if ridge[k[1], k[0]] > 0.4 or R.random() < 0.1:
+            g.stone(0.012 + 0.012 * R.pareto(2.6), rgb(0.85, 0.84, 0.84), 0.5, at=p, sharp=1, sink=0.3)
+    for _ in range(26):
+        g.stone(R.uniform(0.02, 0.05), rgb(0.3, 0.26, 0.25), sharp=1, sink=0.4)
+    return g
+
+
+def quay():
+    # Đá cuội lát bến, mặt mòn bóng, cát và rong đọng trong kẽ.
+    f1, f2, who, m = comb(14, 16, 0.2, fbm(3, 1.2) * 0.008, fbm(3, 1.2) * 0.008)
+    e, mid, fine = f2 - f1, fbm(6, 0.9), fbm(70, 0.35)
+    top = step(0.004, 0.03, e)
+    dome = np.sqrt(np.clip(1 - (f1 * 17) ** 2, 0, 1))
+    lost = (R.random(m) < 0.07)[who]
+    sand = 0.018 + mid * 0.009 + fine * 0.002
+    stone = 0.035 + dome * 0.05 + R.normal(0, 0.009, m)[who] + fine * 0.0016 + mid * 0.004
+    h = np.where(lost, sand, sand + (stone - sand) * top)
+    top = np.where(lost, 0, top)
+    face = rgb(0.17, 0.185, 0.2) * (R.uniform(0.6, 1.35, m)[who] * (1 + 0.1 * mid + 0.1 * fine))[..., None]
+    face = mix(face, rgb(0.26, 0.21, 0.17), (R.random(m) < 0.16)[who] * 0.6)
+    bed = mix(rgb(0.13, 0.115, 0.09), rgb(0.06, 0.085, 0.05), step(0.1, 1.4, fbm(4, 1)))
+    g = Ground(7.0, h, mix(bed, face, top), 0.9 - 0.5 * top)
+    for _ in range(420):
+        p = g.spot()
+        if g.at(*p) < 0.04:
+            g.stone(0.012 + 0.013 * R.pareto(2.6), [rgb(0.2, 0.19, 0.17), rgb(0.42, 0.38, 0.32)][int(R.random() < 0.2)], 0.6, at=p)
+    for _ in range(60):
+        g.twig(R.uniform(0.12, 0.4), R.uniform(0.005, 0.01), rgb(0.26, 0.2, 0.11))
+    for _ in range(26):
+        g.leaf(R.uniform(0.09, 0.17), rgb(0.06, 0.09, 0.045))
+    return g
+
+
+def pier():
+    # Ván cầu tàu: thớ chạy ngang ảnh, hở khe, đầu đinh hai bên.
+    n, span = 14, 6.0
+    g01 = (np.arange(SIZE) + 0.5) / SIZE
+    y = (g01[:, None] + fbm(2, 1.6, 10) * 0.0012) % 1 * n
+    who, ly = y.astype(int) % n, y % 1
+    lift, tilt = R.normal(0, 0.012, n), R.normal(0, 0.012, n)
+    grain = np.zeros((SIZE, SIZE))
+    for layer in (fbm(6, 0.5, 400, (9, 1)), fbm(2, 0.9, 90, (10, 1))):
+        grain += layer * 0.5
+    edge = np.minimum(ly, 1 - ly) + np.maximum(fbm(9, 0.8) - 1.2, 0) * -0.05
+    top, crack = step(0.02, 0.07, edge), step(1.35, 1.9, fbm(3, 0.7, 200, (14, 1)))
+    knot, _, _, _ = voronoi(36)
+    eye = step(0.016, 0.005, knot)
+    h = (0.1 + lift[who] + tilt[who] * (ly - 0.5) * 2 + grain * 0.006 - crack * 0.02 - eye * 0.006) * top
+    tone = R.uniform(0.6, 1.3, n)[who]
+    wood = mix(rgb(0.25, 0.215, 0.18), rgb(0.13, 0.1, 0.075), step(-1, 1.6, grain)) * tone[..., None]
+    wood = mix(wood, rgb(0.31, 0.3, 0.28), (R.random(n) < 0.35)[who] * 0.5)
+    wood = mix(wood, rgb(0.05, 0.035, 0.025), np.clip(crack * 0.8 + eye * 0.7, 0, 0.9))
+    g = Ground(span, h, mix(rgb(0.012, 0.011, 0.01), wood, top), 0.72 - 0.2 * step(0, 1.5, fbm(3, 1)))
+    for i in range(n):
+        for x in (0.18, 0.82, 0.5):
+            for s in (0.27, 0.73):
+                g.stone(0.026, rgb(0.05, 0.035, 0.03), 0.45, sink=0.35, flat=0.5, at=((x + R.normal(0, 0.004)) * span, (i + s) / n * span))
+    return g
+
+
+def reef():
+    # Cát ướt gợn sóng, vỏ sò và mẩu san hô gãy.
+    w = fbm(5, 1.0, 40, (0.7, 1.7))
+    ripple = 0.5 + 0.5 * np.sin(fbm(2, 1.5, 9) * 7 + w * 0.7 + np.arange(SIZE)[:, None] / SIZE * 6.28318 * 13)
+    big, mid, fine = fbm(2, 1.3, 12), fbm(8, 0.8), fbm(80, 0.2)
+    calm = step(0.9, -0.3, fbm(3, 1.1))
+    h = big * 0.03 + ripple ** 1.5 * 0.026 * calm + mid * 0.005 + fine * 0.0022
+    col = mix(rgb(0.17, 0.155, 0.15), rgb(0.27, 0.25, 0.235), step(0.1, 0.9, ripple * calm + 0.25 * mid)) * (1 + 0.09 * fine[..., None])
+    g = Ground(7.0, h, col, 0.62 + 0.2 * step(-1, 1, big))
+    pale = [rgb(0.55, 0.47, 0.43), rgb(0.42, 0.3, 0.32), rgb(0.3, 0.33, 0.36)]
+    for _ in range(330):
+        g.stone(0.012 + 0.016 * R.pareto(2.6), pale[R.integers(3)], 0.6, sink=0.4)
+    for _ in range(60):  # vỏ sò
+        g.stone(R.uniform(0.035, 0.07), pale[0], 0.45, sink=0.5, flat=0.35)
+    for _ in range(80):
+        p, a = g.spot(), R.uniform(0, 6.28)
+        g.root(R.uniform(0.014, 0.026), R.uniform(0.3, 0.6), pale[R.integers(3)], a, p, 1)
     return g
 
 

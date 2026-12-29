@@ -1,7 +1,7 @@
 // Bảng loại quái, nguồn duy nhất: chỉ số, thưởng (xp, drop, mat), nhiệm vụ (quota diệt, relic thu thập).
 // Không import gì để bảng kinh nghiệm, đồ rơi, nguyên liệu và nhiệm vụ đọc thẳng được.
 // `ranged`: tính vào hạn mức đánh xa. `heavy`: không bị hất tung, choáng. `champ`: hệ số máu khi hóa tinh anh.
-// `lunge`: ra đòn bằng cú vọt thẳng. `shield`: máu của khiên so với máu thân. `pivot`: tốc độ xoay người tối đa (radian mỗi giây). `swing`: đòn quét hình quạt. `blood`: màu máu khác thường.
+// `vivid`: giữ màu riêng, ít ăn sắc vùng. `brittle`: đòn nặng ăn thêm. `song`: đánh xa bằng vành sóng thay cho đạn. `lunge`: ra đòn bằng cú vọt thẳng. `shield`: máu của khiên so với máu thân. `pivot`: tốc độ xoay người tối đa (radian mỗi giây). `swing`: đòn quét hình quạt. `blood`: màu máu khác thường.
 export const TYPES = {
   ghoul: {
     name: 'Xác Sống', hp: 34, damage: 8, armor: 0, speed: 5.1, r: 0.45, range: 1.3, windup: 0.45, recover: 0.55, aggro: 12,
@@ -42,5 +42,17 @@ export const TYPES = {
   shard: {
     name: 'Mảnh Khóc', hp: 17, damage: 9, armor: 0, speed: 6.6, r: 0.4, range: 1.3, windup: 0.6, recover: 0.8, aggro: 15, lunge: true, blood: 0x9ae8ff,
     xp: 3, drop: 0.1, mat: ['bone', 0.25], quota: [16, 22], relic: { id: 'sliver', name: 'Giọt Khóc Đông', color: '#8fe4ff' },
+  },
+  drowned: {
+    name: 'Kẻ Chết Đuối', hp: 190, damage: 30, armor: 14, speed: 2.7, r: 0.75, range: 2.2, windup: 1.3, recover: 1.1, aggro: 14, heavy: true, vivid: true, champ: 2.5, blood: 0x4f8f84,
+    xp: 18, drop: 0.4, mat: ['steel', 0.5], quota: [5, 7], relic: { id: 'button', name: 'Cúc Áo Thủy Thủ', color: '#e8c060', few: true },
+  },
+  salter: {
+    name: 'Xác Muối', hp: 58, damage: 15, armor: 6, speed: 4.3, r: 0.45, range: 1.6, windup: 0.62, recover: 0.7, aggro: 13, brittle: true, vivid: true, champ: 5, blood: 0xe8a8b0,
+    xp: 7, drop: 0.18, mat: ['bone', 0.4], quota: [12, 16], relic: { id: 'coin', name: 'Xu Đóng Muối', color: '#ffd0d4' },
+  },
+  siren: {
+    name: 'San Hô Hát', hp: 62, damage: 20, armor: 0, speed: 3.1, r: 0.5, range: 7, windup: 1.15, recover: 1.7, aggro: 14, ranged: true, keep: 4.2, song: true, vivid: true, champ: 4, blood: 0xc04a90,
+    xp: 12, drop: 0.28, mat: ['cloth', 0.5], quota: [5, 7], relic: { id: 'reed', name: 'Lưỡi San Hô', color: '#7affe0', few: true },
   },
 };

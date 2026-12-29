@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import './ui/style.css';
 import './ui/tree.css';
 import './ui/map.css';
-import './ui/waypoints.css';
+import './ui/worldMap.css';
 import './ui/endgame.css';
 import './ui/select.css';
 import { makeRng } from './core/rng.js';
@@ -45,6 +45,7 @@ import { Wild } from './town/wild.js';
 import { Quests } from './rpg/quests.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
+import { Wardens } from './rpg/wardens.js';
 import { Waypoints } from './rpg/waypoints.js';
 import { NODES } from './rpg/tree.js';
 import { MATERIALS } from './rpg/materials.js';
@@ -66,6 +67,7 @@ import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
 import { loadItemArt } from './ui/itemArt.js';
 import { UI, lobby } from './ui/ui.js';
+import { seenOf } from './ui/worldMap.js';
 import { chooseHero, createVeil } from './ui/select.js';
 import { Settings, calm } from './ui/settings.js';
 
@@ -116,6 +118,7 @@ const game = {
   audio,
   enemies: () => game.enemyList,
   enemyList: [],
+  been: new Set(saved?.been), // vùng đã từng đặt chân tới, cho hải đồ
   settings,
 };
 game.controlMode = game.settings.mode;
@@ -165,6 +168,7 @@ game.rift = new Rift(game);
 game.feats = new Feats(game);
 game.waypoints = new Waypoints(game);
 game.den = new Den(game);
+game.wardens = new Wardens(game);
 for (const r of [dungeon, wild]) r.site = new Wild(game, r);
 // Lối đi của vùng đang đứng: [{kind, name, to, x, z}], phần tử đầu là lối về.
 Object.defineProperty(game, 'gates', { get: () => game.zones.current.site?.gates ?? [] });
@@ -211,6 +215,7 @@ const newDungeon = () => {
 if (saved) {
   try {
     restore(game, saved);
+    if (!saved.been) game.been = seenOf(game).add('wild'); // bản lưu có trước hải đồ
     placePrey();
     if (saved.won) newDungeon(); // boss đã hạ mà chưa kịp sang vòng
   } catch (error) {
@@ -241,6 +246,7 @@ game.onKill = (m) => {
   game.events.kill(m);
   game.moon.kill(m);
   game.den.kill(m);
+  game.wardens.kill(m);
   game.scenes.kill(m);
   game.deeds.kill(m);
   game.rift.kill(m);
@@ -384,14 +390,17 @@ game.ui.modal = (cls, ...rest) => { if (!cls.startsWith('pause')) game.ui.tale.d
 game.onZone = () => {
   game.rift.moved();
   game.bosses.settle(game.zones.current);
+  game.wardens.settle(game.zones.current);
   game.weather.set(game.zones.look);
   game.postfx.setRegion(game.zones.look, !game.running);
   game.ui.zoneChanged();
   game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
   if (game.zones.inTown) game.town.chime();
-  const { name, sub } = REGIONS[game.zones.id], { run } = game.rift;
+  const { id } = game.zones, { name, sub } = REGIONS[id], { run } = game.rift, first = !game.been.has(id);
+  game.been.add(id);
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
+  else if (first) game.ui.arrival(id, sub);
   else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
 };
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
@@ -428,6 +437,7 @@ function handleGlobalKeys() {
   if (pressed.has('KeyT')) game.actions.townPortal();
   if (pressed.has('KeyV')) game.guide.toggle();
   if (pressed.has('KeyM')) game.ui.minimap.toggle();
+  if (pressed.has('KeyO')) game.ui.waypoints.toggle();
   if (pressed.has('KeyN')) game.ui.toast(game.audio.toggleMute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', '#c9a86a');
   if (pressed.has('Tab')) {
     game.controlMode = game.controlMode === 'click' ? 'wasd' : 'click';
@@ -472,6 +482,7 @@ function update(dt) {
   if (!inTown) {
     game.rift.update(dt);
     game.minions.update(dt);
+    game.wardens.update(dt);
   }
   game.moon.update(dt);
   game.scenes.update(dt);

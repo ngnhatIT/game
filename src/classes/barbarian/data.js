@@ -96,6 +96,7 @@ export default {
   uniques: {
     boss: ['bar_ancients_fall', 'bar_whirl_axes'], matron: ['bar_howl_spread', 'bar_hook_slam'],
     colossus: ['bar_rage_quake', 'bar_leap_crater'], abbess: ['bar_warcry_beam', 'bar_brace_twice'],
+    captain: ['bar_throw_stick', 'bar_orders_feed'], ferryman: ['bar_stomp_pull', 'bar_find_trophy'],
   },
   weapons: {
     bases: ['Rìu Chiến', 'Rìu Hai Lưỡi', 'Búa Phá Cổng', 'Đại Phủ'],

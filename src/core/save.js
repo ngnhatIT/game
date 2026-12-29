@@ -7,13 +7,13 @@ const padded = (list, n) => [...list, ...Array(Math.max(0, n - list.length)).fil
 const filled = (o) => Object.keys(o).length > 0;
 
 /** Tiến trình cần giữ. Địa hình sinh lại từ seed; quái, lính và đồ dưới đất thì không lưu. */
-export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop, rift, feats, story, moon, deeds, scenes }) {
+export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop, rift, feats, story, moon, deeds, scenes, been }) {
   const { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts, inventory, tree } = p, { records } = zones;
   return {
     v: VERSION, time, seed: zones.seed, wildSeed: zones.wildSeed, depth: zones.depth, won: !boss.alive,
     player: { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts: gifts && Object.keys(gifts).length ? gifts : undefined, bag: inventory.bag, equipment: inventory.equipment },
     tree: { points: tree.points, ranks: tree.ranks, slots: tree.slots },
-    waypoints: [...waypoints.open],
+    waypoints: [...waypoints.open], been: been && [...been],
     memos: Object.fromEntries(Object.values(records).filter((r) => r.id !== 'rift' && filled(r.memo)).map((r) => [r.id, r.memo])),
     den: { cleared: Boolean(records.den?.map.cleared), rewarded: den.rewarded },
     quests: {

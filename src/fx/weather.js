@@ -13,6 +13,16 @@ export const LAYERS = {
   // Gió đèo: tuyết bay ngang thành vệt và khói tuyết là đà. `gust` là phần còn lại lúc lặng gió, xem `gale`.
   blizzard: { count: 520, box: [32, 11, 32], vel: [-9.5, -2.4, 4.2], size: [0.021, 0.34], sway: 0.35, shape: 1, color: [0.72, 0.86, 1.05], alpha: 0.72, cover: 0.4, gust: 0.3 },
   spindrift: { count: 90, box: [32, 0.9, 32], vel: [-6.5, 0, 2.9], size: [1.1, 0.28], sway: 0.5, color: [0.5, 0.62, 0.8], alpha: 0.26, cover: 0.5, gust: 0.15 },
+  // Đồng muối: bụi muối là đà theo gió, thỉnh thoảng lóe một hạt.
+  saltdust: { count: 90, box: [32, 1.1, 32], vel: [-3.4, 0, 1.7], size: [1.2, 0.3], sway: 0.6, color: [0.74, 0.55, 0.54], alpha: 0.15, cover: 0.5, gust: 0.3 },
+  glint: { count: 170, box: [28, 5, 28], vel: [-0.9, -0.12, 0.45], size: [0.024, 0.024], sway: 0.6, blink: 0.9, color: [1.5, 1.05, 0.85], alpha: 0.75 },
+  // Cảng: gió tạt mưa gần nằm ngang theo đợt, bụi sóng bay thấp.
+  squall: { count: 520, box: [32, 11, 32], vel: [-15, -15, 6.5], size: [0.013, 0.6], shape: 1, color: [0.55, 0.68, 0.7], alpha: 0.42, gust: 0.1 },
+  spray: { count: 70, box: [32, 1.2, 32], vel: [-5.2, 0, 2.3], size: [1.2, 0.34], sway: 0.6, color: [0.4, 0.52, 0.55], alpha: 0.16, cover: 0.4, gust: 0.2 },
+  // Rừng san hô: bào tử to thở sáng trôi lên, lẫn hạt li ti màu tím.
+  spores: { count: 95, box: [28, 5.5, 28], vel: [0.16, 0.24, -0.1], size: [0.07, 0.07], sway: 1.1, blink: 0.7, color: [0.35, 2.1, 1.75], alpha: 0.85 },
+  motelets: { count: 190, box: [26, 7, 26], vel: [-0.1, 0.14, 0.12], size: [0.03, 0.03], sway: 0.9, blink: 0.5, color: [1.3, 0.75, 2.4], alpha: 0.7 },
+  cinder: { count: 130, box: [30, 13, 30], vel: [-0.5, -0.6, 0.3], size: [0.055, 0.04], sway: 0.6, color: [0.36, 0.34, 0.33], alpha: 0.55, cover: 1 },
   dust: { count: 120, box: [18, 5, 18], vel: [0.07, 0.05, 0.04], size: [0.022, 0.022], sway: 0.7, blink: 0.4, color: [0.95, 0.85, 0.7], alpha: 0.55 },
   motes: { count: 110, box: [26, 6, 26], vel: [0.1, 0.09, 0.05], size: [0.026, 0.026], sway: 0.8, blink: 0.5, color: [1.4, 0.95, 0.5], alpha: 0.6 },
 };

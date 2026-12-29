@@ -11,8 +11,10 @@ import { dist, yawTo } from '../src/entities/actor.js';
 import { createBots } from '../src/entities/bots.js';
 import { Abbess } from '../src/entities/abbess.js';
 import { Boss } from '../src/entities/boss.js';
+import { Captain } from '../src/entities/captain.js';
 import { Colossus } from '../src/entities/colossus.js';
 import { DEFS } from '../src/entities/defs/index.js';
+import { Ferryman } from '../src/entities/ferryman.js';
 import { Matron } from '../src/entities/matron.js';
 import { CLASSES } from '../src/classes/index.js';
 import { Minions } from '../src/entities/minions.js';
@@ -21,6 +23,8 @@ import { Monsters, roomLevel } from '../src/entities/monsters.js';
 import { Player } from '../src/entities/player.js';
 import { generateItem, itemPower, SLOTS } from '../src/loot/items.js';
 import { xpOf } from '../src/rpg/level.js';
+import { WARDENS, Wardens } from '../src/rpg/wardens.js';
+import { REGIONS } from '../src/world/regions.js';
 import { C, openMap } from './world.js';
 
 // Node không nạp được GLB: Player dùng rig dựng bằng code, rồi bị thay ngay bằng rig giả.
@@ -33,12 +37,13 @@ const makeRig = () => ({ group: new Object3D(), height: 2, weaponBase: new Objec
 const effects = new Proxy({}, { get: (_, key) => (key === 'telegraph' ? () => ({ cancel() {} }) : key === 'createAura' ? () => new Object3D() : () => {}) });
 
 const bossFx = new Proxy({}, { get: () => () => ({ obj: new Object3D(), ripe: 0 }) });
-const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matron(g, makeRig(), bossFx), colossus: (g) => new Colossus(g, makeRig(), bossFx), abbess: (g) => new Abbess(g, makeRig(), bossFx, makeRig) };
+const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matron(g, makeRig(), bossFx), colossus: (g) => new Colossus(g, makeRig(), bossFx), abbess: (g) => new Abbess(g, makeRig(), bossFx, makeRig), captain: (g) => new Captain(g, makeRig(), bossFx, makeRig), ferryman: (g) => new Ferryman(g, makeRig(), bossFx) };
 
 // `depth`: hầm người chơi thường đang ở lúc đạt cấp đó; `gear`: độ hiếm cả tám món, null là tay không.
+// `tier`: bậc của vùng, mặc định 1; `power`: sức của đồ nếu nó không nhặt ở Hầm Mộ.
 export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
 
-function makeGame(seed, map, { level, depth, gear, worn }, { cls = 'necromancer', learn = [], ranks, slots, alert = 0.8, hold = 0 }, bots) {
+function makeGame(seed, map, { level, depth, gear, worn, power = itemPower(depth) }, { cls = 'necromancer', learn = [], ranks, slots, alert = 0.8, hold = 0 }, bots) {
   const rng = makeRng(seed);
   const g = {
     alert, hold, time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
@@ -62,7 +67,7 @@ function makeGame(seed, map, { level, depth, gear, worn }, { cls = 'necromancer'
   }
   if (ranks) p.tree.ranks = { ...ranks }; // đo riêng một nút, không qua luật cộng điểm
   slots?.forEach((id, i) => p.tree.assign(i, id));
-  if (gear !== null) for (const slot of Object.keys(SLOTS)) p.inventory.equipment[slot] = generateItem(rng, itemPower(depth), 0, { slot, rarity: gear });
+  if (gear !== null) for (const slot of Object.keys(SLOTS)) p.inventory.equipment[slot] = generateItem(rng, power, 0, { slot, rarity: gear });
   Object.assign(p.inventory.equipment, worn); // đồ thật nhặt được, thay cho bộ đều bậc
   p.refreshStats();
   p.hp = p.maxHp;
@@ -137,6 +142,8 @@ const ARENA = 12; // bán kính vòng đá ngoài trời; phòng boss trong hầ
 // Hai bài học của boss vùng: ra khỏi vũng độc và triều độc, núp sau cột than khi nó sắp lao; và đừng để bị dồn khỏi bãi. Trả về chỗ phải tới, null là đứng đâu cũng được.
 function shelter({ boss, player: p, dungeon }) {
   if (!boss.engaged) return null;
+  const errand = boss.errand?.(p); // đèn hiệu phải thắp, đồng xu phải nhặt
+  if (errand) return errand;
   if (boss.sight && boss.pillars.length) {
     const c = boss.pillars.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), l = dist(c, boss) || 1, at = { x: c.x + ((c.x - boss.x) / l) * 2.6, z: c.z + ((c.z - boss.z) / l) * 2.6 };
     return dist(at, p) > 0.6 ? at : null;
@@ -234,7 +241,7 @@ export function horde(build, level, seed, { seconds = 40, stage = STAGES[level],
     g.player.place(C, C);
     g.monsters = new Monsters(g, makeRig, { map, depth: stage.depth });
     fill(g);
-    const tier = roomLevel(30, stage.depth), queue = [];
+    const tier = roomLevel(30, stage.depth, stage.tier), queue = [];
     const enter = (type, far) => {
       const a = g.rng.range(0, Math.PI * 2);
       const m = g.monsters.spawn(type, g.player.x + Math.sin(a) * far, g.player.z + Math.cos(a) * far, null, tier);
@@ -270,7 +277,7 @@ export function duel(build, level, seed, { limit = 240, stage = STAGES[level], b
 // Đi từ cửa hầm dọn `rooms` phòng gần nhất, bầy và tinh anh như thật, tỉ lệ bầy theo `region`. `spend`: nút học dần khi lên cấp; có nó mới tính kinh nghiệm.
 export function crawl(build, level, seed, { rooms = 3, limit = 240, bots = false, spend = null, region, stage = STAGES[level] } = {}) {
   return seeded(seed, () => {
-    const map = Object.assign(generateDungeon(seed), { region }), g = makeGame(seed, map, { level, ...stage }, build, bots), p = g.player, todo = [...(spend ?? [])];
+    const map = Object.assign(generateDungeon(seed), { region, tier: stage.tier }), g = makeGame(seed, map, { level, ...stage }, build, bots), p = g.player, todo = [...(spend ?? [])];
     g.monsters = new Monsters(g, makeRig, { map, depth: stage.depth });
     g.zones.rally();
     const goal = g.monsters.rooms.slice(0, rooms), marks = [];
@@ -285,5 +292,28 @@ export function crawl(build, level, seed, { rooms = 3, limit = 240, bots = false
       while (goal[marks.length]?.left <= 0) marks.push(g.time);
     }
     return report(g, { won: marks.length === goal.length, marks, level: p.level });
+  });
+}
+
+// Trận với một kẻ giữ hầm cùng hộ vệ, trong hầm thật của nó; `ROVERS` thì truyền `def` để cho đứng thế chỗ.
+export function guardian(build, level, seed, { region, stage, def = null, limit = 180 } = {}) {
+  return seeded(seed, () => {
+    const map = generateDungeon(seed, { ...REGIONS[region], region, gen: null, side: true, lair: null, links: ['wild'], caves: [] }), g = makeGame(seed, map, { level, ...stage }, build), p = g.player;
+    g.monsters = new Monsters(g, makeRig, { map, depth: stage.depth });
+    g.drops.loot = () => null;
+    g.drops.spawn = () => {};
+    g.zones.current = { id: region, map: { ...map, region }, memo: {}, monsters: g.monsters };
+    const mine = WARDENS[region];
+    if (def) WARDENS[region] = def;
+    const w = new Wardens(g);
+    p.place(toWorld(map.end.cx), toWorld(map.end.cz));
+    w.settle(g.zones.current);
+    if (def) { if (mine) WARDENS[region] = mine; else delete WARDENS[region]; }
+    const [boss] = w.foes, { update } = g.combat;
+    g.combat.update = function stepped() { w.update(STEP); update.call(this); };
+    fill(g);
+    g.wander = (aim) => { aim(boss); g.input.mouse.down = true; };
+    while (g.time < limit && p.alive && boss.alive) step(g, build.order);
+    return report(g, { won: !boss.alive, left: boss.hp / boss.maxHp });
   });
 }

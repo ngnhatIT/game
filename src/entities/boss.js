@@ -45,7 +45,7 @@ export class BossCore extends Actor {
     this.onDeath = onDeath;
     this.level = roomLevel(0, depth) * this.def.rank * k;
     this.alive = true;
-    this.maxHp = Math.round(this.def.hp * k * (1 + (depth - 1) * 0.35) * (1 + DIRE.hp * dire));
+    this.maxHp = Math.round(this.def.hp * k * (1 + (depth - 1) * 0.35) * (1 + DIRE.hp * dire) * (1 + (this.def.late ?? 0) / depth)); // `late`: boss Hồi Hai, vòng đầu tới nơi đã mạnh hơn hẳn Hồi Một
     this.power = (1 + (depth - 1) * 0.15) * (0.64 + 0.36 * k) * (1 + DIRE.power * dire);
     this.pause = 1 - DIRE.haste * Math.min(1, dire); // quãng nghỉ giữa hai đòn
     this.escort = Math.round(DIRE.call * Math.min(1, dire));

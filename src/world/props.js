@@ -148,8 +148,8 @@ export function sarcophagus(b, rng) {
 }
 
 /** Vòm gạch hầm mộ ôm miệng cổng: chân gạch, cuốn vòm sứt một quãng, sọ ở đỉnh. Không chặn đường nên phải mảnh. */
-export function brickRing(b, rng) {
-  if (b.prop('arch')) return;
+export function brickRing(b, rng, hue) {
+  if (b.prop('arch', undefined, 0, 1, hue)) return;
   const CLAY = [0.78, 0.62, 0.55], R = 1.86, spring = 2.25, tint = () => { const k = rng.range(0.7, 1.15); return CLAY.map((c) => c * k); };
   for (const s of [-1, 1]) {
     b.add(SHAPE.box, [s * R, 0.09, 0], [0.62, 0.18, 0.74], DARK);
@@ -181,7 +181,9 @@ export function brazier(b) {
   }
 }
 
-export function torch(b, t, wallHeight) {
+export function torch(b, t, wallHeight, own) {
+  b.at(t.x, t.y, t.z, Math.atan2(t.nx, t.nz));
+  if (own && b.prop(own)) return;
   b.at(t.x, 0, t.z, Math.atan2(t.nx, t.nz));
   // Tường phía gần camera thấp hơn đuốc nên cần trụ đá để đuốc không lơ lửng.
   if (wallHeight < t.y && !b.prop('torchpost')) b.add(SHAPE.box, [0, t.y * 0.56, -0.42], [0.5, t.y * 1.12, 0.36], STONE);

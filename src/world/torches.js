@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toWorld } from './dungeon.js';
+import { HALLS, hallLights } from './themes/halls.js';
 import { landmarkSite } from './wildProps.js';
 
 // `theme.landmark.lights`: [phải, cao, trước, cỡ, thêm] theo hướng nhìn của camera.
@@ -13,14 +14,16 @@ function landmarkLights(d) {
 const FIRES = { crypt2: { witch: 2, color: 0x3f9cff }, crypt3: { witch: true, color: 0xa050ff } };
 
 export function flameSources(dungeon) {
+  const hall = HALLS[dungeon.region];
   return [
     ...dungeon.torches.map((t) => ({ ...t, scale: 1 })),
     ...dungeon.obstacles.filter((o) => o.kind === 'brazier')
-      .map((o) => ({ x: toWorld(o.x), y: 1.15, z: toWorld(o.z), nx: 0, nz: 0, scale: 1.55 })),
+      .map((o) => ({ x: toWorld(o.x), y: 1.15, z: toWorld(o.z), nx: 0, nz: 0, scale: 1.55, ...hall?.brazier })),
     // Trong đất hoang chỉ đuốc cổng có hướng `nz`: chủ đề được đổi màu lửa cổng của mình.
     ...(dungeon.lights ?? []).map((l) => (dungeon.wild && l.nz ? { ...l, ...dungeon.theme.gate?.light } : l)),
     ...landmarkLights(dungeon),
-  ].map((s, i) => ({ ...FIRES[dungeon.region], ...s, phase: (i * 2.399) % 6.283 }));
+    ...(hall ? hallLights(dungeon) : []),
+  ].map((s, i) => ({ ...FIRES[dungeon.region], ...hall?.fire, ...s, phase: (i * 2.399) % 6.283 }));
 }
 
 // Phải khớp hàm GLSL bên dưới để ánh sáng và quầng nhấp nháy cùng nhịp.
@@ -46,7 +49,7 @@ function mesh(geometry, material, order) {
   return m;
 }
 
-/** `witch`: true hoặc 1 là lửa tà thuật màu tím, 2 là lửa băng xanh lam; mặc định 0 giữ nguyên lửa cam. */
+/** `witch`: true hoặc 1 là lửa tà thuật màu tím, 2 là lửa băng xanh lam, 3 là lửa nến trắng; mặc định 0 giữ nguyên lửa cam. */
 const witchAttribute = (g, list) => g.setAttribute('aWitch', new THREE.InstancedBufferAttribute(new Float32Array(list.map((s) => Number(s.witch ?? 0))), 1));
 
 /** flames: [{x,y,z,scale,phase,witch?}] */
@@ -80,8 +83,10 @@ export function createFlames(flames, uniforms) {
         float heat = clamp(body, 0.0, 1.0) * (1.05 - y * 0.75);
         vec3 c = mix(vec3(0.9, 0.12, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.05, 0.4, heat));
         c = mix(c, vec3(1.0, 0.72, 0.3), smoothstep(0.4, 0.85, heat));
+        vec3 warm = c;
         c = mix(c, vec3(c.r * 0.55 + c.b * 0.3, c.g * 0.35, c.r * 1.15), min(vWitch, 1.0));
         if (vWitch > 1.5) c = vec3(c.b * 0.1 + c.g * 0.5, c.b * 0.42 + c.g * 0.9, c.b * 1.25);
+        if (vWitch > 2.5) c = mix(warm, vec3(1.0, 0.86, 0.66) * (warm.g + 0.35), 0.75);
         gl_FragColor = vec4(c * smoothstep(0.0, 0.3, heat) * (0.8 + heat * 1.7), 1.0);
       }`,
   }), 14);
