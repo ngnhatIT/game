@@ -407,9 +407,12 @@ game.onZone = () => {
   game.been.add(id);
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
   else if (first) {
-    game.ui.arrival(id, sub);
-    const { map } = game.zones.current, site = landmarkSite(map) ?? (map.town || map.wild ? null : markSite(map));
-    if (site && !calm() && !threatened()) rig.visit(site);
+    // Vật mốc cao thì nhìn quá ra sau lưng cho ngọn khỏi bị cắt; vật mốc hầm tựa vách thì đứng từ trong phòng nhìn vào.
+    const { map } = game.zones.current, far = landmarkSite(map), wall = !map.town && !map.wild && markSite(map), lair = map.arena, sign = () => game.ui.arrival(id, sub);
+    if (calm() || threatened() || !(far || wall || lair)) sign();
+    else if (far) rig.visit(far.x - 2.4, far.z - 2.4, sign);
+    else if (wall) rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
+    else rig.visit(lair.x, lair.z, sign);
   }
   else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
 };
@@ -555,7 +558,7 @@ function frame(now) {
   const visualTime = game.running ? game.time : now / 1000;
   focus.set(game.player.x, 0, game.player.z);
   if (!game.running) drift(now / 1000);
-  else if (rig.tour && (!live || game.input.held.size || game.input.pressed.size || game.input.mouse.down || threatened())) rig.tour = null; // phím nào cũng bỏ qua
+  else if (rig.tour && (!live || game.input.held.size || game.input.pressed.size || game.input.mouse.down || threatened())) rig.leave(); // phím nào cũng bỏ qua
   rig.scout(real, focus);
   game.zones.current.level.update(real, now / 1000, focus);
   game.lighting.update(real, now / 1000, focus);

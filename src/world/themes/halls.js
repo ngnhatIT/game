@@ -310,7 +310,7 @@ function clearIce(panes, uniforms) {
         vec3 eye = normalize(cameraPosition - vWorld);
         float gloss = smoothstep(0.07, 0.0, abs(fract((at.x * 0.9 + at.y * 0.55) * 0.42 + eye.x * 1.3 + (n.r - 0.5) * 0.12) - 0.5) - 0.035);
         float a = 0.07 + rim * 0.55 + crack * 0.55 + gloss * 0.2;
-        gl_FragColor = vec4(mix(vec3(0.2, 0.5, 0.62), vec3(0.72, 0.95, 1.0), clamp(crack + gloss + rim * f.g, 0.0, 1.0)), a * smoothstep(0.0, 0.05, edge));
+        gl_FragColor = vec4(mix(vec3(0.12, 0.4, 0.6), vec3(0.4, 0.74, 1.0), clamp(crack + gloss + rim * f.g, 0.0, 1.0)), a * smoothstep(0.0, 0.05, edge));
       }`,
   }), panes.length), at = new THREE.Object3D();
   panes.forEach((p, i) => { at.position.set(p.x, 0, p.z); at.rotation.y = Math.atan2(p.nx, p.nz); at.updateMatrix(); m.setMatrixAt(i, at.matrix); });

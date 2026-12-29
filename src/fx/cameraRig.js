@@ -50,15 +50,21 @@ export class CameraRig {
     c.updateMatrixWorld();
   }
 
-  /** Mở vùng mới: ngắm vật mốc ở {x, z} rồi về với nhân vật. */
-  visit({ x, z }) { this.tour = { x: x - 2.4, z: z - 2.4, t: 0 }; } // nhìn quá ra sau lưng: thân cao nằm giữa khung chứ không bị cắt ngọn
+  /** Mở vùng mới: ngắm điểm {x, z} rồi về với nhân vật; `then` chạy đúng một lần khi xong hoặc bị bỏ qua. */
+  visit(x, z, then) { this.tour = { x, z, then, t: 0 }; }
+
+  leave() {
+    const { tour } = this;
+    this.tour = null;
+    tour?.then?.();
+  }
 
   /** Đang lướt thì dời `focus` (đèn, sương, bóng đi theo) và trả true. */
   scout(dt, focus) {
     const { tour } = this;
     if (!tour) return false;
     this.x = NaN; // theo sát, và lúc bỏ ngang thì cắt thẳng về nhân vật
-    if ((tour.t += dt) >= HOLD + HOME) { this.tour = null; return false; }
+    if ((tour.t += dt) >= HOLD + HOME) { this.leave(); return false; }
     const dx = focus.x - tour.x, dz = focus.z - tour.z, far = Math.hypot(dx, dz) || 1, left = 1 - (tour.t - HOLD) / HOME;
     const back = tour.t < HOLD ? Math.max(0, far - tour.t * 2) : Math.min(REACH, far - HOLD * 2) * left * left * (3 - 2 * left); // xa quá thì cắt cảnh, chỉ lướt đoạn cuối
     focus.x -= (dx / far) * Math.max(0, back);

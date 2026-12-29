@@ -7,7 +7,8 @@ import { cullProps, tend } from '../src/world/propModels.js';
 test('cú máy mở vùng: ngắm vật mốc, về đúng chỗ nhân vật trong dưới 3 giây', () => {
   for (const far of [6, 25, 90]) {
     const rig = new CameraRig(16 / 9), focus = new THREE.Vector3();
-    rig.visit({ x: far + 2.4, z: 2.4 });
+    let signs = 0;
+    rig.visit(far, 0, () => signs++);
     let t = 0, last = Infinity;
     for (; rig.tour && t < 5; t += 0.05) {
       focus.set(0, 0, 0);
@@ -17,6 +18,8 @@ test('cú máy mở vùng: ngắm vật mốc, về đúng chỗ nhân vật tro
       last = focus.x;
     }
     assert.ok(t > 2 && t < 3 && last < 0.5, `dài ${t.toFixed(2)} giây, dừng cách ${last.toFixed(2)}`);
+    rig.leave();
+    assert.equal(signs, 1, 'biển tên hiện đúng một lần');
   }
 });
 
