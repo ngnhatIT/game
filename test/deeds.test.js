@@ -159,12 +159,27 @@ test('escort: đi theo đường, đợi khi người chơi ở xa, tới nơi t
 test('escort: người ấy gục thì làm lại bước, không kẹt', async () => {
   const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]);
   g.deeds.speak('malgrath');
-  g.deeds.held.ward.die();
+  const h = g.deeds.held, w = h.ward, from = { x: w.x, z: w.z };
+  w.die();
   run(g, 0.2);
-  assert.equal(g.deeds.held, null);
-  assert.equal(at(g), 0);
-  assert.ok(g.deeds.folk().includes('malgrath'));
-  assert.equal(g.deeds.speak('malgrath'), true);
+  assert.ok(g.deeds.held === h && w.alive && gap(w, from) < 2, 'chưa bị phục thì về đầu đường');
+  for (let i = 0; i < 400 && h.leg < 1; i++) { g.player.place(w.x, w.z); run(g, 0.25); }
+  const mark = { ...h.mark };
+  w.hp = w.maxHp / 2;
+  cull(g);
+  run(g, 1);
+  assert.ok(w.hp > w.maxHp / 2, 'lúc yên thì hồi máu');
+  for (let i = 0; i < 8; i++) { g.player.place(w.x, w.z); run(g, 0.5); cull(g); }
+  w.die();
+  g.player.place(h.from.x, h.from.z); // người chơi ở xa: đợi, chưa phục lại
+  run(g, 0.5);
+  assert.ok(w.alive && w.hp === w.maxHp && gap(w, mark) < 1, 'lùi về đúng chỗ bị phục');
+  assert.equal(foes(g).length, 0);
+  g.player.place(w.x, w.z);
+  run(g, 0.2);
+  assert.ok(foes(g).length > 0, 'đón lại thì bị phục lại');
+  for (let i = 0; i < 400 && at(g) === 0; i++) { g.player.place(w.x, w.z); run(g, 0.5); cull(g); }
+  assert.equal(at(g), 1);
 });
 
 test('talk rồi choose: lựa chọn được nhớ, thưởng riêng của ngả', async () => {

@@ -124,6 +124,8 @@ export class Settler extends Person {
     Object.assign(this, { x, z, yaw });
     this.syncRig();
     this.rig.group.visible = true;
+    if (!this.halo) { this.rig.group.add(this.halo = this.game.effects.createAura(0xffc06a, 1.3)); this.halo.position.y = 0.05; } // vòng ấm dưới chân: lẫn giữa bầy vẫn thấy ngay ai là người phải giữ
+    this.halo.visible = true;
     this.rig.update(dt, anim);
     this.pose(dt, time, this.game.player, 1);
   }
@@ -192,7 +194,8 @@ export class Settlers {
     if (!deeds) return;
     if (this.rev !== deeds.rev || this.story !== g.story.at) this.#sync();
     const ward = deeds.held?.ward;
-    for (const [id, p] of this.people) if (ward && id === deeds.held.npc) p.shadow(ward, dt, g.time); else p.update(dt, g.time, g.zones.inTown ? g.town : null);
+    for (const [id, p] of this.people) if (ward && id === deeds.held.npc) p.shadow(ward, dt, g.time);
+    else { if (p.halo) p.halo.visible = false; p.update(dt, g.time, g.zones.inTown ? g.town : null); }
     this.fire?.update(dt);
   }
 }

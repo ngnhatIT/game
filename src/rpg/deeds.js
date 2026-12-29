@@ -17,7 +17,7 @@ const TAU = Math.PI * 2, GROWN = 5; // từ cấp này thì bầy đông hơn
 const NEAR = 2.8, DRAIN = 0.7; // đứng trong khoảng này thì vật được giữ; rời ra thì tụt, mỗi giây chừng này
 const ARRIVE = 4, PITY = 3; // tới nơi; bao nhiêu con không rơi thì con kế chắc chắn rơi
 const GUARD = { ring: [13, 17], far: 22, grace: 6, rest: 3, every: 0.9, gap: 30, hp: 100, hit: 3, hunters: 3 }; // hunters: cứ ba con thì một con tìm người chơi
-const WARD = { pace: 3.4, leash: 10, scare: 6, hp: 1.6, reach: 2.6, ring: [10, 13], legs: [0.2, 0.5, 0.78] }; // legs: đoạn đường bị phục
+const WARD = { pace: 3.4, rush: 5.6, leash: 8.5, scare: 6, hp: 1.6, mend: 0.04, reach: 2.6, ring: [10, 13], legs: [0.2, 0.5, 0.78] }; // legs: đoạn đường bị phục; rush: tụt sau người chơi thì chạy theo; mend: phần máu hồi mỗi giây lúc yên
 const REST = 60; // giây không sự kiện nào nổ sau khi giữ hay đưa xong
 const CAMP = 9; // quanh người đứng ngoài bãi thì quái không tới
 const SOFT = '#c9a86a', WARN = '#ff8a6a', GOOD = '#ffd98a';
@@ -430,7 +430,7 @@ export class Deeds {
 
   #depart(j) {
     const s = this.#now(j), g = this.game, from = this.stand(s.npc), to = this.places.folk[s.npc]?.[s.to] ?? this.spots(j)[0];
-    if (!from || !this.#hold(j, { npc: s.npc, text: 'Đi cùng, đừng để ai chạm vào', from, to, leg: 0, spoke: 0, long: Math.max(1, dist(from, to)) })) return;
+    if (!from || !this.#hold(j, { npc: s.npc, text: 'Đi cùng, đừng để ai chạm vào', from, to, mark: { ...from, leg: 0 }, leg: 0, spoke: 0, long: Math.max(1, dist(from, to)) })) return;
     const h = this.held;
     h.ward = Object.assign(new Ward(g, from), { name: nameOf(s.npc), id: s.npc });
     g.heroes.push(h.ward);
@@ -441,23 +441,32 @@ export class Deeds {
     const g = this.game, h = this.held, { ward: w } = h, { player: p } = g;
     if (!g.heroes.includes(w)) g.heroes.push(w); // lính vừa gọi là danh sách bị xếp lại
     Object.assign(h, { x: w.x, z: w.z });
-    if (!w.alive) { g.ui.toast(`${w.name} không đi nổi nữa. Quay lại chỗ cũ, đi lại từ đầu.`, WARN); return this.drop(); }
+    if (!w.alive) { // gục thì lùi về chỗ bị phục gần nhất, không bắt đi lại và nghe lại cả đoạn đường
+      this.sweep();
+      Object.assign(w, { alive: true, hp: w.maxHp });
+      w.place(h.mark.x, h.mark.z);
+      h.leg = h.mark.leg;
+      return g.ui.toast(`${w.name} không đi nổi nữa, lùi về chỗ vừa bị phục. Quay lại đó đón.`, WARN);
+    }
     const done = Math.max(0, Math.min(1, 1 - dist(w, h.to) / h.long));
     if (dist(w, h.to) < WARD.reach) return this.#win(j);
     if (s.say?.length > h.spoke && done >= (h.spoke + 0.3) / (s.say.length + 0.4)) { // câu dọc đường rải đều
       const said = lines(s.say[h.spoke++])[0];
       this.say(Array.isArray(said) ? nameOf(said[0]) : w.name, Array.isArray(said) ? said[1] : said);
     }
-    if (done >= WARD.legs[h.leg]) {
+    const alone = dist(p, w) > WARD.leash;
+    if (done >= WARD.legs[h.leg] && !alone) {
+      h.mark = { x: w.x, z: w.z, leg: h.leg };
       const n = p.level < GROWN ? 3 : 5, foes = s.foes ?? raidOf(g.zones.id);
       for (let i = 0; i < n; i++) this.raise(foes[i % foes.length], g.events.spot(...WARD.ring, w)).target = i % 2 ? w : p;
       g.audio.play('roar', w);
       h.leg++;
     }
-    const scared = g.monsters.active.some((m) => m.alive && m.target && dist(m, w) < WARD.scare), alone = dist(p, w) > WARD.leash;
+    const scared = g.monsters.active.some((m) => m.alive && m.target && dist(m, w) < WARD.scare);
     if (alone && !h.alone) g.ui.toast(`${w.name} đang đợi ngươi`, SOFT);
     h.alone = alone;
-    if (scared || alone || !w.travel(h.to.x, h.to.z, WARD.pace, dt)) w.idle();
+    if (!scared) w.hp = Math.min(w.maxHp, w.hp + w.maxHp * WARD.mend * dt);
+    if (scared || alone || !w.travel(h.to.x, h.to.z, dist(p, h.to) + 2 < dist(w, h.to) ? WARD.rush : WARD.pace, dt)) w.idle();
     w.syncRig();
   }
 
