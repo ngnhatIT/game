@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { artOf } from '../loot/art.js';
 import { RARITIES } from '../loot/items.js';
 import { SETS } from '../rpg/sets.js';
+import { prop } from '../world/propModels.js';
 import { ball, box, cyl, Kit, makeMaterial, mat, ring, rock, surf, tube } from './models/kit.js';
 import { haloTexture } from './skinnedRig.js';
 
@@ -69,7 +71,7 @@ const BUILD = {
 };
 export const KINDS = Object.keys(BUILD);
 
-// Tên món quyết định hình. Món có tên riêng mà không nhắc tới sách, đèn hay lư: ống tủy phát sáng là đèn, bọc trứng ấm là lư; còn lại là sọ.
+// Hình lùi khi món chưa có lưới riêng, và kiểu cử động của món: tên quyết định. Món có tên riêng mà không nhắc tới sách, đèn hay lư: ống tủy phát sáng là đèn, bọc trứng ấm là lư; còn lại là sọ.
 const NAMED = [['book', /Sách|Kinh|Sổ/], ['lamp', /Đèn|Ống Tủy/], ['censer', /Lư Hương|Bọc Trứng/]];
 export const kindOf = (item) => NAMED.find(([, name]) => name.test(item.name))?.[0] ?? 'skull';
 
@@ -86,21 +88,25 @@ export class Familiar {
     this.shapes = {};
     this.group = new THREE.Group();
     this.group.visible = false;
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), makeMaterial(0xffffff));
+    this.skin = makeMaterial(0xffffff);
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.skin);
     this.mesh.castShadow = true;
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.group.add(this.mesh, this.halo);
     this.smoke = { x: 0, y: 0, z: 0, count: 1, color: 0x8d8794, color2: 0x1a181c, blend: 'normal', radius: 0.08, spread: 0.25, dir: [0, 1, 0], speed: 0.7, up: 0.3, drag: 0.6, size: 0.3, life: 1.5 };
     game.scene.add(this.group);
+    this.wear({ name: 'Kinh Không Lời', rarity: 0 }); // còn ẩn: postfx.warm() vẽ thử nó lúc nạp nên lần mặc đầu tiên không khựng
   }
 
   wear(item) {
     this.item = item;
     this.kind = kindOf(item);
-    if (!this.shapes[this.kind]) { const k = new Kit(); BUILD[this.kind](k); this.shapes[this.kind] = k.build(); }
-    this.mesh.geometry = this.shapes[this.kind];
+    const own = prop(`item_${artOf(item)}`);
+    if (!own && !this.shapes[this.kind]) { const k = new Kit(); BUILD[this.kind](k); this.shapes[this.kind] = k.build(); }
+    this.mesh.geometry = own?.geometry ?? this.shapes[this.kind];
+    this.mesh.material = own?.material ?? this.skin;
     const color = SETS[item.set]?.color ?? RARITIES[item.rarity].color;
-    this.mesh.material.userData.u.uGlowColor.value.set(color);
+    this.skin.userData.u.uGlowColor.value.set(color);
     this.halo.material.color.set(color);
     this.halo.material.opacity = 0.14 + 0.07 * item.rarity;
     this.halo.scale.setScalar(1.5 + 0.25 * item.rarity);
@@ -126,7 +132,7 @@ export class Familiar {
     // Tụt lại càng xa càng ngả theo hướng chạy.
     group.rotation.set((z - at.z) * 0.32, 0, (at.x - x) * 0.32 + 0.07 * Math.sin(g.time * 1.7));
     mesh.rotation.set(TILT[this.kind], FRONT + 0.3 * Math.sin(g.time * 0.9), 0, 'YXZ');
-    mesh.material.userData.u.uTime.value = g.time;
+    this.skin.userData.u.uTime.value = g.time;
     if (this.kind !== 'censer' || g.time < this.smokeAt) return;
     this.smokeAt = g.time + 0.14;
     const { smoke } = this;

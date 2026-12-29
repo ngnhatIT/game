@@ -15,15 +15,7 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
-    p = bpy.context.preferences.addons['cycles'].preferences
-    try:
-        p.compute_device_type = 'METAL'
-        p.get_devices()
-        for d in p.devices:
-            d.use = True
-        s.cycles.device = 'GPU'
-    except TypeError:
-        s.cycles.device = 'CPU'  # máy không phải Apple: vẫn dựng được, chỉ chậm hơn
+    s.cycles.device = 'CPU'  # chừa card đồ họa cho người đang dùng máy; số luồng do build.sh đặt
     s.render.fps = 30
 
 

@@ -7,6 +7,7 @@ import { MATERIALS } from '../rpg/materials.js';
 import { craftRange, RECIPES, SETS } from '../rpg/sets.js';
 import { compareStats, el, flag, fullName, itemColor, lackOf, num, panelKey, previewUpgrade, put, rebuild, shortBy } from './dom.js';
 import { ICONS } from './icons.js';
+import { paintItem, paintMat } from './itemArt.js';
 import { gemEffect, gemNote, powerNote, setNote, statTable } from './inventory.js';
 import { questCard } from './quests.js';
 
@@ -21,6 +22,7 @@ const LEAVE_DISTANCE = 3.2, SUSPENSE = 1150;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const icon = (cls, parent, name) => { const n = el('span', cls, parent); n.innerHTML = ICONS[name]; return n; };
+const ware = (cls, parent, item) => paintItem(el('span', cls, parent), item, item.slot);
 const tint = (n, item) => n.style.setProperty('--r', itemColor(item));
 
 // Dãy khấc dùng chung cho cấp rèn, hai loại bình và bảo hiểm.
@@ -215,7 +217,7 @@ export class ShopPanel {
         for (const recipe of RECIPES.filter((r) => r.set === id)) {
           const row = el('article', 'rack-row', box);
           row.style.setProperty('--r', SETS[id].color);
-          icon('ware', row, recipe.slot);
+          ware('ware', row, recipe);
           const info = el('div', 'info', row);
           el('h4', 'rare', info, recipe.name);
           const main = mainStat(recipe.slot), [low, high] = craftRange(recipe, itemPower(this.game.zones.depth)).map((v) => formatStat(main, v));
@@ -241,15 +243,15 @@ export class ShopPanel {
   pegs(parent, verb) {
     const box = el('div', 'pegs', parent);
     const all = Object.entries(SLOTS).map(([key, name]) => {
-      const b = el('button', 'peg', box);
-      icon('', b, key);
+      const b = el('button', 'peg', box), picture = el('span', '', b);
       el('span', 'peg-name', b, name);
       b.addEventListener('click', () => { this.slot = key; this.say(''); this.refresh(); });
-      return [key, b];
+      return [key, b, picture];
     });
     return () => {
-      for (const [key, b] of all) {
+      for (const [key, b, picture] of all) {
         const item = this.worn[key];
+        paintItem(picture, item, key);
         b.setAttribute('aria-pressed', String(key === this.slot));
         b.setAttribute('aria-label', `${verb} ${SLOTS[key]}: ${item ? fullName(item) : 'chưa mặc'}`);
         flag(b, 'empty', !item);
@@ -285,7 +287,7 @@ export class ShopPanel {
     title('Ngọc', item?.sockets ? 'Khảm và tháo tùy ý, không mất ngọc' : item ? 'Món này không có lỗ khảm' : '');
     item?.sockets?.forEach((id, at) => {
       const gem = GEMS[id], r = row(gem?.color ?? '#6a6050');
-      icon('ware', r, 'gem');
+      paintMat(el('span', 'ware', r), id);
       const info = el('div', 'info', r);
       el('h4', gem ? 'rare' : 'meta', info, gem ? gem.name : 'Lỗ khảm trống');
       if (gem) {
@@ -297,7 +299,7 @@ export class ShopPanel {
     if (!owned.length) el('p', 'meta', box, 'Túi ngọc trống. Tinh anh và boss hay làm rơi ngọc.');
     for (const id of owned) {
       const gem = GEMS[id], n = player.mats[id], r = row(gem.color);
-      icon('ware', r, 'gem');
+      paintMat(el('span', 'ware', r), id);
       const info = el('div', 'info', r);
       el('h4', 'rare', info, `${gem.name} ×${n}`);
       el('div', 'meta', info, `${SLOTS[slot]}: ${gemEffect(id, slot)}`);
@@ -382,7 +384,7 @@ export class ShopPanel {
       any = true;
       const row = el('article', 'rack-row', rack), worn = this.worn[item.slot];
       tint(row, item);
-      icon('ware', row, item.slot);
+      ware('ware', row, item);
       const info = el('div', 'info', row);
       el('h4', 'rare', info, fullName(item));
       el('div', 'meta', info, `${SLOTS[item.slot]} ${RARITIES[item.rarity].name}`);
@@ -442,7 +444,7 @@ export class ShopPanel {
         if (!item) return;
         const b = el('button', 'gem', tray);
         tint(b, item);
-        icon('', b, item.slot);
+        ware('', b, item);
         el('span', 'gem-price', b, num(shop.price(item)));
         b.setAttribute('aria-pressed', String(i === picked));
         b.setAttribute('aria-label', `Xem ${fullName(item)}, ${RARITIES[item.rarity].name}, ${num(shop.price(item))} vàng`);
@@ -524,7 +526,7 @@ export class ShopPanel {
     if (!this.settle(result, item?.rarity >= 3 ? 'legendary' : 'reveal', '') || !item) return;
     tint(card.b, item);
     card.front.replaceChildren();
-    icon('', card.front, item.slot);
+    ware('', card.front, item);
     el('span', 'rare', card.front, item.name);
     el('small', '', card.front, RARITIES[item.rarity].name);
     card.b.classList.add('shown');

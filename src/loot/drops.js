@@ -1,5 +1,6 @@
 import { Pool } from '../core/pool.js';
 import { createDropVisual } from '../fx/visuals.js';
+import { artOf, matArt, SHEETS } from './art.js';
 import { GEMS, rollGem } from './gems.js';
 import { generateItem, itemPower, MYTHIC, MYTHIC_CHANCE, MYTHIC_DEPTH, RARITIES, rollRarity } from './items.js';
 import { MATERIALS, rollMaterials } from '../rpg/materials.js';
@@ -19,9 +20,13 @@ export class Drops {
     this.game = game;
     this.pool = new Pool(() => {
       const visual = createDropVisual();
+      visual.group.visible = false;
       game.scene.add(visual.group);
       return { visual, gold: 0, item: null, mat: null };
     });
+    // Tạo sẵn đống vàng và mỗi gói hình một món: postfx.warm() vẽ thử chúng lúc nạp nên món đầu tiên rơi không khựng.
+    for (const art of [null, ...Object.values(SHEETS).map((s) => s.ids[0])]) this.pool.acquire().visual.set(art ? 'helm' : 'gold', '#ffffff', 0, art);
+    while (this.active.length) this.pool.release(this.active[0]);
   }
 
   get active() {
@@ -42,7 +47,8 @@ export class Drops {
       }
     }
     Object.assign(d, { x, z, fromX: x, fromZ: z, tx, tz, gold, item, mat, born: g.time });
-    d.visual.set(item ? item.slot : mat ? 'mat' : 'gold', item ? RARITIES[item.rarity].color : mat ? mat.color : '#ffcf4a', item ? item.rarity : 0);
+    d.visual.set(item ? item.slot : mat ? 'mat' : 'gold', item ? RARITIES[item.rarity].color : mat ? mat.color : '#ffcf4a', item ? item.rarity : 0,
+      item ? artOf(item) : mat && !mat.quest ? matArt(mat.id) : null); // vật nhiệm vụ có thể trùng id nguyên liệu
     d.visual.group.visible = true;
     d.visual.group.position.set(x, 0, z);
     if (item) g.audio.play(item.rarity >= 3 ? 'legendary' : 'drop', d);

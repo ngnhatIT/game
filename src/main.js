@@ -62,6 +62,7 @@ import { Familiar } from './entities/familiar.js';
 import { xpOf } from './rpg/level.js';
 import { itemPower } from './loot/items.js';
 import { AudioEngine } from './audio/audio.js';
+import { loadItemArt } from './ui/itemArt.js';
 import { UI, lobby } from './ui/ui.js';
 import { chooseHero, createVeil } from './ui/select.js';
 import { Settings, calm } from './ui/settings.js';
@@ -69,7 +70,7 @@ import { Settings, calm } from './ui/settings.js';
 const canvas = document.getElementById('game'), veil = createVeil();
 veil.raise('Hầm Mộ Malgrath', 'Đang nhóm lửa');
 try {
-  await Promise.all([loadModels(), loadProps(), loadGround()]);
+  await Promise.all([loadModels(), loadProps(), loadItemArt(), loadGround()]);
 } catch (error) {
   const box = document.createElement('p');
   box.className = 'load-error';
