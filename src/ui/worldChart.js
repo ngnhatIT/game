@@ -46,7 +46,7 @@ const ink = (d, w = 1.5, c = INK, more = '') => `<path d="${d}" fill="none" stro
 const fill = (d, c = INK, more = '') => `<path d="${d}" fill="${c}" ${more}/>`;
 /** Hình đặc có viền: nền màu giấy để che thứ nằm sau. */
 const solid = (d, c = '#d9bd8b', w = 1.6) => `<path d="${d}" fill="${c}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
-const wash = (x, y, rx, ry, c, o = 0.5) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" opacity="${o}" filter="url(#loang)"/>`;
+const wash = (x, y, rx, ry, c, o = 0.5, how = 'loang') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" opacity="${o}" filter="url(#${how})"/>`;
 const ball = (x, y, r, c = INK, more = '') => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" fill="${c}" ${more}/>`;
 const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 /** Gạch bóng: `n` nét chéo trải đều từ (x0,y0) tới (x1,y1), mỗi nét dài (dx,dy). */
@@ -140,10 +140,10 @@ const PICTURES = {
     // chuông nổi
     at(72, 2, 0.95, ink('M0 -30V-36M-9 -8L-5 -30H5L9 -8', 1.8), solid('M-6 -12C-4 -16 -4 -22 0 -24C4 -22 4 -16 6 -12Z', '#94742f', 1.3), solid('M-13 -8H13L9 0H-9Z', '#7a4f3a', 1.5)), many(5, (i) => ripple(-20 + i * 21, 8 + (i % 2) * 6, 17)), ink('M-60 -62q4 -5 8 0q4 -5 8 0', 1.4)],
   wreck: () => [wash(0, -12, 54, 24, '#4a6060', 0.7), `<g transform="rotate(9)">${[solid('M-50 -28C-44 -4 -20 4 4 2C28 0 42 -8 50 -24L38 -20L34 -28L20 -18L12 -26L-2 -17L-12 -26L-24 -19L-34 -30Z', '#7f5d3e', 1.8), ink('M-34 -30C-36 -40 -32 -46 -28 -50M-12 -26C-14 -38 -10 -46 -5 -52M12 -26C11 -38 16 -44 20 -48M34 -28C34 -36 38 -40 42 -42', 2.6), ink('M-44 -16C-16 -8 20 -9 46 -17M-34 -7C-10 -2 16 -3 36 -9', 1), hatch(10, -14, 40, -18, 7, -3, 13), fill('M-22 -12l12 2 -2 9 -11 -4Z')].flat(9).join('')}</g>`, ink('M-20 -44L10 -66M-12 -58L4 -52', 2.2), many(4, (i) => ripple(-44 + i * 24, 5 + (i % 2) * 5, 17))],
-  coral: () => { const r = noise(77), C = ['#c06a84', '#8a5a9c', '#4f9a94'];
+  coral: () => { const r = noise(77), C = ['#b56f7c', '#7f6590', '#62948c'];
     // san hô mọc thành dáng người xếp hàng, quay mặt sang trái ra bến
-    const being = (x, y, s, c) => at(x, y, [-s, s], solid('M-6 0C-8 -14 -9 -28 -5 -36C-9 -40 -8 -50 0 -50C8 -50 9 -41 5 -36C10 -28 8 -12 7 0Z', c, 1.5 / s), ink('M-3 -49L-7 -60M-6 -55L-11 -57M0 -50V-63M0 -57L4 -61M3 -49L9 -58M6 -54L11 -54M5 -30L14 -36L15 -43M12 -35L19 -34M-5 -28L-12 -20', 1.9 / s, c), ink('M-3 -49L-7 -60M0 -50V-63M3 -49L9 -58M5 -30L14 -36', 0.7 / s), hatch(1, -32, 2, -5, 5, 4, 3, 0.8 / s));
-    return [wash(0, -20, 88, 36, '#7a4f86', 0.6), wash(-30, -6, 40, 16, '#3f8f8c', 0.5), many(7, (i) => being(-62 + i * 21, -20 - (i % 2) * 3, 0.72 + r() * 0.12, C[(i + 1) % 3])), many(6, (i) => being(-60 + i * 25, 2 + (i % 2) * 3, 1.05 + r() * 0.16, C[i % 3])), many(9, (i) => ball(-76 + i * 19, 7 + (i % 3) * 2, 1.6, C[i % 3]))]; },
+    const being = (x, y, s, c) => at(x, y, [-s, s], solid('M-7 0C-4 -8 -5 -14 -4 -20C-8 -27 -7 -34 -3 -37C-7 -41 -6 -49 0 -49C6 -49 7 -42 3 -37C8 -33 8 -26 5 -20C5 -12 5 -7 8 0C5 -2 3 1 0 -1C-3 1 -5 -2 -7 0Z', c, 1.5 / s), ink('M-3 -47L-8 -58M-6 -53L-13 -56M-8 -58L-7 -65M0 -49V-66M0 -58L5 -63M3 -47L10 -57M7 -53L14 -53M5 -30L14 -36L15 -43M12 -35L19 -34M-5 -28L-12 -20', 1.9 / s, c), ink('M-3 -47L-8 -58M0 -49V-66M3 -47L10 -57M5 -30L14 -36', 0.7 / s), hatch(1, -32, 2, -5, 5, 4, 3, 0.8 / s));
+    return [wash(0, -20, 88, 36, '#7a4f86', 0.6), wash(-30, -6, 40, 16, '#3f8f8c', 0.5), many(9, (i) => being(-64 + i * 16.5, -26 - (i % 2) * 3, 0.56 + r() * 0.1, C[(i + 1) % 3])), many(8, (i) => being(-66 + i * 19, -10 - (i % 3) * 2, 0.74 + r() * 0.12, C[(i + 2) % 3])), many(7, (i) => being(-62 + i * 21.5, 4 + (i % 2) * 3, 0.9 + r() * 0.14, C[i % 3])), many(9, (i) => ball(-76 + i * 19, 7 + (i % 3) * 2, 1.6, C[i % 3]))]; },
   ferry: () => [wash(0, -6, 82, 26, '#1d2530', 0.92), fill('M-78 -4C-50 -18 40 -20 78 -6C64 8 -56 12 -78 -4Z', '#141a22', 'opacity=".9"'), peak(-54, -14, 50, 58, { tone: '#6f665a', seed: 4 }), peak(58, -14, 44, 46, { tone: '#6f665a', seed: 9 }),
     many(5, (i) => { const x = -30 + i * 16, y = -17 - Math.sin((i / 4) * 3) * 3; return [ink(`M${x} ${y}V${y - 15}`, 1.5), ball(x, y - 18, 8, '#ffc46a', 'opacity=".35"'), solid(`M${x - 3} ${y - 22}h6v7h-6Z`, '#ffdf9a', 1.1)]; }),
     // con đò, người chống sào, một chỗ trống
@@ -159,7 +159,10 @@ export function routes() {
   return out;
 }
 const mid = (id) => { const p = PLACES[id]; return [p.x, p.y - p.h * 0.28]; };
+const TUNNEL = 'M172 712C250 706 330 730 420 726C500 722 532 690 534 620C536 556 548 512 604 505C640 500 640 462 660 444'; // đường ngầm Nhà Thờ Chìm sang Hầm Cốt, luồn dưới các vùng
+const dug = ([a, b]) => REGIONS[a].side && REGIONS[b].side && REGIONS[a].links[0] !== b && REGIONS[b].links[0] !== a;
 function road([a, b]) {
+  if (dug([a, b])) return TUNNEL;
   const [x0, y0] = mid(a), [x1, y1] = mid(b), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), k = a.startsWith('crypt') || b.startsWith('crypt') ? 0 : l * 0.09 * (x0 < x1 ? 1 : -1);
   return `M${n1(x0)} ${n1(y0)}C${n1(x0 + dx * 0.3 - (dy / l) * k)} ${n1(y0 + dy * 0.3 + (dx / l) * k)} ${n1(x0 + dx * 0.7 + (dy / l) * k)} ${n1(y0 + dy * 0.7 - (dx / l) * k)} ${n1(x1)} ${n1(y1)}`;
 }
@@ -186,16 +189,17 @@ function scatter() {
   const r = noise(4242), out = [], boxes = Object.keys(PLACES).flatMap((id) => [pictureBox(id), labelBox(id)]);
   const free = (x, y, m) => boxes.every((b) => x < b.x - m || x > b.x + b.w + m || y < b.y - 4 || y > b.y + b.h + m * 1.3) && !out.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.4) < m * 1.5);
   const put = (x, y, m, draw) => { if (free(x, y, m)) out.push({ x, y, draw }); };
-  for (let i = 0; i < 15; i++) put(100 + i * 63 + r() * 20, 316 + r() * 18, 25, (x, y) => peak(x, y, 52 + r() * 22, 40 + r() * 26, { snow: x > 560, tone: '#bfa273', seed: i + 1 })); // dãy núi ngăn hai hồi
+  for (let i = 0; i < 30; i++) put(92 + i * 31 + r() * 14, 306 + r() * 26, 19, (x, y) => peak(x, y, 52 + r() * 22, 40 + r() * 26, { snow: x > 560, tone: '#bfa273', seed: i + 1 })); // dãy núi ngăn hai hồi
   for (let i = 0; i < 520; i++) {
     const x = 90 + r() * 880, y = 345 + r() * 520;
     const east = x > 700 && y > 440, k = r();
     put(x, y, east ? 17 : 15, x < 330 && y > 480 ? (a, b) => (k < 0.6 ? ink(`M${a} ${b}v-9M${a + 4} ${b}v-7M${a - 4} ${b}v-6`, 1.2, '#4c5a2c') : bare(a, b, 0.5, 1.6)) : y < 440 && x < 420 ? (a, b) => (k < 0.5 ? ink(`M${a} ${b}v-8l-3 -4M${a} ${b - 5}l3 -4`, 1.6) : hump(a, b, 26, 10)) : (a, b) => (k < 0.55 ? oak(a, b, 0.85) : k < 0.75 ? hump(a, b, 30, 11) : pine(a, b, 0.6)));
   }
-  return g('opacity=".72"', ...out.sort((a, b) => a.y - b.y).map((o) => o.draw(n1(o.x), n1(o.y))));
+  return g('opacity=".9"', ...out.sort((a, b) => a.y - b.y).map((o) => o.draw(n1(o.x), n1(o.y))));
 }
 
 const DEFS = `<filter id="loang" x="-30%" y="-40%" width="160%" height="180%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="3.2"/></filter>
+<filter id="vung" x="-50%" y="-60%" width="200%" height="220%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="4" seed="6"/><feDisplacementMap in="SourceGraphic" scale="90" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="13"/></filter>
 <filter id="tay" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="bo" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="4" seed="2"/><feDisplacementMap in="SourceGraphic" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="da" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="5" seed="21"/><feColorMatrix values="0 0 0 0 .22 0 0 0 0 .12 0 0 0 0 .05 1.7 0 0 0 -.72"/></filter>
@@ -224,9 +228,9 @@ export function chartArt() {
       // đáy biển cạn, rồi đất liền đè lên
       g('filter="url(#bo)"', shore(bed, 0.8), fill(bed, '#d3b592'), shore(coast, 1).map((p) => p.replaceAll(SEA, '#c9a987')), fill(coast, PAPER), ink(coast, 2.2)),
       g('opacity=".5" filter="url(#tay)"', many(150, () => { const x = 70 + r() * 1010, y = 48 + r() * 232, s = 7 + r() * 9; return ink(`M${n1(x)} ${n1(y)}l${n1(s)} ${n1(-s * 0.4)}l${n1(s * 0.8)} ${n1(s * 0.5)}M${n1(x + s)} ${n1(y - s * 0.4)}l${n1(-s * 0.2)} ${n1(-s * 0.7)}`, 0.8); })),
-      wash(230, 640, 190, 130, '#6b7a45', 0.4), wash(230, 400, 190, 90, '#7a4d35', 0.42), wash(560, 430, 160, 80, '#7f8590', 0.3), wash(880, 380, 210, 90, '#b9d0d0', 0.62), wash(900, 170, 210, 100, '#f0d3c8', 0.6), wash(640, 180, 150, 90, '#5c8288', 0.42), wash(400, 160, 150, 90, '#96709a', 0.42), wash(170, 150, 150, 100, '#343c46', 0.55), wash(850, 640, 90, 90, '#7a58a0', 0.4), wash(520, 640, 230, 90, '#a58a4c', 0.4),
+      wash(230, 640, 190, 130, '#6b7a45', 0.4, 'vung'), wash(230, 400, 190, 90, '#7a4d35', 0.42, 'vung'), wash(560, 430, 160, 80, '#7f8590', 0.3, 'vung'), wash(880, 380, 210, 90, '#b9d0d0', 0.62, 'vung'), wash(900, 170, 210, 100, '#f0d3c8', 0.6, 'vung'), wash(640, 180, 150, 90, '#5c8288', 0.42, 'vung'), wash(400, 160, 150, 90, '#96709a', 0.42, 'vung'), wash(170, 150, 150, 100, '#343c46', 0.55, 'vung'), wash(850, 640, 90, 90, '#7a58a0', 0.4, 'vung'), wash(520, 640, 230, 90, '#a58a4c', 0.4, 'vung'),
       g('filter="url(#tay)"', scatter(),
-        routes().map((l) => [ink(road(l), 5.5, '#dcc08e', 'opacity=".55"'), ink(road(l), 2.3, '#4a2412', `stroke-dasharray="${REGIONS[l[1]].side ? '2 6' : '10 7'}"`)]),
+        routes().map((l) => (dug(l) ? [ink(road(l), 1.6, '#4a2412', 'stroke-dasharray="9 8"'), `<path d="${road(l)}" fill="none" stroke="#4a2412" stroke-width="7" stroke-dasharray="1.6 15.4" stroke-dashoffset="4"/>`] : [ink(road(l), 5.5, '#dcc08e', 'opacity=".55"'), ink(road(l), 2.3, '#4a2412', `stroke-dasharray="${REGIONS[l[1]].side ? '2 6' : '10 7'}"`)])),
         // giếng hầm cắt dọc ngay dưới thành
         fill('M588 636C582 700 590 800 580 858C620 868 670 866 702 856C692 800 698 700 694 636Z', '#7b5a39', 'opacity=".85"'), hatch(584, 660, 582, 850, 22, -9, 5), hatch(698, 660, 698, 850, 22, 9, -5),
         Object.keys(PLACES).sort((a, b) => PLACES[a].y - PLACES[b].y).map((id) => at(PLACES[id].x, PLACES[id].y, PLACES[id].s ?? 1, PICTURES[id]())),
@@ -249,6 +253,6 @@ export function fogArt(seen, near) {
   const defs = `<filter id="mo" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="4" seed="12"/><feDisplacementMap in="SourceGraphic" scale="70" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="15"/></filter>
 <filter id="may" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".007 .012" numOctaves="5" seed="37"/><feColorMatrix values="0 0 0 0 .62 0 0 0 0 .5 0 0 0 0 .35 2.6 0 0 0 -1.1"/></filter>
 <filter id="xoay" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .008" numOctaves="4" seed="8"/><feColorMatrix values="0 0 0 0 .06 0 0 0 0 .035 0 0 0 0 .02 3.2 0 0 0 -1.5"/></filter>
-<mask id="lo"><g filter="url(#mo)"><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="#fff"/>${[...near].map((id) => hole(id, '#7a7a7a', 0.95)).join('')}${clear}${[...seen].map((id) => hole(id, '#000', 1)).join('')}<ellipse cx="1120" cy="690" rx="120" ry="330" fill="#000"/></g></mask>`;
-  return url(doc(`<g mask="url(#lo)"><rect x="27" y="27" width="${W - 54}" height="${H - 54}" fill="#3a281a" opacity=".93"/><g><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#may)" opacity=".5"/><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#xoay)" opacity=".7"/></g></g>`, defs));
+<mask id="lo"><g filter="url(#mo)"><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="#fff"/>${[...near].map((id) => hole(id, '#7a7a7a', 0.95)).join('')}${clear}${[...seen].map((id) => hole(id, '#000', 1)).join('')}<ellipse cx="1120" cy="690" rx="120" ry="330" fill="#000"/><ellipse cx="1070" cy="826" rx="190" ry="90" fill="#000"/></g></mask>`;
+  return url(doc(`<g mask="url(#lo)"><rect x="27" y="27" width="${W - 54}" height="${H - 54}" fill="#3a281a" opacity=".965"/><g><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#may)" opacity=".5"/><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#xoay)" opacity=".7"/></g></g>`, defs));
 }

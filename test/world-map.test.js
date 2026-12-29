@@ -9,6 +9,7 @@ const { Waypoints } = await import('../src/rpg/waypoints.js');
 const { chartArt, fogArt, H, labelBox, picture, pictureBox, PLACES, W } = await import('../src/ui/worldChart.js');
 const { atlasOf, beside, cardOf, flagsOf, seenOf, WorldMap } = await import('../src/ui/worldMap.js');
 const { actCard, placeSign } = await import('../src/ui/actCard.js');
+const { ACT2, FATES } = await import('../src/rpg/story2.js');
 const { plate, PLATE_IDS, setBeat } = await import('../src/ui/plates.js');
 
 const IDS = Object.keys(REGIONS), NORTH = CHAPTERS.findIndex((c) => c.id === 'sleep') + 1;
@@ -138,7 +139,8 @@ test('tranh ký ức Hồi Hai: đủ bảy chương, câu nào cũng có hình 
     const box = document.createElement('div');
     box.innerHTML = plate(id);
     const look = (beat, choice) => { setBeat(box, beat, choice); return box.querySelectorAll('[data-b], [data-x], [data-w]').map((n) => Number(n.classList.contains('off'))).join(''); };
-    for (const beat of [1, 2]) assert.notEqual(look(beat), look(beat - 1), `${id}: câu ${beat} không đổi gì`);
+    const lines = id.startsWith('coda-') ? FATES[id.slice(5)].coda.length : id === 'seat' ? 4 : ACT2.find((c) => c.id === id).memory.length;
+    for (let beat = 1; beat < lines; beat++) assert.notEqual(look(beat), look(beat - 1), `${id}: câu ${beat} không đổi gì`);
     if (id === 'crossing') assert.notEqual(look(3, ['keeper', 'father']), look(3, ['keeper', 'ferry']));
   }
 });

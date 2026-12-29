@@ -28,8 +28,8 @@ export function seenOf(game) {
   for (const id of IDS) if (Object.keys(zones.records?.[id]?.memo ?? {}).length || (bossOf(id) && slain({ zones, boss: game.boss, feats }, bossOf(id)))) seen.add(id);
   if (den?.rewarded) seen.add('den');
   if (rift?.best) seen.add('rift');
-  // Tới được đâu thì đã đi qua mọi chỗ dọc đường từ thành.
-  for (const id of seen) if (REGIONS[id]?.links[0] && id !== 'town') seen.add(REGIONS[id].links[0]);
+  // Tới được đâu thì đã đi qua mọi chỗ dọc đường từ thành, trừ hầm có hai cửa: có thể đã vào bằng cửa kia.
+  for (const id of seen) if (REGIONS[id] && id !== 'town' && !(REGIONS[id].side && REGIONS[id].links[1])) seen.add(REGIONS[id].links[0]);
   return new Set(IDS.filter((id) => seen.has(id)));
 }
 
@@ -73,7 +73,7 @@ export function cardOf(game, id, atlas = atlasOf(game), flags = flagsOf(game)) {
   if (seen) {
     if (id !== 'town') rows.push(['Hay gặp', id === 'rift' ? 'đủ mọi loài' : roster(id).slice(0, 4).map((t) => TYPES[t].name).join(', ')]);
     if (boss) rows.push(['Kẻ giữ đất', `${BOSSES[boss]}${slain(game, boss) ? ', đã từng hạ' : ''}`]);
-    if (caves.length) rows.push(['Hầm phụ', caves.map((to) => (atlas.state[to] === 'seen' ? REGIONS[to].name : atlas.state[to] === 'near' ? `${REGIONS[to].name} (chưa vào)` : 'còn một lối chưa rõ')).join(', ')]);
+    if (caves.length) rows.push([def.side ? 'Thông sang' : 'Hầm phụ', caves.map((to) => (atlas.state[to] === 'seen' ? REGIONS[to].name : atlas.state[to] === 'near' ? `${REGIONS[to].name} (chưa vào)` : 'còn một lối chưa rõ')).join(', ')]);
     if (pages.length) rows.push(['Mảnh thư', `${pages.filter((p) => game.story.pages.includes(p.id)).length} trên ${pages.length}`]);
     const offers = [...(game.deeds?.defs ?? []).filter((d) => d.region === id && game.deeds.state(d.id) === 'offer').map((d) => ({ kind: 'offer', name: d.name, line: 'Có người đang đợi để nhờ' }))];
     if (id === 'town') {
