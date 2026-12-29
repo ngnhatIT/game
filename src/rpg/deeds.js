@@ -4,7 +4,6 @@ import { raidOf, roster } from '../entities/packs.js';
 import { SETTLERS } from '../town/settlers.js';
 import { toWorld } from '../world/dungeon.js';
 import { nearestFree } from '../world/pathfinding.js';
-import { REGIONS } from '../world/regions.js';
 import * as data from './deedsData.js';
 import { levelAt, newBand } from './events.js';
 import { grant, needsRoom } from './gifts.js';
@@ -523,7 +522,7 @@ export class Deeds {
       if (free) this.#pass(j);
     } else if (s.do === 'boss') { if (s.ever && (g.feats?.n[`boss:${s.boss}`] ?? 0) > (g.feats?.n[`rift:${s.boss}`] ?? 0)) this.#pass(j); }
     else if (s.do === 'clear') { if (!this.#left().length) this.#pass(j); }
-    else if (s.do === 'gather' && REGIONS[s.region].side && !g.monsters.active.some((m) => m.alive && m.room)) this.#stir(j); // hầm đã dọn thì không hồi
+    else if (s.do === 'gather' && !g.monsters.active.some((m) => m.alive && m.room && (!this.#kind(s) || m.type === this.#kind(s)))) this.#stir(j); // hầm đã dọn thì không hồi, còn bãi ngoài trời hồi lại có thể ra loài khác
   }
 
   #stepHold(j, s, dt) {
