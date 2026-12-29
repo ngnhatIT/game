@@ -5,7 +5,7 @@ import { toWorld } from '../world/dungeon.js';
 import { REGIONS } from '../world/regions.js';
 import { nearestTarget } from './folk.js';
 import { ArenaRing } from './arena.js';
-import { Graves, Vigil } from './aftermath.js';
+import { Graves, Moored, Vigil } from './aftermath.js';
 import { DeedProps } from './deedProps.js';
 import { Heart } from './heart.js';
 import { Keepsakes } from './keepsakes.js';
@@ -32,6 +32,7 @@ export class Wild {
     this.folk = new Settlers(game, group);
     this.parts.push(this.folk);
     if (map.region === 'wild') this.parts.push(new Graves(game, record), new Vigil(game, record));
+    if (map.region === 'ferry') this.parts.push(new Moored(game, record));
     if (map.region === 'crypt3') this.parts.push(new Heart(game, record));
     if (map.arena) this.parts.push(new ArenaRing(game, record));
     if (map.wild) this.#cursedChest(group);

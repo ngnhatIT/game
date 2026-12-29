@@ -141,6 +141,28 @@ const build = (fn) => { const k = new Kit(); fn(k); return k.build(); };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3();
 const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
+// Con đò và khách ngồi: bãi đấu của Người Lái Đò và cảnh sang sông (town/aftermath.js) cùng dùng.
+const TEAK = mat(0x2c2219, 0, 0.75), MATTING = mat(0x6b5a38, 0, 0.9), PAPER = mat(0xffd9a0, 0, 0.7, 0.75), SHROUD = mat(0x1d2a2e, 0, 0.9), OLD = mat(0xc79a4c, 0.7, 0.4, 0.4);
+export const ferryBoat = (k) => {
+  const w = (t) => 0.95 * (1 - Math.abs(t) ** 2.6) + 0.12, y = (t) => 0.55 + 0.95 * Math.abs(t) ** 2.6;
+  for (const s of [-1, 1]) {
+    k.add(surf(16, 4, (u, v) => { const t = u * 2 - 1; return [s * w(t) * (0.45 + 0.55 * v), y(t) * v + (1 - v) * 0.8 * Math.abs(t) ** 3, t * 3.7]; }, true), TEAK);
+    k.add(tube([-1, -0.6, 0, 0.6, 1].map((t) => [s * w(t), y(t), t * 3.7]), [0.07, 0.07], 5), MATTING);
+  }
+  for (const z of [-2, -1, 1.1, 2.1]) k.add(box(2 * w(z / 3.7) * 0.95, 0.07, 0.42), z === 1.1 ? PAPER : MATTING, [0, 0.5, z]); // một ván ngồi còn để trống
+  k.add(surf(10, 5, (u, v) => { const a = (u - 0.5) * 2.9; return [Math.sin(a) * 0.95, 0.55 + Math.cos(a) * 1.05, -0.75 + v * 1.5]; }, true), MATTING);
+  k.add(tube([[0, 1.3, 3.55], [0, 2.4, 3.75], [0, 2.75, 4.2]], [0.05, 0.035], 5), TEAK);
+  k.add(cyl(0.19, 0.19, 0.5, 10), PAPER, [0, 2.36, 4.2]);
+  k.add(box(0.44, 0.05, 0.44), TEAK, [0, 2.64, 4.2]);
+};
+export const ferryGuest = (k) => { // khách ngồi co ro, trùm kín
+  k.add(cyl(0.3, 0.62, 0.95, 10), SHROUD, [0, 0.5, 0], [0.16, 0, 0]);
+  k.add(ball(0.42, 10), SHROUD, [0, 0.95, 0.06], [0.3, 0, 0], [1.05, 0.8, 0.85]);
+  k.add(ball(0.27, 10), SHROUD, [0, 1.32, 0.2], [0.5, 0, 0], [1, 1.15, 1.05]);
+  for (const s of [-1, 1]) k.add(tube([[s * 0.36, 0.95, 0.1], [s * 0.42, 0.62, 0.4], [s * 0.1, 0.5, 0.56]], [0.13, 0.11, 0.07], 6), SHROUD);
+  for (const s of [-1, 1]) k.add(ball(0.24, 8), SHROUD, [s * 0.24, 0.42, 0.42], [0, 0, 0], [0.8, 0.9, 1.3]);
+};
+
 // Vật thể trong bãi đấu của boss vùng. Chỉ là hình: luật nằm ở boss. Không thêm đèn, mọi thứ đều dùng lại.
 export class BossFx {
   constructor(scene, particles) {
@@ -258,26 +280,7 @@ export class BossFx {
     this.anchors = kind(() => solid(anchor, 0x4fe0d4));
 
     // Người Lái Đò: con đò, khách đã ngồi, đồng xu, đèn thả sông.
-    const TEAK = mat(0x2c2219, 0, 0.75), MATTING = mat(0x6b5a38, 0, 0.9), PAPER = mat(0xffd9a0, 0, 0.7, 0.75), SHROUD = mat(0x1d2a2e, 0, 0.9), OLD = mat(0xc79a4c, 0.7, 0.4, 0.4);
-    const boat = build((k) => {
-      const w = (t) => 0.95 * (1 - Math.abs(t) ** 2.6) + 0.12, y = (t) => 0.55 + 0.95 * Math.abs(t) ** 2.6;
-      for (const s of [-1, 1]) {
-        k.add(surf(16, 4, (u, v) => { const t = u * 2 - 1; return [s * w(t) * (0.45 + 0.55 * v), y(t) * v + (1 - v) * 0.8 * Math.abs(t) ** 3, t * 3.7]; }, true), TEAK);
-        k.add(tube([-1, -0.6, 0, 0.6, 1].map((t) => [s * w(t), y(t), t * 3.7]), [0.07, 0.07], 5), MATTING);
-      }
-      for (const z of [-2, -1, 1.1, 2.1]) k.add(box(2 * w(z / 3.7) * 0.95, 0.07, 0.42), z === 1.1 ? PAPER : MATTING, [0, 0.5, z]); // một ván ngồi còn để trống
-      k.add(surf(10, 5, (u, v) => { const a = (u - 0.5) * 2.9; return [Math.sin(a) * 0.95, 0.55 + Math.cos(a) * 1.05, -0.75 + v * 1.5]; }, true), MATTING);
-      k.add(tube([[0, 1.3, 3.55], [0, 2.4, 3.75], [0, 2.75, 4.2]], [0.05, 0.035], 5), TEAK);
-      k.add(cyl(0.19, 0.19, 0.5, 10), PAPER, [0, 2.36, 4.2]);
-      k.add(box(0.44, 0.05, 0.44), TEAK, [0, 2.64, 4.2]);
-    });
-    const guest = build((k) => { // khách ngồi co ro, trùm kín
-      k.add(cyl(0.3, 0.62, 0.95, 10), SHROUD, [0, 0.5, 0], [0.16, 0, 0]);
-      k.add(ball(0.42, 10), SHROUD, [0, 0.95, 0.06], [0.3, 0, 0], [1.05, 0.8, 0.85]);
-      k.add(ball(0.27, 10), SHROUD, [0, 1.32, 0.2], [0.5, 0, 0], [1, 1.15, 1.05]);
-      for (const s of [-1, 1]) k.add(tube([[s * 0.36, 0.95, 0.1], [s * 0.42, 0.62, 0.4], [s * 0.1, 0.5, 0.56]], [0.13, 0.11, 0.07], 6), SHROUD);
-      for (const s of [-1, 1]) k.add(ball(0.24, 8), SHROUD, [s * 0.24, 0.42, 0.42], [0, 0, 0], [0.8, 0.9, 1.3]);
-    });
+    const boat = build(ferryBoat), guest = build(ferryGuest);
     const coin = build((k) => {
       k.add(ring(0.42, 0.12, 22), OLD, [0, 0, 0], [0, 0, 0], [1, 1, 0.6]);
       for (let i = 0; i < 4; i++) k.add(box(0.44, 0.16, 0.1), OLD, [Math.sin(i * 1.571) * 0.23, Math.cos(i * 1.571) * 0.23, 0], [0, 0, -i * 1.571]);

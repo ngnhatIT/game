@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Group } from 'three';
 import { alive, away, chapterAt, gap, killBoss, makeGame, press, props, run, settled, slay, wire } from './cr-001-world.js';
 import { nextStop, stopText } from '../src/rpg/guide.js';
 import { LOCK } from '../src/rpg/deeds.js';
@@ -9,10 +10,10 @@ import * as data from '../src/rpg/deedsData.js';
 import { DEED_PROPS } from '../src/town/deedProps.js';
 import { SETTLERS } from '../src/town/settlers.js';
 import { placesOf } from '../src/rpg/places.js';
-import { plotsOf } from '../src/town/aftermath.js';
+import { Moored, plotsOf } from '../src/town/aftermath.js';
 import { Wild } from '../src/town/wild.js';
 import { generateWild } from '../src/world/wild.js';
-import { toWorld } from '../src/world/dungeon.js';
+import { generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { findPath } from '../src/world/pathfinding.js';
 import { nextRegion, REGIONS } from '../src/world/regions.js';
 
@@ -162,6 +163,18 @@ test('escort: người đi cùng của truyện và việc phụ đứng đợi 
     const def = SETTLERS[s.npc], g = { story: { at: CHAPTERS.findIndex((c) => c.id === id), fate: null }, deeds: { passed: () => false } };
     if (def?.region === s.region) assert.notEqual(def.at?.(g) ?? 'start', s.to, `${id}: ${s.npc}`);
   }
+});
+
+test('Sang Sông: giữ được dây rồi con đò mới đậu cạnh chỗ phải nhìn vào', async () => {
+  const map = generateDungeon(7, { ...REGIONS.ferry, region: 'ferry' }), step = CHAPTER_STEPS.crossing.findIndex((o) => o.do === 'reach'), group = new Group();
+  const places = placesOf(map, 'ferry', [{ key: 'tale:crossing', steps: CHAPTER_STEPS.crossing }], SETTLERS), [spot] = places.steps[`tale:crossing:${step}`];
+  let held = true;
+  const boat = new Moored({ story: { chapter: { id: 'crossing' } }, zones: { id: 'ferry' }, deeds: { places, passed: () => !held, stepsOf: (id) => CHAPTER_STEPS[id] } }, { map, group });
+  boat.update(0.1);
+  assert.equal(group.children.length, 0);
+  held = false;
+  boat.update(0.1);
+  assert.ok(boat.root.visible && gap(boat.root.position, spot) < 7);
 });
 
 test('escort: người ấy gục thì làm lại bước, không kẹt', async () => {
