@@ -14,12 +14,12 @@ const grade = (shadow, light, exposure, contrast, sat, vig, bloom) => ({ shadow,
 export const HALLS = {
   sunken: {
     look: {
-      grade: grade([0.72, 1.1, 1.06], [1.08, 1.02, 0.84], 1.12, 1.2, 1.02, 0.8, 0.58), weather: ['motes'],
+      grade: grade([0.84, 1.04, 1.06], [1.1, 1, 0.84], 1.08, 1.2, 0.82, 0.82, 0.5), weather: ['motes'],
       ground: { pool: 0.4, wet: 1, dirt: [[0.05, 0.075, 0.04], 0.55], dust: NONE, sky: [0.07, 0.2, 0.17], rain: 0 },
     },
-    mood: { fog: 0x04150f, density: 0.02, sky: 0x7fd0b4, ground: 0x2a4a38, ambient: 0.72, moon: 0x8ff0cc, moonPower: 1.9, lamp: 300 },
+    mood: { fog: 0x04150f, density: 0.02, sky: 0x9cc4b8, ground: 0x34443c, ambient: 0.7, moon: 0xa8dccc, moonPower: 1.9, lamp: 300 },
     mist: [0.05, 0.11, 0.09, 0.8], shaft: [0.34, 0.95, 0.72], arch: [0.7, 0.95, 0.75],
-    floor: ['tile', 'mud'], tint: [0.8, 0.95, 0.84], stone: [0.62, 0.8, 0.66],
+    floor: ['tile', 'mud'], tint: [0.8, 0.95, 0.84], stone: [0.68, 0.76, 0.68],
     brazier: { y: 1.42, scale: 0.8 }, litter: ['candles', 'candles', 'candles', 'hymnal', 'lily', 'lily', 'rubble'], loose: 0.05,
   },
   foundry: {
@@ -44,12 +44,12 @@ export const HALLS = {
   },
   icehall: {
     look: {
-      grade: grade([0.74, 0.98, 1.24], [0.95, 1.02, 1.08], 1.04, 1.22, 1.08, 0.74, 0.55), weather: ['snow'],
-      ground: { pool: 0, wet: 0, dirt: [[0.2, 0.27, 0.36], 0.3], dust: [[0.46, 0.58, 0.74], 0.5], sky: [0.2, 0.4, 0.5], rain: 0 },
+      grade: grade([0.74, 0.98, 1.24], [0.95, 1.02, 1.08], 0.9, 1.26, 1.08, 0.8, 0.45), weather: ['snow'],
+      ground: { pool: 0, wet: 0, dirt: [[0.2, 0.27, 0.36], 0.3], dust: [[0.24, 0.34, 0.47], 0.45], sky: [0.2, 0.4, 0.5], rain: 0 },
     },
-    mood: { fog: 0x0d2a40, density: 0.0165, sky: 0x9fdcff, ground: 0x3f6a90, ambient: 0.95, moon: 0xc4ecff, moonPower: 2, lamp: 150 },
+    mood: { fog: 0x0d2a40, density: 0.0165, sky: 0x9fdcff, ground: 0x35587a, ambient: 0.72, moon: 0xb4e0ff, moonPower: 1.6, lamp: 130 },
     mist: [0.16, 0.27, 0.36, 0.8], shaft: [0.4, 0.85, 1], arch: [0.75, 1, 1.35],
-    floor: ['ice', 'snow'], tint: [0.95, 1.05, 1.12], stone: [0.72, 1.1, 1.5],
+    floor: ['ice', 'snow'], tint: [0.62, 0.72, 0.8], stone: [0.72, 1.1, 1.5],
     fire: { witch: 2, color: 0x58b4ff }, brazier: { y: 1.12, scale: 1.2 }, litter: ['shards', 'shards', 'shards', 'drift', 'drift', 'bones'], loose: 0.06,
   },
   wreck: {
@@ -278,7 +278,7 @@ export function pourHall(scene, d, uniforms) {
     scene.add(quads(cells, 0.24, liquid(uniforms, { low: [0.008, 0.045, 0.035], high: [0.03, 0.13, 0.1], cut: [0.35, 0.75], scale: 0.09, flow: [0.12, 0.07], alpha: 0.52, mirror: 0.55 })));
   }
   if (d.region === 'foundry') scene.add(quads(channels(d).map((c) => [toWorld(c.x) - 0.42, c.z * CELL - 0.1, toWorld(c.x) + 0.42, (c.z + c.len) * CELL]), 0.07,
-    liquid(uniforms, { low: [0.34, 0.06, 0.012], high: [3, 1.35, 0.3], cut: [0.4, 0.62], scale: 0.24, flow: [0, 0.75] })));
+    liquid(uniforms, { low: [0.2, 0.03, 0.008], high: [1.7, 0.6, 0.1], cut: [0.42, 0.7], scale: 0.24, flow: [0, 0.75] })));
   if (!hall?.open) return null;
   const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.004, 0.004, 0.007], high: [0.03, 0.03, 0.042], cut: [0.5, 0.72], scale: 0.05, flow: [0.5, 0.35], fade: hall.mood.fog }));
   river.position.y = RIVER;
