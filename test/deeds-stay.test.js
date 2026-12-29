@@ -78,6 +78,32 @@ test('Tobin đứng cạnh bàn thờ đọc tên, quái gần đó dừng tay l
   assert.equal(deeds.state('readnames'), 'ready');
 });
 
+test('mười phút đầu không dồn: ván mới chỉ có việc của Wend, chuyện bất ngờ đợi khép chương đầu hoặc cấp 4', async () => {
+  const g = await makeGame({ chapter: 'knock', zone: 'wild', deeds: {} }), offers = () => DEEDS.filter((d) => d.region === 'wild' && g.deeds.state(d.id) === 'offer').map((d) => d.id);
+  assert.deepEqual(offers(), ['latehome']);
+  g.events.clock = 0;
+  g.events.update(0.1);
+  assert.equal(g.events.current, null);
+  g.player.level = 4;
+  g.events.update(0.1);
+  assert.ok(g.events.current);
+  g.story.at = 1;
+  assert.deepEqual(offers(), ['latehome', 'rings']);
+});
+
+test('gặp gỡ chưa ai đụng nhường chỗ cho việc phụ; đang đánh dở thì vẫn phải đợi', async () => {
+  for (const [kind, ok] of [['wager', true], ['convoy', false]]) {
+    const g = await makeGame({ chapter: 'end', zone: 'abbey', deeds: {} }), { deeds, events } = g;
+    deeds.accept('readnames');
+    deeds.active[0].at = 2;
+    deeds.rev++;
+    run(g, 0.2);
+    events.start(kind);
+    press(g, g.zones.current.site.targets.find((o) => o.kind === 'deed' && o.name === 'Bàn thờ ngoài trời'));
+    assert.equal(Boolean(deeds.held), ok, kind);
+  }
+});
+
 test('kẻ có tên của việc phụ không đứng chung phòng với kẻ giữ hầm', async () => {
   for (const seed of [7, 21, 99]) {
     const g = await makeGame({ chapter: 'end', zone: 'icehall', seed, deeds: {} }), { map } = g.zones.current, { far, end } = g.deeds.places.marks;

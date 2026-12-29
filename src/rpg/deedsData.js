@@ -71,7 +71,7 @@ export const DEEDS = [
     reward: { gold: 120, xp: 90, mats: { bone: 5 }, item: 1, gift: { points: 1 } },
   },
   {
-    id: 'rings', name: 'Túi Nhẫn Của Pell', giver: 'pell', region: 'wild', after: null,
+    id: 'rings', name: 'Túi Nhẫn Của Pell', giver: 'pell', region: 'wild', after: 'knock',
     why: 'Pell bị chó xương tha mất túi hàng.',
     open: [
       Pe('Bạn ơi, khách ơi. Có con chó xương tha mất túi hàng của tôi. Cả gia tài đấy.'),

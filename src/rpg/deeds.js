@@ -112,6 +112,7 @@ export class Deeds {
     this.closed.push(id);
     this.rev++;
     grant(g, d.reward);
+    g.feats?.bump('deeds'); // Người Đáng Tin đếm cả việc này
     return { ok: true, deed: d, reward: d.reward };
   }
 
@@ -368,6 +369,7 @@ export class Deeds {
 
   #hold(j, more) {
     const { events, player, guide, scenes } = this.game;
+    if (events.current?.phase === 'find' && !events.current.have) events.clear(); // gặp gỡ chưa ai đụng tới thì nhường chỗ, không bắt người chơi đứng đợi nó hết giờ
     if (events.current && events.current !== scenes?.run) { player.deny(`Đang có chuyện khác: ${events.current.title}. Đợi xong đã.`); return false; }
     if (this.held || scenes?.run) return false;
     this.held = events.current = { kind: 'scene', job: j, away: 0, title: j.def.name, text: '', ...more };

@@ -14,6 +14,7 @@ const HORDE = { waves: 3, size: 9, few: 5, grown: 5, // dưới cấp `grown` ch
 const CHEST = { find: 90, guard: 50, foes: 13, reach: 2.6 };
 const TITAN = { warn: 7, time: 150, hp: 5, scale: 1.55 };
 const TITANS = ['Gorvak, Kẻ Gác Nghĩa Địa', 'Ulmar Nghìn Xiềng', 'Thống Soái Bất Tử Varn'];
+const FRESH = 4; // dưới cấp này mà chương đầu chưa khép thì chưa có chuyện bất ngờ: người mới đã đủ việc để hiểu
 const KINDS = ['horde', 'chest', ...Object.keys(ENCOUNTERS)], MEMORY = 4; // bốn chuyện gần nhất không lặp lại
 const FAR = 30; // ngoài khoảng này người chơi không thấy
 
@@ -160,7 +161,7 @@ export class WildEvents {
     this.view?.update(dt);
     if (!g.player.alive) return;
     if (!e) {
-      if (g.scenes?.quiet || g.deeds?.quiet || g.moon?.run) return;
+      if (g.scenes?.quiet || g.deeds?.quiet || g.moon?.run || (g.story?.at === 0 && g.player.level < FRESH)) return;
       if ((this.clock -= dt) <= 0) this.start();
       return;
     }
