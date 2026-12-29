@@ -156,6 +156,14 @@ test('escort: đi theo đường, đợi khi người chơi ở xa, tới nơi t
   assert.ok(!g.heroes.includes(w));
 });
 
+test('escort: người đi cùng của truyện và việc phụ đứng đợi ở xa đích, không phải sẵn ở đích', () => {
+  const jobs = [...Object.entries(CHAPTER_STEPS), ...data.DEEDS.map((d) => [d.id, d.steps])];
+  for (const [id, steps] of jobs) for (const s of steps) if (s.do === 'escort') {
+    const def = SETTLERS[s.npc], g = { story: { at: CHAPTERS.findIndex((c) => c.id === id), fate: null }, deeds: { passed: () => false } };
+    if (def?.region === s.region) assert.notEqual(def.at?.(g) ?? 'start', s.to, `${id}: ${s.npc}`);
+  }
+});
+
 test('escort: người ấy gục thì làm lại bước, không kẹt', async () => {
   const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'] }, END]);
   g.deeds.speak('malgrath');
