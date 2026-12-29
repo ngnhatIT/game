@@ -16,6 +16,8 @@ export const LAYERS = {
   // Đồng muối: bụi muối là đà theo gió, thỉnh thoảng lóe một hạt.
   saltdust: { count: 90, box: [32, 1.1, 32], vel: [-3.4, 0, 1.7], size: [1.2, 0.3], sway: 0.6, color: [0.74, 0.55, 0.54], alpha: 0.15, cover: 0.5, gust: 0.3 },
   glint: { count: 170, box: [28, 5, 28], vel: [-0.9, -0.12, 0.45], size: [0.024, 0.024], sway: 0.6, blink: 0.9, color: [1.5, 1.05, 0.85], alpha: 0.75 },
+  // Đồi cối: trấu và rơm vụn bay ngang theo gió.
+  chaff: { count: 150, box: [30, 4.5, 30], vel: [-2.6, -0.15, 1.2], size: [0.05, 0.022], sway: 0.9, color: [1.25, 0.82, 0.32], alpha: 0.8, gust: 0.25 },
   // Cảng: gió tạt mưa gần nằm ngang theo đợt, bụi sóng bay thấp.
   squall: { count: 520, box: [32, 11, 32], vel: [-15, -15, 6.5], size: [0.013, 0.6], shape: 1, color: [0.55, 0.68, 0.7], alpha: 0.42, gust: 0.1 },
   spray: { count: 70, box: [32, 1.2, 32], vel: [-5.2, 0, 2.3], size: [1.2, 0.34], sway: 0.6, color: [0.4, 0.52, 0.55], alpha: 0.16, cover: 0.4, gust: 0.2 },

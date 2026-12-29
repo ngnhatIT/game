@@ -440,7 +440,7 @@ export function scatterWild(d, rng, free, chunkAt, extra) {
 
 // ---------- cỏ và bụi thấp ----------
 /** Bụi lá cong: mỗi lá ba tam giác. `out` độ ngả, `drop` độ rủ của ngọn. */
-function sward({ n, h: [low, high], w, reach, out, drop = 0, heads = 0 }, seed) {
+export function sward({ n, h: [low, high], w, reach, out, drop = 0, heads = 0 }, seed) {
   const rng = makeRng(seed), p = [], c = [], index = [];
   const put = (x, y, z, k) => { p.push(x, y, z); c.push(k, k, k); return p.length / 3 - 1; };
   for (let i = 0; i < n; i++) {
@@ -488,7 +488,7 @@ const PLANTS = {
 };
 
 /** Cỏ đung đưa theo gió và rạp ra khi người chơi lội qua. */
-function plantMaterial(uniforms) {
+export function plantMaterial(uniforms) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.customProgramCacheKey = () => 'plant';
   m.onBeforeCompile = (s) => {

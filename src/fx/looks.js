@@ -55,6 +55,12 @@ export const LOOKS = {
     weather: ['spores', 'motelets'],
     ground: { pool: 0.38, wet: 1, dirt: [[0.07, 0.062, 0.1], 0.45], dust: [[0, 0, 0], 0], sky: [0.08, 0.22, 0.31], rain: 0 },
   },
+  // Chạng vạng trên đồng lúa: chỗ sáng ngả đồng, bóng ngả tím than cho khỏi lẫn với Tro Tàn.
+  mill: {
+    grade: { shadow: [0.84, 0.9, 1.26], light: [1.03, 1.0, 0.92], exposure: 1.04, contrast: 1.2, sat: 0.94, vig: 0.74, bloom: 0.5 },
+    weather: ['chaff', 'motes'],
+    ground: { pool: 0, wet: 0, dirt: [[0.06, 0.05, 0.04], 0.5], dust: [[0.2, 0.165, 0.1], 0.3], sky: [0, 0, 0], rain: 0 },
+  },
   crypt1: {
     grade: { shadow: [0.84, 0.96, 1.2], light: [1.06, 1, 0.92], exposure: 1.12, contrast: 1.2, sat: 1, vig: 0.8, bloom: 0.5 },
     weather: ['dust'],

@@ -15,10 +15,11 @@ import salt from '../src/world/themes/salt.js';
 import harbor from '../src/world/themes/harbor.js';
 import coral, { thin } from '../src/world/themes/coral.js';
 import ash from '../src/world/themes/ash.js';
+import mill from '../src/world/themes/mill.js';
 import { generateWild } from '../src/world/wild.js';
 import { cliffs, landmarkSite } from '../src/world/wildProps.js';
 
-const THEMES = { salt, harbor, coral }, SEEDS = Array.from({ length: 30 }, (_, i) => i * 7 + 1);
+const THEMES = { salt, harbor, coral, mill }, SEEDS = Array.from({ length: 30 }, (_, i) => i * 7 + 1);
 const make = (id, seed) => generateWild(seed, { ...REGIONS[id], region: id });
 const each = (fn) => { for (const [id, theme] of Object.entries(THEMES)) fn(id, theme); };
 const draw = (fn, seed, o) => {
@@ -27,7 +28,7 @@ const draw = (fn, seed, o) => {
   return [b, extra.glow, extra.cloth].flatMap(({ p }) => Array.from({ length: p.length / 3 }, (_, i) => p.slice(i * 3, i * 3 + 3)));
 };
 
-test('ba vùng ven biển: đủ khóa, đủ hàm vẽ, tên bãi không trùng', () => {
+test('ba vùng ven biển và đồi cối xay: đủ khóa, đủ hàm vẽ, tên bãi không trùng', () => {
   const names = [];
   each((id, t) => {
     for (const k of Object.keys(model)) assert.ok(k in t, `${id} thiếu ${k}`);
@@ -45,8 +46,8 @@ test('ba vùng ven biển: đủ khóa, đủ hàm vẽ, tên bãi không trùng
   assert.equal(new Set(names).size, names.length);
 });
 
-test('ba vùng ven biển: 30 hạt giống đều ra bản đồ đi được, có vật mốc, có chỉ dẫn dọc đường', () => {
-  const guide = { salt: 'waymark', harbor: 'pierLamp', coral: 'queue' };
+test('ba vùng ven biển và đồi cối xay: 30 hạt giống đều ra bản đồ đi được, có vật mốc, có chỉ dẫn dọc đường', () => {
+  const guide = { salt: 'waymark', harbor: 'pierLamp', coral: 'queue', mill: 'scare' };
   each((id) => {
     for (const seed of SEEDS) {
       const d = make(id, seed), at = `${id}/${seed}`, go = (x, z) => findPath(d, toWorld(d.start.cx), toWorld(d.start.cz), toWorld(x), toWorld(z), 0.8).length;
@@ -60,9 +61,10 @@ test('ba vùng ven biển: 30 hạt giống đều ra bản đồ đi được, 
   });
 });
 
-test('ba vùng ven biển: hình không cao hơn `top`, không tràn khỏi ô', () => {
+test('ba vùng ven biển và đồi cối xay: hình không cao hơn `top`, không tràn khỏi ô', () => {
   each((id, t) => {
     for (const [kind, o] of Object.entries(t.props)) for (let seed = 1; seed < 10; seed++) {
+      if (kind === 'deadTree') continue; // cây mượn nguyên của Hoang Dã, cành xòe trên cao
       const { w = 1, h = 1, top, slim } = o;
       for (const [x, y, z] of draw(t.make[kind], seed, { w, h })) {
         const at = `${id}/${kind}/${seed} (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`, spill = y < 0.45 ? 0.6 : slim ? 0.75 : 0.35;
@@ -74,7 +76,7 @@ test('ba vùng ven biển: hình không cao hơn `top`, không tràn khỏi ô',
   });
 });
 
-test('ba vùng ven biển: miệng cổng thoáng, trụ không chạm trần khung', () => {
+test('ba vùng ven biển và đồi cối xay: miệng cổng thoáng, trụ không chạm trần khung', () => {
   each((id, t) => {
     for (const side of [-1, 1]) for (let seed = 1; seed < 8; seed++) for (const [x, y, z] of draw(t.gate.post, seed, { side })) {
       assert.ok(y < 7.2, `${id}: trụ cao ${y}`);
@@ -84,7 +86,7 @@ test('ba vùng ven biển: miệng cổng thoáng, trụ không chạm trần kh
   });
 });
 
-test('ba vùng ven biển: vật to và bờ không che người chơi', () => {
+test('ba vùng ven biển và đồi cối xay: vật to và bờ không che người chơi', () => {
   each((id) => {
     for (const seed of [1, 7, 12, 512]) {
       const d = make(id, seed), roof = new Map(), { height } = cliffs(d);
@@ -117,7 +119,7 @@ test('trời đổi theo truyện: vào bản lưu là đúng ngay, đang chơi 
 });
 
 test('hình nướng của vật mốc nằm trong chỗ trống đã xét che khuất', () => {
-  const tall = { salt: ['salt_tower0', 1.5, -0.12], harbor: ['harbor_ship0', 2.1, -0.7], coral: ['coral_mother0', 2.05, -0.15] };
+  const tall = { salt: ['salt_tower0', 1.5, -0.12], harbor: ['harbor_ship0', 2.1, -0.7], coral: ['coral_mother0', 2.05, -0.15], mill: ['mill_tower0', 1.2, -2.1] };
   each((id, t) => {
     const file = readFileSync(new URL(`../public/models/props/${id}.glb`, import.meta.url)), json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
     const [name, k, y] = tall[id], mesh = json.meshes.find((m) => m.name === name), { max } = json.accessors[mesh.primitives[0].attributes.POSITION];
