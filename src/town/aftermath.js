@@ -6,10 +6,11 @@ import { fxMaterial } from '../fx/particles.js';
 import { spotsOf } from '../rpg/pages.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
 import { nearestFree } from '../world/pathfinding.js';
-import { build } from './portal.js';
+import { heap } from './keepsakes.js';
+import { build, solid } from './portal.js';
 import { Settler } from './settlers.js';
 
-const WOOD = mat(0x5a4028, 0, 0.95), LOAM = mat(0x3b2b1e, 0, 1), IRON = mat(0x6d7078, 0.9, 0.42), WAX = mat(0xd8c89c, 0, 0.8), FLAME = mat(0x3a1c06, 0, 0.5, 1), CLOTH = mat(0xb8b0a4, 0, 0.95), SHADE = mat(0x8e867c, 0, 0.95), SKIN = mat(0xc9966f, 0, 0.6), PIT = mat(0x0c0806, 0, 1);
+const WOOD = mat(0x5a4028, 0, 0.95), LOAM = mat(0x5e412a, 0, 1), DUST = mat(0x44301f, 0, 1), PEBBLE = mat(0x6f6a62, 0, 0.95), BRICK = mat(0x74747c, 0, 0.92), COPE = mat(0x8c8a86, 0, 0.9), IRON = mat(0x6d7078, 0.9, 0.42), WAX = mat(0xd8c89c, 0, 0.8), FLAME = mat(0x3a1c06, 0, 0.5, 1), CLOTH = mat(0xb8b0a4, 0, 0.95), SHADE = mat(0x8e867c, 0, 0.95), SKIN = mat(0xc9966f, 0, 0.6), PIT = mat(0x0c0806, 0, 1);
 const GRAVES = 24, LAMPS = 40;
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
 const hash = (i) => { const s = Math.sin(i * 91.7 + 4.1) * 43758.5453; return s - Math.floor(s); };
@@ -36,8 +37,9 @@ export function plotsOf(map) {
 }
 
 const mound = (k) => {
-  k.add(ball(1, 16, 8), LOAM, [0, -0.06, 0.1], [0, 0, 0], [0.5, 0.34, 0.95], true);
-  for (let i = 0; i < 7; i++) k.add(rock(0.1 + hash(i) * 0.07), LOAM, [Math.sin(i * 0.9) * 0.5, 0.04, 0.1 + Math.cos(i * 0.9) * 0.95], [i, i * 2, 0], 1, true);
+  k.add(heap(), LOAM, [0, -0.09, 0.1], [0, 0.3, 0], [0.56, 0.36, 1.02], true);
+  k.add(heap(), DUST, [0.05, -0.1, 0.12], [0, 2, 0], [0.92, 0.13, 0.74], true); // đất vãi quanh, mới xúc
+  for (let i = 0; i < 9; i++) k.add(rock(0.05 + hash(i) * 0.07), i % 3 ? LOAM : PEBBLE, [Math.sin(i * 2.4) * (0.55 + hash(i + 3) * 0.3), 0.03, 0.1 + Math.cos(i * 2.4) * (0.85 + hash(i + 5) * 0.35)], [i, i * 2, 0], 1, true);
   k.add(box(0.1, 0.95, 0.07), WOOD, [0, 0.46, -0.92], [-0.06, 0, 0.02], 1, true);
   k.add(box(0.56, 0.11, 0.06), WOOD, [0, 0.7, -0.93], [-0.06, 0, 0.05], 1, true);
 };
@@ -50,7 +52,7 @@ function pools(count, color, size) {
   const u = { uColor: { value: new THREE.Color(color) }, uPower: { value: 1 }, uTime: { value: 0 } };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), fxMaterial(u,
     'varying vec2 vP; varying float vI; void main(){ vP = uv*2.-1.; vI = float(gl_InstanceID); gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.); }',
-    'uniform vec3 uColor; uniform float uPower, uTime; varying vec2 vP; varying float vI; void main(){ float r = length(vP); gl_FragColor = vec4(uColor*uPower*(.88+.12*sin(uTime*7.+vI*2.3))*(exp(-r*r*5.)*.34+exp(-r*r*60.)*.4)*smoothstep(1., .55, r), 0.); }'), count);
+    'uniform vec3 uColor; uniform float uPower, uTime; varying vec2 vP; varying float vI; void main(){ float r = length(vP); gl_FragColor = vec4(uColor*uPower*(.88+.12*sin(uTime*7.+vI*2.3))*(exp(-r*r*5.)*.26+exp(-r*r*60.)*.4)*smoothstep(1., .55, r), 0.); }'), count);
   mesh.frustumCulled = false;
   mesh.userData.u = u;
   return mesh;
@@ -187,16 +189,31 @@ export class Vigil {
     this.mat.userData.u.uTime.value = this.pool.userData.u.uTime.value = this.time;
   }
 
-  // Selvane đứng trên tường cầm đèn, làm như không thấy ngươi.
+  // Selvane đứng trên một quãng tường thành sau hàng mộ, cầm đèn, làm như không thấy ngươi.
   #lone(dt) {
     const { game: g, map } = this;
     if (!this.wall) {
-      const { grave } = spotsOf(map), [gate] = map.exits, x = (toWorld(gate.x) + grave.x) / 2, z = Math.min(toWorld(gate.z), grave.z) - 2.4;
-      this.wall = new Settler(g, this.group, 'lampwoman', { x, z });
-      this.ledge = Math.max(0, wallTop(map, x, z));
+      const { grave } = spotsOf(map);
+      let z = toCell(grave.z);
+      while (cellAt(map, toCell(grave.x), z - 1) === 1) z--; // tựa vào vách đá phía sau
+      const at = { x: grave.x - 1.8, z: Math.max(toWorld(z) + 0.5, grave.z - 6) };
+      this.wallMat = makeMaterial(0xffc061);
+      solid(build(rampart), this.wallMat, this.group).position.set(at.x, 0, at.z);
+      this.wall = new Settler(g, this.group, 'lampwoman', at);
+      this.wall.home.yaw = Math.atan2(grave.x - at.x, grave.z - at.z);
+      this.pool = pools(1, 0xffa040, 6);
+      place(this.pool, 0, at.x, TOP + 0.04, at.z + 0.4, 0, 0, 1);
+      this.group.add(this.pool);
     }
+    this.pool.visible = true;
     this.wall.update(dt, g.time, null);
-    this.wall.rig.group.position.y = this.ledge;
+    this.wall.rig.group.position.y = TOP;
   }
 }
-const wallTop = (map, x, z) => (cellAt(map, toCell(x), toCell(z)) === 1 ? 0 : map.wall ?? 2.6);
+
+const TOP = 2.5;
+const rampart = (k) => { // một quãng tường: gạch so le, lối đi trên mặt, răng cưa hai đầu
+  for (let y = 0; y < 5; y++) for (let i = -3; i <= 3; i++) k.add(box(1.02, 0.47, 1.5), (i + y) % 3 ? BRICK : COPE, [i * 1.05 + (y % 2) * 0.4 - 0.2, 0.24 + y * 0.48, hash(i * 7 + y) * 0.08], [0, 0, 0], 1, true);
+  k.add(box(7.9, 0.12, 1.75), COPE, [0, TOP - 0.06, 0], [0, 0, 0], 1, true);
+  for (const x of [-3.5, -2.3, 2.3, 3.5]) k.add(box(0.72, 0.62, 0.42), BRICK, [x, TOP + 0.3, 0.62], [0, hash(x + 9) * 0.06, 0], 1, true);
+};

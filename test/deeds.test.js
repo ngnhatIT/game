@@ -88,6 +88,7 @@ test('gather: quái của vùng rơi vật, nhặt đủ thì qua bước, vật
   assert.ok(relics().length >= 2, `rơi ${relics().length}`);
   while (at(g) === 0 && got < 5) { g.deeds.collect(relics()[0].mat.quest); got++; }
   assert.equal(got, 2);
+  run(g, 0.1);
   assert.equal(relics().length, 0);
 });
 
@@ -499,4 +500,20 @@ test('hai mươi bốn nấm mồ có đủ chỗ ngoài cổng ở mọi hạt 
     const gate = { x: toWorld(map.exits[0].x), z: toWorld(map.exits[0].z) };
     assert.ok(Math.max(...at.map((o) => gap(o, gate))) < 50, `hạt ${seed}`);
   }
+});
+
+test('nhặt món cuối khi còn món thừa dưới đất: không vấp vòng nhặt, đồ thừa tự dọn', async () => {
+  const g = await play([{ do: 'gather', region: 'wild', text: 'Nhặt', item: { name: 'Lá', color: '#fff' }, n: 1 }, END]), { player: p } = g;
+  g.onRelic = (id) => g.deeds.collect(id);
+  for (let i = 0; i < 3; i++) g.drops.spawn(p.x + 0.1, p.z, 0, null, { name: 'Lá', color: '#fff', n: 1, quest: 'deed:thu' });
+  run(g, 3);
+  assert.equal(at(g), 1);
+  assert.ok(!g.drops.active.some((d) => d.mat?.quest === 'deed:thu'));
+});
+
+test('vĩ thanh: dẫn đường chỉ thẳng tới cái huyệt chứ không tới bãi quái', async () => {
+  const g = await makeGame({ chapter: 'sleep', zone: 'wild', keepPacks: true });
+  run(g, 0.2);
+  const stop = nextStop(g, 'story');
+  assert.deepEqual([stop.kind, stop.at.x, stop.at.z], ['stage', props(g, 'Huyệt nhỏ')[0].x, props(g, 'Huyệt nhỏ')[0].z]);
 });

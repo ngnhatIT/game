@@ -160,7 +160,7 @@ export class Deeds {
 
   #pass(j) {
     const g = this.game;
-    this.#sweepDrops(j);
+    this.litter = true; // đang ở giữa vòng nhặt đồ, để khung sau hãy dọn
     this.lingers.add(`${j.key}:${j.at}`);
     j.at++;
     this.#begin(j);
@@ -286,7 +286,12 @@ export class Deeds {
 
   /** Dẹp mọi quái của bước; vừa rời vùng thì bầy cũ vẫn nằm ở ô cảnh cũ. */
   sweep() { for (const slot of ['wild', 'dungeon']) this.game.zones[slot]?.monsters?.dismiss((m) => m.alive && m.room?.deed); }
-  #sweepDrops(j) { const { drops } = this.game; for (const d of [...(drops?.active ?? [])]) if (d.mat?.quest === `deed:${j.id}`) drops.remove(d); }
+  // Vật nhặt của bước đã qua còn nằm dưới đất.
+  #sweepDrops() {
+    const { drops } = this.game, wanted = (tag) => this.#now(this.#job(tag.slice(5)) ?? { steps: [], at: 0 })?.do === 'gather';
+    this.litter = false;
+    for (const d of [...(drops?.active ?? [])]) if (d.mat?.quest?.startsWith?.('deed:') && !wanted(d.mat.quest)) drops.remove(d);
+  }
 
   #ambush(j, at) {
     const s = this.#now(j), g = this.game;
@@ -461,6 +466,7 @@ export class Deeds {
   update(dt) {
     const g = this.game, { zones, player: p } = g;
     this.#syncTale();
+    if (this.litter) this.#sweepDrops();
     if (this.where !== zones.id || !p.alive) this.#leave();
     if (this.held && g.events.current !== this.held) this.drop(); // boss tỉnh dậy, hoặc chuyện khác đã giành chỗ
     if (!p.alive) return;

@@ -396,7 +396,7 @@ game.onZone = () => {
   game.ui.zoneChanged();
   game.audio.setRegion(game.zones.look.replace('rift:', ''));
   if (!game.running) return;
-  if (game.zones.inTown) game.town.ring();
+  if (game.zones.inTown) game.town.chime();
   const { id } = game.zones, { name, sub } = REGIONS[id], { run } = game.rift, first = !game.been.has(id);
   game.been.add(id);
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
