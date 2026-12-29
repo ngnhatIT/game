@@ -56,7 +56,9 @@ export const CHAPTERS = [
     open: [
       S('Đêm đóng cổng, tôi là người giữ chìa. Bên ngoài còn sáu mươi mốt người.'),
       S('Họ chạy vào cái hang ngoài Hoang Dã, chờ sáng. Sáng hôm đó cổng không mở. Sáng hôm sau cũng không.'),
-      S('Bây giờ người ta gọi chỗ ấy là Hang Quỷ Đói. Dọn sạch nó giúp tôi. Đừng đếm họ. Tôi đếm rồi.'),
+      S('Bây giờ người ta gọi chỗ ấy là Hang Quỷ Đói.'),
+      S('Họ còn đói ở trong đó, chưa ai được nằm yên. Tôi khóa họ ở ngoài, tôi không thể để họ như thế mãi.'),
+      S('Dọn sạch nó giúp tôi. Đừng đếm họ. Tôi đếm rồi.'),
     ],
     memory: [
       'Tiếng xẻng. Đất rơi lộp bộp trên nắp gỗ, thưa dần, rồi hết.',
@@ -75,10 +77,11 @@ export const CHAPTERS = [
     id: 'mire', name: 'Bà Đỡ Của Đầm Lầy', giver: 'seer',
     aim: { text: 'Hạ Mẹ Đầm Lầy ở Đầm Lầy Sương Độc', goal: 1, region: 'swamp', have: slain('matron', 'swamp') },
     open: [
-      M('Ngồi đi. Trước khi xem bài, ta khâm liệm cho thành này bốn mươi năm.'),
+      M('Ngồi đi. Ngươi tới hỏi sợi dây, ta biết. Ta khâm liệm cho thành này bốn mươi năm, muốn hiểu sợi dây thì nghe từ đầu.'),
       M('Mùa dịch, hết ván đóng hòm. Trẻ con thì thả xuống đầm. Bà đỡ của thành đứng trên bờ, nhận ra từng đứa mình đã đón.'),
       M('Đêm thứ ba bà ấy lội xuống tìm. Đầm giữ bà lại, và bắt bà đẻ mãi.'),
-      M('Bây giờ người ta gọi bà là Mẹ Đầm Lầy. Cho bà nghỉ đi.'),
+      M('Bây giờ người ta gọi bà là Mẹ Đầm Lầy. Thứ bà đẻ ra đã bò tới đường vào thành.'),
+      M('Trong thành không ai dám lội xuống, ngươi thì dám. Cho bà nghỉ đi. Sợi dây để khi ngươi nghe đủ, ta sẽ nói.'),
     ],
     memory: [
       'Căn nhà không có cửa sổ, vì nó nằm dưới đất. Người đàn ông dạy ngươi đếm bằng đinh đóng hòm.',
@@ -97,8 +100,9 @@ export const CHAPTERS = [
     id: 'kiln', name: 'Lò Không Tắt', giver: 'smith',
     aim: { text: 'Hạ Khổng Lồ Tro ở Cao Nguyên Tro Tàn', goal: 1, region: 'ash', have: slain('colossus', 'ash') },
     open: [
-      G('Phải, ta đúc nó. Một người sắt cao bằng tháp chuông, để bế xác vào lò cho người sống khỏi lây.'),
+      G('Morwen bảo ngươi hỏi cái lò đốt gì à? Ta đúc một người sắt cao bằng tháp chuông, để bế xác vào lò cho người sống khỏi lây.'),
       G('Hết xác thì nó phải dừng. Nó không dừng. Nó ra đường, bế những người còn đi được.'),
+      G('Nó còn đi trên cao nguyên thì còn người bị bế vào lò. Khói ấy đêm đêm vẫn trôi về đây.'),
       G('Ta bỏ nó lại trên cao nguyên rồi về đây rèn móng ngựa. Phá nó đi. Ta không dám.'),
     ],
     memory: [
@@ -122,7 +126,8 @@ export const CHAPTERS = [
       S('Gorrim kể rồi à? Vậy đến lượt tôi.'),
       S('Đêm chuông rung, viện trưởng Isolde sai đánh chuông lớn của Tu Viện, đánh tới sáng. Để không ai phải nghe cái chuông nhỏ.'),
       S('Sáng ra im hẳn. Bà ta giảng rằng im lặng là ơn trời.'),
-      S('Tu Viện sập rồi. Bà ta dắt các nữ tu lên Đèo Băng Khóc, cầu nguyện tới lúc đông cứng, và vẫn chưa thôi. Lên đó bảo bà ta thôi đi.'),
+      S('Tu Viện sập rồi. Bà ta dắt các nữ tu lên Đèo Băng Khóc, cầu nguyện tới lúc đông cứng, và vẫn chưa thôi.'),
+      S('Bà ta còn cầu thì chuyện đêm ấy chưa xong, mà tôi muốn nó xong. Lên đó bảo bà ta thôi đi.'),
     ],
     memory: [
       'Đêm đó trời đóng băng. Sợi dây ngấm nước mưa, lạnh dần, rồi co lại.',
@@ -146,6 +151,8 @@ export const CHAPTERS = [
       M('Ta khâm liệm ngươi. Ta buộc sợi dây ấy, đúng ngón này. Lúc đó ngươi đã lạnh từ hôm trước.'),
       M('Malgrath gọi ngươi dậy, rồi nuôi ngươi bằng mộ của cả thành. Người chết mất chỗ nằm thì biết đi đâu? Chúng về nhà, gõ cửa.'),
       M('Ông ta xuống hầm không phải để cầm quân. Ông ta xuống để ngồi chặn cửa. Lần nào ông ta ngã, ngoài kia cũng dữ thêm một bậc.'),
+      M('Dữ thêm thì vẫn phải xuống. Có điều ngươi chỉ hiểu khi thấy ông ta ngã, ta kể thay không được.'),
+      M('Chưa nhớ ra mình là ai thì ngươi không gỡ được cho ai, kể cả cho ông ta.'),
       M('Xuống tầng cuối đi. Nhìn tay ông ta trước khi nhìn lưỡi hái.'),
     ],
     memory: [
@@ -167,7 +174,9 @@ export const CHAPTERS = [
     id: 'debt', name: 'Món Nợ', giver: 'seer',
     aim: { text: 'Khép một Khe Nứt kịp giờ', goal: 1, region: 'rift', have: (g) => Number((g.rift?.best ?? 0) > 0) },
     open: [
+      M('Ngươi hỏi vì sao lại từ phía ngươi à? Vì bao người đã mất chỗ nằm để nuôi ngươi.'),
       M('Hai mươi bốn năm, hai mươi bốn chỗ nằm bị lấy mất. Mất chỗ nằm thì để lại lỗ. Lỗ liền vào nhau thành vết nứt.'),
+      M('Còn hở thì họ còn lang thang, còn về gõ cửa.'),
       M('Bước vào, khép một vết lại. Mỗi vết khép là một người được nằm xuống.'),
       M('Không ai bắt ngươi. Ngày đó cũng có ai bắt ông ta đâu.'),
     ],
@@ -191,7 +200,9 @@ export const CHAPTERS = [
     open: [
       G('Tuyết đầu mùa rồi. Ta vừa đếm lại thùng đinh đóng hòm. Thiếu một.'),
       G('Đêm qua có người vào đây lấy nó, để lại ba đồng trên đe. Lương một tuần của người gác mộ.'),
+      G('Ngươi hạ ông ta rồi, ta biết. Vậy mà đêm qua ông ta vẫn lên tới đây. Ông ta dậy lại, và lại xuống hầm.'),
       G('Mỗi năm một nấm mồ, mỗi năm một chiếc đinh. Năm nay nghĩa địa rỗng rồi. Ngươi thử nghĩ xem ông ta định lấy mộ của ai.'),
+      G('Ta không biết là mộ ai. Nhưng đinh đã đóng thì khó nhổ, đừng để ông ta đóng.'),
       G('Xuống giằng nó lại. Ông ta khỏe tay lắm, nhất là lúc ông ta tưởng mình đúng.'),
     ],
     memory: [
