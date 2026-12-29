@@ -168,7 +168,7 @@ const newcomer = (branch, region, level, depth) => {
   return [{ ...b, learn: b.learn.slice(0, level + 1) }, { depth, gear: 2, tier, power: (tier - 0.7) * (1 + (depth - 1) * 0.3) }];
 };
 test('Hồi Hai và hầm phụ: người mới tới dọn được, không đòn nào quá bốn phần mười máu', () => {
-  for (const region of ['sunken', 'foundry', 'ossuary', 'icehall', 'salt', 'harbor', 'coral', 'wreck', 'ferry']) for (const [level, depth] of [[22, 2], [30, 4]]) for (const branch of NAMES) {
+  for (const region of ['sunken', 'foundry', 'ossuary', 'icehall', 'salt', 'harbor', 'coral', 'wreck', 'ferry', 'mine', 'bridal']) for (const [level, depth] of [[22, 2], [30, 4]]) for (const branch of NAMES) {
     const [build, stage] = newcomer(branch, region, level, depth), r = crawl(build, level, 1, { rooms: 4, region, stage });
     assert.ok(r.won && r.worst < 0.4, `${region} cấp ${level} ${branch}: ${r.won ? 'xong' : 'gục'}, đòn nặng nhất ${r.worst}`);
   }

@@ -25,6 +25,7 @@ const RUMORS = {
     ['Bà hàng nến', 'Tu Viện vẫn đặt nến của tôi. Tiền để sẵn ở bậc cửa, không thấy ai ra lấy.'],
     ['Lính gác tường', 'Gió từ Đèo Băng xuống nghe như có người đọc kinh. Đọc mãi một câu.'],
     ['Người gánh nước', 'Mẹ tôi cấm nhà này treo chuông. Bà không nói vì sao.'],
+    ['Thợ đóng hòm', 'Cha tôi làm ở Xưởng Đúc. Ông bảo ống gió của lò ăn thông lên tận hang trên đèo.'],
   ],
   malgrath: [
     ['Thợ đóng hòm', 'Ngày trước lão gác mộ hay xin tôi mùn cưa. Lão bảo lót cho êm.'],
@@ -53,6 +54,7 @@ const RUMORS = {
   lamp: [
     ['Người gánh nước', 'Ông nội tôi kể ngoài đồng muối có cái tháp, đêm sáng như trăng thứ hai.'],
     ['Cô hàng bánh', 'Người đi muối về bảo có ông già ngồi dưới tháp. Mời bánh, ông hỏi ai làm.'],
+    ['Thợ đóng hòm', 'Mỏ muối số bốn đóng đã lâu. Người đi qua vẫn nghe goòng chạy, đúng giờ đổi ca.'],
   ],
   hope: [
     ['Thợ đóng hòm', 'Có người mang ván tàu về bán. Gỗ tốt, tôi trả lại. Trên ván có vết móng tay.'],
@@ -65,6 +67,7 @@ const RUMORS = {
   shoe: [
     ['Cô hàng bánh', 'Trẻ con dạo này chơi trò xếp hàng. Đứa nào đứng cuối thì thua.'],
     ['Người gánh nước', 'Tôi nhặt được chiếc giày bé tí cạnh giếng. Hóa ra của con bé nhà bên.'],
+    ['Bà hàng nến', 'Dì tôi đặt khăn cưới ngoài rừng san hô. Khăn chưa lấy. Nghe nói bà thợ may vẫn giữ, còn đào cả lối sang mỏ muối.'],
   ],
   seat: [
     ['Bà hàng nến', 'Người ta thả đèn giấy xuống suối, ghi tên trên đèn. Đèn nào cũng trôi về bắc.'],

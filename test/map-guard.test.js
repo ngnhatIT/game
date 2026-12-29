@@ -19,7 +19,7 @@ test('vùng có từ trước Hồi Hai giữ nguyên địa hình', () => {
 });
 
 test('lối mở thêm chỉ đổi đất quanh nó: bãi, cổng cũ, trụ, bàn thờ và bãi boss đứng yên', () => {
-  const before = { swamp: { links: ['wild', 'ash'], late: 0 }, ash: { links: ['swamp', 'abbey'], late: 0 }, abbey: { links: ['ash', 'frost'], late: 1 }, frost: { links: ['abbey'], late: 0 } };
+  const before = { swamp: { links: ['wild', 'ash'], late: 0 }, ash: { links: ['swamp', 'abbey'], late: 0 }, abbey: { links: ['ash', 'frost'], late: 1 }, frost: { links: ['abbey'], late: 0 }, salt: { links: ['frost', 'harbor'], late: 0 }, coral: { links: ['harbor', 'ferry'], late: 0 } };
   for (const id in before) for (let seed = 1; seed <= 12; seed++) {
     const old = make(id, seed, before[id]), now = make(id, seed), at = `${id} ${seed}`;
     assert.deepEqual(now.rooms.map((r) => [r.x, r.z, r.name]), old.rooms.map((r) => [r.x, r.z, r.name]), at);
@@ -27,6 +27,14 @@ test('lối mở thêm chỉ đổi đất quanh nó: bãi, cổng cũ, trụ, b
     assert.deepEqual([now.waypoint, now.shrines, now.chest, now.arena], [old.waypoint, old.shrines, old.chest, old.arena], at);
     const far = now.cells.reduce((n, c, i) => n + Number(c !== old.cells[i] && now.exits.slice(old.exits.length).every((e) => Math.hypot(e.x - (i % now.size), e.z - ((i / now.size) | 0)) > 26)), 0);
     assert.ok(far < 40, `${at}: ${far} ô xa lối mới bị đổi`);
+  }
+});
+
+test('Xưởng Đúc và Hang Gió Khóc thêm cổng thông nhau: hầm cũ không đổi một ô, một vật cản, một ngọn đuốc nào', () => {
+  for (const [id, home] of [['foundry', 'ash'], ['icehall', 'frost']]) for (let seed = 1; seed <= 40; seed++) {
+    const { exits: was, ...old } = make(id, seed, { links: [home] }), { exits, ...now } = make(id, seed);
+    assert.deepEqual(now, old, `${id} ${seed}`);
+    assert.deepEqual([exits[0], exits[1].x, exits[1].z], [was[0], now.end.cx, now.end.cz], `${id} ${seed}`);
   }
 });
 
