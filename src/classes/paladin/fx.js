@@ -5,7 +5,7 @@ import { Effects } from '../../fx/effects.js';
 import { fxMaterial } from '../../fx/particles.js';
 import { CALM, soften } from '../../fx/calm.js';
 import { Kit, ball, box, cyl, makeMaterial, mat, ring, tube } from '../../entities/models/kit.js';
-import { KINDS } from './auras.js';
+import { KINDS, many, put } from './auras.js';
 
 const TAU = Math.PI * 2, GOLD = 0xffa632;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -319,6 +319,7 @@ export class HolyFx {
     this.cones = kind(2, this.makeCone, this.stepCone);
     this.cuts = kind(7, this.makeCut, this.stepCut);
     this.ribbons = kind(6, this.makeRibbon, this.stepRibbon);
+    this.poises = kind(1, this.makePoise, this.stepPoise);
     this.rushes = kind(1, this.makeRush, this.stepRush);
     this.pulses = kind(5, this.makePulse, this.stepPulse);
     this.pillars = kind(14, this.makePillar, this.stepPillar);
@@ -586,6 +587,66 @@ export class HolyFx {
     return false;
   }
 
+  // ---- Lấy đà riêng của bốn chiêu cận chiến: mỗi chiêu một vật, hiện ngay khung đầu
+  makePoise() {
+    const u = { uK: val(0), uTime: this.uTime, uBody: val(0.9), uColor: { value: new THREE.Color(GOLD) }, uCalm: NEAR }, shield = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD)), swords = many(this.geo.lancet, 5, 0xffd890, 1.1), m = makeMaterial(0xffb040), hammer = new THREE.Mesh(this.geo.hammer, m), bows = new THREE.Group(), us = [];
+    m.userData.u.uGlow.value = 0.8;
+    shield.renderOrder = 5;
+    for (let i = 0; i < 3; i++) {
+      const { mesh, u: bu } = this.flat(FS_CRESCENT, { uK: val(0.3), uSeed: val(i * 7), uCalm: NEAR });
+      mesh.renderOrder = 4;
+      bu.uColor.value.set(0xffb648);
+      us.push(bu);
+      bows.add(mesh);
+    }
+    const parts = { pal_smite: shield, pal_zeal: swords, pal_charge: bows, pal_hammer: hammer }, obj = new THREE.Group();
+    obj.add(...Object.values(parts));
+    return { obj, parts, u, us };
+  }
+
+  poise(target, id, { fall = 0.17, valid = null } = {}) {
+    const o = this.spawn(this.poises, Infinity, { target, valid, id, fall });
+    for (const k in o.parts) o.parts[k].visible = k === id;
+    this.stepPoise(o, 0);
+  }
+
+  stepPoise(o, dt) {
+    const k = this.life(o, dt, 0.05, 0.12), { target: a, parts, id } = o;
+    if (k === null) return true;
+    const q = clamp01(o.t / o.fall), e = 1 - (1 - q) ** 3, sin = Math.sin(a.yaw), cos = Math.cos(a.yaw), at = parts[id];
+    o.obj.position.set(0, 0, 0);
+    if (id === 'pal_zeal') { // năm thanh gươm xòe quạt sau lưng, mỗi thanh một nhát sắp chém
+      for (let i = 0; i < 5; i++) {
+        const g = (i - 2) * 0.46 * e, r = 1.2 + 1.35 * e, s = Math.max(0.01, k * (0.62 + 0.1 * (i % 2)));
+        put(at, i, a.x + (Math.sin(g) * r - 0.35) * Math.SQRT1_2, 1.25 + Math.cos(g) * r, a.z - (Math.sin(g) * r + 0.35) * Math.SQRT1_2, 0, Math.PI / 4, Math.PI - g, s); // mũi gươm chĩa ra ngoài
+      }
+      at.instanceMatrix.needsUpdate = true;
+      return false;
+    }
+    o.obj.position.set(a.x, 0, a.z);
+    if (id === 'pal_smite') { // khiên sáng lớn khép lại vào tay khiên
+      o.u.uK.value = k * (0.45 + 0.65 * q);
+      at.position.set(sin * 0.9, 1.7, cos * 0.9);
+      at.rotation.set(-0.5, a.yaw, 0, 'YXZ');
+      at.scale.setScalar(3.4 - 1.5 * e);
+    } else if (id === 'pal_hammer') { // búa thánh hiện trên đầu, vừa lớn vừa ngả ra sau lấy đà
+      at.position.set(-sin * 0.5 * e, 2.7 + 0.5 * e, -cos * 0.5 * e);
+      at.rotation.set(0, Math.PI / 4, 0.5 + 0.9 * e);
+      at.scale.setScalar(o.out ? 0.001 : 0.9 + 0.75 * e); // buông tay là búa thật bay ra thay chỗ
+    } else { // ba cánh cung dồn từ sau lưng vào gót, bụi tung ngược
+      at.children.forEach((m, i) => {
+        const d = -(1.1 + i * 1.15) * (1.25 - 0.75 * e), s = 1.9 - 0.4 * i;
+        m.position.set(sin * d, 0.35 + 0.35 * (2 - i), cos * d);
+        m.rotation.y = a.yaw;
+        m.scale.set(s, 1, s);
+        o.us[i].uK.value = 0.12 + 0.5 * (1 - k) + 0.1 * i;
+        o.us[i].uColor.value.set(0xffb648).multiplyScalar(k * (1 - 0.22 * i));
+      });
+      for (o.drip += dt * 70; o.drip >= 1; o.drip--) this.mote(a.x - sin * 0.6, 0.2, a.z - cos * 0.6, 0x6a5c4a, { color2: 0x1c1814, radius: 0.5, speed: 2.4, spread: 0.8, up: 1, drag: 2, size: 0.6, life: 0.6, blend: 'normal' });
+    }
+    return false;
+  }
+
   // ---- Xung phong: khiên sáng dựng chắn trước mặt, hai cánh sóng rẽ sang hai bên
   makeRush() {
     const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uBody: val(1.2), uColor: { value: new THREE.Color(GOLD) }, uCalm: NEAR }, plate = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
@@ -753,13 +814,13 @@ export class HolyFx {
     return { obj, body, m };
   }
 
-  #fall(pool, at, { fall, stay, valid = null, scale = 1, from = 12, sink = 0, ease = 2, color = GOLD, yaw = Math.PI / 4, melt = 0 }) {
-    const o = this.spawn(pool, fall + stay, { target: at, fall, valid, scale, from, sink, ease, color, melt });
+  #fall(pool, at, { fall, stay, valid = null, scale = 1, from = 12, sink = 0, ease = 2, color = GOLD, yaw = Math.PI / 4, melt = 0, hold = 0.14 }) {
+    const o = this.spawn(pool, fall + stay, { target: at, fall, valid, scale, from, sink, ease, color, melt, hold });
     o.obj.rotation.y = yaw; // mặt vật bày ra máy quay
     this.stepFaller(o, 0);
   }
 
-  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 0.75, scale: 1.08, from: 9, sink: 0.1, color: 0x6aa0ff, melt: 0.62 }); }
+  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 1.3, scale: 1.5, from: 9, sink: 0.15, color: 0x6aa0ff, melt: 0.7, hold: 0.55 }); }
   /** Cán cân hiện lơ lửng trên chỗ phán xét từ lúc lấy đà, tới hạn mới sập xuống. */
   verdict(at, { fall = 1, stay = 2.3, valid = null } = {}) { this.#fall(this.verdicts, at, { fall, stay, valid, scale: 1.15, from: 2.2, ease: 7, sink: 0.5, color: 0xffe0a0 }); }
   lancet(x, z, { fall = 0.18, stay = 1.7 } = {}) { this.#fall(this.lancets, { x, z }, { fall, stay, from: 8, sink: 0.22, color: 0xffe0a0 }); }
@@ -773,7 +834,7 @@ export class HolyFx {
     const f = clamp01(o.t / o.fall), late = o.t - o.fall, jolt = landed ? Math.exp(-late * 11) * Math.sin(late * 55) * 0.06 : 0;
     o.body.position.y = o.from * (1 - f ** o.ease) - o.sink - (1 - (o.out ? k : 1)) * 2.4 * o.scale;
     if (o.melt) { // giáng xong thì nảy lên và rã thành sáng, trả lại chỗ nhìn mục tiêu
-      const q = clamp01((late - 0.14) / o.melt);
+      const q = clamp01((late - o.hold) / o.melt);
       o.m.userData.u.uDissolve.value = q;
       o.body.position.y += q * 1.1;
     }
