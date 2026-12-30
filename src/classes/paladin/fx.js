@@ -6,6 +6,7 @@ import { fxMaterial } from '../../fx/particles.js';
 import { CALM, soften } from '../../fx/calm.js';
 import { Kit, ball, box, cyl, makeMaterial, mat, ring, tube } from '../../entities/models/kit.js';
 import { KINDS, many, put } from './auras.js';
+import { FS_WASH, FURROW, bulwarkGeo, furrowMesh, shafts, slabGeo } from './relics.js';
 
 const TAU = Math.PI * 2, GOLD = 0xffa632;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -38,18 +39,20 @@ const FS_SIGIL = /* glsl */`
     float mist=fbm(vP*4.+vec2(uTime*.12,-uTime*.09));
     float wave=exp(-sq((r-fract(uTime*.3)*uR)*2.2))*(1.-fract(uTime*.3))*.13;
     float glow=exp(-abs(r-uR+.1)*2.4)*.13+exp(-r*.9)*.1;
-    I=(I*(.6+.6*mist)+spoke*.35+wave+glow)*(.88+.12*sin(uTime*2.));
+    float worn=smoothstep(.34,.6,fbm(vP*uR*.75+7.)), lay=.35+1.1*fbm(vP*uR*.4+vec2(uTime*.1,3.)); // nét khắc mòn, chỗ rõ chỗ mất
+    float cut=clamp(I,0.,1.)*worn;
+    I=((I*(.6+.6*mist)+spoke*.35)*worn*lay+wave*worn+glow*lay)*(.88+.12*sin(uTime*2.));
     I*=smoothstep(uR+.02,uR-.03,r);
-    gl_FragColor=vec4(uColor*I*.5*uFade, (.1+.1*smoothstep(uR*.5,uR,r))*smoothstep(uR,uR-.05,r)*uFade);
+    gl_FragColor=vec4(uColor*I*.5*uFade, min(.75,(.05+.12*lay*smoothstep(uR*.35,uR*.8,r))*smoothstep(uR,uR-1.4,r+mist)+cut*.6)*uFade); // lòng nét tối như rãnh đục
   }`;
 
 const FS_PULSE = /* glsl */`
   uniform vec3 uColor; uniform float uK, uR; varying vec2 vP; ${GLYPH}
   void main(){
     float r=length(vP)*uR, a=atan(vP.y,vP.x), e=1.-pow(max(1.-uK,0.),2.4), f=e*uR, x=r-f, cells=floor(uR*4.);
-    float n=fbm(vec2(cos(a),sin(a))*3.+uK), rim=exp(-x*x*22.)*(.6+.8*n), tail=smoothstep(-1.6,0.,x)*step(x,0.)*.3*n;
+    float n=fbm(vec2(cos(a),sin(a))*3.+uK), rag=smoothstep(.32,.62,fbm(vP*uR*1.3)); x+=(n-.5)*.9; float rim=exp(-x*x*16.)*(.3+1.3*n)*rag, tail=smoothstep(-1.6,0.,x)*step(x,0.)*.3*n;
     float t=a/6.28318*cells; float g=glyph(vec2((fract(t)-.2)/.6,(x+.95)/.7),mod(floor(t),cells));
-    gl_FragColor=vec4(uColor*(rim+tail+g*.9)*pow(max(1.-uK,0.),1.2)*smoothstep(uR,uR-.1,r), tail*.4*(1.-uK));
+    gl_FragColor=vec4(uColor*(rim+tail+g*.7*rag)*pow(max(1.-uK,0.),1.2)*smoothstep(uR,uR-.1,r), tail*.4*(1.-uK));
   }`;
 
 // Cột sáng: tấm dựng đứng luôn xoay mặt về camera quanh trục dọc. uJag 1 là tia sét.
@@ -75,24 +78,8 @@ const FS_BURST = /* glsl */`${SQ}
   void main(){
     float r=length(vP), a=atan(vP.y,vP.x), n=vn(vec2(a*6.+uSeed,uSeed)), e=1.-pow(max(1.-uK,0.),3.);
     float ray=smoothstep(.35+n*.6,.1,r/max(e,.01))*pow(abs(cos(a*6.+uSeed)),5.)*.9;
-    float rim=exp(-sq((r-e*.94)*18.)), pool=exp(-r*r*5.);
+    float w=fbm(vP*4.+uSeed), rim=exp(-sq((r-e*(.7+.45*w))*13.))*smoothstep(.38,.65,w), pool=exp(-r*r*5.)*(.5+w); ray*=smoothstep(.3,.6,w);
     gl_FragColor=vec4(uColor*(ray+rim*.8+pool*.55)*pow(max(1.-uK,0.),1.4)*smoothstep(1.,.94,r), pool*.25*(1.-uK));
-  }`;
-
-// Khiên hình diều: k là độ rõ, có thập tự và đường viền.
-const FS_SHIELD = /* glsl */`${SQ}
-  uniform vec3 uColor; uniform float uK, uTime, uBody; varying vec2 vUv;
-  float line(float x,float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e,w-e*.2,abs(x)); }
-  void main(){
-    vec2 p=vec2(abs(vUv.x-.5)*2.,(vUv.y-.5)*2.);
-    float w=p.y>.1?.72+.06*p.y:.725*sqrt(max(0.,1.-sq((.1-p.y)/1.04))), top=.82+.12*p.x*p.x;
-    float d=max(p.x-w,p.y-top), in1=smoothstep(.015,-.015,d);
-    float rim=exp(-sq((d+.05)*22.)), inner=line(d+.16,.012);
-    float cr=max(line(p.x,.045)*step(-.62,p.y)*step(p.y,.6),line(p.y-.18,.05)*step(p.x,.5));
-    float n=fbm(p*3.+vec2(0.,-uTime*1.4));
-    float I=in1*(.14+.22*n)*max(0.,1.-uBody)+rim*1.1+inner*.6*in1+cr*.9*in1;
-    vec3 field=mix(vec3(.02,.07,.34),vec3(.1,.2,.5),smoothstep(.4,.9,n))*in1*uBody*(1.-min(1.,rim+cr*.9)); // viền vàng đè hẳn lên men xanh, không pha ra hồng
-    gl_FragColor=vec4((uColor*I+field)*uK, in1*min(.94,mix(.2,.85,uBody))*uK);
   }`;
 
 const FS_CRESCENT = /* glsl */`
@@ -105,17 +92,6 @@ const FS_CRESCENT = /* glsl */`
     gl_FragColor=vec4(uColor*I*f, tail*.12*f);
   }`;
 
-// Húc khiên: luồng sáng hình quạt phụt ra trước, từng tia dài ngắn khác nhau, tách khỏi gốc rồi tan ở ngọn.
-const FS_CONE = /* glsl */`
-  uniform vec3 uColor; uniform float uK, uSeed, uArc; varying vec2 vP;
-  void main(){
-    float r=length(vP), a=atan(vP.x,vP.y)/(uArc*.5), m=floor(uArc*3.), t=a*m+uSeed, i=mod(floor(t),2.*m), len=.62+.38*h21(vec2(i,uSeed)), e=1.-(1.-uK)*(1.-uK)*(1.-uK);
-    float w=abs(fract(t)-.5)*2., head=len*mix(.35,1.,e), tail=head*smoothstep(.12,1.,uK)*mix(.92,.45,step(6.,uArc));
-    float y=clamp((r-tail)/max(head-tail,.02),0.,1.), ray=smoothstep(1.,.25,w/max(.02,mix(.95,.12,y)*mix(1.,smoothstep(0.,.4,y),smoothstep(.08,.25,uK))))*step(tail,r)*step(r,head);
-    float in1=max(smoothstep(1.,.86,abs(a)),step(6.,uArc)), n=fbm(vec2(a*5.,r*4.-uK*3.)), sheet=step(tail,r)*smoothstep(head,head*.4,r)*(.3+.6*n)*(1.-step(6.,uArc));
-    float I=(ray*(.55+.5*y)+sheet*.38)*in1*(1.-uK)*smoothstep(.04,.14,r);
-    gl_FragColor=vec4(uColor*I*1.25+vec3(1.,.92,.72)*ray*in1*(1.-uK)*(1.-uK)*.35, I*.5);
-  }`;
 // Nắng tỏa: cánh hoa ánh sáng mở ra (chuông nguyện, bình minh) hoặc cánh quạt gió xoáy (Cường Kiện).
 const FS_RAYS = /* glsl */`
   uniform vec3 uColor; uniform float uK, uN, uTwist; varying vec2 vP;
@@ -124,7 +100,8 @@ const FS_RAYS = /* glsl */`
     float len=e*(.6+.4*step(.5,fract(floor(a/6.28318*uN)*.5+.25))), q=clamp(r/max(len,.01),0.,1.), edge=sqrt(max(0.,q*(1.-q)))*1.75, d=w-edge;
     float pet=smoothstep(.12,-.12,d)*step(r,len), line=smoothstep(.16,.03,abs(d))*step(r,len)*smoothstep(.0,.2,q), n=fbm(vP*6.+uK*2.);
     float f=(1.-uK)*smoothstep(1.,.95,r);
-    gl_FragColor=vec4(uColor*(pet*(.18+.3*n)+line*.85)*f, pet*.22*f);
+    float rag=smoothstep(.36,.62,fbm(vP*5.+3.)); // mép cánh rách, không viền đều
+    gl_FragColor=vec4(uColor*(pet*(.1+.45*n*n)+line*rag*(.3+.9*n))*f, pet*.26*n*f);
   }`;
 // Nhát chém: lưỡi trăng đặc, mép trắng nóng, sau lưng kéo tơ.
 const FS_CUT = /* glsl */`
@@ -132,8 +109,8 @@ const FS_CUT = /* glsl */`
   void main(){
     float r=length(vP), a=atan(vP.x,vP.y), sweep=mix(-1.5,1.35,1.-(1.-uK)*(1.-uK)), lag=sweep-a, on=smoothstep(0.,.5,lag)*smoothstep(2.1,.5,lag); // nhọn cả hai đầu
     float w=.4*on, d=.93-r, blade=smoothstep(0.,.03,d)*smoothstep(w,w*.3,d), n=vn(vec2(r*34.+uSeed,a*2.5));
-    float hot=smoothstep(.1,.0,abs(d-.02))*on, f=smoothstep(1.,.6,uK);
-    gl_FragColor=vec4((uColor*blade*(.5+.8*n)+vec3(1.,.93,.75)*hot)*f, (blade*.62+hot*.3)*f);
+    float hot=smoothstep(.1,.0,abs(d-.02))*on, f=smoothstep(1.,.6,uK), dark=smoothstep(.0,.05,.985-r)*smoothstep(w+.13,w,d)*on; // bao tối ngoài lưỡi: tách khỏi bầy quái
+    gl_FragColor=vec4((uColor*blade*(.5+.8*n)+vec3(1.,.93,.75)*hot)*f, min(.95,max(blade*.7+hot*.3,dark*.62))*f);
   }`;
 // Vệt kéo theo vật bay; vUv.x là tuổi, vUv.y ngang vệt.
 const FS_RIBBON = /* glsl */`
@@ -229,9 +206,21 @@ function fistGeo() {
   }
   add(tube([[1.0, 1.5, -0.12], [1.14, 1.2, 0.4], [0.82, 1.06, 0.84], [0.3, 1.02, 0.94], [0.02, 1.02, 0.84]], [0.3, 0.32, 0.27, 0.25, 0.14], 10, 16), S, O);
   add(ball(1, 12, 8), P, [0.86, 1.1, 0.88], [0, 0.6, 0], [0.32, 0.27, 0.22]);
-  add(tube([[0, 1.55, -0.2], [0, 1.85, -0.2], [0, 2.2, -0.2], [0, 2.62, -0.2]], [0.6, 0.5, 0.58, 0.72], 18, 12), P, O); // cổ tay thắt, bao tay loe
-  for (const [y, r, m] of [[1.84, 0.53, G], [2.16, 0.6, G], [2.6, 0.73, G]]) add(ring(r, 0.045, 28), m, [0, y, -0.2], [Math.PI / 2, 0, 0]);
-  add(cyl(0.6, 0.6, 0.03, 18), L, [0, 2.63, -0.2]);
+  // Cẳng tay bọc giáp: cổ tay thắt, bao tay gô tích xòe nhọn, lá thép xếp chồng rồi vỡ dần thành mảnh sáng lên trời.
+  add(tube([[0, 1.5, -0.2], [0, 1.95, -0.22], [0, 2.7, -0.28], [0, 3.5, -0.34], [0, 4.3, -0.4]], [0.6, 0.47, 0.5, 0.4, 0.15], 14, 16), D, O);
+  add(ring(0.5, 0.075, 24), G, [0, 1.93, -0.22], [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 9; i++) { // cánh bao tay, mỗi cánh một mũi nhọn
+    const g = i / 9 * TAU + 0.35, x = Math.sin(g), z = Math.cos(g), h = 2.62 + 0.25 * Math.max(0, z);
+    add(tube([[x * 0.46, 1.95, z * 0.46 - 0.22], [x * 0.62, 2.3, z * 0.62 - 0.24], [x * 0.74, h, z * 0.74 - 0.28]], [0.16, 0.23, 0.015], 6, 6), i % 2 ? P : S, O);
+  }
+  for (let j = 0; j < 4; j++) { // bốn lá giáp cẳng tay, mép vát lệch nhau
+    const y = 2.7 + j * 0.4, r = 0.74 - j * 0.06;
+    add(cyl(r * 0.84, r, 0.46, 14), j % 2 ? P : S, [0.02 * j, y, -0.28 - j * 0.03], [0.1, j * 0.7, j % 2 ? 0.09 : -0.07]);
+  }
+  for (let i = 0; i < 11; i++) { // mảnh vỡ sáng
+    const g = i * 2.4, y = 4.05 + i * 0.13, r = 0.42 - i * 0.02;
+    add(tube([[Math.sin(g) * r, y - 0.35, Math.cos(g) * r - 0.4], [Math.sin(g) * r * 1.1, y, Math.cos(g) * r * 1.1 - 0.4], [Math.sin(g) * r * 0.8, y + 0.45, Math.cos(g) * r * 0.8 - 0.42]], [0.01, 0.11, 0.002], 4, 3), i % 3 ? L : S, O);
+  }
   return k.build();
 }
 
@@ -309,14 +298,11 @@ export class HolyFx {
       return pool;
     };
     this.quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    this.plate = new THREE.PlaneGeometry(1, 1.3, 10, 1);
-    const bend = this.plate.attributes.position; // khum như khiên thật: nhìn ngang vẫn thấy bề dày
-    for (let i = 0; i < bend.count; i++) bend.setZ(i, -1.1 * bend.getX(i) ** 2);
-    this.geo = { hammer: hammerGeo(), sword: swordGeo(), shield: shieldGeo(), fist: fistGeo(), verdict: verdictGeo(), lancet: lancetGeo(), wing: wingGeo(), dome: new THREE.SphereGeometry(1, 40, 16, 0, TAU, 0, Math.PI / 2) };
+    this.geo = { hammer: hammerGeo(), sword: swordGeo(), shield: shieldGeo(), fist: fistGeo(), verdict: verdictGeo(), lancet: lancetGeo(), wing: wingGeo(), guard: bulwarkGeo(), slab: slabGeo(), dome: new THREE.SphereGeometry(1, 40, 16, 0, TAU, 0, Math.PI / 2) };
     this.auras = {};
     for (const id in KINDS) this.auras[id] = kind(1, () => this.makeAura(id), this.stepAura);
     this.rays = kind(3, this.makeRays, this.stepRays);
-    this.cones = kind(2, this.makeCone, this.stepCone);
+    this.cones = kind(3, this.makeCone, this.stepCone);
     this.cuts = kind(7, this.makeCut, this.stepCut);
     this.ribbons = kind(6, this.makeRibbon, this.stepRibbon);
     this.poises = kind(1, this.makePoise, this.stepPoise);
@@ -334,6 +320,13 @@ export class HolyFx {
     this.lancets = kind(12, () => this.makeFaller(this.geo.lancet, 0xffd890, 1.3), this.stepFaller);
     this.pairs = kind(1, this.makeWings, this.stepWings);
     this.domes = kind(1, this.makeDome, this.stepDome);
+    this.seals = kind(1, this.makeSeal, this.stepSeal);
+    // Dấu đất nằm lâu nên để riêng: tính vào số chiêu đang hiện thì cả trận bị làm dịu oan.
+    const shown = this.kinds;
+    this.kinds = this.marks = [];
+    this.craters = kind(4, this.makeCrater, this.stepCrater);
+    this.furrows = kind(3, () => { const { mesh, u } = furrowMesh(this.uTime); return { obj: mesh, u }; }, this.stepFurrow);
+    this.kinds = shown;
   }
 
   // Các vùng chung hệ tọa độ: sang vùng khác thì dọn hết, kể cả khi hiệu ứng mới sinh ngay lúc vừa tới nơi.
@@ -348,10 +341,90 @@ export class HolyFx {
     return Object.assign(Effects.prototype.spawn.call(this, pool, duration), { target: null, valid: null, out: 0, drip: 0 }, own);
   }
 
-  update(dt, time) { this.sweep(); Effects.prototype.update.call(this, dt, time); }
+  update(dt, time) {
+    this.sweep();
+    Effects.prototype.update.call(this, dt, time);
+    for (const pool of this.marks) for (let i = pool.active.length - 1; i >= 0; i--) {
+      const o = pool.active[i];
+      o.t += dt;
+      if (pool.step.call(this, o, dt)) { o.obj.visible = false; pool.release(o); }
+    }
+  }
   clear() {
     for (const pool of this.kinds) for (const o of pool.active) o.target = o.valid = null;
     Effects.prototype.clear.call(this);
+    Effects.prototype.clear.call({ kinds: this.marks });
+  }
+
+  // ---- Dấu đất có khối
+  /** Đất vỡ quanh chỗ nện: phiến đá trồi lên, nằm lại rồi chìm xuống. */
+  makeCrater() {
+    const obj = many(this.geo.slab, 13, 0xffb040, 0.2);
+    return { obj, at: Array.from({ length: 13 }, () => [0, 0, 0, 1]) };
+  }
+
+  crater(x, z, { radius = 2, last = 8, height = 0.55, yaw = null } = {}) {
+    if (this.craters.active.length >= 14) this.craters.active.reduce((a, o) => (a.t / a.dur > o.t / o.dur ? a : o)).t = 1e3;
+    const o = this.spawn(this.craters, last, { x, z });
+    o.at.forEach((q, i) => { // có hướng `yaw` thì đất chỉ vỡ thành nửa vành phía trước
+      const a = yaw === null ? ((i + Math.random() * 0.8) / 13) * TAU : yaw + ((i + Math.random()) / 13 - 0.5) * 2.7, d = radius * (0.72 + 0.4 * Math.random());
+      q[0] = a; q[1] = d; q[2] = Math.random() * 0.7 - 0.35; q[3] = height * (0.45 + 0.75 * Math.random());
+    });
+    this.stepCrater(o);
+  }
+
+  stepCrater(o) {
+    const up = clamp01(o.t / 0.12), rise = up * (1 + 0.5 * Math.sin(up * Math.PI)), sink = clamp01((o.t - o.dur + 1.6) / 1.6);
+    o.at.forEach(([a, d, twist, h], i) => put(o.obj, i, o.x + Math.sin(a) * d * (0.7 + 0.3 * up), -h * (0.12 + sink * sink * 1.1), o.z + Math.cos(a) * d * (0.7 + 0.3 * up), Math.cos(a) * 0.75, a + twist, -Math.sin(a) * 0.75, h * 1.9 * Math.max(0.01, rise), h * 1.45 * Math.max(0.01, rise)));
+    o.obj.instanceMatrix.needsUpdate = true;
+    return o.t >= o.dur;
+  }
+
+  /** Rãnh cháy theo đường bay của `target`. */
+  furrow(target, { width = 1.1, color = GOLD, valid = null } = {}) {
+    if (this.furrows.active.length >= 5) this.furrows.active.reduce((a, o) => (a.t > o.t ? a : o)).t = 1e3;
+    const o = this.spawn(this.furrows, Infinity, { target, valid, width, n: 0, ended: 0 });
+    o.obj.geometry.attributes.aBorn.array.fill(-1);
+    o.u.uColor.value.set(color);
+    this.stepFurrow(o, 0);
+  }
+
+  stepFurrow(o, dt) {
+    if (o.target && (o.t > 100 || (o.valid && !o.valid()) || o.n >= FURROW.points)) o.target = o.valid = null;
+    if (!o.target) return o.t > 100 || (o.ended += dt) > FURROW.last;
+    const { x, z } = o.target, far = o.n ? Math.hypot(x - o.px, z - o.pz) : 1;
+    if (far < FURROW.step) return false;
+    const { position: P, aBorn: B } = o.obj.geometry.attributes, i = o.n++ * 2, h = o.width / 2, nx = o.n > 1 ? (o.pz - z) / far * h : 0, nz = o.n > 1 ? (x - o.px) / far * h : 0;
+    P.setXYZ(i, x + nx, 0.03, z + nz); P.setXYZ(i + 1, x - nx, 0.03, z - nz);
+    B.setX(i, this.uTime.value); B.setX(i + 1, this.uTime.value);
+    P.needsUpdate = B.needsUpdate = true;
+    o.px = x; o.pz = z;
+    return false;
+  }
+
+  // ---- Ấn phán xét khắc xuống đất
+  makeSeal() {
+    const { mesh, u } = this.flat(FS_SIGIL, { uFade: val(0), uR: val(6), uSign: val(2) });
+    return { obj: mesh, u };
+  }
+
+  seal(x, z, { radius = 6.5, color = GOLD, duration = 2.6 } = {}) {
+    const o = this.spawn(this.seals, duration);
+    o.obj.position.x = x; o.obj.position.z = z;
+    o.obj.scale.set(radius, 1, radius);
+    o.u.uR.value = radius; o.u.uColor.value.set(color);
+    this.stepSeal(o, 0);
+  }
+
+  stepSeal(o, dt) { const k = this.life(o, dt, 0.4, 0.8); o.u.uFade.value = k ?? 0; return k === null; }
+
+  /** Khiên thép sáng: `fade` 0 tới 1 là rã dần. */
+  makeGuard() {
+    const m = soften(makeMaterial(0xffb040)), mesh = new THREE.Mesh(this.geo.guard, m);
+    m.userData.u.uGlow.value = 1;
+    mesh.frustumCulled = false;
+    mesh.fade = (q) => { m.userData.u.uDissolve.value = clamp01(q); mesh.visible = q < 1; };
+    return mesh;
   }
 
   flat(fs, extra) { return Effects.prototype.flat.call(this, fs, extra); }
@@ -404,7 +477,7 @@ export class HolyFx {
     o.mesh.position.x = a.x; o.mesh.position.z = a.z;
     o.mesh.scale.set(r, 1, r);
     for (const m of Object.values(o.parts)) if (m.userData.u) m.userData.u.uTime.value = this.uTime.value;
-    kind.step(o.parts, a, o.out ? k : Math.max(k, clamp01(o.t / 0.17)), o.kick, this.uTime.value, r); // vật nhú nhanh hơn mặt đất
+    kind.step(o.parts, a, o.out ? k : Math.max(k, clamp01(o.t / 0.17)), o.kick, this.uTime.value, r, o.t); // vật nhú nhanh hơn mặt đất
     for (o.drip += dt * rate; o.drip >= 1; o.drip--) {
       const t = Math.random() * TAU, d = near < 1 ? r * near * Math.random() : r * (0.2 + 0.75 * Math.sqrt(Math.random()));
       Object.assign(this.p, MOTE, { spread: 1 }, mote);
@@ -457,16 +530,11 @@ export class HolyFx {
     return k >= 1;
   }
 
-  // ---- Húc khiên: tấm khiên sáng to bằng người lao tới, hai bóng theo sau, quạt tia bung ra trước
+  // ---- Húc khiên: khiên thép tống ra trước mặt, bóng thứ hai đuổi theo, chùm sáng bung ra
   makeFlash() {
-    const obj = new THREE.Group(), us = [];
-    for (let i = 0; i < 3; i++) {
-      const u = { uK: val(0), uTime: this.uTime, uBody: val(i ? 0.5 : 1.3), uColor: { value: new THREE.Color(GOLD) }, uCalm: NEAR }, m = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
-      m.renderOrder = 5 - i * 0.1;
-      us.push(u);
-      obj.add(m);
-    }
-    return { obj, us };
+    const obj = new THREE.Group(), guards = [this.makeGuard(), this.makeGuard()];
+    obj.add(...guards);
+    return { obj, guards };
   }
 
   bash(x, z, yaw, { radius = 2, duration = 0.75 } = {}) {
@@ -484,29 +552,29 @@ export class HolyFx {
 
   stepFlash(o) {
     const k = clamp01(o.t / o.dur);
-    o.obj.children.forEach((m, i) => {
-      const q = clamp01(k * 1.25 - i * 0.12), e = 1 - (1 - q) ** 4;
-      m.position.set(0, 2.1, -0.5 + e * o.r * 0.75); // trên đầu quái nhỏ
-      m.rotation.x = -0.7; // ngả ra sau cho máy quay thấy mặt khiên
-      m.scale.setScalar(o.r * (0.8 + 0.5 * e));
-      o.us[i].uK.value = q <= 0 ? 0 : i ? (1 - q) ** 1.2 * 0.35 : 1.15 * clamp01((1 - q) * 2.4); // tấm chính đứng rõ rồi mới tan
+    o.guards.forEach((m, i) => { // tấm đầu đâm tới rồi khựng, tấm sau tới muộn và rã sớm
+      const q = clamp01(k * 1.15 - i * 0.1), e = 1 - (1 - q) ** 4, jolt = Math.exp(-q * 9) * Math.sin(q * 50) * 0.12;
+      m.position.set(0, 1.35 + 0.25 * e, -0.45 + e * o.r * (0.62 - 0.35 * i));
+      m.rotation.set(-0.5 + jolt, 0, jolt * 0.6);
+      m.scale.setScalar(o.r * (i ? 0.44 : 0.5 + 0.12 * e));
+      m.fade(q <= 0 ? 1 : i ? 0.35 + q * 1.3 : (q - 0.5) * 2);
     });
     return k >= 1;
   }
 
+  /** Chùm sáng bung: `arc` là góc mở, đủ vòng thì tỏa khắp phía. */
   makeCone() {
-    const { mesh, u } = this.flat(FS_CONE, { uK: val(0), uSeed: val(0), uArc: val(2.3), uCalm: NEAR });
-    mesh.position.y = 0.9;
-    mesh.renderOrder = 4;
-    return { obj: mesh, u };
+    const obj = new THREE.Group(), u = { uK: val(0), uArc: val(2.3), uR: val(4), uColor: { value: new THREE.Color(GOLD) }, uCalm: NEAR }, { mesh, u: wash } = this.flat(FS_WASH, { uK: u.uK, uSeed: val(0), uArc: u.uArc, uColor: u.uColor, uCalm: NEAR });
+    obj.add(shafts(34, u), mesh);
+    return { obj, mesh, u, wash };
   }
 
-  cone(x, z, yaw, { radius = 4, arc = 2.3, duration = 0.45, color = GOLD } = {}) {
+  cone(x, z, yaw, { radius = 4, arc = 2.3, duration = 0.55, color = GOLD } = {}) {
     const o = this.spawn(this.cones, duration);
-    o.obj.position.x = x; o.obj.position.z = z;
+    o.obj.position.set(x, 0, z);
     o.obj.rotation.y = yaw;
-    o.obj.scale.set(radius, 1, radius);
-    o.u.uColor.value.set(color); o.u.uArc.value = arc; o.u.uSeed.value = Math.random() * 40; o.u.uK.value = 0;
+    o.mesh.scale.set(radius, 1, radius);
+    o.u.uColor.value.set(color); o.u.uArc.value = arc; o.u.uR.value = radius; o.wash.uSeed.value = Math.random() * 40; o.u.uK.value = 0;
   }
 
   stepCone(o) { return (o.u.uK.value = clamp01(o.t / o.dur)) >= 1; }
@@ -589,9 +657,8 @@ export class HolyFx {
 
   // ---- Lấy đà riêng của bốn chiêu cận chiến: mỗi chiêu một vật, hiện ngay khung đầu
   makePoise() {
-    const u = { uK: val(0), uTime: this.uTime, uBody: val(0.9), uColor: { value: new THREE.Color(GOLD) }, uCalm: NEAR }, shield = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD)), swords = many(this.geo.lancet, 5, 0xffd890, 1.1), m = makeMaterial(0xffb040), hammer = new THREE.Mesh(this.geo.hammer, m), bows = new THREE.Group(), us = [];
+    const shield = this.makeGuard(), swords = many(this.geo.lancet, 5, 0xffd890, 1.1), m = makeMaterial(0xffb040), hammer = new THREE.Mesh(this.geo.hammer, m), bows = new THREE.Group(), us = [];
     m.userData.u.uGlow.value = 0.8;
-    shield.renderOrder = 5;
     for (let i = 0; i < 3; i++) {
       const { mesh, u: bu } = this.flat(FS_CRESCENT, { uK: val(0.3), uSeed: val(i * 7), uCalm: NEAR });
       mesh.renderOrder = 4;
@@ -601,7 +668,7 @@ export class HolyFx {
     }
     const parts = { pal_smite: shield, pal_zeal: swords, pal_charge: bows, pal_hammer: hammer }, obj = new THREE.Group();
     obj.add(...Object.values(parts));
-    return { obj, parts, u, us };
+    return { obj, parts, us };
   }
 
   poise(target, id, { fall = 0.17, valid = null } = {}) {
@@ -624,11 +691,12 @@ export class HolyFx {
       return false;
     }
     o.obj.position.set(a.x, 0, a.z);
-    if (id === 'pal_smite') { // khiên sáng lớn khép lại vào tay khiên
-      o.u.uK.value = k * (0.45 + 0.65 * q);
-      at.position.set(sin * 0.9, 1.7, cos * 0.9);
-      at.rotation.set(-0.5, a.yaw, 0, 'YXZ');
-      at.scale.setScalar(3.4 - 1.5 * e);
+    if (id === 'pal_smite') { // khiên thép lớn thu về tay khiên
+      at.fade(1 - k * (0.35 + 0.65 * q));
+      const far = 1.75 - 0.75 * e;
+      at.position.set(sin * far, 1.3, cos * far);
+      at.rotation.set(-0.35, a.yaw, 0.5 * (1 - e), 'YXZ');
+      at.scale.setScalar(1.9 - 0.75 * e);
     } else if (id === 'pal_hammer') { // búa thánh hiện trên đầu, vừa lớn vừa ngả ra sau lấy đà
       at.position.set(-sin * 0.5 * e, 2.7 + 0.5 * e, -cos * 0.5 * e);
       at.rotation.set(0, Math.PI / 4, 0.5 + 0.9 * e);
@@ -649,15 +717,14 @@ export class HolyFx {
 
   // ---- Xung phong: khiên sáng dựng chắn trước mặt, hai cánh sóng rẽ sang hai bên
   makeRush() {
-    const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uBody: val(1.2), uColor: { value: new THREE.Color(GOLD) }, uCalm: NEAR }, plate = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
+    const obj = new THREE.Group(), plate = this.makeGuard();
     const { mesh, u: cu } = this.flat(FS_CRESCENT, { uK: val(0.4), uSeed: val(3), uCalm: NEAR });
-    plate.position.set(0, 1.75, 1.25); plate.rotation.x = -0.62; plate.scale.setScalar(2.7);
-    plate.renderOrder = 5;
+    plate.position.set(0, 1.25, 1.75); plate.rotation.x = -0.4; plate.scale.setScalar(1.65);
     mesh.position.set(0, 1.1, 0.9); mesh.scale.set(2.7, 1, 2.7);
     mesh.renderOrder = 4;
     cu.uColor.value.set(GOLD);
     obj.add(mesh, plate);
-    return { obj, u, cu };
+    return { obj, plate, cu };
   }
 
   rush(target, { yaw = 0, valid = null, duration = Infinity } = {}) {
@@ -673,23 +740,22 @@ export class HolyFx {
     const k = this.life(o, dt, 0.08, 0.1), { target: a } = o;
     if (k === null) return true;
     o.obj.position.set(a.x, 0, a.z);
-    o.u.uK.value = k;
+    o.plate.fade(1 - k);
     o.cu.uK.value = 0.1 + 0.6 * k * (0.5 + 0.1 * Math.sin(o.t * 40));
     return false;
   }
 
   // ---- Vành khiên quanh người: lá chắn của lớp
   makePlates() {
-    const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uBody: val(0.75), uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, m = fxMaterial(u, VS, FS_SHIELD);
+    const obj = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const s = new THREE.Mesh(this.plate, m), a = (i / 4) * TAU;
-      s.position.set(Math.sin(a) * 1.55, 1.2, Math.cos(a) * 1.55);
+      const s = this.makeGuard(), a = (i / 4) * TAU;
+      s.position.set(Math.sin(a) * 1.75, 1.25, Math.cos(a) * 1.75);
       s.rotation.set(-0.16, a, 0, 'YXZ');
-      s.scale.setScalar(1.5);
-      s.renderOrder = 4;
+      s.scale.setScalar(1.6);
       obj.add(s);
     }
-    return { obj, u };
+    return { obj };
   }
 
   plates(target, { valid = null, duration = Infinity } = {}) {
@@ -705,8 +771,8 @@ export class HolyFx {
     o.obj.position.set(a.x, drop, a.z);
     o.obj.rotation.y = Math.max(0, o.t - 0.28) * 1.15 + 0.785;
     o.obj.scale.setScalar(o.out ? 1 + (1 - k) * 0.7 : 1);
-    o.u.uK.value = k * (0.85 + 0.6 * Math.exp(-Math.max(0, o.t - 0.28) * 5));
-    if (!o.fell && q >= 1) { o.fell = true; this.particles.emit({ x: a.x, y: 0.15, z: a.z, count: 16, color: 0x5a5046, color2: 0x1c1a17, radius: 1.6, speed: 3.4, spread: 0.9, up: 0.8, drag: 2.2, size: 0.7, life: 0.8, blend: 'normal' }); }
+    for (const s of o.obj.children) { s.fade(1 - k * 1.05); s.material.userData.u.uGlow.value = 1 + 3 * Math.exp(-Math.max(0, o.t - 0.28) * 5); }
+    if (!o.fell && q >= 1) { o.fell = true; this.crater(a.x, a.z, { radius: 1.9, last: 7, height: 0.4 }); this.particles.emit({ x: a.x, y: 0.15, z: a.z, count: 16, color: 0x5a5046, color2: 0x1c1a17, radius: 1.6, speed: 3.4, spread: 0.9, up: 0.8, drag: 2.2, size: 0.7, life: 0.8, blend: 'normal' }); }
     return false;
   }
 
@@ -746,6 +812,7 @@ export class HolyFx {
 
   hammer(at, { valid = null, duration = Infinity } = {}) {
     this.stepHammer(this.spawn(this.hammers, duration, { target: at, valid }), 0);
+    this.furrow(at, { valid });
     this.ribbon(at, { width: 1.9, y: 1.5, length: 0.4, color: 0xffcf86, valid, duration });
   }
 
@@ -820,7 +887,7 @@ export class HolyFx {
     this.stepFaller(o, 0);
   }
 
-  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 1.3, scale: 1.5, from: 9, sink: 0.15, color: 0x6aa0ff, melt: 0.7, hold: 0.55 }); }
+  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 1.3, scale: 1.12, from: 9, sink: 0.15, color: 0x6aa0ff, melt: 0.7, hold: 0.55 }); }
   /** Cán cân hiện lơ lửng trên chỗ phán xét từ lúc lấy đà, tới hạn mới sập xuống. */
   verdict(at, { fall = 1, stay = 2.3, valid = null } = {}) { this.#fall(this.verdicts, at, { fall, stay, valid, scale: 1.15, from: 2.2, ease: 7, sink: 0.5, color: 0xffe0a0 }); }
   lancet(x, z, { fall = 0.18, stay = 1.7 } = {}) { this.#fall(this.lancets, { x, z }, { fall, stay, from: 8, sink: 0.22, color: 0xffe0a0 }); }
