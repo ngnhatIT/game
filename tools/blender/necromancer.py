@@ -210,7 +210,7 @@ armor3 = [torso(CLOTH_K), cowl(CLOTH_K, 0.25, 1.36), *drape(CLOTH_K, hem=GOLD, p
 armor3 += [curve([(math.sin(a) * 0.204, math.cos(a) * 0.171, z + 0.006 * math.sin(a * 2)) for a in [i / 14 * TAU for i in range(15)]], [0.013, 0.013], GOLD, 'hips', seg=5, n=16, flat=0.6) for z in (1.085, 1.025)]
 armor3 += pleat(coat(CLOTH_K, 26, 176, 0.12, 0.2, 0.026, trim=GOLD) + coat(CLOTH_K, 184, 334, 0.12, 0.2, 0.026, trim=GOLD), 15, 0.018, 0.95)
 armor3 += coat(LINING, -20, 20, 0.34, 0.06, 0.014, nu=8, nv=8, trim=GOLD)
-_cape = pleat(cape(LINING, 0.1, 0.24, 1.25, nu=34, trim=GOLD), 13, 0.034, 1.35)
+_cape = pleat(cape(LINING, 0.1, 0.24, 1.25, nu=27, nv=9, trim=GOLD), 13, 0.034, 1.35)
 # Dấu vua chết thêu giữa áo choàng: sọ đội mũ ba chấu.
 armor3 += _cape + sewn(_cape[0], ([(math.sin(a) * 0.075, 0.98 + math.cos(a) * 0.085) for a in [i / 10 * TAU for i in range(11)]], [(-0.095, 1.09), (-0.085, 1.19), (-0.04, 1.11), (0, 1.23), (0.04, 1.11), (0.085, 1.19), (0.095, 1.09), (-0.095, 1.09)],
                                   [(-0.05, 1.0), (-0.02, 0.965)], [(0.05, 1.0), (0.02, 0.965)], [(-0.035, 0.87), (0.035, 0.87)], [(0, 0.85), (0, 0.7)]), 0.0095, GOLD)

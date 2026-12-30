@@ -383,7 +383,7 @@ def sewn(cloth, lines, r, mat, out=0.006):
             hit = near(x, z)
             k = [1 / (d + 1e-5) for d, _ in hit]
             pts.append(V((-x, sum(q * cloth.verts[i].y for q, (_, i) in zip(k, hit)) / sum(k) + out, z)))
-        t = tube(pts, [r, r], mat, 'chest', seg=4, n=3 * len(line), flat=0.6)
+        t = tube(pts, [r, r], mat, 'chest', seg=3, n=len(line) - 1, flat=0.6)
         t.weights = [cloth.weights[near(-v.x, v.z)[0][1]] for v in t.verts]
         parts.append(t)
     return parts
