@@ -491,15 +491,6 @@ export class HuntFx {
     if (b) Object.assign(b, { x, y, z, dx: sin, dy: 0, dz: cos, stab: { x, z, t: 0, time, length: length - 0.45 } });
   }
 
-  /** Vết xé trên thân quái: ba đường cong song song chém chéo qua đường đâm. */
-  gash(x, y, z, yaw, color, k = 1) {
-    const sin = Math.sin(yaw), cos = Math.cos(yaw), tilt = Math.random() < 0.5 ? 1 : -1;
-    for (const i of [-1, 0, 1]) {
-      const o = i * 0.26 * k, l = (1.3 - Math.abs(i) * 0.3) * k, ax = x + sin * o - cos * l, az = z + cos * o + sin * l, bx = x + sin * o + cos * l, bz = z + cos * o - sin * l;
-      this.streak(bx, y - tilt * l * 0.4 + 0.1, bz, ax, y + tilt * l * 0.4 + 0.1, az, color, 0.3 * k, 0.26 + 0.05 * i, LENS);
-    }
-  }
-
   /** Xuyên thủng: chùm tia hẹp phọt ra sau lưng con trúng. */
   spray(x, y, z, yaw, color, k = 1) {
     for (let i = 0; i < 5; i++) {
