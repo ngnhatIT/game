@@ -220,7 +220,7 @@ export class Player extends Actor {
 
   // Dứt mọi trạng thái tạm: đổi vùng, chết, tẩy điểm.
   calm() {
-    this.chillUntil = this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
+    this.chillUntil = this.dragUntil = this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
     this.guardedUntil = 0;
     this.demon = this.queued = this.act = this.echo = this.rimecoat = this.tempest = null;
     const buffed = Object.keys(this.buffs ?? {}).length > 0;
@@ -261,7 +261,7 @@ export class Player extends Actor {
   }
 
   get onIce() { return Boolean(this.game.dungeon?.slick?.(this.x, this.z)); }
-  get pace() { return (this.cls.speed ?? SPEED) * (1 + this.stats.speed + this.sum('pace')) * (this.onIce ? ICE.pace : 1) * (this.game.time < this.chillUntil ? CHILL.pace : 1); }
+  get pace() { return (this.cls.speed ?? SPEED) * (1 + this.stats.speed + this.sum('pace')) * (this.onIce ? ICE.pace : 1) * (this.game.time < this.chillUntil ? CHILL.pace : 1) * (this.game.time < this.dragUntil ? this.dragBy : 1); } // `drag`: đất dưới chân kéo lại, xem world/hazards.js
 
   // Hình đang mang; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
   get outfit() {

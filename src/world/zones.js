@@ -4,6 +4,7 @@ import { activeBoss } from '../entities/boss.js';
 import { Drops, isPrecious } from '../loot/drops.js';
 import { generateDungeon, toWorld } from './dungeon.js';
 import { buildLevel } from './level.js';
+import { doorOf } from './nooks.js';
 import { findPath } from './pathfinding.js';
 import { CRYPTS, REGIONS } from './regions.js';
 import { furnish } from './themes/halls.js';
@@ -119,7 +120,7 @@ export class Zones {
   /** Vùng này đã có cảnh sẵn, vào là tới ngay. */
   mounted(id) { return this[REGIONS[id].slot] === this.records[id]; }
 
-  // `arrive`: 'start' điểm xuất phát, 'back' đúng chỗ đã rời, 'gate' lối nối với vùng vừa rời, 'waypoint' cạnh trụ.
+  // `arrive`: 'start' điểm xuất phát, 'back' đúng chỗ đã rời, 'gate' lối nối với vùng vừa rời, 'waypoint' cạnh trụ, 'secret' cửa giấu.
   enter(id, arrive = 'start') {
     const g = this.game, p = g.player, from = this.id, fresh = !this.mounted(id);
     if (!this.inTown) this.current.back = { x: p.x, z: p.z };
@@ -138,7 +139,7 @@ export class Zones {
     p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
     // Cầu thang nằm giữa bãi quái, mà vùng dựng lại là quái đầy lại: chừa chỗ đặt chân. Hang thì không: dọn mất con cuối là hết cách hoàn thành.
-    if (fresh && arrive === 'gate' && !REGIONS[id].side) g.monsters?.dismiss((m) => !m.quest && Math.hypot(m.x - at.x, m.z - at.z) < 12);
+    if (fresh && ['gate', 'secret'].includes(arrive) && !REGIONS[id].side) g.monsters?.dismiss((m) => !m.quest && Math.hypot(m.x - at.x, m.z - at.z) < 12);
     if (fresh && this.name === 'dungeon') for (const b of g.bots) if (b.alive) { b.act = null; b.warp(); }
     g.minions?.regroup();
     g.audio.setMusic(this.inTown ? 'town' : 'explore');
@@ -147,7 +148,7 @@ export class Zones {
 
   #arrival(arrive, from) {
     const { map, back } = this.current;
-    const cell = arrive === 'gate' ? map.exits.find((e) => e.to === from) : arrive === 'waypoint' ? map.waypoint : null;
+    const cell = arrive === 'gate' ? map.exits.find((e) => e.to === from) : arrive === 'waypoint' ? map.waypoint : arrive === 'secret' ? doorOf(map, this.id, this.game.deeds.plan)?.cell : null;
     if (cell) return landing(map, cell);
     return (arrive === 'back' && back) || { x: toWorld(map.start.cx), z: toWorld(map.start.cz) };
   }

@@ -213,7 +213,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
       if (g.scenes?.bars(o) || g.deeds.bars(o)) return;
       if (o.kind === 'exit') g.zones.enter(g.zones.outside, 'back');
       else if (o.kind === 'portal') g.zones.enter('crypt1', 'back');
-      else if (o.to) g.zones.enter(o.to, 'gate');
+      else if (o.to) g.zones.enter(o.to, o.arrive ?? 'gate');
       else o.use?.();
     },
   };
