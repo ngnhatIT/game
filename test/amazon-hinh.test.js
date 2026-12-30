@@ -87,3 +87,26 @@ test('khối ánh sáng: đủ hình, tự tan đúng hạn hoặc khi `move` b�
   fx.clear();
   assert.equal(fx.solids.active.length, 0);
 });
+
+test('nấm và bong bóng độc mọc theo vệt rồi tan; nhiều vệt chồng nhau vẫn trong trần; lấy đà tắt khi thôi gồng', () => {
+  const fx = new HuntFx(new Scene(), quiet()), venom = () => fx.venom(0, 0, { half: 1.15, length: 12, color: 1, duration: 2 });
+  venom();
+  run(fx, 0, 1);
+  assert.ok(fx.shrooms.count > 5 && fx.bubbles.count > 5, `${fx.shrooms.count} nấm, ${fx.bubbles.count} bong bóng`);
+  assert.ok(fx.bubbles.instanceMatrix.array.every(Number.isFinite));
+  run(fx, 1, 3.5);
+  assert.deepEqual([fx.shrooms.count, fx.bubbles.count], [0, 0]);
+  for (let i = 0; i < 30; i++) venom();
+  run(fx, 3.5, 4.5);
+  assert.ok(fx.shrooms.count <= 120 && fx.bubbles.count <= 160);
+  fx.clear();
+  let on = true;
+  const p = { x: 0, z: 0, yaw: 0 };
+  fx.coil(p, () => on, { color: 1, deep: 1 });
+  fx.scent(p, () => on, { color: 1 });
+  run(fx, 5, 5.2);
+  assert.deepEqual([fx.solids.active.length, fx.rings.active.length], [1, 1]);
+  on = false;
+  run(fx, 5.2, 6);
+  assert.deepEqual([fx.solids.active.length, fx.rings.active.length], [0, 0]);
+});
