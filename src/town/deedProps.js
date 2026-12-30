@@ -25,7 +25,7 @@ const bellShape = (k, m, y, s) => {
 
 // Đất đầy dần: k từ 0 (huyệt trống) tới 1 (nấm mồ vun tròn).
 const filled = (s) => (k) => {
-  k.add(ball(1, 20, 10), LOAM, [0, 0, 0], [0, 0, 0], [0.62 * s, 0.4 * s, 1.08 * s], true);
+  for (let i = 0; i < 9; i++) k.add(rock(0.46 * s), i % 4 ? LOAM : DARK, [(hash(i + 60) - 0.5) * 0.42 * s, 0.02 + hash(i + 30) * 0.1, (i / 8 - 0.5) * 1.5 * s], [i * 1.7, i * 2.3, i], [1.05, 0.72, 0.9], true); // từng cục đất chồng lên nhau, không tròn như cái khiên
   for (let i = 0; i < 12; i++) k.add(rock(0.1 + hash(i) * 0.07), i % 3 ? LOAM : DARK, [Math.sin(i * 2.4) * 0.5 * s, 0.1 + hash(i + 4) * 0.12, Math.cos(i * 2.4) * 0.9 * s], [i, i * 2, 0], 1, true);
 };
 const heapUp = (m, k) => { m.visible = k > 0.03; m.scale.set(0.6 + 0.4 * k, Math.max(0.02, k), 0.6 + 0.4 * k); };
@@ -188,7 +188,7 @@ export const DEED_PROPS = {
     move: { at: [0, 0, 0.2], make: filled(1), pose: heapUp },
   },
   smallGrave: { // huyệt trẻ con, bia trơn, cái xẻng dựng cạnh
-    color: 0xffd9a0, halo: 0.9,
+    color: 0x9a7f58, halo: 0.6,
     make(k) {
       k.add(box(0.72, 0.03, 1.25), PIT, [0, 0.05, 0.1]);
       for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; k.add(rock(0.13 + hash(i) * 0.08), i % 5 ? LOAM : STONE, [Math.sin(a) * 0.55, 0.06, 0.1 + Math.cos(a) * 0.8], [i, i * 3, 0], [1.2, 0.7, 1.1], true); }

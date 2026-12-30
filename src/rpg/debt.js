@@ -10,7 +10,7 @@ export const PLOTS = 24;
 const TAU = Math.PI * 2;
 // Vành khép tới cách cụm huyệt xa nhất còn trống `wide`; chần chừ thì mỗi giây lấn thêm `creep`, không quá `late`. Tới huyệt cuối thì từ `last` về `end`, mỗi xẻng một đoạn.
 const RIM = { wide: 11, late: 12, creep: 0.4, speed: 5, last: 13, end: 3.4, every: 0.5, burn: 0.07 };
-const WAKE = 11, SQUAT = 4, GUESTS = ['ghoul', 'wraith', 'ghoul', 'knight']; // kẻ nằm nhờ trồi lên khi tới gần; mỗi cụm chừng này
+const WAKE = 11, SQUAT = 4, GUESTS = ['ghoul', 'wraith', 'ghoul', 'skeleton']; // kẻ nằm nhờ trồi lên khi tới gần; mỗi cụm chừng này
 const DIG = { every: 3, foes: 2 }; // cứ mấy xẻng thì thêm mấy con
 const HOME = 4; // giây từ xẻng cuối tới lúc vết nứt trả người chơi về thành
 const VOID = 0xb060ff, SOUL = 0x9ff0dc;
