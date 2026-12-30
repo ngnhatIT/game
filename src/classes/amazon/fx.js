@@ -1095,7 +1095,7 @@ export class HuntFx {
   stepHawk(o) {
     if (!o.flow.on) o.dur = Math.min(o.dur, o.t + 0.6);
     const left = clamp01((o.dur - o.t) / 0.6), dive = (1 - clamp01(o.t / 0.45)) ** 2, a = o.t * 2.1, r = 2 * (1 - dive), { x, z } = o.target;
-    o.obj.scale.setScalar(1.35 + 0.7 * Math.sqrt(dive));
+    o.obj.scale.setScalar(1.15 + 0.35 * Math.sqrt(dive));
     o.obj.position.set(x + Math.sin(a) * r, 3.3 + Math.sin(o.t * 1.7) * 0.18 + dive * 8 + (1 - left) * 4, z + Math.cos(a) * r);
     o.obj.rotation.set(dive * 1.1 - (1 - left) * 0.8, a + Math.PI / 2, 0.38 * (1 - dive));
     // Vỗ vài nhịp rồi lượn; lúc bổ nhào thì cụp cánh. Khuỷu trễ hơn vai một nhịp nên mút cánh quất theo.
