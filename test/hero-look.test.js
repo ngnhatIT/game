@@ -74,11 +74,11 @@ test('lấy đà: năm lớp năm kiểu, chọn theo người tung; ai lạ th�
   assert.deepEqual([lean({ style: 'none' }), lean({ style: 'small' }), lean({ style: 'tip' }), lean({})], [undefined, [3, true, false, 1.5], [3, false, false, 3], [3, true, true, 3]]);
 });
 
-test('vùng báo đòn: quái thường vẽ nhẹ và chia nhau lòng khi chồng; tinh nhuệ, boss và đòn không chủ giữ độ đậm cũ', () => {
+test('vùng báo đòn: quái thường vẽ nhẹ và chia nhau lòng khi chồng; tinh anh và đòn không chủ cũng thế, riêng boss đậm hơn một bậc', () => {
   const fx = new Effects(new Scene(), { emit() {} }), shape = { type: 'line', x: 0, z: 0, yaw: 0, length: 5, width: 1 };
   const combat = Object.assign(Object.create(Combat.prototype), { game: { time: 0, effects: fx, audio: { play() {} } }, strikes: [], tasks: [] });
   for (const owner of [{ elite: false }, { elite: false }, { elite: true }, { boss: true }, null]) combat.strike(shape, 1, 5, owner);
   fx.thinTells();
-  assert.deepEqual(fx.tells.active.map((o) => o.u.uMinor.value), [1, 1, 0, 0, 0]);
-  assert.deepEqual(fx.tells.active.map((o) => o.u.uFill.value), [0.2, 0.2, 5 ** -0.7, 5 ** -0.7, 5 ** -0.7]);
+  assert.deepEqual(fx.tells.active.map((o) => o.u.uMinor.value), [1, 1, 1, 0, 1]);
+  assert.deepEqual(fx.tells.active.map((o) => o.u.uFill.value), [0.2, 0.2, 0.2, 5 ** -0.7, 0.2]);
 });
