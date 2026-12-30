@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { CROWD, HUSH, MARK, PACK, fadeHush, hush } from './calm.js';
+import { CHIEF, CROWD, HUSH, MARK, PACK, fadeHush, hush } from './calm.js';
 import { calm } from '../ui/settings.js';
 import { lookOf } from './looks.js';
 import { MOON_DIR } from '../world/lighting.js';
@@ -117,9 +117,9 @@ void main() {
     float raw = max(seen(vec2(0.0)), 0.0), most = max(raw, max(max(far.x, far.y), max(far.z, far.w))), least = min(min(far.x, far.y), min(far.z, far.w));
     // Chia cho chỗ lộ rõ nhất quanh đó: chiêu phủ dày hay mỏng thì mép vẫn mịn như nhau.
     float near = smoothstep(0.02, 0.06, most), here = raw / max(most, 0.02), rim = here * smoothstep(0.7, 0.0, least / max(most, 0.02));
-    float veil = 1.0 - smoothstep(0.35, 0.95, most);
+    float chief = step(1.5, most), veil = 1.0 - smoothstep(0.35, 0.95, most / mix(1.0, ${CHIEF.toFixed(1)}, chief));
     c *= 1.0 - uCrowd * near * ((0.45 + 0.35 * veil) * (1.0 - here) + 0.35 * veil * here * (1.0 - rim));
-    c += uCrowd * near * rim * (0.05 + 0.25 * veil) * mix(1.0, smoothstep(1.1, 1.7, most), uPack) * // quá đông thì chỉ tinh anh (alpha lớn hơn) còn viền sáng
+    c += uCrowd * near * rim * (0.05 + 0.25 * veil) * mix(1.0, chief, uPack) * // quá đông thì chỉ tinh anh còn viền sáng
       vec3(0.95, 0.97, 1.0);
     // Người chơi ghi alpha âm: một đường viền ngà quanh thân, liền cả qua phần bị quái che.
     vec2 k = w * 1.5;

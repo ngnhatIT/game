@@ -27,7 +27,7 @@ export function fadeHush(dt) {
   const to = held > 0 ? depth : 0;
   HUSH.value += (to - HUSH.value) * Math.min(1, dt * (to > HUSH.value ? 40 : 16));
 }
-export const CHIEF = 3; // tinh anh ghi alpha gấp chừng này lần quái thường
+export const CHIEF = 16; // tinh anh ghi alpha gấp chừng này lần quái thường: chiêu phủ chín phần mười vẫn nhận ra
 export const MARK = 64; // alpha quái ghi vào ảnh cảnh; nền là 1 nên sau khi chiêu phủ lên vẫn biết chỗ nào có quái
 let busy = 0, bodies = 0, packed = false;
 

@@ -101,3 +101,10 @@ test('nhãn đồ né lời thoại, chỉ khi nó đang hiện', () => {
   assert.ok(!hits(label(line(true)), box));
   assert.equal(label(line(false)).y, free.y);
 });
+
+test('đang đánh chỉ giữ tên tinh anh gần nhất, bỏ con đã chết và quái thường', () => {
+  const { o } = build(), at = (x, more) => ({ x, z: 0, elite: true, alive: true, ...more }), near = at(3);
+  o.game.camera = flat;
+  o.game.monsters = { active: [at(9), at(1, { alive: false }), at(2, { elite: false }), near, at(5)] };
+  assert.equal(o.chief({ x: 0, z: 0 }), near);
+});

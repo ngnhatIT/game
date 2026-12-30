@@ -149,7 +149,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
     notes: [], says: [], tales: [], shown: null, xp: 0, hurts: [], looted: [], deaths: [],
     effects: strict('Effects', (key) => key in Effects.prototype, { createAura: aura, telegraph: () => ({ cancel: noop }), clear: noop }),
     audio: strict('AudioEngine', (key) => key in AudioEngine.prototype),
-    lighting: only('Lighting', 'flash', 'setMap', 'stain'), postfx: only('PostFX', 'pulse', 'stain'), weather: only('Weather', 'stain'), camera: { shake: noop },
+    lighting: only('Lighting', 'flash', 'setMap', 'stain'), postfx: only('PostFX', 'hush', 'pulse', 'stain'), weather: only('Weather', 'stain'), camera: { shake: noop },
     projectiles: { pool: { active: [] }, clear: noop, fire: noop, update: noop },
     settings: { trail: true }, rift: { xp: 1, best: 0, luck: 0, inside: false, run: null, trail: () => null, temper: noop, holds: () => false, revive: noop, save: () => ({}), load: noop },
   });
