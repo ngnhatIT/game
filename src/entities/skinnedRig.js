@@ -210,6 +210,15 @@ export class SkinnedRig {
     return true;
   }
 
+  // Phần phát sáng của lưới dùng chung theo màu của bộ: rìu băng không cháy cam.
+  #tintGlow(slot, color) {
+    for (const name in this.parts) if (name.startsWith(slot)) {
+      const m = this.parts[name].material;
+      m.userData.glow?.set(color);
+      if (!this.tinted) m.emissive.set(color);
+    }
+  }
+
   // `armor`, `weapon`: độ hiếm (đồng đội, hai bậc: Huyền Thoại trở lên và còn lại) hoặc id trong OUTFITS (người chơi).
   setOutfit(want) {
     this.wanted = want;
@@ -224,8 +233,10 @@ export class SkinnedRig {
     const worn = (this.worn = { armor: suit('armor', armor), weapon: suit('weapon', weapon) });
     for (const name in this.parts) {
       const [, slot, id] = name.match(/^(armor|weapon):?(.+)$/) ?? [];
-      if (slot) this.parts[name].visible = id === String(worn[slot]);
+      // `armorbit_x`, `weaponbit_x`: mảnh rời (mũ, vai, đầu vũ khí) để các bộ chung một hình vẫn khác dáng; `bits` ghi bộ nào đeo mảnh nào.
+      if (slot) this.parts[name].visible = id.startsWith('bit_') ? Boolean(this.def.bits?.[want[slot]]?.includes(id.slice(4))) : id === String(worn[slot]);
     }
+    if (this.def.suits) for (const [slot, v] of [['armor', armor], ['weapon', weapon]]) this.#tintGlow(slot, OUTFITS[v]?.glow ?? this.def.glow);
     if (this.uDye) {
       // Lớp không có lưới riêng cho từng bộ thì mặc giáp quý nhuộm theo màu bộ đó.
       const tone = dye ? DYES[dye].color : this.def.outfits ? null : OUTFITS[armor]?.tone;
