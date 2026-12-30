@@ -180,7 +180,7 @@ const FS_MAW = /* glsl */`
     // Vệt máu bị lôi vào tâm: nhiễu theo hướng, trôi vào trong.
     float s=fbm(vec2(vn(dir*9.+uSeed)*9.,r*5.+uTime*3.2*pull)+dir*4.);
     float streak=smoothstep(.46,.72,s)*smoothstep(1.,.75,r)*smoothstep(0.,.3,r)*open;
-    float hole=smoothstep(.24*open,.05,r+(vn(dir*4.+uTime)-.5)*.07);
+    float hole=smoothstep(.05+.19*open,.05*open,r+(vn(dir*4.+uTime)-.5)*.07)*open; // hai mốc không được đổi chỗ, đổi là cả đĩa đen kịt
     float edge=exp(-pow(abs((r-.965)*45.),2.))*open*(.55+.45*vn(dir*14.-uTime));
     vec3 c=vec3(.075,.003,.003)*streak+vec3(.5,.03,.014)*edge*.5+vec3(.12,.005,.004)*exp(-pow(abs((r-.17*open)*30.),2.))*open;
     gl_FragColor=vec4(c,max(max(streak*.8,hole*.92),edge*.4))*end;
