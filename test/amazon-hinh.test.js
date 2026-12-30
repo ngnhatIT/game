@@ -32,14 +32,14 @@ test('dấu đất, gió, chim ưng, bù nhìn tắt theo phép; đổi vùng l�
   assert.equal(alive(), '0,0,0,0,0');
 });
 
-test('nhát đâm phóng ra rồi tự thu, trả lại chỗ cho mũi lao sau', () => {
+test('nhát giáo phóng ra hết tầm rồi tự thu, trả lại chỗ cho nhát sau', () => {
   const fx = new HuntFx(new Scene(), quiet());
-  fx.thrust(0, 1, 0, 0, 4, 1);
-  const b = fx.bolts.find((o) => o.on);
+  fx.blade(0, 1, 0, 0, 4, { color: 1, deep: 1, duration: 0.3 });
+  const { obj } = fx.solids.active[0];
   let far = 0;
-  for (let t = 0; t < 0.3; t += 1 / 60) { fx.update(1 / 60, t); far = Math.max(far, b.z); }
-  assert.ok(far > 3 && far < 4, `${far}`);
-  assert.equal(b.on, false);
+  for (let t = 0; t < 0.4; t += 1 / 60) { fx.update(1 / 60, t); far = Math.max(far, obj.position.z); }
+  assert.ok(far > 3 && far <= 4, `${far}`);
+  assert.equal(fx.solids.active.length, 0);
 });
 
 test('mỗi bộ trang phục có đủ lưới giáp và cung trong GLB, bốn hình khác nhau đều được dùng', () => {

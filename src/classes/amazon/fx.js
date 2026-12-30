@@ -513,7 +513,7 @@ export class HuntFx {
   bolt({ kind = 'arrow', color = 0xc8ff7a, len = 2.6, size = 1, stick = 0, wake = 0, twist = 0, flow = { on: true } } = {}) {
     const b = this.bolts.find((o) => !o.on);
     if (!b) return null;
-    return Object.assign(b, { on: true, kind, color, len, size, stick, wake, twist, flow, host: null, fresh: true, stab: null, fall: 0, fade: 0, keep: null, curl: null, planted: false, dust: false, seed: Math.random() * 50, phase: Math.random() * 7 });
+    return Object.assign(b, { on: true, kind, color, len, size, stick, wake, twist, flow, host: null, fresh: true, fall: 0, fade: 0, keep: null, curl: null, planted: false, dust: false, seed: Math.random() * 50, phase: Math.random() * 7 });
   }
 
   /** Giữ số tên cắm lại dưới `PINS`: thêm mũi mới thì mũi cũ nhất biến. */
@@ -570,13 +570,6 @@ export class HuntFx {
 
   /** Cột sáng từ trời xuống; `soft`: chân tan dần, dùng khi chỗ chạm đất không có gì che. */
   beam(x, z, { color = 0xf6ffa6, width = 1.6, height = 12, life = 0.8, soft = false } = {}) { this.streak(x, height, z, x, 0, z, color, width, life, soft ? DAWN : BEAM); }
-
-  /** Nhát đâm: ngọn lao sáng phóng dài hết tầm rồi thu về, kèm vệt nhọn. */
-  thrust(x, y, z, yaw, length, color, { time = 0.17, wide = 0.42, size = 1.15 } = {}) {
-    const sin = Math.sin(yaw), cos = Math.cos(yaw), b = this.bolt({ kind: 'lance', color, len: 0, size });
-    this.streak(x + sin * length * 1.05, y, z + cos * length * 1.05, x, y, z, color, wide, time * 1.2, LENS);
-    if (b) Object.assign(b, { x, y, z, dx: sin, dy: 0, dz: cos, stab: { x, z, t: 0, time, length: length - 0.45 } });
-  }
 
   /** Xuyên thủng: chùm tia hẹp phọt ra sau lưng con trúng. */
   spray(x, y, z, yaw, color, k = 1) {
@@ -688,11 +681,6 @@ export class HuntFx {
           if (b.dust) this.particles.emit({ x: b.x, y: 0.1, z: b.z, count: 3, color: 0x8a8068, color2: 0x1c1912, radius: 0.1, spread: 0.7, speed: 1.8, up: 1.2, gravity: 4, drag: 2, size: 0.32, life: 0.45, blend: 'normal' });
           if (b.keep) { b.flow = b.keep; b.planted = true; } else b.flow.on = false;
         }
-      }
-      if (b.stab) {
-        const { stab } = b, k = (stab.t += dt) / stab.time, far = stab.length * Math.sin(Math.min(1, k) * Math.PI) ** 0.6;
-        b.x = stab.x + b.dx * far; b.z = stab.z + b.dz * far;
-        if (k >= 1) { b.on = false; b.flow = b.stab = null; continue; }
       }
       if (b.host) {
         if (b.host.m.alive) this.ride(b);
