@@ -19,6 +19,7 @@ test('Món Nợ: chạm vết nứt là vào thẳng, gọi năm tên, tự tay 
   assert.ok(nextStop(g, 'story').at === g.town.tear);
   into(g);
   assert.equal(alive(g).length, 0, 'nghĩa địa không có bầy săn');
+  assert.equal(g.dungeon.respawn, Infinity, 'bãi trống không được tự đầy lại khi người chơi đi xa');
   assert.equal(plotsAround(g.dungeon, g.debt.spots).length + NAMES.length, PLOTS);
   let r = g.debt.r;
   for (const name of NAMES) {
@@ -61,6 +62,7 @@ test('Món Nợ: đi bộ thật, đứng nhìn ba giây rồi đánh sáu giây
     if (!j.run.hold && !p.act) g.deeds.use(j, i);
     return false;
   });
+  assert.ok(g.monsters.active.every((m) => !m.alive || m.room?.deed), 'có bầy săn kéo tới');
   assert.ok(done && risen >= 4, `xong ${done}, trồi lên ${risen}`);
   assert.equal(g.hurts.filter((h) => !h.foe).length, 0, 'người đi đều chân không được bị vành đốt');
 });

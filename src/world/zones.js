@@ -218,7 +218,7 @@ export class Zones {
 export function riftMap({ seed, look, tier, depth, story }) {
   const { rooms, size, links, respawn } = REGIONS.rift, opts = { region: 'rift', tier, links };
   const map = REGIONS[look]?.gen === 'wild' ? generateWild(seed, { ...opts, theme: REGIONS[look].theme }) : generateDungeon(seed, { ...opts, rooms, size });
-  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: `rift:${look === 'crypt' ? 'crypt2' : look}`, ...(story && { story, cleared: true, shrines: [] }) }); // `story`: nghĩa địa của chương Món Nợ, không có bầy săn
+  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: `rift:${look === 'crypt' ? 'crypt2' : look}`, ...(story && { story, cleared: true, respawn: Infinity, shrines: [] }) }); // `story`: nghĩa địa của chương Món Nợ, không có bầy săn
 }
 
 /** Chỗ đặt chân cách cổng hoặc trụ vài bước, về phía trong vùng. */
