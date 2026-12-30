@@ -116,7 +116,7 @@ const SCARS = {
   // Ba vuốt sói cào tỏa năm hướng, vết dài vết ngắn.
   rake: SCAR('float deep(vec2 p){ float r=length(p), k=r/uSize.x, s=atan(p.x,p.y)*.7958+uSeed, id=floor(s), h=h21(vec2(mod(id,5.),floor(uSeed))), x=(fract(s)-.5)*1.2566*r+sin(r*.8+h*6.)*.22+(vn(p*2.6+uSeed)-.5)*.16, c=abs(x)-.52, w=.24*smoothstep(1.3,2.4,r)*smoothstep(.98-.3*h,.55-.3*h,k)*(.6+.7*vn(p*1.3+uSeed)); return smoothstep(uT*26.,uT*26.-1.,r)*max(max(0.,1.-abs(x)/(w*1.25+.001)),max(0.,1.-abs(c)/(w+.001))*step(1.7,r)); }', .5),
   // Hàng ngũ: đất nứt thành từng mũi giáo so le hướng ra ngoài, chỗ sứt chỗ mất.
-  ranks: SCAR('float deep(vec2 p){ float r=length(p), s=atan(p.x,p.y)*1.7507+(vn(p*1.1+uSeed)-.5)*.1, id=mod(floor(s),11.), h=h21(vec2(id,floor(uSeed))), f=abs(fract(s)-.5), q=r*.62+f*1.35+h*.45+(vn(p*3.1+uSeed)-.5)*.14, row=floor(q), c=abs(fract(q)-.5)/.62, w=(.13+.1*vn(p*1.9+uSeed))*smoothstep(.47,.3,f)*step(.2,h21(vec2(id+7.,row))); float in_=smoothstep(1.1,1.7,r)*smoothstep(uSize.x,uSize.x*.8,r)*smoothstep(uT*11.,uT*11.-1.,r); return in_*max(0.,1.-c/(w+.001)); }', .8),
+  ranks: SCAR('float deep(vec2 p){ float r=length(p), s=atan(p.x,p.y)*1.7507+(vn(p*1.1+uSeed)-.5)*.1, id=mod(floor(s),11.), h=h21(vec2(id,floor(uSeed))), f=abs(fract(s)-.5), q=r*.62+f*1.35+h*.45+(vn(p*3.1+uSeed)-.5)*.14, row=floor(q), c=abs(fract(q)-.5)/.62, w=(.13+.1*vn(p*1.9+uSeed))*smoothstep(.47,.3,f)*step(.2,h21(vec2(id+7.,row))); float in_=smoothstep(1.1,1.7,r)*smoothstep(uSize.x,uSize.x*.8,r)*smoothstep(uT*11.,uT*11.-1.,r); return in_*max(0.,1.-c/(w+.001)); }', .22),
   // Đất bị lốc rìu xới thành ba nhánh xoáy.
   swirl: SCAR('float deep(vec2 p){ float r=length(p), k=r/uSize.x, x=abs(fract((atan(p.x,p.y)+r*.95)*.47746+uSeed)-.5)*2.0944*r+(vn(p*2.7+uSeed)-.5)*.3, w=(.12+.3*vn(p*1.2+uSeed))*smoothstep(.22,.45,k)*smoothstep(1.,.75,k); return max(0.,1.-x/(w+.001)); }', .35),
   // Lòng hố: than đen, khe nung chằng chịt.
@@ -395,10 +395,12 @@ function forge(geo, heat) {
   return geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
 }
 
-/** Dấu đất có giới hạn: quá `cap` vết thì vết nằm lâu nhất mờ đi trong `fade` giây chứ không tắt phụt; vết cùng hình ngay chỗ đó cũng nhường, kẻo chém một chỗ là đất đen kịt. */
-export function giveWay(scars, { x, z, form }, cap = 9, fade = 0.7) {
-  const staying = scars.filter((o) => o.dur - o.t > fade), oldest = staying.length >= cap && staying.reduce((a, b) => (b.t > a.t ? b : a));
-  for (const o of staying) if (o === oldest || (o.form === form && Math.hypot(o.x - x, o.z - z) < 1.3)) o.dur = o.t + fade;
+/** Độ đậm của dấu đất: đặc tới `win` giây cuối thì mờ dần. */
+export const scarOut = (o) => clamp01((o.dur - o.t) / o.win);
+/** Dấu đất có giới hạn: quá `cap` vết thì vết nằm lâu nhất bắt đầu mờ sớm chứ không tắt phụt; vết cùng hình ngay chỗ đó cũng nhường, kẻo chém một chỗ là đất đen kịt. */
+export function giveWay(scars, { x, z, form }, cap = 9) {
+  const staying = scars.filter((o) => o.dur - o.t > o.win), oldest = staying.length >= cap && staying.reduce((a, b) => (b.t > a.t ? b : a));
+  for (const o of staying) if (o === oldest || (o.form === form && Math.hypot(o.x - x, o.z - z) < 1.3)) o.dur = o.t + o.win;
 }
 
 /**
@@ -606,7 +608,7 @@ export class BarFx {
   /** Tâm vết ở (x, z), nửa rộng và nửa dài `size` tính bằng mét, chiều dài theo `yaw`. */
   scar(x, z, { form, size, yaw = 0, color = 0xff6a1a, dur = 7 }) {
     giveWay(this.scars.active, { x, z, form });
-    const o = this.#spawn(this.scars, x, z, dur, { x, z, form });
+    const o = this.#spawn(this.scars, x, z, dur, { x, z, form, win: Math.min(2.2, dur * 0.35) });
     o.obj.position.y = 0.05 + Math.random() * 0.02;
     o.obj.rotation.y = yaw;
     for (const id in o.forms) o.forms[id].visible = id === form;
@@ -617,7 +619,7 @@ export class BarFx {
   }
   stepScar(o) {
     o.u.uT.value = o.t;
-    o.u.uOut.value = clamp01((o.dur - o.t) / Math.min(2.2, o.dur * 0.35));
+    o.u.uOut.value = scarOut(o);
     return o.t >= o.dur;
   }
 
