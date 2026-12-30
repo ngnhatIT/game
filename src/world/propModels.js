@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // Đạo cụ nướng sẵn trong public/models/props; thêm gói mới thì ghi tên file (không đuôi) vào đây. Tên lưới trong mọi gói không được trùng nhau.
-const PACKS = ['town', 'crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral', 'gear', 'trinkets', 'arms', 'relics', 'halls_sea', 'halls_deep', 'halls_bone'];
+const PACKS = ['town', 'crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral', 'gear', 'trinkets', 'arms', 'relics', 'halls_sea', 'halls_deep', 'halls_bone', 'canh_moc'];
 const GAIN = 1.7; // nâng sáng vân đã nướng cho hợp ánh đèn, cùng mức với model nhân vật
 const props = {}, loader = new GLTFLoader();
 
