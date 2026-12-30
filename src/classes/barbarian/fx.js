@@ -4,7 +4,7 @@ import { createRig } from '../../entities/models.js';
 import { Kit, ball, cyl, makeMaterial, mat, tube } from '../../entities/models/kit.js';
 import { skull } from '../../entities/models/parts.js';
 import { NOISE, fxMaterial } from '../../fx/particles.js';
-import { CALM } from '../../fx/calm.js';
+import { CALM, soften } from '../../fx/calm.js';
 
 const TAU = Math.PI * 2, ELDER = 0x5ab4ff;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -219,7 +219,7 @@ function stoneMaterial(hot = false) {
     if (hot) shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat vein=smoothstep(.92,.985,1.-abs(fbm(vRk.xy*2.1)+fbm(vRk.zy*2.1+5.)-1.)), root=smoothstep(.55,1.,vHot+rn*.3-.15); diffuseColor.rgb*=.6; totalEmissiveRadiance+=vec3(1.5,.32,.03)*(vein*smoothstep(-.7,.7,vHot)*1.1+root*root*(.15+.4*grit));');
   };
   m.customProgramCacheKey = () => `bar-stone-${hot}`;
-  return m;
+  return soften(m); // phiến đá to không được che quái và người chơi giữa đám đông
 }
 // Đầu sói cắt từ mũ trùm trong model: các tam giác gắn trọn vào xương đầu của armor1. Mặt hướng +z, tâm ở gốc.
 function wolfGeometry(part, skeleton) {
@@ -463,7 +463,8 @@ export class BarFx {
 
   // ---- Đá nhọn: miệng hố tròn hoặc sống đá chạy dọc khe nứt
   #makeRocks() {
-    const obj = new THREE.InstancedMesh(this.rockGeo, this.rock, ROCKS);
+    this.made = (this.made ?? 0) + 1; // bản dựng sẵn mang đủ ba chất đá để postfx.warm() biên dịch hết từ lúc nạp
+    const obj = new THREE.InstancedMesh(this.rockGeo, [this.rock, this.stone, this.lava][this.made % 3], ROCKS);
     obj.castShadow = obj.receiveShadow = true;
     obj.frustumCulled = false;
     return { obj, n: 0, list: Array.from({ length: ROCKS }, () => ({ x: 0, z: 0, yaw: 0, tilt: 0, h: 1, at: 0 })) };
@@ -477,9 +478,9 @@ export class BarFx {
     this.stepRocks(o);
   }
   /** Đá trồi quanh cú nện. `form`: ring vành mỏm nhọn, leap vỉa hất về phía trước, stomp đất gợn thành sóng, rage cột đá nung, gash hai mép rãnh bổ dọc, titan vỏ đất vỡ toác. */
-  crater(x, z, { radius, form = 'ring', yaw = 0 }) {
+  crater(x, z, { radius, form = 'ring', yaw = 0, hot = false }) {
     const R = Math.random, at = (a, r) => ({ x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a });
-    const spikes = (n, near, far, size, tilt, late = 0.05) => this.#pile(x, z, 1.5, n, this.shardGeo, (i) => ({ ...at((i / n) * TAU + R() * 0.4, radius * (near + R() * (far - near))), tilt: tilt + R() * 0.35, h: size * (0.55 + R() * 0.6), at: R() * late }));
+    const spikes = (n, near, far, size, tilt, late = 0.05) => this.#pile(x, z, 1.5, n, this.shardGeo, (i) => ({ ...at((i / n) * TAU + R() * 0.4, radius * (near + R() * (far - near))), tilt: tilt + R() * 0.35, h: size * (0.55 + R() * 0.6), at: R() * late }), hot);
     if (form === 'leap') {
       this.#pile(x, z, 1.6, 11, this.plateGeo, (i) => {
         const s = (i / 10) * 2 - 1, front = 1 - Math.abs(s) * 0.6;

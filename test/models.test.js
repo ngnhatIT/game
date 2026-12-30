@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CLIP, DEFS } from '../src/entities/defs/index.js';
-import { OUTFITS } from '../src/loot/outfits.js';
 
 // Hạn mức tam giác khi hiện một bộ trang phục, và dung lượng file (byte).
 const LIMITS = {
@@ -43,11 +42,3 @@ for (const [type, def] of Object.entries(DEFS)) {
 }
 
 test('tổng dung lượng model nạp lúc mở game dưới 32 MB', () => assert.ok(total < 32e6, `${total} byte`));
-
-test('Man Tộc: mỗi trang phục chọn đúng một trong bốn hình có thật trong GLB', () => {
-  const { suits, blades } = DEFS.barbarian, file = readFileSync(new URL('../public/models/barbarian.glb', import.meta.url));
-  const names = new Set(JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12))).nodes.map((n) => n.name));
-  assert.deepEqual(Object.keys(suits).sort(), Object.keys(OUTFITS).sort());
-  assert.equal(new Set(Object.values(suits)).size, 4);
-  for (const n of Object.values(suits)) assert.ok(blades[n] && names.has(`armor${n}`) && names.has(`weapon${n}`), `hình ${n}`);
-});

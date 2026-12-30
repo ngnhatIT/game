@@ -846,8 +846,8 @@ def slim_normals(path):
 
 
 def export(path):
-    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên (xương vải, tỉ lệ), ảnh nhám/kim loại còn phần tư cỡ, nén mạnh hơn."""
-    for name in ('orm', 'glow'):
+    """Như lib.export nhưng bỏ kênh hoạt ảnh đứng yên (xương vải, tỉ lệ), ảnh nhám/kim loại còn phần tư cỡ, ảnh normal và sáng còn nửa, nén mạnh hơn."""
+    for name in ('orm', 'glow', 'normal'):
         img = bpy.data.images.get(name)
         if img:
             k = 4 if name == 'orm' else 2

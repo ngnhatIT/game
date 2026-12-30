@@ -519,7 +519,7 @@ function quake(g, p, aim) {
         rock += 1;
         const list = has(p, 'bar_quake_rocks') ? near(g, at, QUAKE.radius) : [], m = list[Math.floor(g.rng.next() * list.length)];
         if (m) {
-          g.barFx?.crater(m.x, m.z, { radius: 2.4 });
+          g.barFx?.crater(m.x, m.z, { radius: 2.4, hot: true });
           hit(g, p, disc(m.x, m.z, 2.5), QUAKE.rock * k, { arms: true, launch: 8 });
         }
       }
