@@ -3,6 +3,11 @@ import { inShape } from './shapes.js';
 
 // Trần cho cảm giác va chạm: quỹ dừng hình đầy dần theo thời gian thật, đánh đông mấy cũng không quá 14% thời gian đứng hình.
 const FREEZE_MAX = 0.16, FREEZE_REFILL = 0.14;
+const CHIPS = {
+  steel: { color: 0xffe2a8, color2: 0xff6a10, spread: 0.55, speed: 8, drag: 2.5, gravity: 12, size: 0.09, life: 0.4 },
+  bone: { color: 0xe8dcbc, color2: 0x8a7a5c, spread: 0.6, speed: 5, drag: 0.8, gravity: 14, size: 0.12, life: 0.7, blend: 'normal' },
+  ice: { color: 0xd8f2ff, color2: 0x5a9ac0, spread: 0.6, speed: 5.5, drag: 0.8, gravity: 13, size: 0.12, life: 0.6, blend: 'normal' },
+};
 const SLOW_RATE = 0.3, SLOW_OUT = 0.15;
 
 // Luật sát thương, lịch hẹn theo thời gian game và các đòn có vùng cảnh báo.
@@ -153,7 +158,6 @@ export class Combat {
     const force = Math.max(1, Math.round(mitigate(roll.amount, m.armor) * (m.vulnerable ?? 1) * this.frailty(m))), amount = m.parry?.(source, force) ?? force;
     m.hp -= amount;
     m.lastHit = g.time;
-    m.rig.flash(roll.crit ? 0.5 : 0.28);
     if (credit) {
       m.byPlayer = true;
       g.player.struck?.(m);
@@ -161,6 +165,8 @@ export class Combat {
     if (slow) m.slowUntil = Math.max(m.slowUntil ?? 0, g.time + slow);
 
     const dx = m.x - source.x, dz = m.z - source.z, l = Math.hypot(dx, dz) || 1;
+    m.rig.flash(roll.crit ? 0.5 : 0.28, dx / l, dz / l);
+    this.chip(m, dx / l, dz / l, roll.crit ? 12 : 5);
     if (knock && !m.heavy) m.shove?.((dx / l) * knock, (dz / l) * knock);
     g.particles.emit({
       x: m.x, y: m.rig.height * 0.55, z: m.z, count: roll.crit ? 16 : 7, color, color2: 0x2a0303, blend: 'normal',
@@ -187,6 +193,12 @@ export class Combat {
       m.onHit?.(source, roll.crit);
     }
     return amount;
+  }
+
+  // Mảnh văng theo chất của thân: tia thép, vụn xương, vụn băng; thịt đã có máu nên thôi. `dx`, `dz`: hướng đòn đẩy đi, dài 1.
+  chip(e, dx, dz, count) {
+    const look = CHIPS[e.rig.matter];
+    if (look) this.game.particles.emit({ ...look, x: e.x - dx * 0.25, y: (e.y ?? 0) + e.rig.height * 0.6, z: e.z - dz * 0.25, count, dir: [dx * 0.6, 0.6, dz * 0.6] });
   }
 
   // Dừng hình, rung và tiếng nện cùng nặng theo đòn; nhịp nhỏ của chiêu kéo dài thì chỉ rung nhẹ.
@@ -262,7 +274,9 @@ export class Combat {
     if (!amount) return 0;
     h.hp = Math.max(0, h.hp - amount);
     h.lastHit = g.time;
-    h.rig.flash(0.3);
+    const dx = source ? h.x - source.x : 0, dz = source ? h.z - source.z : 0, l = Math.hypot(dx, dz) || 1;
+    h.rig.flash(Math.min(0.55, 0.28 + amount / (h.maxHp || 1)), dx / l, dz / l);
+    this.chip(h, dx / l, dz / l, 7);
     if (h === g.player) {
       g.ui.damageNumber(h.x, 2.2, h.z, amount, 'hurt');
       g.audio.play('hurt', h);
