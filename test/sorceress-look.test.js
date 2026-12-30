@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import def from '../src/entities/defs/sorceress.js';
+import data from '../src/classes/sorceress/data.js';
+import { OUTFITS } from '../src/loot/outfits.js';
+
+const file = readFileSync(new URL('../public/models/sorceress.glb', import.meta.url));
+const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
+
+test('Phù Thủy: bộ trang phục nào cũng có áo, trượng và mũi trượng', () => {
+  for (const id in OUTFITS) {
+    const n = def.suits[id];
+    assert.ok(def.blades[n], `${id} thiếu blades`);
+    for (const slot of ['armor', 'weapon']) assert.ok(gltf.nodes.some((o) => o.name === `${slot}${n}`), `${id} thiếu ${slot}${n}`);
+  }
+});
+
+test('Phù Thủy: động tác mà đòn thường và chiêu gọi tên đều có trong model', () => {
+  const have = new Set(gltf.animations.map((a) => a.name));
+  const skills = readFileSync(new URL('../src/classes/sorceress/skills.js', import.meta.url), 'utf8');
+  const called = [...data.hits.map((h) => h.clip), ...[...skills.matchAll(/go\(g, p, '\w+', \[.*?'(\w+)'\]/g)].map((m) => m[1])];
+  assert.ok(called.length > 15);
+  for (const clip of called) if (clip !== 'dash') assert.ok(have.has(clip), clip); // `dash` để trống: Hóa Sét diễn theo `cast`, thêm vào thì cú lướt cũng đổi
+});
