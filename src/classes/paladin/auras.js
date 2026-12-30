@@ -82,12 +82,13 @@ const VS_CARD = /* glsl */`
     gl_Position=projectionMatrix*viewMatrix*vec4(aAt.xyz+s*q.x+t*q.y,1.); }`;
 // Vành lửa liền: hai lớp tường quanh người, hai bên sườn ngả ra ngoài để nhìn từ trên xuống vẫn thấy bề mặt lửa.
 const VS_FIRE = /* glsl */`
-  uniform float uR, uFade, uKick; varying vec3 vQ;
-  void main(){ float a=position.x, h=(position.z<.5?2.8:1.7)*(1.+uKick*.5)*(.3+.7*uFade); vQ=position; vec3 c=(modelMatrix*vec4(0.,0.,0.,1.)).xyz, d=vec3(cos(a),0.,sin(a)), s=normalize(cross(vec3(0.,1.,0.),cameraPosition-c));
+  uniform float uR, uFade, uKick; varying vec3 vQ; varying float vN;
+  void main(){ float a=position.x, h=(position.z<.5?1.9:1.2)*(1.+uKick*.5)*(.3+.7*uFade); vQ=position; vec3 c=(modelMatrix*vec4(0.,0.,0.,1.)).xyz, d=vec3(cos(a),0.,sin(a)), s=normalize(cross(vec3(0.,1.,0.),cameraPosition-c));
+    vN=.5+.5*dot(d.xz,normalize(cameraPosition.xz-c.xz)); // 1 là phía gần máy quay
     float r=uR*(.74-.02*position.z)*mix(.2,1.,uFade)+.16*sin(a*5.+position.z*2.);
     gl_Position=projectionMatrix*viewMatrix*vec4(c+d*r+vec3(0.,h*position.y-.04,0.)+s*dot(d,s)*h*position.y*.95,1.); }`;
 const FS_FIRE = /* glsl */`
-  uniform vec3 uColor; uniform float uTime, uFade; varying vec3 vQ;
+  uniform vec3 uColor; uniform float uTime, uFade; varying vec3 vQ; varying float vN;
   float loop1(float w,float k,float y){ return mix(vn(vec2(w*k,y)),vn(vec2(w*k-k,y)),smoothstep(.94,1.,w)); } // nối kín đầu với đuôi vành
   void main(){
     float w=clamp(vQ.x/6.28318,0.,1.), y=clamp(vQ.y,0.,1.), s=vQ.z*17., t=uTime;
@@ -97,7 +98,19 @@ const FS_FIRE = /* glsl */`
     float b=smoothstep(.0,.16,lick*1.35+.1-q)*smoothstep(1.,.82,y)*mix(1.,smoothstep(.18,.62,vein),smoothstep(.2,.85,q)), hot=smoothstep(.35,.95,lick*1.1+.3-q*1.7)*b*(.4+.8*vein); // khe tối giữa các lưỡi
     float foot=smoothstep(.0,.11,y+(lick-.5)*.13);
     vec3 c=mix(vec3(.72,.12,.005),uColor,smoothstep(.95,.1,q)*(.5+.6*vein))*b*.66+vec3(1.,.66,.22)*hot*hot*.5;
+    c*=mix(.42,1.,vN); // nửa sau chìm vào tối
     gl_FragColor=vec4(c,b*.72)*foot*uFade;
+  }`;
+// Lưỡi lửa có khối: tim nóng, rìa đỏ sẫm che được nền. Phần nguyên của vS (chia 8) là độ sáng, phần lẻ là hạt giống.
+const FS_TONGUE = /* glsl */`
+  uniform vec3 uColor; uniform float uTime; varying vec2 vUv; varying float vA, vS;
+  void main(){
+    float s=fract(vS), lit=floor(vS)/8., y=vUv.y, x=(vUv.x-.5)*2., t=uTime*(1.1+s*.7)+s*40.;
+    x+=((vn(vec2(y*2.-t*1.5,s*30.))-.5)*1.1+sin(y*4.2-t*2.6)*.16)*y;
+    float n=vn(vec2(x*2.7+s*17.,y*3.4-t*2.3)), m=vn(vec2(x*6.+s*31.,y*2.4-t*3.1)), w=.58*sqrt(smoothstep(0.,.3,y))*pow(max(1.-y,0.),.75)*(.6+.75*n), d=abs(x)/max(w,.02); // gốc vuốt tròn, không cắt thẳng ở mặt đất
+    float b=smoothstep(1.,.75,d)*smoothstep(.02,.2,y), dome=max(0.,1.-d*d), heat=dome*(1.1-y*.95)*(.55+.75*m);
+    vec3 c=mix(vec3(.26,.025,.0),vec3(.85,.2,.01),smoothstep(.08,.4,heat)); c=mix(c,uColor,smoothstep(.42,.72,heat)); c+=vec3(.3,.4,.25)*smoothstep(.72,1.05,heat);
+    gl_FragColor=vec4(c*lit*b,b*.9)*vA;
   }`;
 const FS_SOUL = /* glsl */`
   uniform vec3 uColor; uniform float uTime; varying vec2 vUv; varying float vA, vS;
@@ -109,8 +122,9 @@ const FS_SOUL = /* glsl */`
     float hands=smoothstep(.09,.03,length(vec2(x*.55*1.4,(y-.56)*1.1))), fold=.6+.4*sin(x*17.+rag*5.);
     float b=max(body*mix(.35,1.,y)*fold,hood), edge=body*smoothstep(w-.2,w-.04,abs(x))+smoothstep(.13,.18,hr)*hood;
     b*=1.-face*.75;
-    float ha=length((h-vec2(0.,.31))*vec2(1.,3.2)), halo=smoothstep(.035,.0,abs(ha-.17)); // vầng thánh nghiêng trên đỉnh khăn
-    gl_FragColor=vec4((uColor*(b*.62+edge*.55)+vec3(1.,.95,.8)*hands*.7+vec3(1.,.8,.4)*halo*.5)*vA,(b*.62+face*hood*.35)*vA);
+    float veil=smoothstep(.0,.38,y+(rag-.5)*.5), line=max(smoothstep(w+.17,w+.06,abs(x))*veil*step(y,.8),smoothstep(.285,.24,hr)); // viền chàm sẫm, đứng trên muối trắng vẫn rõ dáng
+    float ha=length((h-vec2(0.,.31))*vec2(1.,3.2)), halo=smoothstep(.035,.0,abs(ha-.17)), rim=smoothstep(.075,.03,abs(ha-.17)); // vầng thánh nghiêng trên đỉnh khăn
+    gl_FragColor=vec4((uColor*(b*.62+edge*.55)+vec3(1.,.95,.8)*hands*.7+vec3(1.,.8,.4)*halo*.6+vec3(.005,.009,.028)*line)*vA,max(max(b*.75+face*hood*.35,line*.8),rim*.6)*vA);
   }`;
 const FS_PLUME = /* glsl */`
   uniform vec3 uColor; uniform float uTime; varying vec2 vUv; varying float vA, vS;
@@ -243,7 +257,7 @@ function crossGeo() {
 }
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
-function put(mesh, i, x, y, z, rx, ry, rz, s, sy = s) {
+export function put(mesh, i, x, y, z, rx, ry, rz, s, sy = s) {
   mesh.setMatrixAt(i, M4.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(s, sy, s)));
 }
 
@@ -267,7 +281,7 @@ function sheet(geo, u, vs, fs) {
 }
 
 /** Nhiều bản của một vật đặc, sáng theo màu hào quang. */
-function many(geo, n, color, glow = 1) {
+export function many(geo, n, color, glow = 1) {
   const m = makeMaterial(color), mesh = new THREE.InstancedMesh(geo, soften(m), n);
   m.userData.u.uGlow.value = glow;
   mesh.frustumCulled = false;
@@ -293,7 +307,7 @@ function cards(fs, n, color, uTime, root, vs = VS_CARD) {
 }
 
 const wrap = (v, t) => ((v % t) + t) % t;
-const PRINTS = 7, STRIDE = 1, TUFTS = 4;
+const TONGUES = 54, PRINTS = 7, STRIDE = 1, TUFTS = 4;
 /** Hàng dấu chân [x, z, hướng, chân], mới nhất đứng đầu. Vừa bật hay vừa dịch chuyển thì rải sẵn một hàng sau lưng. */
 export function tread(trail, a) {
   const step = (x, z, yaw, left) => { const q = left ? 0.36 : -0.36; return [x + Math.cos(yaw) * q, z - Math.sin(yaw) * q, yaw, left, x, z]; };
@@ -306,11 +320,17 @@ export function tread(trail, a) {
 /** Mỗi hào quang: `make` dựng vật, `step(o, a, k, kick, t)` đặt lại mỗi khung. Vật nằm ở hệ tọa độ ngoài đời. */
 export const KINDS = {
   pal_fire: {
-    make: (f) => ({ wall: sheet(strips(2, 150, (u, v, s) => [u * TAU, v, s]), { uTime: f.uTime, uFade: { value: 0 }, uKick: { value: 0 }, uR: { value: 7 }, uColor: { value: new THREE.Color(0xffa024) }, uCalm: CALM }, VS_FIRE, FS_FIRE) }),
-    step({ wall }, a, k, kick, t, R) {
+    make: (f) => ({ tongues: cards(FS_TONGUE, TONGUES, 0xffa838, f.uTime, 1), wall: sheet(strips(2, 150, (u, v, s) => [u * TAU, v, s]), { uTime: f.uTime, uFade: { value: 0 }, uKick: { value: 0 }, uR: { value: 7 }, uColor: { value: new THREE.Color(0xffa024) }, uCalm: CALM }, VS_FIRE, FS_FIRE) }),
+    step({ wall, tongues }, a, k, kick, t, R) {
       const u = wall.userData.fx;
       wall.position.set(a.x, 0, a.z);
       u.uFade.value = k; u.uKick.value = kick; u.uR.value = R;
+      for (let i = 0; i < TONGUES; i++) { // xếp từ sau ra trước theo hướng máy quay để lưỡi trước đè lưỡi sau
+        const far = (i + 0.5) / TONGUES, g = Math.PI * (1.25 + (i % 2 ? far : -far)) + (rnd(i, 1) - 0.5) * 0.1, row = i % 3 === 0;
+        const surge = 0.5 + 0.5 * Math.cos(g * 2 - t * 1.7), h = (row ? 2.3 : 1.1 + 0.9 * rnd(i, 2)) * (0.6 + 0.65 * surge) * (1 + 0.12 * Math.sin(t * 5 + i * 2.4)) * (1 + kick * 0.4) * (0.35 + 0.65 * k), r = R * 0.74 * (0.2 + 0.8 * k) + (row ? 0.3 : -0.05) + 0.3 * (rnd(i, 3) - 0.5);
+        tongues.set(i, a.x + Math.sin(g) * r, 0.02, a.z + Math.cos(g) * r, k, 0.75 + 0.45 * h, h, 0, Math.floor(8 * (0.4 + 0.6 * far) * (row ? 0.75 : 1)) + 0.98 * rnd(i, 4));
+      }
+      tongues.done();
     },
     mote: { color: 0xffa030, color2: 0x5a1c04, up: 2.2, size: 0.11, life: 1.2, speed: 0.7 }, rate: 16,
   },
@@ -411,7 +431,7 @@ export const KINDS = {
     make: (f) => ({ souls: cards(FS_SOUL, 13, 0xffe9c4, f.uTime, 0) }),
     step({ souls }, a, k, kick, t, R) {
       for (let i = 0; i < 13; i++) { // hồn rời mặt đất, vừa xoáy vừa bay lên rồi tan
-        const v = 0.2 + 0.09 * rnd(i, 1), c = (t * v + rnd(i, 2)) % 1, life = Math.floor(t * v + rnd(i, 2)), g = rnd(i + life * 17, 3) * TAU + c * 1.3, d = 1.4 + (R - 1.9) * Math.sqrt(rnd(i + life * 13, 4)) * (1 - 0.35 * c), s = 0.85 + 0.4 * rnd(i, 5);
+        const v = 0.2 + 0.09 * rnd(i, 1), c = (t * v + rnd(i, 2)) % 1, life = Math.floor(t * v + rnd(i, 2)), g = rnd(i + life * 17, 3) * TAU + c * 1.3, d = 2.3 + (R - 2.8) * Math.sqrt(rnd(i + life * 13, 4)) * (1 - 0.35 * c), s = 0.85 + 0.4 * rnd(i, 5);
         souls.set(i, a.x + Math.sin(g) * d, 0.9 + c * c * 3.4 + c * 1.2, a.z + Math.cos(g) * d, clamp01(k * 1.6) * clamp01(c * 7) * clamp01((1 - c) * 2.6) * (1 + kick * 0.5), 1.45 * s, 2.6 * s, 0.1 * Math.sin(t * 1.5 + i), rnd(i, 6));
       }
       souls.done();
