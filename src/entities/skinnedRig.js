@@ -172,6 +172,8 @@ export class SkinnedRig {
     const suit = (slot, v) => {
       const def = OUTFITS[v];
       if (def?.file && this.def.outfits) return this.#fit(v, slot) ? v : this.worn?.[slot] ?? 0;
+      const own = this.def.suits?.[v]; // lớp có vài hình trong model gốc, mỗi bộ trang phục chọn một: lưới armor<n>, weapon<n>
+      if (own !== undefined) return own;
       return (def?.tier ?? (def ? 3 : v)) >= 3 && this.def.blades[3] ? 3 : 0;
     };
     const worn = (this.worn = { armor: suit('armor', armor), weapon: suit('weapon', weapon) });
