@@ -110,3 +110,18 @@ test('nấm và bong bóng độc mọc theo vệt rồi tan; nhiều vệt ch�
   run(fx, 5.2, 6);
   assert.deepEqual([fx.solids.active.length, fx.rings.active.length], [0, 0]);
 });
+
+test('tên và lao thật: đủ hình, bị giữ trong trần, tự tan hoặc nghe `move`, đổi vùng là sạch', () => {
+  const fx = new HuntFx(new Scene(), quiet());
+  for (const g of [...Object.values(fx.realGeos), fx.sheathGeo]) for (const k of ['position', 'normal']) assert.ok(g.attributes[k].array.every(Number.isFinite), k);
+  for (const kind of ['arrow', 'swallow', 'spear']) fx.missile(kind, { color: 1, duration: 0.3 });
+  fx.missile('spear', { color: 1, duration: 9, move: (o) => o.t > 0.2 });
+  run(fx, 0, 0.1);
+  assert.equal(fx.missiles.active.length, 4);
+  run(fx, 0.1, 0.5);
+  assert.equal(fx.missiles.active.length, 0);
+  for (let i = 0; i < 80; i++) fx.missile('arrow', { color: 1 });
+  assert.ok(fx.missiles.active.length <= 28);
+  fx.clear();
+  assert.equal(fx.missiles.active.length, 0);
+});
