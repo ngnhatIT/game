@@ -286,7 +286,7 @@ class Camp {
     this.lamp = true;
     key.target.position.lerp(P.set(p.x, 1.15, p.z), k);
     key.position.set(key.target.position.x - 2.6, 5.4, key.target.position.z + 6.2);
-    key.intensity = 38;
+    key.intensity = 24;
     back.position.lerp(P.set(p.x + 0.25, 2.3, p.z - 1.2), k);
     back.color.lerp(TINT.set(h.cls.gleam), k);
     back.intensity = 10;
