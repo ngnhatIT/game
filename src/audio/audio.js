@@ -680,6 +680,7 @@ export const MOODS = {
   salt: { bed: 0.2, shift: 2, tone: 980, spread: 4, lead: 'glass', gap: [11, 20], air: [0.85, 0, 0], spot: 'saltpop' },
   harbor: { bed: 0.35, shift: -3, tone: 540, spread: 12, lead: 'shanty', gap: [10, 18], air: [0.45, 0.2, 0, 1], spot: 'buoy' },
   coral: { bed: 0.4, shift: -1, tone: 620, spread: 19, lead: 'sirens', gap: [9, 17], air: [0.15, 0, 0, 0.7], spot: 'bubble' },
+  mill: { bed: 0.3, shift: 0, tone: 660, spread: 10, lead: 'zither', gap: [9, 17], air: [0.8, 0, 0], spot: 'timber' }, // gió qua lúa, cối cọt kẹt
   wreck: { bed: 0.8, shift: -3, tone: 360, spread: 16, lead: 'musicbox', gap: [12, 21], air: [0.1, 0.1, 0, 0.5], spot: 'timber' },
   ferry: { bed: 0.6, shift: -5, tone: 420, spread: 5, lead: 'zither', gap: [9, 16], air: [0.2, 0, 0, 0.45], spot: 'knock' },
 };

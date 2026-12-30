@@ -51,6 +51,10 @@ export const ROVERS = {
     { type: 'shard', camp: 0.4, hp: 2100, name: 'Sơ Tilde', title: 'Người Quỳ Sau Cùng', affixes: ['halo'], guards: ['shard', 'shard', 'shard', 'shard'], trick: 'gale', every: 8, line: 'Các sơ khác đứng dậy cả rồi. Không ai lay vai sơ.' },
     { type: 'revenant', camp: 0.85, hp: 1350, name: 'Phu Khiêng Dag', title: 'Người Khiêng Hòm Rỗng', affixes: ['iron'], guards: ['wraith', 'archer', 'archer'], trick: 'chains', every: 9, line: 'Cỗ hòm nhẹ quá. Ông không dám mở ra xem.' },
   ],
+  mill: [
+    { type: 'brute', camp: 0.4, hp: 1500, name: 'Ông Cả Cối', title: 'Kẻ Đẩy Cối Đêm Lặng Gió', affixes: ['iron'], guards: ['ghoul', 'ghoul', 'ghoul', 'ghoul'], trick: 'sails', every: 9, line: 'Đêm nào hết gió, ông ghé vai đẩy. Chưa ai bảo ông nghỉ.' },
+    { type: 'ghoul', camp: 0.85, hp: 1700, name: 'Mụ Liềm', title: 'Người Gặt Sau Cùng', affixes: ['swift'], guards: ['hound', 'hound', 'archer'], trick: 'sweep', every: 7, line: 'Cả đội về hết rồi. Mụ còn nợ nửa luống.' },
+  ],
   salt: [
     { type: 'salter', might: 0.65, name: 'Bà Tám Gánh', title: 'Người Gánh Muối Đêm', affixes: ['leech'], guards: ['salter', 'hound', 'hound'], trick: 'spill', every: 7, line: 'Đôi quang gánh không còn, vai bà vẫn lệch.' },
     { type: 'hound', name: 'Vện', title: 'Con Chó Đợi Chủ', affixes: ['swift', 'rage'], guards: ['hound', 'hound', 'hound'], trick: 'dash', every: 6, line: 'Nó ngửi từng người đi qua. Chưa phải ai cả.' },
@@ -180,10 +184,23 @@ const TRICKS = {
     for (let i = 1; i < 5; i++) g.combat.after(i * 0.45, () => drop(i), m);
     return 1;
   },
+  // Cánh cối: bốn vạch chữ thập quay dần quanh nó, đứng ở khe giữa hai cánh rồi xoay theo.
+  sails(g, m, t) {
+    const yaw = yawTo(m, t), side = g.rng.chance(0.5) ? 1 : -1;
+    const blow = (turn) => {
+      for (let i = 0; i < 4; i++) {
+        const s = line(m, yaw + i * (Math.PI / 2) + side * turn * 0.5, 10, 1.7);
+        g.combat.strike(s, 1, m.damage * 0.7, m, () => { along(g, s, 0xe8c878); if (!i) g.audio.play('slash3', { x: m.x, z: m.z, volume: 0.7 }); }, i > 0);
+      }
+    };
+    blow(0);
+    for (const turn of [1, 2]) g.combat.after(turn * 0.8, () => blow(turn), m); // vạch nhịp sau chỉ hiện khi nhịp trước sắp bổ xuống
+    return 2.6;
+  },
   // Pháo hiệu quét quạt: năm vạch nối nhau từ trái sang phải.
   sweep(g, m, t) {
     const yaw = yawTo(m, t), side = g.rng.chance(0.5) ? 1 : -1;
-    for (let i = 0; i < 5; i++) { const s = line(m, yaw + side * (i - 2) * 0.3, 13, 1.2); g.combat.strike(s, 0.9 + i * 0.28, m.damage * 0.65, m, () => { along(g, s, 0xffb060); g.audio.play('shoot', { x: m.x, z: m.z, volume: 0.5 }); }, i > 0); }
+    for (let i = 0; i < 5; i++) { const s = line(m, yaw + side * (i - 2) * 0.3, 13, 1.2); g.combat.strike(s, 0.9 + i * 0.28, m.damage * 0.65, m, () => { along(g, s, 0xffb060); g.audio.play(m.type === 'archer' ? 'shoot' : 'slash2', { x: m.x, z: m.z, volume: 0.5 }); }, i > 0); }
     return 1.4;
   },
 };

@@ -7,6 +7,7 @@ import { nearestTarget } from './folk.js';
 import { ArenaRing } from './arena.js';
 import { Graves, Moored, Vigil } from './aftermath.js';
 import { DeedProps } from './deedProps.js';
+import { ForkSign } from './forkSign.js';
 import { Heart } from './heart.js';
 import { Keepsakes } from './keepsakes.js';
 import { Portal, build, solid } from './portal.js';
@@ -31,7 +32,7 @@ export class Wild {
     this.parts = [new WaypointStone(game, record), new Shrines(game, record), new Keepsakes(game, record), new Stage(game, record), new DeedProps(game, record)];
     this.folk = new Settlers(game, group);
     this.parts.push(this.folk);
-    if (map.region === 'wild') this.parts.push(new Graves(game, record), new Vigil(game, record));
+    if (map.region === 'wild') this.parts.push(new Graves(game, record), new Vigil(game, record), new ForkSign(game, record));
     if (map.region === 'ferry') this.parts.push(new Moored(game, record));
     if (map.region === 'crypt3') this.parts.push(new Heart(game, record));
     if (map.arena) this.parts.push(new ArenaRing(game, record));

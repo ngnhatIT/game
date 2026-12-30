@@ -30,6 +30,7 @@ export const PLACES = {
   wreck: { x: 767, y: 112, r: 50, h: 58, s: 0.9 },
   coral: { x: 400, y: 200, r: 80, h: 96 },
   ferry: { x: 190, y: 196, r: 78, h: 96 },
+  mill: { x: 396, y: 552, r: 52, h: 84, s: 0.9 },
 };
 /** Khung chữ của nhãn trên hải đồ, để test canh không nhãn nào đè nhau. Chữ 19 đơn vị, bề ngang ước từ số chữ. */
 export function labelBox(id) {
@@ -87,7 +88,15 @@ const mast = (x, y, h, sail = false) => [ink(`M${x} ${y}V${y - h}M${x - h * 0.22
 const vault = (inner) => [fill('M-64 -1C-68 -20 -66 -44 -58 -50H58C67 -44 68 -18 63 0Z', '#5b4029'), solid('M-56 -5V-26C-56 -40 -44 -45 0 -45C44 -45 56 -40 56 -26V-5Z', '#1d120c', 1.8), many(9, (i) => ink(`M${-50 + i * 12.5} ${-46 - (i % 2)}l3 -5`, 1, '#2b1a10')), ink('M-56 -5H56', 1.4, '#8a6a45'), inner];
 const BONE = '#dcc596';
 
+/** Cối xay gió nhìn chếch: tháp loe chân, mũ chóp, bốn cánh có khung vải. `turn`: góc cánh. */
+const windmill = (x, y, s, turn) => at(x, y, s, solid('M-11 0L-7 -40H7L11 0Z', '#d6c39a', 1.5 / s), hatch(3, -37, 6, -4, 8, 4, 2, 0.9 / s), fill('M-3 0V-8A3 3 0 0 1 3 -8V0Z'), solid('M-9 -40L0 -54L9 -40Z', '#7d5338', 1.4 / s),
+  `<g transform="translate(-1 -43) rotate(${turn})">${many(4, (i) => `<g transform="rotate(${i * 90})">${solid('M1 -6H8V-31H1Z', '#e6d3a6', 1.1 / s)}${ink('M0 0V-33M1 -14H8M1 -22H8', 1.2 / s)}</g>`).join('')}</g>`, ball(-1, -43, 2));
 const PICTURES = {
+  mill: () => { const r = noise(61); return [wash(0, -12, 58, 26, '#c69a3c', 0.75), hump(-14, -14, 74, 20), hump(26, -10, 60, 16),
+    windmill(-22, -20, 0.62, 12), windmill(12, -14, 1.05, 31),
+    many(26, (i) => { const x = -54 + (i % 13) * 9 + r() * 4, y = (i < 13 ? -5 : 5) + r() * 4; return ink(`M${n1(x)} ${n1(y)}v-9m0 2l-2.5 -3m2.5 3l2.5 -3`, 1.1, '#6d4a16'); }),
+    solid('M-50 0C-50 -14 -30 -14 -30 0Z', '#d2a955', 1.4), hatch(-40, -9, -34, -3, 3, 4, 3), // đụn rơm
+    ink('M42 6V-16M34 -11H50', 2.2), ball(42, -19, 3.2, '#d2a955'), ink('M37 -22H47', 1.8)]; }, // bù nhìn
   town: () => [wash(0, -30, 88, 34, '#a9773f', 0.45),
     tower(-22, -30, 14, 54, 26), house(-60, -28, 22, 14), house(34, -30, 24, 18, '#7a5a44'), house(4, -34, 20, 20), house(-46, -22, 24, 14, '#75503a'), house(20, -20, 20, 14), house(52, -22, 18, 11),
     tower(6, -30, 11, 34, 16), smoke(47, -56, 0.72),
@@ -227,7 +236,7 @@ export function chartArt() {
       // đáy biển cạn, rồi đất liền đè lên
       g('filter="url(#bo)"', shore(bed, 0.8), fill(bed, '#d3b592'), shore(coast, 1).map((p) => p.replaceAll(SEA, '#c9a987')), fill(coast, PAPER), ink(coast, 2.2)),
       g('opacity=".5" filter="url(#tay)"', many(150, () => { const x = 70 + r() * 1010, y = 48 + r() * 232, s = 7 + r() * 9; return ink(`M${n1(x)} ${n1(y)}l${n1(s)} ${n1(-s * 0.4)}l${n1(s * 0.8)} ${n1(s * 0.5)}M${n1(x + s)} ${n1(y - s * 0.4)}l${n1(-s * 0.2)} ${n1(-s * 0.7)}`, 0.8); })),
-      wash(230, 640, 190, 130, '#6b7a45', 0.4, 'vung'), wash(230, 400, 190, 90, '#7a4d35', 0.42, 'vung'), wash(560, 430, 160, 80, '#7f8590', 0.3, 'vung'), wash(880, 380, 210, 90, '#b9d0d0', 0.62, 'vung'), wash(900, 170, 210, 100, '#f0d3c8', 0.6, 'vung'), wash(640, 180, 150, 90, '#5c8288', 0.42, 'vung'), wash(400, 160, 150, 90, '#96709a', 0.42, 'vung'), wash(170, 150, 150, 100, '#343c46', 0.55, 'vung'), wash(850, 640, 90, 90, '#7a58a0', 0.4, 'vung'), wash(520, 640, 230, 90, '#a58a4c', 0.4, 'vung'),
+      wash(230, 640, 190, 130, '#6b7a45', 0.4, 'vung'), wash(230, 400, 190, 90, '#7a4d35', 0.42, 'vung'), wash(400, 540, 90, 50, '#c79c42', 0.45, 'vung'), wash(560, 430, 160, 80, '#7f8590', 0.3, 'vung'), wash(880, 380, 210, 90, '#b9d0d0', 0.62, 'vung'), wash(900, 170, 210, 100, '#f0d3c8', 0.6, 'vung'), wash(640, 180, 150, 90, '#5c8288', 0.42, 'vung'), wash(400, 160, 150, 90, '#96709a', 0.42, 'vung'), wash(170, 150, 150, 100, '#343c46', 0.55, 'vung'), wash(850, 640, 90, 90, '#7a58a0', 0.4, 'vung'), wash(520, 640, 230, 90, '#a58a4c', 0.4, 'vung'),
       g('filter="url(#tay)"', scatter(),
         routes().filter((l) => !dug(l)).map((l) => [ink(road(l), 5.5, '#dcc08e', 'opacity=".55"'), ink(road(l), 2.3, '#4a2412', `stroke-dasharray="${REGIONS[l[1]].side ? '2 6' : '10 7'}"`)]),
         // giếng hầm cắt dọc ngay dưới thành

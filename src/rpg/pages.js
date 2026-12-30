@@ -10,6 +10,7 @@ export const SETS_OF_PAGES = {
   light: { name: 'Sổ Hải Đăng Của Orsel', hand: 'Chữ nghiêng, mỗi hàng ghi giờ thắp và giờ tắt.', reward: { gold: 1200, mats: { soul: 6, topaz2: 1 } } },
   manifest: { name: 'Sổ Hành Khách Tàu Hi Vọng', hand: 'Mực nhòe vì nước mặn, kẻ cột cẩn thận.', reward: { gold: 1400, mats: { soul: 8, ruby2: 1 } } },
   tally: { name: 'Sổ Đếm Của Người Lái Đò', hand: 'Không có chữ, chỉ có vạch. Vậy mà ngươi đọc được.', reward: { gold: 1600, mats: { soul: 10, onyx2: 1 } } },
+  reap: { name: 'Thư Của Cô Thợ Gặt', hand: 'Viết trên giấy bao bột, chữ nhỏ và đều như đường kim.', reward: { gold: 300, mats: { cloth: 8, soul: 2 } } },
 };
 
 export const PAGES = [
@@ -41,6 +42,9 @@ export const PAGES = [
   { id: 'tally2', set: 'tally', region: 'ossuary', name: 'Trang toàn khoảng trống', text: ['Đêm nào cũng một hàng. Bảy mươi ba vạch, một khoảng trống. Hàng nào cũng thẳng.', 'Khoảng trống mỗi năm một rộng thêm. Người vẽ chừa chỗ cho một đứa trẻ đang lớn.'] },
   { id: 'tally3', set: 'tally', region: 'coral', name: 'Trang gạch', text: ['Ba trăm mười hai vạch, gạch đi, ghi lại, gạch đi. Chuyến sau, chuyến sau, chuyến sau.', 'Mép giấy có vết mái chèo miết. Người vẽ đã tì lên đây đứng nhìn rất lâu.'] },
   { id: 'tally4', set: 'tally', region: 'ferry', name: 'Trang cuối', text: ['Bảy mươi ba vạch. Khoảng trống có vẽ một cái mặt nhỏ, đang ngủ, miệng há ra.', 'Dưới cùng là phép trừ: số xu đã nhận, trừ số xu phải trả. Còn lại một.'] },
+  { id: 'reap1', set: 'reap', region: 'mill', name: 'Công thứ mười hai', text: ['Mười hai công rồi mẹ ạ. Ông chủ cối tính sòng phẳng, trưa nào con cũng chừa ông một phần cơm.', 'Đứng ngoài đồi trông thấy đèn nhà mình.'] },
+  { id: 'reap2', set: 'reap', region: 'mill', name: 'Viết vội', text: ['Mấy hôm nay cả đội ho. Chắc tại bụi lúa.', 'Ông chủ cho nằm riêng ngoài kho, ôm chăn ra tận nơi. Ông bảo mai đỡ thì gặt tiếp.'] },
+  { id: 'reap3', set: 'reap', region: 'mill', name: 'Thư chưa gửi', text: ['Mẹ đừng ra đây. Ngày nào mẹ nhìn lên đồi mà còn thấy con đứng gặt, thì là con vẫn khỏe.', 'Con ký tên: Lysa.'] },
 ];
 for (const p of PAGES) Object.assign(p, { n: PAGES.filter((o) => o.set === p.set).indexOf(p) + 1 });
 export const pagesOf = (set) => PAGES.filter((p) => p.set === set);

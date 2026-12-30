@@ -3,6 +3,7 @@ import ash from './themes/ash.js';
 import coral from './themes/coral.js';
 import frost from './themes/frost.js';
 import harbor from './themes/harbor.js';
+import mill from './themes/mill.js';
 import salt from './themes/salt.js';
 import swamp from './themes/swamp.js';
 import wild from './themes/wild.js';
@@ -17,9 +18,9 @@ const crypt = (n, size, tier, links, more) => ({ name: `Hầm Mộ Malgrath, t�
 
 export const REGIONS = {
   town: { name: 'Thành Valdrak', sub: 'Nơi trú ẩn cuối cùng trên miệng hầm mộ', gen: 'town', slot: 'town', size: 72, tier: 1, links: ['crypt1', 'wild', 'rift'], waypoint: true },
-  wild: outdoor('Hoang Dã Valdrak', 'Quái vật kéo về không dứt. Săn, nhặt, và giữ mạng.', 1, wild, ['town', 'swamp', 'den']),
+  wild: { ...outdoor('Hoang Dã Valdrak', 'Quái vật kéo về không dứt. Săn, nhặt, và giữ mạng.', 1, wild, ['town', 'swamp', 'den', 'mill']), late: 1 },
   swamp: { ...outdoor('Đầm Lầy Sương Độc', 'Nước đen nuốt tiếng chân. Đừng rời đường mòn quá lâu.', 1.6, swamp, ['wild', 'ash', 'sunken'], { boss: 'matron', name: 'Ổ Mẹ Đầm Lầy', radius: 12 }), late: 1 },
-  ash: { ...outdoor('Cao Nguyên Tro Tàn', 'Đất còn ấm từ trận thiêu cuối cùng.', 2.2, ash, ['swamp', 'abbey', 'foundry'], { boss: 'colossus', name: 'Lò Nung Khổng Lồ', radius: 13 }), late: 1 },
+  ash: { ...outdoor('Cao Nguyên Tro Tàn', 'Đất còn ấm từ trận thiêu cuối cùng.', 2.2, ash, ['swamp', 'abbey', 'foundry', 'mill'], { boss: 'colossus', name: 'Lò Nung Khổng Lồ', radius: 13 }), late: 2 },
   abbey: { ...outdoor('Tu Viện Đổ Nát', 'Chuông đã rơi, lời cầu nguyện thì chưa dứt.', 2.8, abbey, ['ash', 'frost', 'ossuary']), late: 2 },
   crypt1: crypt(1, 48, 1, ['town', 'crypt2'], { rooms: 6, sub: 'Tìm cầu thang xuống tầng sâu hơn' }),
   crypt2: crypt(2, 48, 1.4, ['crypt1', 'crypt3'], { rooms: 6, waypoint: true, sub: 'Tiếng xiềng vọng lên từ dưới chân' }),
@@ -35,6 +36,7 @@ export const REGIONS = {
   coral: { ...outdoor('Rừng Người Chờ', 'San hô mọc thành hàng, hàng nào cũng quay mặt ra bến.', 5, coral, ['harbor', 'ferry']), act: 2 },
   wreck: side('Xác Tàu Hi Vọng', 'Ba trăm mười hai hành khách. Chưa ai xuống tàu.', 4.8, 'harbor', { act: 2 }),
   ferry: side('Bến Đò Vong', 'Con đò đậu giữa dòng, còn trống đúng một chỗ.', 5.5, 'coral', { size: 56, rooms: 7, act: 2, lair: { boss: 'ferryman', name: 'Giữa Dòng', radius: 13 } }),
+  mill: outdoor('Đồi Cối Xay', 'Lúa không ai gặt. Cối vẫn quay, không ai biết nó đang xay gì.', 1.6, mill, ['wild', 'ash']), // đường thứ hai từ Hoang Dã tới Tro Tàn
   // Luôn đứng cuối: hạt giống của vùng khác tính theo thứ tự trong bảng. Bản đồ thật do zones.openRift định mỗi lượt.
   rift: { name: 'Khe Nứt Hư Vô', sub: 'Lấp đầy hư không trước khi vết nứt khép lại', gen: 'dungeon', slot: 'wild', size: 56, tier: 1, links: ['town'], rooms: 8, waypoint: false, respawn: 30 },
 };

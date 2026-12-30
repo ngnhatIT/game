@@ -60,7 +60,7 @@ export const GROUND_SPAN = { soil: 6, flag: 8, ash: 7, mud: 7, snow: 8, tile: 8,
 /** Hai chất của mỗi vùng: nền chính, và chất tràn lên theo mảng (màu lấy từ `dust`, không có thì `dirt` trong looks.js). */
 export const SURFACES = {
   town: ['flag', 'soil'], wild: ['soil', 'mud'], swamp: ['mud', 'soil'], ash: ['ash', 'ash'], abbey: ['flag', 'snow'], frost: ['snow', 'snow'],
-  salt: ['salt', 'salt'], harbor: ['quay', 'reef'], coral: ['reef', 'mud'],
+  salt: ['salt', 'salt'], harbor: ['quay', 'reef'], coral: ['reef', 'mud'], mill: ['soil', 'mud'],
   crypt1: ['flag', 'soil'], crypt2: ['flag', 'mud'], crypt3: ['flag', 'ash'], den: ['soil', 'mud'],
 };
 

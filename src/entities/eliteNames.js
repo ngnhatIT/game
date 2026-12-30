@@ -9,6 +9,7 @@ const FOLK = {
   salt: ['Chú Cào Muối', 'Mụ Khát', 'Lão Phơi Ruộng', 'Anh Xúc Gò', 'Cô Trùm Khăn', 'Ông Nứt Môi', 'Bà Ướp Cá', 'Thằng Gánh Nước', 'Lão Coi Kho', 'Chị Đi Chân Đất', 'Ông Lái Buôn', 'Cậu Liếm Đá', 'Bác Đẩy Xe', 'Người Quên Mũ'],
   harbor: ['Thủy Thủ Bram', 'Lão Vá Buồm', 'Cô Bán Cá', 'Anh Thắt Nút', 'Đầu Bếp Tàu', 'Cai Bến Morrow', 'Thằng Trốn Vé', 'Ông Kéo Neo', 'Bà Khách Mũ Xanh', 'Hoa Tiêu Lune', 'Phu Khoang Đáy', 'Lính Đếm Người', 'Cậu Say Sóng', 'Ông Trét Thuyền'],
   coral: ['Người Đứng Thứ Chín', 'Cô Cầm Va Li', 'Ông Hỏi Giờ', 'Bà Giữ Chỗ', 'Anh Đứng Hộ', 'Chị Bế Gối', 'Lão Ngủ Đứng', 'Cậu Chen Hàng', 'Người Không Xu', 'Bà Gói Cơm', 'Ông Mang Lồng Chim', 'Cô Viết Thư', 'Đôi Giày Lẻ', 'Người Quay Lưng'],
+  mill: ['Lão Đập Lúa', 'Cô Bó Rạ', 'Thằng Đuổi Quạ', 'Ông Mài Hái', 'Bà Sàng Thóc', 'Chú Đánh Xe Bò', 'Mụ Mót Lúa', 'Anh Vác Bao', 'Bé Coi Trâu', 'Ông Vá Cánh Cối', 'Chị Giần Cám', 'Bác Đếm Thúng', 'Cậu Leo Đụn', 'Người Ngủ Kho'],
 };
 const HOME = { den: 'wild', sunken: 'swamp', foundry: 'ash', ossuary: 'abbey', icehall: 'frost', wreck: 'harbor', ferry: 'coral' };
 export const NICKNAMES = {

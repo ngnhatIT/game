@@ -20,18 +20,18 @@ const layout = (d) => createHash('sha1').update(JSON.stringify([
   [d.start.cx, d.start.cz], d.waypoint, d.shrines, d.chest, d.arena,
 ])).digest('hex').slice(0, 12);
 
-// Đầm, tro, tu viện đổi ở Hồi Hai vì có thêm miệng hầm phụ; map-guard.test.js canh bãi, cổng, trụ, bàn thờ vẫn nguyên chỗ.
+// Đầm, tro, tu viện đổi ở Hồi Hai vì có thêm miệng hầm phụ, Hoang Dã và tro đổi lần nữa vì có thêm lối lên Đồi Cối Xay; map-guard.test.js canh bãi, cổng, trụ, bàn thờ vẫn nguyên chỗ.
 const GOLDEN = {
   'abbey/33': 'dd5b9b4e2ad6', 'abbey/7': 'e01959ee5b35', 'abbey/99991': 'f7816da30c99',
-  'ash/33': 'ce926b6e5b56', 'ash/7': '86ee981cc917', 'ash/99991': '9254b0b4cd42',
+  'ash/33': '24c6aab3f524', 'ash/7': '5e3cd2841a0e', 'ash/99991': 'b8fd96593b96',
   'crypt1/33': 'f1c7b98f963c', 'crypt1/7': '6fb3f2584212', 'crypt1/99991': 'c8f2bb92f705',
   'crypt2/33': 'a8ac3399d98b', 'crypt2/7': '61dae4ce3060', 'crypt2/99991': '2c1d7228ec4d',
   'crypt3/33': '0633d5c9d7dc', 'crypt3/7': '1312e02de812', 'crypt3/99991': '3baa04fc7dd0',
   'den/33': '14f439fb02c1', 'den/7': 'cf9c27fcda1d', 'den/99991': 'a7c704e1976f',
   'rift:abbey': '2351a6e3118b', 'rift:ash': '9610d6298761', 'rift:crypt': '47b96d5b6407',
   'rift:swamp': '3cb9f275861e', 'rift:wild': '0c741c812cda', 'swamp/33': 'dea6db8ca469',
-  'swamp/7': '0c7d90000471', 'swamp/99991': '209d928d0b7a', 'wild/33': 'f09bceeec048',
-  'wild/7': '18faca70b7d6', 'wild/99991': 'd0afcabcef3e', town: '1923d5be5b64',
+  'swamp/7': '0c7d90000471', 'swamp/99991': '209d928d0b7a', 'wild/33': 'ab4a8e1edeb7',
+  'wild/7': '308c51a390b8', 'wild/99991': 'b3ae21bac9b3', town: '1923d5be5b64',
 };
 
 test('lưới bản đồ của mọi vùng y nguyên với cùng seed: bản lưu dựa vào đó', () => {

@@ -327,6 +327,26 @@ export const DEED_PROPS = {
       k.add(tube([[-1.6, 0.85, 0], [-0.8, 0.7, 0.3], [0, 0.82, 0.1], [0.8, 0.68, -0.25], [1.6, 0.86, 0]], [0.014, 0.014, 0.014, 0.014, 0.014], 5), ROPE);
     },
   },
+  scare: { // bù nhìn mặc áo thợ gặt: cọc chữ thập, bao tải nhồi rơm, nón rộng vành
+    color: 0xffd98a, halo: 1.2,
+    make(k) {
+      const COAT = mat(0x5f5a4c, 0, 0.95), STRAW = mat(0xc79a4c, 0, 0.95);
+      pebbles(k, 6, 0.4, LOAM);
+      k.add(cyl(0.05, 0.07, 2, 7), WOOD, [0, 1, 0], [0, 0, 0.05], 1, true);
+      k.add(cyl(0.04, 0.05, 1.7, 7), WOOD, [0, 1.42, 0], [0, 0, HALF + 0.09], 1, true);
+      k.add(cyl(0.24, 0.42, 0.95, 9), COAT, [0, 1.08, 0], [0, 0, 0.05], [1, 1, 0.6], true);
+      for (const s of [-1, 1]) {
+        k.add(cyl(0.1, 0.17, 0.62, 8), COAT, [s * 0.44, 1.4 - s * 0.03, 0], [0, 0, HALF * s + 0.1], [1, 1, 0.8], true);
+        for (let i = 0; i < 5; i++) k.add(cyl(0.008, 0.016, 0.3, 4), STRAW, [s * 0.86, 1.38 + (i - 2) * 0.025, (i % 3 - 1) * 0.05], [0, 0, HALF * s + (i - 2) * 0.16]);
+      }
+      for (let i = 0; i < 9; i++) k.add(cyl(0.012, 0.02, 0.3, 4), STRAW, [Math.sin(i * 0.7) * 0.36, 0.52, Math.cos(i * 0.7) * 0.22], [hash(i) - 0.5, 0, hash(i + 5) - 0.5]);
+      k.add(ball(0.21, 12, 9), LINEN, [0, 1.8, 0.02], [0, 0, 0.12], [1, 1.12, 0.95], true);
+      for (const s of [-1, 1]) k.add(ball(0.025, 6, 4), PIT, [s * 0.08, 1.83, 0.21]);
+      k.add(cyl(0.16, 0.2, 0.2, 10), STRAW, [0, 2.06, 0], [0, 0, 0.12], 1, true);
+      k.add(cyl(0.44, 0.47, 0.035, 14), STRAW, [0, 1.97, 0], [0, 0, 0.12], 1, true);
+      k.add(box(0.16, 0.12, 0.02), LIT, [0.12, 1.22, 0.26], [-0.1, 0, 0.05]); // mảnh vải thêu tên trên ngực
+    },
+  },
   saltman: { // người hóa muối đang khom lưng kéo thừng
     color: 0xffe2d8, halo: 1.3,
     make(k) {

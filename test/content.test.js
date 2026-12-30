@@ -9,7 +9,7 @@ import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
 import { ACT2, CHAPTER_STEPS, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
 import { REGIONS } from '../src/world/regions.js';
 
-const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman'.split(' ');
+const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman scare'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
 // Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.
@@ -92,7 +92,7 @@ test('hai việc đầu game: Wend nhờ ngay, Pell đợi khép chương I cho 
 test('tổng quà vĩnh viễn đúng thiết kế', () => {
   const sum = {};
   for (const d of DEEDS) for (const k in d.reward.gift) sum[k] = Math.round(((sum[k] ?? 0) + d.reward.gift[k]) * 1000) / 1000;
-  assert.deepEqual(sum, { points: 5, life: 90, potions: 2, armor: 0.06, energy: 20, crit: 0.03, find: 0.15 });
+  assert.deepEqual(sum, { points: 5, life: 110, potions: 2, armor: 0.06, energy: 20, crit: 0.03, find: 0.15 });
 });
 
 test('Hồi Hai: bảy chương, đủ lời, ai nói cũng có tên', () => {
@@ -146,5 +146,5 @@ test('chữ: không gạch ngang dài, không lẫn nghề của lớp khác, id
 test('mảnh thư mới chỉ nằm ở vùng trước đây chưa có trang', () => {
   assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
   const old = new Set(PAGES.slice(0, 16).map((p) => p.region));
-  for (const p of PAGES.slice(16)) assert.ok(!old.has(p.region) && ['light', 'manifest', 'tally'].includes(p.set), p.id);
+  for (const p of PAGES.slice(16)) assert.ok(!old.has(p.region) && ['light', 'manifest', 'tally', 'reap'].includes(p.set), p.id);
 });

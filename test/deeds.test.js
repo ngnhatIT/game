@@ -481,6 +481,8 @@ test('dẫn đường không xuyên hầm phụ khó, kể cả khi hai hầm th
   assert.equal(nextRegion('swamp', 'abbey'), 'ash');
   assert.equal(nextRegion('swamp', 'ossuary'), 'ash');
   assert.equal(nextRegion('sunken', 'abbey'), 'swamp');
+  assert.equal(nextRegion('wild', 'ash'), 'swamp', 'hai đường bằng nhau thì truyện vẫn dẫn qua đầm');
+  assert.equal(nextRegion('mill', 'abbey'), 'ash');
   assert.equal(nextRegion('abbey', 'ossuary'), 'ossuary');
   for (const from in REGIONS) for (const to in REGIONS) if (from !== to) assert.ok(nextRegion(from, to), `${from} ${to}`);
 });
