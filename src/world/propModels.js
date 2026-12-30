@@ -194,7 +194,7 @@ const dressed = new WeakMap(); // uniforms của vùng -> vật liệu đã kho�
 const WHITE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();
 
 /** Dựng InstancedMesh cho `items`: [{name, matrix: Matrix4 (world), tint?: [r, g, b]}]. `uniforms` là bộ của buildLevel. Tên chưa nạp thì bỏ qua. */
-export function instanceProps(scene, items, uniforms) {
+export function instanceProps(scene, items, uniforms, shadow = true) {
   const groups = Map.groupBy(items.filter((i) => props[i.name]), (i) => i.name);
   if (!dressed.has(uniforms)) dressed.set(uniforms, new Map());
   const materials = dressed.get(uniforms);
@@ -208,7 +208,7 @@ export function instanceProps(scene, items, uniforms) {
     });
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     mesh.receiveShadow = true;
-    mesh.castShadow = geometry.boundingBox.max.y * list.reduce((k, i) => Math.max(k, i.matrix.getMaxScaleOnAxis()), 0) > 0.35; // vật thấp sát đất: bóng khuất đã đủ, khỏi vẽ thêm hai lượt bóng
+    mesh.castShadow = shadow && geometry.boundingBox.max.y * list.reduce((k, i) => Math.max(k, i.matrix.getMaxScaleOnAxis()), 0) > 0.35; // vật thấp sát đất: bóng khuất đã đủ, khỏi vẽ thêm hai lượt bóng
     mesh.name = name;
     tend(mesh, uniforms);
     mesh.material.addEventListener('dispose', () => mesh.dispose());

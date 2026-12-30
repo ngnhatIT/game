@@ -187,7 +187,7 @@ function fallenGiant(b, rng, extra) {
   // Đầu: nằm nghiêng, mặt quay về người xem.
   pose(b, extra, [-1.75, 0.95, 2.0], [-0.55, 0.35, 0.62], 1.18, () => {
     if (b.prop('da_dau', undefined, 0, 1, HUSK)) {
-      for (const s of [-1, 1]) extra.glow.add(SHAPE.ball, [s * 0.36, 0.19, 0.76], [0.13, 0.05, 0.07], tone(COAL, 2.6), null, false);
+      for (const s of [-1, 1]) extra.glow.add(SHAPE.ball, [s * 0.38, 0.2, 0.72], [0.15, 0.06, 0.08], tone(COAL, 2.2), null, false);
       return;
     }
     b.add(SHAPE.ball, [0, 0.25, -0.15], [0.95, 1.05, 0.95], shade(), null, false).add(SHAPE.taper, [0, -0.3, 0.32], [1.25, 1.25, 0.95], shade(1.05), [Math.PI, 0, 0], false)

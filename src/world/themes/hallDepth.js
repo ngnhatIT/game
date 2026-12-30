@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CELL } from '../../core/config.js';
 import { cellAt, toCell, toWorld } from '../dungeon.js';
-import { prop } from '../propModels.js';
+import { instanceProps, prop } from '../propModels.js';
+import { Builder } from '../props.js';
 import { ceiling } from '../wildProps.js';
 import { HALLS, channels, hallRing, hash, markSite, models } from './halls.js';
 
@@ -143,16 +144,17 @@ function topOf(name) {
 /** Dựng phần chiều sâu; gọi trước khi gom đạo cụ. */
 export function deepen(scene, d, chunkAt, wallHeight, uniforms) {
   const id = d.region, hall = HALLS[id], clamp = (v) => Math.min(d.size - 1, Math.max(0, v)), at = (x, z) => chunkAt(clamp(toCell(x)), clamp(toCell(z))).trim;
-  const wash = hall.wash ?? [1, 1, 1], dim = (k) => wash.map((v) => v * k), walls = models(id, 'wall'), tall = models(id, 'pillar');
+  const wash = hall.wash ?? [1, 1, 1], dim = (k) => wash.map((v) => v * k), walls = models(id, 'wall'), slim = models(id, 'pillar').filter((n) => prop(n).geometry.index.count < 7500), tall = slim.length ? slim : ['hall_crypt1_pillar0', 'hall_crypt1_pillar1'].filter(prop); // đồ nền không đáng một trụ 7000 tam giác, thiếu mẫu nhẹ thì mượn trụ đá của hầm mộ
   if (walls.length && tall.length) {
-    const list = tiers(d, wallHeight), has = new Set(list.map((t) => `${t.cx},${t.cz},${t.nx}`));
+    const back = new Builder(), list = tiers(d, wallHeight), has = new Set(list.map((t) => `${t.cx},${t.cz},${t.nx}`));
     for (const t of list) {
       const r = hash(t.cx * 2 + t.nx, t.cz * 2 + t.nz, 43), yaw = Math.atan2(t.nx, t.nz), next = (s) => has.has(`${t.cx + t.nz * s},${t.cz + t.nx * s},${t.nx}`);
-      at(t.x, t.z).at(t.x, 0, t.z, yaw).prop(r.pick(walls), [0, TIER, 0], 0, [1.02, 1, 1], dim(0.62));
+      back.at(t.x, 0, t.z, yaw).prop(r.pick(walls), [0, TIER, 0], 0, [1.02, 1, 1], dim(0.62));
       // Trụ che đầu hồi và chia nhịp.
-      if (!next(1) || (t.nx ? t.cz : t.cx) % 4 === 0) at(t.x, t.z).at(t.x + t.nz * 1, 0, t.z + t.nx * 1).prop(tall[0], [t.nx * 0.1, TIER - 0.2, t.nz * 0.1], 0, [0.8, 0.98, 0.8], dim(0.75));
-      if (!next(-1)) at(t.x, t.z).at(t.x - t.nz * 1, 0, t.z - t.nx * 1).prop(tall[0], [t.nx * 0.1, TIER - 0.2, t.nz * 0.1], 0, [0.8, 0.98, 0.8], dim(0.75));
+      if (!next(1) || (t.nx ? t.cz : t.cx) % 4 === 0) back.at(t.x + t.nz * 1, 0, t.z + t.nx * 1).prop(tall[0], [t.nx * 0.1, TIER - 0.2, t.nz * 0.1], 0, [0.8, 0.98, 0.8], dim(0.75));
+      if (!next(-1)) back.at(t.x - t.nz * 1, 0, t.z - t.nx * 1).prop(tall[0], [t.nx * 0.1, TIER - 0.2, t.nz * 0.1], 0, [0.8, 0.98, 0.8], dim(0.75));
     }
+    instanceProps(scene, back.props, uniforms, false); // bóng đổ ra ngoài vách, không ai thấy
   }
   for (const w of doorways(d)) {
     const k = (w.w * CELL / 2 + 0.45) / 2.5, b = at(w.x, w.z).at(w.x, 0, w.z, w.yaw);
