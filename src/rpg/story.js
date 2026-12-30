@@ -1,6 +1,6 @@
 import { REGIONS, nextRegion } from '../world/regions.js';
 import { SETTLERS } from '../town/settlers.js';
-import { grant, needsRoom } from './gifts.js';
+import { grant } from './gifts.js';
 import { origin, ORIGINS, weave } from './origins.js';
 import { PAGES, pagesOf, SETS_OF_PAGES, spotsOf } from './pages.js';
 import { ACT2, CHAPTER_STEPS, FATE_ASK, FATES, WEAVE2 } from './story2.js';
@@ -366,10 +366,23 @@ export class Story {
     if ((this.acc += dt) < 0.5) return;
     this.acc = 0;
     const { chapter: c, game: g } = this;
-    if (!c || this.done || this.have < c.aim.goal) return;
+    if (this.done) return this.#recall();
+    if (!c || this.have < c.aim.goal) return;
     this.done = true;
+    if (g.guide) g.guide.id = 'story'; // chuyện chờ khép thì V đi ngay
     g.ui.feat('deed', `${ROMAN[this.at]}: ${c.name}`, `${c.memory.length ? 'Một ký ức vừa trở lại (H). ' : ''}Về gặp ${whereIs(c.giver)}`);
     g.audio.play('reveal');
+  }
+
+  // Ký ức trở lại ngay ngoài bãi, lúc quanh mình đã yên, để về gặp người kể chỉ còn nghe lời họ. Chương phải chọn thì ký ức nằm trong lúc hỏi.
+  #recall() {
+    const { game: g } = this, { player: p, ui } = g;
+    if (this.heard || !this.met || !ui.tale?.play || this.asks) return;
+    const { memory } = this.telling(), busy = !p.alive || ui.hasModal || ui.panels?.some((o) => o.isOpen) || g.activeBoss || g.scenes?.run || g.deeds?.held || g.enemyList?.some((m) => m.alive && Math.hypot(m.x - p.x, m.z - p.z) < 16);
+    this.still = busy ? 0 : (this.still ?? 0) + 0.5;
+    if (!memory.length || this.still < (g.zones.inTown ? 1.5 : 4)) return;
+    this.still = 0;
+    ui.tale.play(memory, () => { this.heard = true; });
   }
 
   /** Những câu sẽ nói khi gặp người kể; làm xong trước khi nghe thì nghe luôn cả đầu lẫn cuối. */
@@ -427,8 +440,6 @@ export class Story {
   /** Cái huyệt nhỏ chỉ lấp được khi Selvane đã nhờ. */
   get digging() { return this.chapter?.id === 'sleep' && this.met && !this.buried; }
 
-  /** Lý do chưa trả được chương, chuỗi rỗng là được. */
-  get blocked() { return this.done && this.pays && needsRoom(this.chapter.reward) && !this.game.player.inventory.bag.includes(null) ? 'Túi đồ đã đầy, hãy bán bớt rồi nói chuyện' : ''; }
   // Việc đã xong từ trước khi có cốt truyện thì chỉ có chuyện để nghe, không trả thưởng dồn.
   get pays() { return !this.known.includes(this.chapter.id); }
 
@@ -446,7 +457,7 @@ export class Story {
     return { chapter: c, reward };
   }
 
-  begin(at) { Object.assign(this, { at, met: false, done: false, heard: false, from: fallen(this.game) }); }
+  begin(at) { Object.assign(this, { at, met: false, done: false, heard: false, still: 0, from: fallen(this.game) }); }
 
   /** Chỗ bản đồ phải chỉ tới; `ways` là lối đi của vùng đang đứng. */
   mark(ways) {
@@ -459,13 +470,13 @@ export class Story {
     return ways.find((o) => o.to === next) ?? null;
   }
 
-  save() { const { at, met, done, from, known, choice, pages, buried, guarded, fate } = this; return { at, met, done, from, known, choice, pages, buried, guarded, fate }; }
+  save() { const { at, met, done, from, known, choice, pages, buried, guarded, fate, heard } = this; return { at, met, done, from, known, choice, pages, buried, guarded, fate, ...(heard && { heard }) }; }
 
   /** `won`: Malgrath đã ngã mà chưa sang vòng; main.js sang vòng ngay sau khi nạp nên lần ngã đó phải tính là cũ. */
   load(s, won = false) {
     if (!s) { this.infer(); this.from += Number(won); return; }
     const at = Math.max(0, Math.min(CHAPTERS.length, Math.trunc(s.at) || 0));
-    Object.assign(this, { at, met: Boolean(s.met), done: Boolean(s.done), from: Number(s.from) || 0, known: Array.isArray(s.known) ? s.known : [],
+    Object.assign(this, { at, met: Boolean(s.met), done: Boolean(s.done), heard: Boolean(s.heard), from: Number(s.from) || 0, known: Array.isArray(s.known) ? s.known : [],
       choice: Object.hasOwn(VERDICTS, s.choice) ? s.choice : null, pages: Array.isArray(s.pages) ? PAGES.map((p) => p.id).filter((id) => s.pages.includes(id)) : [], buried: Boolean(s.buried), guarded: Boolean(s.guarded), fate: Object.hasOwn(FATES, s.fate) ? s.fate : null });
   }
 

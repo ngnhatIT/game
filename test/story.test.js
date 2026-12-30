@@ -78,13 +78,13 @@ test('Malgrath phải ngã sau khi chương của hắn bắt đầu', () => {
   assert.equal(g.story.have, 1, 'sang vòng mới rồi vẫn tính');
 });
 
-test('túi đầy thì chưa khép chương, không mất thưởng', () => {
+test('túi đầy vẫn khép được chương, món thưởng chờ sẵn', () => {
   const g = makeGame();
   act(g, 'knock');
+  const { reward } = CHAPTERS[g.story.at];
   g.player.inventory.bag.fill({ rarity: 0 });
-  assert.match(g.story.blocked, /đầy/);
-  g.player.inventory.bag[0] = null;
-  assert.equal(g.story.blocked, '');
+  g.story.hear();
+  assert.deepEqual([g.story.at, g.player.owed?.length ?? 0], [1, Number(Boolean(reward.item))]);
 });
 
 test('bản lưu cũ: vào chương đầu tiên chưa làm; việc đã làm từ trước chỉ kể, không thưởng', () => {

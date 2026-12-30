@@ -18,6 +18,7 @@ const TITLES = { smith: 'Thợ Rèn', merchant: 'Thương Nhân', seer: 'Bà Đ�
 const TOLLS = { knock: 2, bells: 1, debt: 2, 'own-paladin': 1 }; // tranh nào có chuông rung ở câu thứ mấy
 /** Tranh của một câu; chương chưa có tranh thì chỉ có lời. */
 const artOf = (text) => { const art = artFor(text); return art && PLATE_IDS.includes(art.id) ? art : null; };
+const KEEP = 4, RUN = 7; // lời giao việc dài hơn chừng này câu thì phần sau nói với theo; hai chuyện liền nhau quá số trang này thì để người nghe tự bấm tiếp
 const EARLY = 350; // ms: đang đánh dở mà cảnh hiện ra thì cú bấm ấy là đánh, không phải qua câu
 const NEXT = ['Enter', ' ', 'f', 'F', 'ArrowRight'];
 const spoils = ({ item, outfit, ...rest }) => [
@@ -167,9 +168,7 @@ export class Tale {
   /** Nói chuyện với `npc`; false nếu người này chưa có gì để kể (mở cửa hàng như thường). */
   talk(npc, then) {
     const { game: g } = this, { story, ui, deeds } = g;
-    if (deeds?.speak(npc)) return true;
-    if (!story.waits(npc)) return this.#errand(npc);
-    if (story.blocked) { ui.toast(story.blocked, '#ff8a6a'); return Boolean(SETTLERS[npc]); }
+    if (!story.waits(npc)) return deeds?.speak(npc) || this.#errand(npc); // chuyện chính chờ kể thì đi trước mọi việc khác
     if (story.asks) {
       this.ask(story.before(), Object.entries(story.asks).map(([id, v]) => ({ id, ...v })), npc, (id) => {
         const v = story.choose(id);
@@ -178,15 +177,17 @@ export class Tale {
       });
       return true;
     }
-    this.play([...story.scene(), ...(story.done ? story.coda() : [])], () => {
+    const lines = [...story.scene(), ...(story.done ? story.coda() : [])], tail = story.done ? [] : lines.splice(KEEP);
+    this.play(lines, () => {
       const over = story.hear();
+      if (tail.length) story.voice.tail(tail.map((o) => (Array.isArray(o) ? [nameOf(o[0]), o[1]] : ['', o])));
       then?.();
       if (!over) return void ui.feat('tale', `${ROMAN[story.at]}: ${story.chapter.name}`, story.chapter.aim.text);
       g.player.refreshStats();
       ui.inventory.refresh();
       g.audio.play('legendary', g.player);
       ui.feat('tale', `${ROMAN[CHAPTERS.indexOf(over.chapter)]} đã khép`, over.reward ? `Nhận ${spoils(over.reward).map((r) => r.text).join(', ')}` : 'Việc này ngươi đã làm từ trước');
-      if (story.waits(npc)) this.talk(npc); // cùng người kể tiếp chương sau
+      if (story.waits(npc) && lines.length + Math.min(KEEP, story.scene().length) <= RUN) this.talk(npc); // cùng người kể tiếp chương sau
     });
     return true;
   }

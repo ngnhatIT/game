@@ -8,16 +8,16 @@ const filled = (o) => Object.keys(o).length > 0;
 
 /** Tiến trình cần giữ. Địa hình sinh lại từ seed; quái, lính và đồ dưới đất thì không lưu. */
 export function snapshot({ time, player: p, zones, boss, den, waypoints, quests, shop, rift, feats, story, moon, deeds, scenes, been, actShown, marked, guide }) {
-  const { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts, inventory, tree } = p, { records } = zones;
+  const { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts, owed, inventory, tree } = p, { records } = zones;
   return {
     v: VERSION, time, seed: zones.seed, wildSeed: zones.wildSeed, depth: zones.depth, won: !boss.alive,
-    player: { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts: gifts && Object.keys(gifts).length ? gifts : undefined, bag: inventory.bag, equipment: inventory.equipment },
+    player: { level, xp, gold, potions, energyPotions, mats, aspects, boon, gifts: gifts && Object.keys(gifts).length ? gifts : undefined, owed: owed?.length ? owed : undefined, bag: inventory.bag, equipment: inventory.equipment },
     tree: { points: tree.points, ranks: tree.ranks, slots: tree.slots },
     waypoints: [...waypoints.open], been: been && [...been],
     memos: Object.fromEntries(Object.values(records).filter((r) => r.id !== 'rift' && filled(r.memo)).map((r) => [r.id, r.memo])),
     den: { cleared: Boolean(records.den?.map.cleared), rewarded: den.rewarded },
     quests: {
-      nextId: quests.nextId, active: quests.active.map(thinCamp),
+      nextId: quests.nextId, recent: quests.recent?.length ? quests.recent : undefined, active: quests.active.map(thinCamp),
       board: Object.fromEntries(Object.entries(quests.board).map(([npc, list]) => [npc, list.map(thinCamp)])),
       regions: [...new Set(quests.camps.map((c) => c.region))],
     },
@@ -54,6 +54,7 @@ export function restore({ player: p, zones, den, waypoints, quests, shop, rift, 
   const real = (list) => list.map((q) => (q.camp ? { ...q, camp: camps.find((c) => c.region === q.camp.region && c.name === q.camp.name) } : q))
     .filter((q) => q.kind !== 'hunt' || q.camp); // bản mới bỏ bãi này thì chỉ mất một việc săn
   quests.nextId = s.quests.nextId;
+  quests.recent = s.quests.recent ?? [];
   quests.chart(camps);
   quests.active = real(s.quests.active);
   for (const npc in quests.board) quests.board[npc] = real(s.quests.board[npc]);
@@ -62,7 +63,7 @@ export function restore({ player: p, zones, den, waypoints, quests, shop, rift, 
   deeds?.load(s.deeds); // trước truyện: truyện hỏi bước đã đi tới đâu
   story?.load(s.story, s.won); // sau cùng: bản lưu cũ suy ra chương từ những thứ vừa nạp ở trên
   scenes?.load?.(s.scenes);
-  if (guide) guide.id = s.track ?? null; // việc không còn thì Guide tự về cốt truyện
+  if (guide) guide.id = (story?.phase === 'close' ? 'story' : s.track) ?? null; // truyện chờ khép đi trước; việc không còn thì Guide tự về cốt truyện
 }
 
 /** Mỗi lớp một ô lưu; Tử Linh Sư giữ khóa cũ nên bản lưu trước khi có lớp vẫn chơi tiếp được. */

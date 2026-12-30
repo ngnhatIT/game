@@ -184,8 +184,12 @@ const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['gh
   sunken: ['wraith', 'ghoul'], foundry: ['cultist', 'brute'], ossuary: ['archer', 'cultist'], icehall: ['shard', 'wraith'], wreck: ['salter', 'drowned'], ferry: ['drowned', 'siren'], mine: ['salter', 'brute'], bridal: ['wraith', 'siren'] };
 export const raidOf = (region) => RAIDS[region] ?? ['ghoul', 'cultist'];
 
+const plain = { chance: () => false }, typesOf = (kind) => PACKS[kind](12, plain).map((p) => p.type);
+/** Các kiểu bầy của vùng có loài `type`. */
+export const kindsWith = (region, type) => mixOf(region).filter((kind) => typesOf(kind).includes(type));
+
 /** Các loại quái chắc chắn gặp ở vùng này. */
 export function roster(region) {
-  const plain = { chance: () => false }, seen = new Set(mixOf(region).flatMap((kind) => PACKS[kind](12, plain).map((p) => p.type)));
+  const seen = new Set(mixOf(region).flatMap(typesOf));
   return Object.keys(TYPES).filter((type) => seen.has(type));
 }

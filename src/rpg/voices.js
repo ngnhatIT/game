@@ -135,6 +135,9 @@ export class Voice {
     this.until = 0;
   }
 
+  /** Người vừa nói xong còn dặn với theo: `[[tên, câu], ...]`, không dừng game. */
+  tail(lines) { Object.assign(this, { queue: lines, until: 0 }); }
+
   update() {
     const { game: g, foe } = this, b = g.activeBoss ?? null;
     if (b && b !== foe) {
@@ -145,10 +148,10 @@ export class Voice {
     else if (foe && !g.player.alive) this.#end('slay');
     else if (foe && !b) this.foe = null;
     else if (foe && b.phase > this.phase) this.say(b, `phase${(this.phase = b.phase)}`);
-    if (!this.until && !this.queue.length || g.time < this.until) return;
-    const text = this.queue.shift() ?? '';
+    if (!this.until && !this.queue.length || g.time < this.until || (this.queue.length && g.ui.hasModal)) return;
+    const said = this.queue.shift() ?? '', [name, text] = Array.isArray(said) ? said : [this.name, said];
     this.until = text && g.time + spoken(text);
-    g.ui.tale?.say(this.name, text);
+    g.ui.tale?.say(name, text);
   }
 
   #end(cue) {

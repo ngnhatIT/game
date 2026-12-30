@@ -106,16 +106,13 @@ test('nhiệm vụ săn: chỉ con mang mã của việc này mới tính, hai v
   assert.ok(a.done && !b.done);
 });
 
-test('trả việc: chưa xong thì không được, xong nhận đủ thưởng một lần, túi đầy không mất việc', () => {
+test('trả việc: chưa xong thì không được, xong nhận đủ thưởng một lần, túi đầy thì món thưởng chờ sẵn', () => {
   const q = new Quests(makeRng(8), CAMPS), quest = accept(q, 'hunt'), p = hero();
   assert.equal(q.claim(p, quest.id).ok, false);
   q.kill({ type: 'knight', quest: quest.id });
   p.inventory.bag.fill({});
-  assert.equal(q.claim(p, quest.id).ok, false);
-  assert.equal(p.gold, 5000);
-  p.inventory.bag[3] = null;
   const r = q.claim(p, quest.id);
-  assert.ok(r.ok && r.item.rarity >= 2 && p.inventory.bag[3] === r.item);
+  assert.ok(r.ok && r.item.rarity >= 2 && p.owed[0] === r.item);
   assert.equal(p.gold, 5000 + quest.reward.gold);
   assert.equal(p.mats.soul, 99 + quest.reward.mats.soul);
   assert.equal(r.xp, quest.reward.xp);
