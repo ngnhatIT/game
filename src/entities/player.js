@@ -511,7 +511,8 @@ export class Player extends Actor {
     this.syncChill();
     this.syncRig();
     this.rig.update(dt, this.anim);
-    const swinging = this.act && (this.act.state === 'attack' || this.act.state === 'spin');
+    // Chỉ quãng vung mới có vệt: kéo vũ khí ra sau và thu về dáng thì không.
+    const { act } = this, swinging = act && (act.state === 'spin' || (act.state === 'attack' && act.time > act.windup * 0.5 && act.time < act.windup + act.recover * 0.35));
     this.trail.update(dt, this.rig.weaponBase, this.rig.weaponTip, Boolean(swinging));
     g.audio.setListener(this.x, this.z);
   }
