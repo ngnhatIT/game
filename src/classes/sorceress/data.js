@@ -2,7 +2,7 @@
 const HITS = [
   { clip: 'attack1', windup: 0.18, recover: 0.2, mult: 1.15, sound: 'shoot', bolt: { color: 0xff6a1a, size: 0.26, speed: 24 } },
   { clip: 'attack2', windup: 0.18, recover: 0.2, mult: 1.15, sound: 'shoot', bolt: { color: 0x3aa8ff, size: 0.26, speed: 24, slow: 1 } },
-  { clip: 'attack3', windup: 0.3, recover: 0.28, mult: 2.1, sound: 'boneSpear', heavy: true, bolt: { color: 0x8a5cff, size: 0.42, speed: 30 } },
+  { clip: 'attack3', windup: 0.3, recover: 0.28, mult: 2.1, sound: 'boneSpear', heavy: true, bolt: { color: 0x5a70ff, size: 0.42, speed: 30 } },
 ];
 
 export default {
