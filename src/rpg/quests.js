@@ -2,29 +2,13 @@ import { toWorld } from '../world/dungeon.js';
 import { TYPES } from '../entities/types.js';
 import { roster } from '../entities/packs.js';
 import { generateItem, itemPower } from '../loot/items.js';
+import { FOLK, TURNS } from './errands.js';
 
-const MAX_ACTIVE = 3, OFFERS = 2, COLLECT_CHANCE = 0.45;
+const MAX_ACTIVE = 3, OFFERS = 2, COLLECT_CHANCE = 0.45, TURN_CHANCE = 0.4, BONUS = 1.3; // chừng này số việc có khúc ngoặt; phải săn thêm một con thì vàng và kinh nghiệm nhân lên
 const PREY = ['knight', 'archer', 'brute', 'wraith', 'revenant']; // loại quái làm con mồi có tên của việc săn
 const NAMES = ['Grumhold Xé Xác', 'Velsine Không Mắt', 'Thống Lĩnh Karr', 'Ozrik Nuốt Mộ', 'Mẹ Đỏ Ysolde', 'Draskar Gãy Kiếm', 'Hollun Lột Da', 'Đao Phủ Merek'];
 
-// Cùng một việc nhưng mỗi NPC có lý do riêng để nhờ.
-const WHY = {
-  smith: {
-    kill: (n, foe) => `Lò rèn cần yên tĩnh. Dọn giúp ta ${n} ${foe} ngoài kia.`,
-    collect: (n, item) => `Ném vào lò thì lửa mới đủ nóng. Mang về ${n} ${item}.`,
-    hunt: (name, camp) => `${name} đang giữ một món ta rèn năm xưa. Nó ở ${camp}.`,
-  },
-  merchant: {
-    kill: (n, foe) => `Xe hàng không qua nổi. Hạ ${n} ${foe} thì đường mới thông.`,
-    collect: (n, item) => `Có khách trả giá cao cho ${n} ${item}. Đừng hỏi là ai.`,
-    hunt: (name, camp) => `${name} cướp đoàn buôn của tôi ở ${camp}. Tôi muốn đầu của nó.`,
-  },
-  seer: {
-    kill: (n, foe) => `Lá bài đòi máu: ${n} ${foe} phải nằm xuống trước khi trăng lặn.`,
-    collect: (n, item) => `Đem ta ${n} ${item}, ta sẽ đọc được điều chúng giấu.`,
-    hunt: (name, camp) => `Ta thấy ${name} trong khói, ở ${camp}. Nó cũng thấy ngươi.`,
-  },
-};
+const npcFolk = (npc) => Object.keys(FOLK).filter((id) => FOLK[id].npc === npc);
 
 export class Quests {
   constructor(rng, camps, depth = 1) {
@@ -78,24 +62,48 @@ export class Quests {
   }
 
   #make(npc, kind) {
-    const { rng } = this, rich = 1 + (this.depth - 1) * 0.35, why = WHY[npc][kind];
-    const q = { id: this.nextId++, npc, kind, have: 0, done: false };
+    const { rng } = this, rich = 1 + (this.depth - 1) * 0.35, busy = [...this.active, ...Object.values(this.board).flat()].map((q) => q.by);
+    const idle = npcFolk(npc).filter((id) => !busy.includes(id)), by = rng.pick(idle.length ? idle : npcFolk(npc)), who = FOLK[by], why = who[kind];
+    const q = { id: this.nextId++, npc, by, kind, have: 0, done: false };
+    const turns = TURNS[kind].flatMap((t, i) => (t.npc === npc ? [] : [i]));
+    if (rng.chance(TURN_CHANCE)) q.turn = rng.pick(turns);
     const reward = (gold, xp, mats, item = false) => ({ gold: Math.round((gold * rich) / 5) * 5, xp: Math.round(xp * rich), mats, item });
     if (kind === 'hunt') {
-      const taken = this.#taken('hunt');
-      const free = (list, key) => { const left = list.filter((v) => !taken.some((o) => o[key] === v)); return left.length ? left : list; };
-      const camp = rng.pick(free(this.camps, 'camp')), name = rng.pick(free(NAMES, 'name'));
+      const prey = this.#prey();
       return Object.assign(q, {
-        name, camp, foe: rng.pick(PREY), goal: 1, title: `Săn ${name}`, desc: why(name, camp.name), target: { x: toWorld(camp.cx), z: toWorld(camp.cz) },
+        ...prey, title: `Săn ${prey.name}`, desc: why(prey.name, prey.camp.name),
         reward: reward(260, 170, { steel: 3, soul: 1 }, true),
       });
     }
     if (kind === 'collect') {
       const type = rng.pick(this.#relicsLeft()), { relic, mat } = TYPES[type], goal = relic.few ? rng.int(3, 4) : rng.int(6, 9);
-      return Object.assign(q, { type, goal, title: `Thu ${relic.name}`, desc: why(goal, relic.name), reward: reward(170, 110, { [mat[0]]: relic.few ? 4 : 6 }) });
+      return Object.assign(q, { type, goal, title: `Thu ${relic.name} cho ${who.name}`, desc: why(goal, relic.name), reward: reward(170, 110, { [mat[0]]: relic.few ? 4 : 6 }) });
     }
     const type = rng.pick([null, ...this.#foes()]), { name: foe, quota, mat } = type ? TYPES[type] : { ...TYPES.ghoul, name: 'quái vật' }, goal = rng.int(...quota);
-    return Object.assign(q, { type, goal, title: `Diệt ${foe}`, desc: why(goal, foe), reward: reward(150, 100, { [mat[0]]: mat[0] === 'bone' ? 5 : 4 }) });
+    const camp = rng.pick(this.camps.filter((c) => !type || roster(c.region).includes(type)));
+    return Object.assign(q, { type, goal, camp, title: `Diệt ${foe} cho ${who.name}`, desc: why(goal, foe, camp.name), reward: reward(150, 100, { [mat[0]]: mat[0] === 'bone' ? 5 : 4 }) });
+  }
+
+  // Con mồi có tên ở một bãi chưa việc nào nhắm tới; `not`: bãi vừa tới xong.
+  #prey(not = null) {
+    const { rng } = this, taken = this.#taken('hunt'), free = (list, key) => { const left = list.filter((v) => !taken.some((o) => o[key] === v)); return left.length ? left : list; };
+    const camp = rng.pick(free(this.camps.length > 1 ? this.camps.filter((c) => c !== not) : this.camps, 'camp'));
+    return { name: rng.pick(free(NAMES, 'name')), camp, foe: rng.pick(PREY), goal: 1, target: { x: toWorld(camp.cx), z: toWorld(camp.cz) } };
+  }
+
+  // Đủ số rồi: xong, hoặc tới khúc ngoặt. `news` là lời kể cho người chơi, bên gọi đọc rồi xóa.
+  #finish(q) {
+    const { turn, kind } = q, t = turn == null ? null : TURNS[kind]?.[turn];
+    q.done = !t || kind === 'collect';
+    if (!t) return;
+    delete q.turn;
+    q.turned = { kind, i: turn };
+    if (kind === 'collect') Object.assign(q, { npc: t.npc, news: t.say });
+    else {
+      const prey = this.#prey(q.camp), { reward: r } = q, more = (v) => Math.round((v * BONUS) / 5) * 5;
+      Object.assign(q, { ...prey, kind: 'hunt', have: 0, title: `Săn ${prey.name}`, news: t.say(prey.name, prey.camp.name), reward: { ...r, gold: more(r.gold), xp: more(r.xp) } });
+    }
+    q.desc = q.news;
   }
 
   accept(npc, index) {
@@ -122,7 +130,7 @@ export class Quests {
   collect(id) {
     const q = this.active.find((o) => o.id === id);
     if (!q || q.done) return null;
-    q.done = ++q.have >= q.goal;
+    if (++q.have >= q.goal) this.#finish(q);
     return q;
   }
 
@@ -131,7 +139,7 @@ export class Quests {
     return this.active.filter((q) => {
       if (q.done || q.kind === 'collect') return false;
       if (q.kind === 'hunt' ? m.quest !== q.id : q.type && q.type !== m.type) return false;
-      q.done = ++q.have >= q.goal;
+      if (++q.have >= q.goal) this.#finish(q);
       return true;
     });
   }

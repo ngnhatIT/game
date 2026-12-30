@@ -43,6 +43,7 @@ import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
 import { Wild } from './town/wild.js';
 import { Quests } from './rpg/quests.js';
+import { Wayside } from './rpg/wayside.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { heed } from './world/omens.js';
@@ -123,6 +124,7 @@ const game = {
   enemies: () => game.enemyList,
   enemyList: [],
   actShown: saved?.actShown,
+  marked: saved?.marked, // dáng thành đã mở ra cho người chơi xem, xem town/streets.js
   been: new Set(saved?.been), // vùng đã từng đặt chân tới, cho hải đồ
   settings,
 };
@@ -186,6 +188,8 @@ game.patrol = new Patrol(game, wild.map);
 game.scenes = new Scenes(game);
 game.deeds = new Deeds(game);
 game.nail = new Nail(game);
+game.wayside = new Wayside(game);
+game.look = (x, z, then) => (calm() || threatened() ? then() : rig.visit(x, z, then)); // ngắm một chỗ rồi về với nhân vật
 game.free = params.has('zone'); // vào thẳng một vùng để thử thì cổng khóa cũng mở
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
@@ -236,9 +240,15 @@ const gainMats = (mats) => {
   for (const id in mats) game.ui.gained(`+${mats[id]} ${MATERIALS[id].name}`, MATERIALS[id].color);
 };
 const advanced = (q) => {
+  if (q?.news) { // khúc ngoặt giữa chừng: kể ngay, kẻ mới phải săn mà ở vùng này thì thả ra luôn
+    game.scenes.say(q.title, q.news);
+    delete q.news;
+    if (!q.done) game.audio.play('reveal');
+    if (!q.done && q.camp.region === game.zones.wild.id) game.zones.wild.monsters.hunt(q);
+  }
   if (!q?.done) return;
   game.audio.play('reveal');
-  game.ui.toast(`${q.title}: xong, về gặp người giao việc`, '#ffd98a');
+  game.ui.toast(`${q.title}: xong, về gặp ${game.ui.quests.giver(q)}`, '#ffd98a');
 };
 game.onKill = (m) => {
   const { player, quests } = game;
@@ -357,7 +367,7 @@ game.actions = {
     accept(npc, i) {
       const r = game.quests.accept(npc, i);
       if (r.ok && !game.guide.on) game.guide.id = r.quest.id; // việc vừa nhận là việc được dẫn đường
-      if (r.ok && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
+      if (r.ok && r.quest.kind === 'hunt' && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
       return r;
     },
     abandon(id) {
@@ -502,6 +512,7 @@ function update(dt) {
   game.scenes.update(dt);
   game.deeds.update(dt);
   game.story.update(dt);
+  game.wayside.update(dt);
   game.feats.update(dt);
   game.combat.update();
   game.corpses.update();

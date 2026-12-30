@@ -75,7 +75,7 @@ export class Chat {
   rumor() {
     const g = this.game, p = g.player;
     if (!g.running || g.paused || g.scenes?.quiet || g.moon?.run || g.enemyList?.some((m) => m.alive && Math.hypot(m.x - p.x, m.z - p.z) < NEAR)) return false;
-    const line = rumorsOf(g.story?.chapter?.id).find((r) => !this.told.has(r[1]));
+    const line = rumorsOf(g.story?.chapter?.id, g.story?.choice, g.story?.fate).find((r) => !this.told.has(r[1]));
     if (!line) return true;
     this.told.add(line[1]);
     this.say(line[0], line[1], '#d8bf8c');

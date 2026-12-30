@@ -9,7 +9,7 @@ import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
 import { ACT2, CHAPTER_STEPS, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
 import { REGIONS } from '../src/world/regions.js';
 
-const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman scare'.split(' ');
+const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman scare mooring'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
 // Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.
@@ -17,7 +17,7 @@ const SETTLERS = { ...GIVERS, orsel: { region: 'salt' }, brannoc: { region: 'har
 const CAST = { ...FOLK, ...Object.fromEntries(Object.entries(SETTLERS).map(([id, s]) => [id, s.name ?? id])) };
 const SIDES = ['sunken', 'foundry', 'ossuary', 'icehall', 'wreck'];
 const NEEDS = {
-  use: ['prop', 'name', 'n'], slay: ['name', 'type'], gather: ['item', 'n'], guard: ['prop', 'name', 'waves', 'foes', 'size'], escort: ['npc', 'to', 'foes'],
+  use: ['prop', 'name', 'n'], slay: ['name', 'type'], gather: ['item', 'n'], guard: ['prop', 'name', 'waves', 'foes', 'size'], moor: ['prop', 'name', 'n', 'waves', 'foes', 'size'], escort: ['npc', 'to', 'foes'],
   talk: ['npc', 'lines'], reach: [], boss: ['boss'], clear: [], choose: ['npc', 'lines', 'options'],
 };
 const chapterIds = [...CHAPTERS, ...ACT2].map((c) => c.id);

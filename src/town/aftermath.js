@@ -14,8 +14,8 @@ import { Settler } from './settlers.js';
 const WOOD = mat(0x5a4028, 0, 0.95), LOAM = mat(0x5e412a, 0, 1), DUST = mat(0x44301f, 0, 1), PEBBLE = mat(0x6f6a62, 0, 0.95), BRICK = mat(0x74747c, 0, 0.92), COPE = mat(0x8c8a86, 0, 0.9), IRON = mat(0x6d7078, 0.9, 0.42), WAX = mat(0xd8c89c, 0, 0.8), FLAME = mat(0x3a1c06, 0, 0.5, 1), CLOTH = mat(0xb8b0a4, 0, 0.95), SHADE = mat(0x8e867c, 0, 0.95), SKIN = mat(0xc9966f, 0, 0.6), PIT = mat(0x0c0806, 0, 1);
 const GRAVES = 24, LAMPS = 40;
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
-const hash = (i) => { const s = Math.sin(i * 91.7 + 4.1) * 43758.5453; return s - Math.floor(s); };
-const place = (mesh, i, x, y, z, yaw, tilt, s) => mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromEuler(E.set(tilt, yaw, 0, 'YXZ')), S.setScalar(s)));
+export const hash = (i) => { const s = Math.sin(i * 91.7 + 4.1) * 43758.5453; return s - Math.floor(s); };
+export const place = (mesh, i, x, y, z, yaw, tilt, s) => mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromEuler(E.set(tilt, yaw, 0, 'YXZ')), S.setScalar(s)));
 
 /** Hai mươi bốn nấm mồ ngoài cổng: ba hàng tám, dời dần quanh cổng tới chỗ chứa được nhiều nhất; ô nào vướng thì nấm ấy sang ô trống gần nhất. */
 export function plotsOf(map) {
@@ -49,7 +49,7 @@ const taper = (k) => { // nến của người gác: chỉ sáng khi giấu chu�
 };
 
 /** Vệt sáng trên đất dưới mỗi ngọn đèn: một lưới cho cả hàng, không thêm đèn thật. */
-function pools(count, color, size) {
+export function pools(count, color, size) {
   const u = { uColor: { value: new THREE.Color(color) }, uPower: { value: 1 }, uTime: { value: 0 } };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), fxMaterial(u,
     'varying vec2 vP; varying float vI; void main(){ vP = uv*2.-1.; vI = float(gl_InstanceID); gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.); }',
@@ -99,7 +99,7 @@ export class Graves {
   }
 }
 
-const bearer = (k) => { // một người khoác áo trùm, tay phải giơ đèn lồng
+export const bearer = (k) => { // một người khoác áo trùm, tay phải giơ đèn lồng
   k.add(robe([[1.36, 0.1, 0.1], [1.2, 0.26, 0.19], [0.85, 0.25, 0.22], [0.4, 0.33, 0.31], [0.04, 0.42, 0.4]], { depth: 0.1, tatter: 0.05, folds: 8, sway: 0.2, seg: 18, rows: 8 }), CLOTH);
   k.add(robe([[1.4, 0.11, 0.11], [1.26, 0.29, 0.22], [1.0, 0.33, 0.27]], { gap: 0.7, tatter: 0.06, folds: 6, seg: 16, rows: 4 }), SHADE);
   k.add(ball(1, 10, 8), SKIN, [0, 1.52, 0.05], [0, 0, 0], [0.1, 0.13, 0.11]);
@@ -226,7 +226,7 @@ export class Moored {
   constructor(game, record) { Object.assign(this, { game, group: record.group, map: record.map, root: null, time: 0 }); }
 
   get targets() { return []; }
-  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (!story?.fate && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')))); }
+  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (!story?.fate && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'moor')))); }
 
   #make() {
     const { game: g, group, map } = this, { x, z } = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`][0], at = nearestFree(map, x - 0.8, z - 0.8); // cảnh mở khi người chơi còn cách chỗ này vài bước, đò phải nằm giữa khung

@@ -207,7 +207,7 @@ export class Overlay {
     // Biểu ngữ nằm trên canvas: tên rơi vào đó thì xuống ngay dưới mép, kèm cả dòng nhắc phím.
     if (b?.isConnected && v.y + 19 * k > b.offsetTop && v.y - 14 * k < b.offsetTop + b.offsetHeight) v.y = b.offsetTop + b.offsetHeight + 16 * k;
     this.text(o.name, v.x, v.y, color);
-    if (o === this.nearest) this.text(`F: ${USE[o.kind] ?? 'Dùng'}`, v.x, v.y + 15 * k, '#fff2d0');
+    if (o === this.nearest) this.text(`F: ${o.verb ?? USE[o.kind] ?? 'Dùng'}`, v.x, v.y + 15 * k, '#fff2d0');
   }
 
   drawTown() {
@@ -217,6 +217,7 @@ export class Overlay {
     this.place(town.exit, '#b9d79a');
     this.place(town.tear, '#d3a2ff');
     this.place(town.stone.targets[0], '#8fe4ff');
+    for (const o of town.streets.targets) this.place(o, '#ffdca8');
     if (this.nearest?.kind === 'deed') this.place(this.nearest, '#ffd84a');
   }
 
@@ -246,6 +247,14 @@ export class Overlay {
       this.text('Chiếc đinh', v.x, v.y - 8 * k, '#ffe2b8');
     }
     if (!h) return;
+    if (h.ropes) { // ba dây buộc đò: dây nào sắp chùng thì đỏ lên trước
+      for (const { x, z, t } of h.ropes) {
+        if (!this.project(x, 2.5, z)) continue;
+        this.bar(v.x, v.y, 78 * k, 7 * k, t, t < 0.35 ? '#ff6a50' : '#8fd0a0');
+        this.text(t ? 'Dây' : 'Tuột dây', v.x, v.y - 7 * k, t < 0.35 ? '#ffb0a0' : '#dff2e2');
+      }
+      return;
+    }
     const o = h.ward ?? h, [hp, most, name] = h.ward ? [o.hp, o.maxHp, o.name] : [h.hp, 100, h.job.steps[h.job.at]?.name];
     if (!this.project(o.x, h.ward ? 1.9 * (SETTLERS[h.npc]?.look?.scale ?? 1) + 0.4 : 3.1, o.z)) return;
     this.bar(v.x, v.y, 92 * k, 7 * k, hp / most, hp / most < 0.35 ? '#ff6a50' : '#8fd0a0');

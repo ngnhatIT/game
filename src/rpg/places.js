@@ -1,6 +1,6 @@
 import { makeRng } from '../core/rng.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
-import { findPath } from '../world/pathfinding.js';
+import { findPath, lineClear } from '../world/pathfinding.js';
 import { spotsOf } from './pages.js';
 
 const GAP = 3; // ô, tới mọi thứ bấm F được khác
@@ -10,7 +10,7 @@ const hash = (text) => { let h = 2166136261; for (const c of text) h = Math.imul
 const cache = new WeakMap();
 
 /** Số chỗ đứng mà một bước cần. Bước `stay` là hệ quả còn lại sau khi khép việc; `on`: đúng chỗ các vật của bước thứ mấy. */
-const seats = (step) => (step.do === 'use' ? step.n ?? 1 : ['boss', 'clear'].includes(step.do) ? 0 : 1);
+const seats = (step) => (['use', 'moor'].includes(step.do) ? step.n ?? 1 : ['boss', 'clear'].includes(step.do) ? 0 : 1);
 
 /**
  * Chỗ đứng của người ngoài bãi và vật của mọi bước trong vùng `region`: suy từ bản đồ đã sinh nên không đổi địa hình,
@@ -72,6 +72,15 @@ export function placesOf(map, region, jobs, folk) {
     } else for (let k = 0; k < n; k++) {
       const r = ranked[Math.min(ranked.length - 1, Math.floor(((k + turn) / n) * ranked.length))], loose = step.do === 'use' ? 1 : 0;
       list.push(near(r.cx + loose * rng.range(3 - r.w / 2, r.w / 2 - 3), r.cz + loose * rng.range(3 - r.h / 2, r.h / 2 - 3)));
+    }
+    if (step.do === 'moor') { // các cọc sau quây quanh cọc đầu, chạy thẳng từ cọc nọ sang cọc kia được
+      list.length = 1;
+      const [at] = list, x = toCell(at.x), z = toCell(at.z), room = open.filter((p) => lineClear(map, at.x, at.z, toWorld(p.x), toWorld(p.z), 0.5));
+      while (list.length < n) {
+        const off = (p) => list.reduce((sum, o) => sum + Math.abs(Math.hypot(toCell(o.x) - p.x, toCell(o.z) - p.z) - APART + 1), 0), far = room.filter((p) => taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= GAP));
+        const best = far.reduce((a, b) => (off(b) < off(a) ? b : a), far[0] ?? { x, z });
+        list.push(near(best.x, best.z));
+      }
     }
     if (step.do === 'escort') list.push(guests[`${key}:${step.npc}`] ??= near(MARKS.start.cx, MARKS.start.cz, true)); // chỗ người ấy đứng đợi, khi không phải người sẵn có của vùng
     out.steps[`${key}:${i}`] = list;

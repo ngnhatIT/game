@@ -6,6 +6,7 @@ import { computeStats } from '../src/combat/stats.js';
 import { MAX_LEVEL, baseAt, gainXp, xpNeed } from '../src/rpg/level.js';
 import { noMaterials, rollMaterials } from '../src/rpg/materials.js';
 import { RECIPES, SETS, craft, setCounts } from '../src/rpg/sets.js';
+import { FOLK, TURNS, thanksOf } from '../src/rpg/errands.js';
 import { Quests } from '../src/rpg/quests.js';
 
 const CAMPS = Array.from({ length: 9 }, (_, i) => ({ name: `Bãi ${i}`, cx: i * 5, cz: 10, kind: 'normal' }));
@@ -15,7 +16,7 @@ const accept = (q, kind) => {
   for (let i = 0; i < 400; i++) {
     for (const npc of NPCS) {
       const at = q.offers(npc).findIndex((o) => o.kind === kind);
-      if (at >= 0) return q.accept(npc, at).quest;
+      if (at >= 0) { const { quest } = q.accept(npc, at); delete quest.turn; return quest; } // khúc ngoặt có test riêng
     }
     q.restock(1 + (i % 3));
   }
@@ -140,4 +141,35 @@ test('chế đồ: bán lại luôn lỗ vàng ở mọi tầng', () => {
     const p = hero();
     assert.ok(craft(makeRng(2), p, r.id, power).item.value < r.gold, `${r.id} ở ${power}`);
   }
+});
+
+test('việc trên bảng có người nhờ, có bãi; khúc ngoặt: diệt và săn thì thêm một con phải săn, thu thì đem cho người khác', () => {
+  for (const kind of ['kill', 'hunt', 'collect']) TURNS[kind].forEach((t, i) => {
+    const q = new Quests(makeRng(11 + i), CAMPS), quest = accept(q, kind), { gold } = quest.reward, first = quest.camp;
+    assert.equal(FOLK[quest.by].npc, quest.npc);
+    if (kind !== 'collect') assert.ok(quest.desc.includes(quest.camp.name));
+    if (t.npc) quest.npc = NPCS.find((n) => n !== t.npc);
+    quest.turn = i;
+    if (kind === 'collect') for (let n = 0; n < quest.goal; n++) q.collect(quest.id);
+    else for (let n = quest.goal; n > 0; n--) q.kill(beat(quest, { quest: quest.id }));
+    assert.ok(quest.news && quest.desc === quest.news);
+    if (kind === 'collect') assert.deepEqual([quest.done, quest.npc], [true, t.npc]);
+    else {
+      assert.deepEqual([quest.done, quest.kind, quest.have], [false, 'hunt', 0]);
+      assert.ok(quest.camp !== first && quest.reward.gold > gold && quest.news.includes(quest.name));
+      q.kill({ type: 'knight', quest: quest.id });
+      assert.ok(quest.done, 'chỉ ngoặt một lần');
+    }
+    assert.equal(thanksOf(quest).text, t.thanks);
+    assert.ok(q.claim(hero(), quest.id).ok);
+  });
+});
+
+test('việc nhận từ bản cũ, không có người nhờ và bãi, vẫn làm và trả được', () => {
+  const q = new Quests(makeRng(3), CAMPS), old = { id: 77, npc: 'smith', kind: 'kill', have: 4, done: false, type: 'ghoul', goal: 5, title: 'Diệt Xác Sống', desc: '...', reward: { gold: 100, xp: 10, mats: {}, item: false } };
+  q.active = [old];
+  q.kill({ type: 'ghoul' });
+  assert.ok(old.done);
+  assert.equal(thanksOf(old), null);
+  assert.ok(q.claim(hero(), 77).ok);
 });

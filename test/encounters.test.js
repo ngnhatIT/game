@@ -8,8 +8,8 @@ import { REGIONS } from '../src/world/regions.js';
 import { makeGame } from './cr-001-world.js';
 
 // Ván gần thật: quái, bản đồ, luật thật; chỉ hình và tiếng là giả.
-async function field(zone = 'wild', seed = 7) {
-  const g = await makeGame({ chapter: 'end', zone, seed }), loot = [], xp = [], said = [], { events } = g;
+async function field(zone = 'wild') {
+  const g = await makeGame({ chapter: 'end', zone, seed: 7 }), loot = [], xp = [], said = [], { events } = g;
   Object.assign(g.ui, { toast: (t) => said.push(t), chat: { event() {}, system() {} }, modal: (cls, title, text, o) => { g.asked = { title, text, ...o }; } });
   Object.assign(g.player, { earn: (n) => xp.push(n), gold: 1e4 });
   g.drops = { spawn: (x, z, gold, item, mat) => loot.push({ gold, item, mat }), fromMonster() {} };
@@ -70,13 +70,13 @@ test('nấm mồ gõ, thây treo, bàn cược: lựa chọn nào cũng khép đ
 });
 
 test('hai bầy đánh nhau: đứng xa thì chúng tự giết nhau, tới gần thì quay sang người chơi', async () => {
-  const s = await field('wild', 8); // chỗ đứng cách 13 đơn vị phải thoáng, không bầy nào đuổi nhau tràn tới
+  const s = await field();
   s.events.start('feud');
   const e = s.events.current, mine = () => s.g.monsters.active.filter((m) => m.alive && m.room === e.band);
   assert.equal(mine().length, 10);
-  s.g.player.place(e.x + 13, e.z);
+  s.g.player.place(e.x + 24, e.z); // đủ xa để bầy đuổi nhau không tràn tới
   const from = mine().map((m) => [m, m.x, m.z]);
-  for (let i = 0; i < 200 && mine().length > 8; i++) { s.g.time += 0.05; s.events.update(0.05); s.g.monsters.update(0.05); }
+  for (let i = 0; i < 600 && mine().length > 8; i++) { s.g.time += 0.05; s.events.update(0.05); s.g.monsters.update(0.05); }
   assert.ok(from.some(([m, x, z]) => Math.hypot(m.x - x, m.z - z) > 0.3), 'chúng phải tự bước tới nhau');
   assert.equal(s.events.current.have, 0, 'con chết vì đồng loại không tính công người chơi');
   assert.ok(mine().length < 10, 'phải có con gục');

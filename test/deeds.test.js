@@ -151,6 +151,55 @@ test('guard: để chúng phá thì vỡ, bấm lại được; đi xa thì bỏ
   assert.equal(foes(g).length, 0);
 });
 
+test('guard: vỡ ở đợt nào thì dựng lại giữ tiếp từ đợt ấy', async () => {
+  const g = await play([GUARD, END], { level: 6 });
+  press(g, things(g)[0]);
+  assert.ok(run(g, 60, () => { cull(g); return g.deeds.held?.wave === 2; }));
+  g.deeds.held.hp = 0;
+  run(g, 0.1);
+  assert.equal(g.deeds.held, null);
+  press(g, things(g)[0]);
+  assert.ok(run(g, 5, () => g.deeds.held.wave === 2), 'không bắt giữ lại từ đợt một');
+});
+
+const MOOR = { do: 'moor', region: 'ferry', text: 'Kéo đò', prop: 'mooring', name: 'Cọc', n: 3, waves: 3, size: 4, foes: ['drowned'] };
+/** Chạy tới sợi dây chùng nhất mà buộc, tới khi `until` đúng. */
+const tieUntil = (g, until, most = 150) => run(g, most, () => {
+  const { held } = g.deeds, o = things(g).filter((t) => g.deeds.ready(g.deeds.active[0], g.deeds.spots(g.deeds.active[0]).findIndex((p) => gap(p, t) < 0.1)))[0];
+  cull(g);
+  if (held && o && !g.deeds.active[0].run.hold) { g.player.place(o.x + 1, o.z); o.use(); }
+  return until();
+});
+test('moor: chạy giữa ba cọc buộc dây thì đò vào; đứng yên thì đứng lại chứ không mất; lưu giữa chừng thì làm tiếp', async () => {
+  const g = await play([MOOR, END], { level: 6 }), def = { deeds: [of([MOOR, END])], chapters: {} };
+  assert.equal(things(g).length, 3);
+  press(g, things(g)[0]);
+  run(g, 90, () => { cull(g); });
+  const { pull } = g.deeds.held;
+  assert.ok(pull > 0 && pull < 0.6, `một dây rồi bỏ mặc: ${pull}`);
+  run(g, 20, () => { cull(g); });
+  assert.equal(g.deeds.held.pull, pull, 'dây tuột hết thì đò đứng lại');
+  assert.ok(tieUntil(g, () => g.deeds.held.wave === 2));
+  const c = await makeGame({ saved: wire(g), deeds: def });
+  c.zones.enter('ferry');
+  run(c, 0.2);
+  press(c, things(c)[0]);
+  assert.ok(c.deeds.held.pull >= 1 / 3, 'mở lại bản lưu thì đò còn ở đoạn đã kéo');
+  g.deeds.drop();
+  press(g, things(g)[0]);
+  assert.ok(g.deeds.held.pull >= 1 / 3);
+  assert.ok(tieUntil(g, () => at(g) === 1), 'buộc đều thì đò vào bến');
+});
+
+test('moor: ba cọc của bến thật đứng gần nhau, chạy thẳng tới nhau được', () => {
+  for (const seed of [7, 21, 99, 1234, 5150]) {
+    const map = generateDungeon(seed, { ...REGIONS.ferry, region: 'ferry' }), list = placesOf(map, 'ferry', [{ key: 'tale:crossing', steps: CHAPTER_STEPS.crossing }], SETTLERS).steps['tale:crossing:2'];
+    assert.equal(list.length, 3);
+    for (const [i, j] of [[0, 1], [1, 2], [0, 2]]) assert.ok(gap(list[i], list[j]) > 5 && gap(list[i], list[j]) < 24, `seed ${seed}: ${gap(list[i], list[j])}`);
+    for (const p of list) assert.ok(findPath(map, list[0].x, list[0].z, p.x, p.z, 0.5).length < 60);
+  }
+});
+
 test('escort: đi theo đường, đợi khi người chơi ở xa, tới nơi thì xong', async () => {
   const g = await play([{ do: 'escort', region: 'wild', text: 'Đưa đi', npc: 'malgrath', to: 'far', foes: ['ghoul'], say: ['Một.', 'Hai.'] }, END]);
   assert.equal(g.deeds.speak('malgrath'), true);
@@ -439,7 +488,7 @@ test('dẫn đường tới từng loại bước đều có chỗ và có chữ
 });
 
 test('dữ liệu: mọi bước có vùng, chữ ngắn, hình và người có thật', () => {
-  const jobs = [...Object.entries(CHAPTER_STEPS), ...data.DEEDS.map((d) => [d.id, d.steps])], KINDS = ['use', 'slay', 'gather', 'guard', 'escort', 'talk', 'reach', 'boss', 'clear', 'choose'];
+  const jobs = [...Object.entries(CHAPTER_STEPS), ...data.DEEDS.map((d) => [d.id, d.steps])], KINDS = ['use', 'slay', 'gather', 'guard', 'moor', 'escort', 'talk', 'reach', 'boss', 'clear', 'choose'];
   for (const [id, list] of jobs) for (const s of list) {
     assert.ok(KINDS.includes(s.do), `${id}: ${s.do}`);
     assert.ok(REGIONS[s.region], `${id}: vùng ${s.region}`);

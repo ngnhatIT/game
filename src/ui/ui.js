@@ -1,4 +1,5 @@
 import { crowdedOut, el, rewardList, Tooltip } from './dom.js';
+import { thanksOf } from '../rpg/errands.js';
 import { TOLL } from '../rpg/rift.js';
 import { CLASSES, hero } from '../classes/index.js';
 import { ICONS } from './icons.js';
@@ -143,7 +144,9 @@ export class UI {
   }
 
   questDone(quest) {
+    const said = thanksOf(quest);
     this.feat('deed', quest.title, `Nhận ${rewardList(quest.reward).map((r) => r.text).join(', ')}`);
+    if (said) this.game.scenes?.say(said.name, said.text);
   }
 
   banner(title, sub) {
