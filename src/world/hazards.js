@@ -23,7 +23,7 @@ export const HAZARDS = {
       for (const m of h.hunters ?? []) if (m.alive && h.lit(m)) m.slowUntil = Math.max(m.slowUntil, t + 0.3);
       if (t < h.next || !h.calm || h.fighting) return void (h.dark = Math.max(0, h.dark - dt * 2));
       const was = h.dark;
-      h.dark = h.lit(p) ? Math.max(0, was - dt * 4) : was + dt;
+      h.dark = h.lit(p) || h.careful ? Math.max(0, was - dt * 4) : was + dt;
       if (was < def.warn && h.dark >= def.warn) { g.audio.play('roar', { x: p.x + 9, z: p.z, volume: 0.5 }); h.teach(); }
       if (h.dark < def.bite) return;
       Object.assign(h, { dark: 0, next: t + def.again });
@@ -178,7 +178,7 @@ export const HAZARDS = {
         for (const m of g.enemies()) if (m.alive && gap(m, p) < 4.2 + m.r) h.bite(m, 0.1 + 0.25 * k, 0.6);
         return;
       }
-      if (h.stone || h.careful) return;
+      if (h.stone || h.careful || g.ui.inventory.isOpen || g.ui.tree.isOpen) return; // đang xem túi hay cây kỹ năng thì tha
       h.dark += dt * (p.act ? 0.5 : 1); // đang đánh thì mọc chậm bằng nửa
       if (h.dark > def.from) h.teach();
       h.grown = Math.min(1, Math.max(0, (h.dark - def.from) / (def.full - def.from)));

@@ -157,3 +157,31 @@ test('vật mốc: hang và hai tầng hầm đều có chỗ dựng sát vách 
     assert.ok(n / 60 >= more, `${id}: ${n}/60`);
   }
 });
+
+test('bầy săn ở Hoang Dã: đứng lâu ngoài vùng đèn thì đúng ba con tới, gần đường hay đang tự đi thì không', async () => {
+  const stay = async (at, on) => {
+    const g = await make({ seed: 7, zone: 'wild' }), h = rulesOf(g), p = g.player, spot = at(g, h);
+    if (on) g.guide = { on: true, update() {} };
+    g.monsters.dismiss(() => true);
+    for (let i = 0; i < 400 && !h.hunters; i++) { p.place(spot.x, spot.z); g.enemyList = []; run(g, 0.1); }
+    return h.hunters?.length ?? 0;
+  };
+  const dark = ({ dungeon: d }, h) => {
+    for (let z = 3; z < d.size - 3; z++) for (let x = 3; x < d.size - 3; x++) { const o = { x: toWorld(x), z: toWorld(z) }; if (!h.lit(o) && canStand(d, o.x, o.z, 1.5)) return o; }
+    return assert.fail('không có chỗ tối');
+  };
+  assert.equal(await stay(dark), 3);
+  assert.equal(await stay((g) => ({ x: toWorld(g.dungeon.start.cx), z: toWorld(g.dungeon.start.cz) })), 0);
+  assert.equal(await stay(dark, true), 0);
+  for (const seed of SEEDS) {
+    const g = await make({ seed, zone: 'wild' }), h = rulesOf(g), { start, exits } = g.dungeon;
+    for (const e of exits.slice(1)) { // đi thẳng một mạch tới lối ra: chưa kịp thấy mắt sáng nào
+      let a = { x: toWorld(start.cx), z: toWorld(start.cz) }, wait = 0;
+      for (const b of findPath(g.dungeon, a.x, a.z, toWorld(e.x), toWorld(e.z), 0.5)) {
+        const n = Math.ceil(gap(a, b)), dt = gap(a, b) / n / g.player.pace;
+        for (let i = 1; i <= n; i++) { wait = h.lit({ x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n }) ? Math.max(0, wait - dt * 4) : wait + dt; assert.ok(wait < HAZARDS.wild.warn, `seed ${seed}: đường tới ${e.to} tối quá lâu`); }
+        a = b;
+      }
+    }
+  }
+});
