@@ -263,8 +263,8 @@ function berserk(g, p, aim) {
       if (!m.alive || dist(m, p) > 4.5 + m.r) return;
       one(g, p, m, mult);
       // Nhát bổ dọc từ trên đầu xuống, máu phun ngược thành quạt, rãnh máu kéo dài theo hướng bổ.
-      cleave(g, p.x, p.z, p.yaw, { radius: 4.3, arc: 3.3, tilt: Math.PI / 2, y: 1.1, dir: 1, color: 0xffe6c2, body: 0x5a0a06, duration: 0.5 });
-      cleave(g, p.x, p.z, p.yaw, { radius: 3.5, arc: 2.6, tilt: Math.PI / 2 - 0.35, y: 1.1, dir: 1, color: 0xe08a4a, body: 0x3a0604, duration: 0.34 });
+      cleave(g, p.x, p.z, p.yaw, { radius: 5, arc: 3.6, tilt: Math.PI / 2, y: 1.1, dir: 1, color: 0xffe6c2, body: 0x5a0a06, duration: 0.55, lead: 0.24 });
+      cleave(g, p.x, p.z, p.yaw, { radius: 4.1, arc: 3.2, tilt: Math.PI / 2 - 0.35, y: 1.1, dir: 1, color: 0xe08a4a, body: 0x3a0604, duration: 0.42, lead: 0.24 });
       crush(g, x, z, 2, { weight: 0.7, color: 0xc8703a, rocks: 'gash', yaw: p.yaw });
       gore(g, x, z, 60);
       g.particles.emit({ x, y: 1, z, count: 46, color: 0x8a0808, color2: 0x1c0202, radius: 0.25, dir: [sin(p.yaw) * 0.6, 0.9, cos(p.yaw) * 0.6], spread: 0.35, speed: 10, gravity: 16, drag: 0.6, size: 0.26, life: 0.95, blend: 'normal' });
