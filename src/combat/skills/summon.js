@@ -11,7 +11,7 @@ const HEX = 0x9a3aff, HEX_DEEP = 0x3a1070, ROT = 0x86a32e, ROT_DEEP = 0x2c3a10;
 // Đất nứt, vụn xương văng lên và một con lính trồi khỏi mộ.
 function rise(g, type, at, { size = 1, ...opts } = {}) {
   const { x, z } = nearestFree(g.dungeon, at.x, at.z);
-  g.boneFx.grave(x, z, { duration: 0.9 * size });
+  g.boneFx.grave(x, z, { duration: 0.9 * size, stone: type === 'skeleton' });
   g.minions.summon(type, x, z, opts);
   g.decals?.add(x, z, { kind: 'crack', radius: 1.3 * size, color: SOUL_DEEP, life: 3.5, yaw: g.rng.next() * 6.28 });
   g.debris?.burst(x, 0.2, z, { kind: 'bone', count: Math.round(5 * size), speed: 2.6 * size, up: 4, color: BONE });
@@ -28,7 +28,7 @@ const BOMB = 2.5, VOLLEY = [-0.16, 0, 0.16], ORDER_RADIUS = 3;
 function command(g, p, aim, type, clip, order) {
   const { x, z } = aim;
   g.audio.play('cast', p);
-  windUp(g, p, ['cast', 0.2, 0.25, clip], { radius: 2.4, color: SOUL, color2: 0x06382c }, () => order({ x, z }, g.minions.active.filter((m) => m.type === type && !m.timed)));
+  windUp(g, p, ['cast', 0.2, 0.25, clip], { radius: 2.4, color: SOUL, color2: 0x06382c, style: 'tip' }, () => order({ x, z }, g.minions.active.filter((m) => m.type === type && !m.timed)));
 }
 
 const detonate = (g, p, k) => (at, squad) => {
@@ -61,11 +61,11 @@ function raise(g, p, aim, skill, type, limit, clip) {
   // Xác sắp tan trước nhịp tung không tính, nếu không sẽ mất năng lượng mà chẳng gọi được gì.
   if (!g.corpses.list.some((c) => c.until > g.time + RAISE_TIME + 0.1 && Math.hypot(c.x - x, c.z - z) <= RAISE_RANGE)) return 'Không có xác gần con trỏ';
   g.audio.play('cast', p);
-  windUp(g, p, ['cast', RAISE_TIME, 0.32, clip], { radius: 2.4, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', RAISE_TIME, 0.32, clip], { radius: 2.4, color: SOUL, color2: 0x06382c, style: 'tip' }, () => {
     const bodies = g.corpses.take(x, z, RAISE_RANGE, Math.min(limit, g.minions.cap(type) - g.minions.count(type)));
     bodies.forEach((c, i) => {
       g.effects.beam(p, c, { color: SOUL, color2: 0x04201a, duration: 0.35 });
-      g.decals?.add(c.x, c.z, { kind: 'rune', radius: 1.5, color: SOUL, life: 1.6, yaw: p.yaw });
+      if (type === 'skelmage') g.boneFx.mark('wick', c.x, c.z, p.yaw, { radius: 1.8, duration: 2 });
       later(g, p, i * 0.12, () => {
         g.audio.play('raise', c);
         rise(g, type, c);
@@ -84,7 +84,7 @@ function swap(g, p, aim) {
   const { k } = numsOf(p, SWITCH), at = clampAim(g, p, aim, CAST_RANGE), yaw = yawTo(p, at);
   const ally = g.minions.active.reduce((a, m) => (m.alive && !m.leap && dist(m, p) <= CAST_RANGE && (!a || dist(m, at) < dist(a, at)) ? m : a), null);
   g.audio.play('cast', p);
-  windUp(g, p, ['cast', 0.16, 0.2, 'drain'], { radius: 2.2, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', 0.16, 0.2, 'drain'], { radius: 2.2, color: SOUL, color2: 0x06382c, style: 'small' }, () => {
     const { x, z } = p, live = ally?.alive;
     // Không có lính thì đi thẳng tới con trỏ, tường chặn, và để lại một Lính Xương thế chỗ.
     const far = live ? 0 : reach(g, x, z, yaw, Math.min(CAST_RANGE, dist(p, at)));
@@ -140,15 +140,15 @@ function golem(g, p, aim) {
   if (old) {
     const spot = clampAim(g, p, aim, CAST_RANGE);
     g.audio.play('cast', p);
-    return void windUp(g, p, ['cast', 0.25, 0.3, 'meteor'], { radius: 3, color: BONE, color2: 0x06382c }, () => { if (old.alive) pounce(g, p, old, spot); });
+    return void windUp(g, p, ['cast', 0.25, 0.3, 'meteor'], { radius: 3, color: BONE, color2: 0x06382c, style: 'small' }, () => { if (old.alive) pounce(g, p, old, spot); });
   }
   const at = clampAim(g, p, aim, CAST_RANGE), { x, z } = at;
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.5, 0.45, 'meteor'], { radius: 3.6, color: BONE, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', 0.5, 0.45, 'meteor'], { radius: 3.6, color: BONE, color2: 0x06382c, style: 'small' }, () => {
     g.minions.dismiss('golem');
     g.audio.play('golem', at);
     rise(g, 'golem', at, { size: 2.2 });
-    g.decals?.add(x, z, { kind: 'rune', radius: 3.4, color: SOUL, life: 2, yaw: p.yaw });
+    g.boneFx.gather(x, z, { radius: 3.6 });
     g.effects.shockwave(x, z, { radius: 4, color: SOUL_DEEP, duration: 0.5 });
     g.lighting.flash(x, 2, z, SOUL, 26, 0.5);
     g.camera.shake(0.45);
@@ -169,9 +169,9 @@ function army(g, p, aim) {
   const { k, time } = numsOf(p, ARMY), at = clampAim(g, p, aim, CAST_RANGE), { x, z } = at;
   const opts = { life: time + (up(p, 'army_long') ? 6 : 0), blast: up(p, 'army_blast') ? 1.5 * k : 0 };
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.5, 0.55, 'nova'], { radius: 5, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', 0.5, 0.55, 'nova'], { radius: 5, color: SOUL, color2: 0x06382c, style: 'small' }, () => {
     g.audio.play('army', at);
-    g.decals?.add(x, z, { kind: 'rune', radius: 5, color: SOUL, life: 2.4, yaw: p.yaw });
+    g.boneFx.mark('graves', x, z, p.yaw);
     g.effects.shockwave(x, z, { radius: 5.5, color: SOUL_DEEP, duration: 0.7 });
     glint(g, x, 1, z, SOUL_DEEP, 2.4);
     g.lighting.flash(x, 2.5, z, SOUL, 34, 0.8);
@@ -186,7 +186,6 @@ function army(g, p, aim) {
       later(g, p, i * ARMY_STEP, () => rise(g, 'skeleton', { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }, opts));
     }
     later(g, p, ARMY_SIZE * ARMY_STEP + 0.1, () => {
-      g.decals?.add(x, z, { kind: 'crack', radius: 4.6, color: SOUL_DEEP, life: 6, yaw: p.yaw });
       smoke(g, x, z, 4, 0x24453a, 20);
       ash(g, x, z, 4.6, SOUL_DEEP, 32);
       g.camera.shake(0.3);
@@ -200,7 +199,7 @@ function curse(g, p, aim, { radius, time }, kind, [color, dark], afflict) {
   const at = clampAim(g, p, aim, CAST_RANGE), { x, z } = at, deep = p.tree?.rank('curse_deep') ?? 0;
   const area = { type: 'circle', x, z, radius: radius + 0.4 * deep };
   g.audio.play('cast', p);
-  windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color, color2: dark }, () => {
+  windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color, color2: dark, style: 'tip' }, () => {
     g.audio.play('curse', at);
     g.boneFx[kind](x, z, { radius: area.radius });
     g.decals?.add(x, z, { kind: kind === 'hex' ? 'crack' : 'scorch', radius: area.radius * 0.8, color: dark, life: 3, yaw: p.yaw });

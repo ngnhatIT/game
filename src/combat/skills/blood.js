@@ -31,7 +31,7 @@ function drain(g, p, aim) {
     .sort((a, b) => dist(a, aim) - dist(b, aim)).slice(0, up(p, 'drain_wide') ? 8 : 5);
   if (!targets.length) return 'Không có mục tiêu trong tầm';
   const { k } = numsOf(p, DRAIN);
-  windUp(g, p, ['cast', 0.26, 0.5, 'drain'], { radius: 3, color: CLOT, color2: CLOT_DEEP }, () => {
+  windUp(g, p, ['cast', 0.26, 0.5, 'drain'], { radius: 3, color: CLOT, color2: CLOT_DEEP, style: 'tip' }, () => {
     g.audio.play('drain', p);
     g.lighting.flash(p.x, 2, p.z, 0xb04a50, 12, DRAIN_TIME);
     const links = targets.filter((m) => m.alive).map((m) => ({ m, to: p, mult: 0.55 * k }));
@@ -107,7 +107,7 @@ function burst(g, p, aim) {
   if (own && !has(p, 'burst_self')) return NO_CORPSE;
   if (own && p.hp <= toll + 1) return 'Không đủ máu để nặn xác';
   const { k } = numsOf(p, BURST);
-  windUp(g, p, ['attack', 0.14, 0.2, 'attack2'], { radius: 1.8, color: CLOT, color2: CLOT_DEEP }, () => {
+  windUp(g, p, ['attack', 0.14, 0.2, 'attack2'], { radius: 1.8, color: CLOT, color2: CLOT_DEEP, style: 'tip' }, () => {
     // Lấy hết xác một lượt: xác mới sinh ra vì nổ không bao giờ nổ theo.
     const bodies = g.corpses.take(at.x, at.z, range, chain ? 5 : 2);
     if (own && !bodies.length && p.hp > toll + 1) {
@@ -139,7 +139,7 @@ function tendrils(g, p, aim) {
   const self = has(p, 'tendrils_self');
   if (!self && !g.corpses.near(at.x, at.z, CORPSE_REACH)) return NO_CORPSE;
   const { k } = numsOf(p, TENDRILS);
-  windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color: BLOOD, color2: 0x300004 }, () => {
+  windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color: BLOOD, color2: 0x300004, style: 'small' }, () => {
     const [body] = self ? [{ x: p.x, z: p.z }] : g.corpses.take(at.x, at.z, CORPSE_REACH, 1);
     if (!body) return;
     const { x, z } = body, area = { type: 'circle', x, z, radius: TENDRIL_RADIUS }, caught = [];
@@ -188,7 +188,7 @@ const MIST_HIT = 0.4, MIST_RADIUS = 3, MIST_STEP = 0.5, MIST_TIME = 2.5, MIST_CH
 function mist(g, p) {
   const { k } = numsOf(p, MIST), seconds = MIST_TIME + (up(p, 'mist_long') ? 1 : 0);
   // Hồi thế gần như bằng không để đi được ngay.
-  windUp(g, p, ['cast', 0.12, 0.05, 'nova'], { radius: 2.4, color: CLOT, color2: CLOT_DEEP }, () => {
+  windUp(g, p, ['cast', 0.12, 0.05, 'nova'], { radius: 2.4, color: CLOT, color2: CLOT_DEEP, style: 'small' }, () => {
     const until = p.mistUntil = g.time + seconds;
     let charge = 0; // Huyết Bạo: số nhịp có trúng
     const misty = () => p.alive && p.mistUntil === until; // chết hoặc đổi vùng thì mistUntil về 0
@@ -232,7 +232,7 @@ const SICKLE = { hit: 1.3, length: 11, radius: 1.9, out: 0.45, pace: 20, home: 1
 
 function sickle(g, p, aim) {
   const { k } = numsOf(p, SCYTHE), yaw = yawTo(p, aim); // chốt hướng ngay: `aim` là object sống
-  windUp(g, p, ['attack', 0.2, 0.3, 'attack2'], { radius: 2.4, color: CLOT, color2: CLOT_DEEP }, () => {
+  windUp(g, p, ['attack', 0.2, 0.3, 'attack2'], { radius: 2.4, color: CLOT, color2: CLOT_DEEP, style: 'tip' }, () => {
     const from = { x: p.x, z: p.z }, length = reach(g, from.x, from.z, yaw, SICKLE.length), at = { type: 'circle', ...from, radius: SICKLE.radius };
     const hang = has(p, 'sickle_hang') ? SICKLE.hang : 0, turn = SICKLE.out + hang, whole = turn + SICKLE.home;
     const rend = up(p, 'sickle_rend'), sip = up(p, 'sickle_sip'), away = new Set(), back = new Set();
@@ -310,7 +310,7 @@ function surge(g, p, { x, z, yaw, ebb = false }, mult, fed, bodies) {
 
 function wave(g, p, aim) {
   const { k } = numsOf(p, WAVE), yaw = yawTo(p, aim); // chốt hướng ngay: `aim` là object sống
-  windUp(g, p, ['cast', 0.42, 0.5, 'meteor'], { radius: 4, color: CLOT, color2: CLOT_DEEP }, () => {
+  windUp(g, p, ['cast', 0.42, 0.5, 'meteor'], { radius: 4, color: CLOT, color2: CLOT_DEEP, style: 'small' }, () => {
     const ebb = has(p, 'wave_ebb'), away = ebb ? reach(g, p.x, p.z, yaw, WAVE_LENGTH) : 0, fed = { count: 0 };
     const from = { x: p.x + Math.sin(yaw) * away, z: p.z + Math.cos(yaw) * away, yaw: ebb ? yaw + Math.PI : yaw, ebb };
     glint(g, p.x, 1.2, p.z, BLOOD, 2.6);

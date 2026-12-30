@@ -47,7 +47,7 @@ function cleave(g, p) {
   g.audio.play('cleave', p);
   const pull = has(p, 'cleave_pull'), windup = pull ? 0.24 : 0.18, wide = up(p, 'cleave_wide') ? 1.2 : 1;
   const onHit = up(p, 'cleave_reap') ? perFoe(6, () => refund(p, 2)) : null;
-  const winding = windUp(g, p, ['spin', windup, 0.3, 'cleave'], { radius: pull ? 5 : 2.6, color: SOUL, color2: 0x06382c }, () => {
+  const winding = windUp(g, p, ['spin', windup, 0.3, 'cleave'], { radius: pull ? 5 : 2.6, color: SOUL, color2: 0x06382c, style: 'tip' }, () => {
     reap(g, p, 4.2 * wide, 1.9 * k, { knock: pull ? 0.2 : 0.7, launch: 5 }, onHit);
     if (!has(p, 'cleave_double')) return;
     later(g, p, 0.08, () => g.audio.play('cleave', p)); // tiếng gió lên đỉnh đúng lúc vòng hai chém
@@ -152,7 +152,7 @@ function lance(g, p, line, mult, onHit, spared) {
 
 function spear(g, p) {
   const mult = SPEAR_MULT * numsOf(p, SPEAR).k;
-  windUp(g, p, ['attack', 0.16, 0.24, 'attack2'], { radius: 1.8, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['attack', 0.16, 0.24, 'attack2'], { radius: 1.8, color: SOUL, color2: 0x06382c, style: 'tip' }, () => {
     const { x, z, yaw } = p, dx = Math.sin(yaw), dz = Math.cos(yaw), length = reach(g, x, z, yaw, SPEAR_LENGTH);
     let first = null, best = Infinity;
     const hook = has(p, 'spear_hook');
@@ -236,7 +236,7 @@ const spreadTomb = (g, p, m) => {
 function prison(g, p, aim) {
   const { k } = numsOf(p, PRISON), { x, z } = clampAim(g, p, aim, PRISON_RANGE);
   g.audio.play('charge', { x: p.x, z: p.z, volume: 0.5 });
-  windUp(g, p, ['cast', 0.26, 0.34, 'attack3'], { radius: 2.6, color: SOUL, color2: 0x06382c }, () => entomb(g, p, x, z, k, has(p, 'prison_tomb') ? { left: 2, k } : null));
+  windUp(g, p, ['cast', 0.26, 0.34, 'attack3'], { radius: 2.6, color: SOUL, color2: 0x06382c, style: 'small' }, () => entomb(g, p, x, z, k, has(p, 'prison_tomb') ? { left: 2, k } : null));
 }
 
 // ---- Ngai Xương
@@ -259,7 +259,7 @@ function thorn(g, p, seat, mult, spared) {
 function throne(g, p, aim) {
   const march = has(p, 'throne_march'), seat = march ? { x: p.x, z: p.z } : clampAim(g, p, aim, THRONE.range), mult = THRONE.mult * numsOf(p, SEAT).k;
   g.audio.play('charge', { x: p.x, z: p.z, volume: 0.6 });
-  windUp(g, p, ['cast', 0.32, 0.36, 'attack3'], { radius: 2.8, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', 0.32, 0.36, 'attack3'], { radius: 2.8, color: SOUL, color2: 0x06382c, style: 'small' }, () => {
     const { x, z } = seat;
     g.audio.play('boneCage', seat);
     g.effects.shockwave(x, z, { radius: 3, color: SOUL_DEEP, duration: 0.45 });
@@ -317,7 +317,7 @@ function spirit(g, p, aim) {
   const { k } = numsOf(p, SPIRIT), twin = up(p, 'spirit_twin'), mult = SPIRIT_MULT * k * (twin ? 0.6 : 1);
   const onHit = up(p, 'spirit_feed') ? perFoe(6, () => refund(p, 5)) : null;
   g.audio.play('novaCharge', p);
-  windUp(g, p, ['cast', 0.32, 0.4, 'drain'], { radius: 3, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', 0.32, 0.4, 'drain'], { radius: 3, color: SOUL, color2: 0x06382c, style: 'tip' }, () => {
     const roam = has(p, 'spirit_roam') ? new Set() : null;
     const launch = (to, from = { x: p.x, z: p.z }, power = mult, hops = ROAM.hops) => {
       g.boneFx.spirit(from, to, { duration: SPIRIT_FLIGHT });
@@ -350,13 +350,14 @@ function spirit(g, p, aim) {
 }
 
 // ---- Bão Xương
+const JADE_BONE = 0x5fb596; // xương của lốc ngả ngọc để không lẫn với quái xương
 const STORM_STEP = 0.5, STORM_BEATS = 16, STORM_RADIUS = 5, STORM_MULT = 1, STORM_FEAST = 5, EYE_RANGE = 11, EYE_PULL = 1;
 
 function bonestorm(g, p, aim) {
   const eye = has(p, 'bonestorm_eye') ? clampAim(g, p, aim, EYE_RANGE) : p; // Mắt Bão: lốc đứng yên ở con trỏ
   const mult = STORM_MULT * numsOf(p, BONESTORM).k;
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.45, 0.4, 'meteor'], { radius: STORM_RADIUS, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', 0.45, 0.4, 'meteor'], { radius: STORM_RADIUS, color: SOUL, color2: 0x06382c, style: 'tip' }, () => {
     const map = g.dungeon, start = g.time, guard = up(p, 'bonestorm_guard');
     let beats = STORM_BEATS, appetite = up(p, 'bonestorm_feed') ? STORM_FEAST : 0;
     // Đếm nhịp thay vì so giờ để trễ khung không nuốt mất nhịp cuối.
@@ -367,8 +368,7 @@ function bonestorm(g, p, aim) {
     });
     g.effects.shockwave(eye.x, eye.z, { radius: STORM_RADIUS * 1.3, color: SOUL, duration: 0.5 });
     g.lighting.flash(eye.x, 2, eye.z, SOUL, 30, 0.6);
-    g.debris?.burst(eye.x, 0.4, eye.z, { kind: 'bone', count: 14, speed: 6, up: 5, color: BONE });
-    g.decals?.add(eye.x, eye.z, { kind: 'rune', radius: STORM_RADIUS, color: SOUL, life: 1.6, yaw: p.yaw });
+    g.debris?.burst(eye.x, 0.4, eye.z, { kind: 'bone', count: 14, speed: 6, up: 5, color: JADE_BONE });
     g.audio.play('boneStorm', eye);
     g.camera.shake(0.5);
     // Gia hạn từng nhịp: lốc dừng vì bất cứ lý do gì thì giáp tự hết theo.
@@ -377,7 +377,7 @@ function bonestorm(g, p, aim) {
       const { x, z } = eye;
       if (guard) p.guardUntil = g.time;
       g.effects.shockwave(x, z, { radius: STORM_RADIUS * 1.2, color: SOUL_DEEP, duration: 0.6 });
-      g.debris?.burst(x, 1.2, z, { kind: 'bone', count: 20, speed: 7, up: 2.5, color: BONE });
+      g.debris?.burst(x, 1.2, z, { kind: 'bone', count: 20, speed: 7, up: 2.5, color: JADE_BONE });
       g.audio.play('bone', { x, z, volume: 0.6 });
       smoke(g, x, z, STORM_RADIUS * 0.7, 0x24453a, 16);
       ash(g, x, z, STORM_RADIUS, SOUL_DEEP, 30);
@@ -394,7 +394,7 @@ function bonestorm(g, p, aim) {
           g.debris?.burst(c.x, 0.3, c.z, { kind: 'bone', count: 5, speed: 3, up: 6, color: BONE });
         }
       }
-      g.particles.emit({ x, y: 0.6, z, count: 14, color: BONE, color2: 0x5c5340, radius: STORM_RADIUS * 0.8, spread: 0.8, speed: 4, up: 2.5, gravity: 7, drag: 1.5, size: 0.14, life: 0.7, blend: 'normal' });
+      g.particles.emit({ x, y: 0.6, z, count: 14, color: JADE_BONE, color2: 0x1c4a3c, radius: STORM_RADIUS * 0.8, spread: 0.8, speed: 4, up: 2.5, gravity: 7, drag: 1.5, size: 0.14, life: 0.7, blend: 'normal' });
       g.camera.shake(0.12);
       if (i % 4 === 0) g.decals?.add(x, z, { kind: 'crack', radius: STORM_RADIUS * 0.7, color: SOUL_DEEP, life: 2.4, yaw: i });
       if (i >= beats) return fade();
@@ -453,11 +453,11 @@ function flight(g, p, { x, z, yaw, length }, mult, bodies, ride) {
 function dragon(g, p, aim) {
   const { k } = numsOf(p, WYRM), yaw = Math.atan2(aim.x - p.x, aim.z - p.z); // chốt hướng ngay: `aim` là object sống
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.6, 0.5, 'meteor'], { radius: 6, color: SOUL, color2: 0x06382c }, () => {
+  windUp(g, p, ['cast', 0.6, 0.5, 'meteor'], { radius: 6, color: SOUL, color2: 0x06382c, style: 'small' }, () => {
     const { x, z } = p, length = Math.max(4, reach(g, x, z, yaw, DRAGON.length)), ride = has(p, 'dragon_ride');
     glint(g, x, 1.6, z, SOUL, 3.6);
-    g.effects.shockwave(x, z, { radius: 8, color: SOUL, duration: 0.7 });
-    g.decals?.add(x, z, { kind: 'rune', radius: 5, color: SOUL, life: 2, yaw });
+    g.effects.shockwave(x, z, { radius: 8, color: SOUL_DEEP, duration: 0.5 });
+    g.boneFx.mark('rift', x, z, yaw, { duration: 2.6 });
     g.lighting.flash(x, 3, z, SOUL, 60, 0.9);
     g.postfx.pulse(0.5);
     g.combat.hitStop(0.08);
