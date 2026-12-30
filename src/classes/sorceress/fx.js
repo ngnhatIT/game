@@ -1180,9 +1180,9 @@ export class SorceressFx {
 
   // Mây dông: các cụm mây lơ lửng trên đầu, sương tối sát rìa tầm sét, mưa xiên; giữa các tia chính là tia phụ chỉ để nhìn.
   makeCloud() {
-    const obj = new THREE.Group(), sky = this.swirl(0x07060f, 0x3a2f66, 1.5, 0.5), n = 26;
+    const obj = new THREE.Group(), sky = this.swirl(0x07060f, 0x3a2f66, 1.5, 0.5), n = 16;
     const u = Object.assign(this.uniforms('uK', 'uFlash'), { uColor: { value: new THREE.Color(VOLT) } }), puffs = this.flames(n, u, VS_PUFF, FS_PUFF);
-    for (let i = 0; i < n; i++) { const low = i % 2; puffs.put(i, (i / n) * 2.8 - 1.4, low ? rand(0.7, 0.82) : rand(0.88, 1.05), Math.random(), rand(0.55, 0.85), low ? rand(0.42, 0.6) : rand(0.55, 0.8)); }
+    for (let i = 0; i < n; i++) { const low = i % 2; puffs.put(i, (i / n) * 2.8 - 1.4, low ? rand(0.7, 0.82) : rand(0.88, 1.05), Math.random(), rand(0.7, 1), low ? rand(0.42, 0.6) : rand(0.55, 0.8)); }
     puffs.mesh.material.depthTest = false;
     puffs.mesh.renderOrder = 6;
     obj.add(sky.mesh, puffs.mesh);
@@ -1206,12 +1206,12 @@ export class SorceressFx {
     if (out >= 1) { o.who = o.valid = null; return true; }
     if (out > 0) return false;
     const spot = (far) => { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * far; return { x: who.x + Math.sin(a) * d, z: who.z + Math.cos(a) * d }; };
-    for (let n = this.drops(o, dt, 12 + 20 * CALM.value); n > 0; n--) {
+    for (let n = this.drops(o, dt, 9 + 14 * CALM.value); n > 0; n--) {
       const at = spot(r * 0.85), top = { x: at.x + rand(-1.5, 1.5), z: at.z - rand(0.5, 2) };
       if (Math.random() < 0.6) { this.bolt(top, at, { y1: 11, y2: 0.05, width: rand(0.7, 1.35), duration: rand(0.32, 0.55) }); this.ground(at.x, at.z, rand(0.8, 1.4), 1.1); this.grain(VOLT_P, at.x, 0.2, at.z, 5); }
       else { const b = { x: at.x + rand(-4, 4), z: at.z + rand(-2, 2) }; this.bolt(at, b, { y1: rand(4.4, 5.6), y2: rand(4.4, 5.6), width: 0.6, duration: 0.3 }); }
     }
-    o.rain = (o.rain ?? 0) + dt * 110 * CALM.value;
+    o.rain = (o.rain ?? 0) + dt * 70 * CALM.value;
     for (; o.rain >= 1; o.rain--) { const at = spot(r); this.grain(SNOW_P, at.x - 1, 5, at.z + 0.8, 1, { color: 0x9a9adf, color2: 0x2a2a6a, dir: [0.18, -1, -0.12], spread: 0.02, speed: 15, up: 0, gravity: 4, drag: 0.1, size: 0.07, life: 0.32 }); }
     return false;
   }
