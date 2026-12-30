@@ -304,17 +304,17 @@ export class BossCore extends Actor {
 }
 
 const MALGRATH = {
-  type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, debut: { hp: 4.6, power: 1.5 }, leash: 32, color: 0xff3a10,
-  phases: [0.5], ward: 0.75, title: 'MALGRATH', sub: 'Ba chiếc đinh giữ hồn hắn. Phá chiếc đang cháy!', hint: 'Hồn Malgrath tuột khỏi đinh! Dồn sát thương ngay!',
+  type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, debut: { hp: 4.4, power: 1.5 }, leash: 32, color: 0xff3a10,
+  phases: [0.5], ward: 0.75, title: 'MALGRATH', sub: 'Ba chiếc đinh giữ hồn hắn. Tới tận nơi phá chiếc đang cháy!', hint: 'Hồn Malgrath tuột khỏi đinh! Dồn sát thương ngay!',
 };
 
 const LET_GO = 0.35; // máu còn chừng này thì ông buông tay
 const STROKES = { n: 3, gap: 1.25, warn: 1.05 }; // ba nhát búa đóng đinh, mỗi nhát một vòng chấn động
 
 // Đinh hòm hắn đóng quanh bãi: mỗi lúc một chiếc cháy, chỉ chiếc cháy mới phá được, nên phải chạy đủ ba nơi.
-export const NAILS = { n: 3, life: 13, rest: 10, share: 0.01, open: 3.4, soft: 1.15, far: 6, mend: 0.16, pain: 0.13, slack: 0.2 }; // `slack`: giây hắn chậm tay thêm khi còn bận giữ đinh
+export const NAILS = { n: 3, life: 13, rest: 10, share: 0.01, open: 3.4, soft: 1.15, far: 6, mend: 0.16, pain: 0.13, near: 4.5, slack: 0.2 }; // `near`: phải đứng gần chừng này đinh mới chịu vỡ, đạn lạc từ xa chỉ sứt; `slack`: giây hắn chậm tay thêm khi còn bận giữ đinh
 const NAIL_SHAPE = (() => {
-  const k = new Kit(), IRON = mat(0x6a6e78, 0.95, 0.34), HOT = mat(0x3a0c04, 0, 0.5, 1);
+  const k = new Kit(), IRON = mat(0x6e685c, 0.45, 0.55), HOT = mat(0x3a0c04, 0, 0.5, 1);
   k.add(cyl(0.3, 0.06, 2.6, 4), IRON, [0, 1.25, 0], [0, Math.PI / 4, 0], 1, true);
   k.add(box(1.05, 0.26, 0.98), IRON, [0, 2.6, 0], [0.04, 0.3, 0.05], 1, true);
   for (const y of [0.7, 1.25, 1.8]) k.add(ring(0.3, 0.05, 6), HOT, [0, y, 0], [Math.PI / 2, 0, 0]);
@@ -329,20 +329,23 @@ class Spike {
     mesh.visible = false;
     mesh.rotation.z = -0.14;
     game.scene.add(mesh);
-    this.rig = { height: 2.6, group: mesh, flash: () => { this.jolt = 1; } };
+    this.rig = { height: 2.6, group: mesh, flash() {} };
   }
 
   // Đóng xuống ở (x, z); `lit` là chiếc đang cháy.
   drive(x, z) {
-    Object.assign(this, { x, z, alive: true, invulnerable: true, marks: null, jolt: 1, target: this.game.player, lastHit: -99 });
+    Object.assign(this, { x, z, alive: true, invulnerable: true, marks: null, target: this.game.player, lastHit: -99 });
     this.hp = this.maxHp = Math.max(1, Math.round(this.boss.maxHp * NAILS.share));
     this.rig.group.position.set(x, 0, z);
+    this.rig.group.material.userData.u.uGlow.value = 0; // đinh nguội
     this.rig.group.visible = true;
   }
 
   // Chiếc cháy có vòng báo giờ dưới chân: vòng đầy là hắn hút hồn.
   kindle(left) {
     this.invulnerable = false;
+    this.rig.group.material.userData.u.uGlow.value = 2.2;
+    this.game.lighting.flash(this.x, 2, this.z, 0xff6a2a, 90, 0.8);
     this.tell = this.game.effects.telegraph({ type: 'circle', x: this.x, z: this.z, radius: 1.6 }, left, 0xffa040);
   }
 
@@ -354,6 +357,12 @@ class Spike {
   }
 
   launch() {}
+
+  // Lính thì tính theo chỗ chủ đứng.
+  parry(source, force) {
+    const h = source.owner ?? source;
+    return Math.hypot(h.x - this.x, h.z - this.z) > NAILS.near ? 1 : force;
+  }
 
   die() {
     const g = this.game, { x, z } = this;
@@ -409,7 +418,7 @@ export class Boss extends BossCore {
       }
       this.nailedUntil = g.time + NAILS.life;
       this.brood[0].kindle(NAILS.life);
-      g.ui.toast('Ba chiếc đinh giữ hồn Malgrath. Phá chiếc đang cháy!', '#ffb060');
+      g.ui.toast('Ba chiếc đinh giữ hồn Malgrath. Tới tận nơi phá chiếc đang cháy!', '#ffb060');
     }, 'slam');
     this.next = g.time + 1.9;
   }
