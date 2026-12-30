@@ -183,7 +183,7 @@ const FS_BOLT = /* glsl */`
     // Lõi trắng ngả vàng tách khỏi phép tím của tà giáo đồ; mép ngoài là viền tối nên trên tuyết vẫn thấy tia.
     float v=abs(vUv.y-.5)*2., core=exp(-v*v*70.), halo=pow(max(1.-v,0.),2.6)*smoothstep(.95,.5,v), shade=smoothstep(1.,.42,v)*(1.-core);
     float dim=(vB<.5?1.:.6*(1.-vUv.x*.7)*uFork)*uFade;
-    gl_FragColor=vec4((uColor*halo*.85+${HOT}*core*1.3)*dim,(shade*.62+core*.5)*dim);
+    gl_FragColor=vec4((uColor*halo*.7+${HOT}*core*1.3)*dim,(shade*.88+core*.5)*dim);
   }`;
 // Điện bò trên đất: mạch gãy tỏa từ tâm và vành chập chờn.
 const FS_VOLT = /* glsl */`
@@ -1185,9 +1185,9 @@ export class SorceressFx {
     this.ground(x, z, radius, duration);
     const n = 9, at = (i, r = radius * 0.94) => ({ x: x + Math.sin((i / n) * TAU) * r, z: z + Math.cos((i / n) * TAU) * r });
     for (let i = 0; i < n; i++) {
-      this.bolt({ x, z }, at(i + rand(-0.2, 0.2)), { y1: 0.15, y2: 0.1, width: 0.7, duration: duration * rand(0.45, 0.75) });
-      this.bolt(at(i), at(i), { y1: 0, y2: rand(2.2, 3.2), width: 0.75, duration: duration * rand(0.7, 1) });
-      this.bolt(at(i), at(i + 1), { y1: rand(0.8, 2), y2: rand(0.8, 2), width: 0.45, duration: duration * rand(0.5, 1) });
+      this.bolt({ x, z }, at(i + rand(-0.2, 0.2)), { y1: 0.15, y2: 0.1, width: 1.05, duration: duration * rand(0.45, 0.75) });
+      this.bolt(at(i), at(i), { y1: 0, y2: rand(2.2, 3.2), width: 1.12, duration: duration * rand(0.7, 1) });
+      this.bolt(at(i), at(i + 1), { y1: rand(0.8, 2), y2: rand(0.8, 2), width: 0.68, duration: duration * rand(0.5, 1) });
     }
   }
 

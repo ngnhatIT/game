@@ -565,7 +565,7 @@ function field(g, p) {
       let arcs = 0;
       each(g, area, (m) => {
         const part = m.hp * (m.heavy ? STATIC.heavy : share) / (p.stats.damage * (p.might?.(m) ?? 1));
-        if (arcs++ < 8) link(g, p, { x: m.x, z: m.z }, { width: 1.05 });
+        if (arcs++ < 8) link(g, p, { x: m.x, z: m.z }, { width: 1.25 });
         zap(g, p, m, Math.min(STATIC.cap * k, Math.max(STATIC.floor * k, part)));
         if (mark) g.combat.expose(m, 'static', 0.15, 4);
       });
