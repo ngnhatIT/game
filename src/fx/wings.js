@@ -43,7 +43,7 @@ const FS = /* glsl */`
     float hole=smoothstep(mix(.4,.3,uDense),mix(.5,.36,uDense),n+(1.-vUv.y)*.28), rag=smoothstep(1.,.86,vUv.y+(n2-.5)*.3);
     float a=hole*rag*uFade; if (a<.01) discard;
     float rib=exp(-pow(abs(fract(vUv.x+.5)-.5)*9.,2.)), vein=smoothstep(.86,.99,1.-abs(n2*2.-1.));
-    float rim=pow(1.-abs(dot(normalize(vN),normalize(cameraPosition-vW))),2.), edge=smoothstep(.3,.0,abs(hole-.5))*rag;
+    float rim=pow(max(1.-abs(dot(normalize(vN),normalize(cameraPosition-vW))),0.),2.), edge=smoothstep(.3,.0,abs(hole-.5))*rag;
     vec3 ghost=uColor*(.1+.32*n*n2+.3*rim+edge*.42+vein*.25);
     vec3 flesh=uColor*(.035+.13*n2+.1*rib+.2*rim+.12*vein)+vec3(.3,.1,.06)*vein*rim;
     gl_FragColor=vec4(mix(ghost,flesh,uDense)*a, mix(.3,.93,uDense)*a);
