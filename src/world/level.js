@@ -277,7 +277,7 @@ function buildWall(wall, trim, art, d, x, z, h, rng, torchCells) {
   cover(h - 0.2);
   // Phiến mũ tường: mỗi ô 4 viên lệch cao độ, thỉnh thoảng vỡ mất một viên.
   for (const i of [-1, 1]) for (const j of [-1, 1]) {
-    if (rng.chance(0.06)) continue;
+    if (rng.chance(0.06)) { hallCap(d, trim, wx + i * 0.5, h - 0.24, wz + j * 0.5, fade(wx + i * 0.5, wz + j * 0.5) * 0.8); continue; } // hầm có mẫu riêng: viên vỡ chỉ sụt thấp, không để lỗ đen
     const ox = wallHeight(d, x + i, z) < h ? 0.09 : 0, oz = wallHeight(d, x, z + j) < h ? 0.09 : 0;
     const px = wx + i * (0.5 + ox / 2), pz = wz + j * (0.5 + oz / 2), shade = rng.range(0.8, 1.1), light = fade(px, pz) * shade;
     // Phiến ở xa trước đây chìm hẳn trong tối nên bị bỏ: giờ hiện mờ, bốc số từ chuỗi riêng để mọi vật rải phía sau không đổi chỗ.
