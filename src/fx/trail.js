@@ -25,16 +25,19 @@ export class WeaponTrail {
     const idx = [];
     for (let i = 0; i < ROWS - 1; i++) for (let j = 0; j < COLS - 1; j++) { const a = i * COLS + j, b = a + COLS; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, fxMaterial({ uColor: { value: new THREE.Color(color) } },
+    this.mesh = new THREE.Mesh(g, fxMaterial({ uColor: { value: new THREE.Color(color) }, uSeed: { value: 0 } },
       'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', /* glsl */`
-      uniform vec3 uColor; varying vec2 vUv;
+      uniform vec3 uColor; uniform float uSeed; varying vec2 vUv;
       void main(){
-        float age = clamp(vUv.x,0.,1.), v = vUv.y;
-        float streak = vn(vec2(age*3., v*22.))*.6+vn(vec2(age*7.,v*55.))*.4;
-        float tip = smoothstep(1.,.9,v), lead = .3+.7*smoothstep(0.,.14,age); // mép ngoài và chỗ sát lưỡi đều tan dần
-        float body = smoothstep(0.,.75,v)*pow(max(1.-age,0.),1.6)*smoothstep(.15,.75,streak+(1.-age)*.35)*tip*lead;
-        float edge = smoothstep(.74,.9,v)*tip*pow(max(1.-age,0.),1.5)*lead;
-        gl_FragColor = vec4(uColor*(body*.95+edge*1.8), body*.16);
+        float age = clamp(vUv.x,0.,1.), v = vUv.y, left = 1.-age;
+        // Dải mỏng dần về đuôi, luôn dồn sát mũi; chậm thì coi như già (build) nên cũng mảnh theo tốc độ.
+        float thick = pow(left,1.25)*.92, inner = 1.-thick, t = (v-inner)/max(thick,.001);
+        float grain = vn(vec2(age*5.+uSeed, v*30.))*.6+vn(vec2(age*13.-uSeed, v*74.))*.4;
+        float torn = smoothstep(age*.85-.12, age*.85+.22, grain+t*.4); // đuôi tưa theo thớ
+        float body = smoothstep(0.,.55,t)*smoothstep(1.,.93,v)*torn*smoothstep(0.,.05,left);
+        float edge = exp(-pow((v-.955)*mix(60.,24.,left),2.))*pow(left,.8)*(.5+.7*grain);
+        vec3 c = uColor*body*(.12+.85*t*t*grain+.35*left*t)+mix(uColor,vec3(1.),.3*left)*edge*1.7;
+        gl_FragColor = vec4(c, body*(.42-.2*t));
       }`));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
@@ -46,7 +49,7 @@ export class WeaponTrail {
 
   update(dt, baseObj, tipObj, active) {
     const p = this.pts;
-    if (active && !this.was) this.n = 0; // không nối với vệt của đòn trước
+    if (active && !this.was) { this.n = 0; this.mesh.material.uniforms.uSeed.value = Math.random() * 40; } // không nối với vệt của đòn trước, mỗi đòn một thớ
     this.was = active;
     for (let i = 0; i < this.n; i++) p[i * 8 + 6] += dt;
     while (this.n && p[(this.n - 1) * 8 + 6] > LIFE) this.n--;
