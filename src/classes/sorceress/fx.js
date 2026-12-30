@@ -198,6 +198,15 @@ const FS_VOLT = /* glsl */`
     // Đất cháy sẫm bên dưới mạch sáng: nền tối thì chìm, nền tuyết thì thành khung đen cho tia điện.
     gl_FragColor=vec4((uColor*(I+.05*body)+${HOT}*vein*vein*.55*smoothstep(1.,.35,r)*body)*fade,(body*(.52+.2*vein)*smoothstep(1.,.62,r)+ring*.3)*fade);
   }`;
+// Chớp sao: nhân nóng, tám tia dài ngắn so le, mỗi lần xoay một góc.
+const FS_STAR = /* glsl */`
+  uniform float uT, uSeed, uCalm; uniform vec2 uCard; uniform vec3 uColor; varying vec2 vP;
+  void main(){
+    vec2 p=vP/uCard.y*2.-vec2(0.,1.); float r=length(p); if (r>1.) discard;
+    float a=(atan(p.y,p.x)+uSeed)*4./3.1416, i=floor(a+.5), off=abs(a-i)*r, far=(mod(i,2.)<.5?1.:.55)*(.75+.25*h21(vec2(mod(i+80.,8.),uSeed)))*(.55+.45*smoothstep(0.,.25,uT));
+    float ray=smoothstep(.13*(1.-r/far),0.,off)*step(r,far), core=exp(-r*r*26.), halo=pow(1.-r,3.), k=(1.-uT*uT)*mix(.55,1.,uCalm);
+    gl_FragColor=vec4((uColor*(halo*.75+ray*.8)+${HOT}*(core*1.4+ray*ray*1.1*(1.-r)))*k,(ray*.55+core*.6+halo*.3)*k);
+  }`;
 // Bóng điện để lại chỗ vừa đứng: dáng người áo choàng cầm trượng, viền sét, rã dần từ chân lên.
 const VS_CARD = 'uniform vec2 uCard; varying vec2 vP; void main(){ vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]); vP=vec2(uv.x-.5,uv.y)*uCard; gl_Position=projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz+r*vP.x+vec3(0.,vP.y,0.),1.); }';
 const FS_RIM = 'uniform float uFade; void main(){ gl_FragColor=vec4(1.35,.86,.26,1.)*uFade; }';
@@ -302,6 +311,19 @@ function crystalGeometry() {
   }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 }
+// Khối băng nhiều tầng: mỗi hàng là [y, bán kính x, bán kính z, lệch x, xoay]; bán kính 0 thì chụm thành chóp. `jag` làm mép tầng cuối lởm chởm.
+function prismGeometry(rows, n, jag = 0) {
+  const pos = [], at = ([y, rx, rz, dx = 0, turn = 0], i) => { const a = ((i % n) / n) * TAU + turn; return [Math.cos(a) * rx + dx, y + (rx && y > 0.7 ? jag * (((i % n) * 5) % 7 / 3 - 1) : 0), Math.sin(a) * rz]; };
+  for (let k = 1; k < rows.length; k++) for (let i = 0; i < n; i++) {
+    const a = at(rows[k - 1], i), b = at(rows[k - 1], i + 1), c = at(rows[k], i), d = at(rows[k], i + 1);
+    pos.push(...a, ...c, ...b, ...b, ...c, ...d);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+}
+// Ba chiêu băng ba dáng: mũi lao xoắn thon dài, tảng băng dẹt vỡ mép, phiến giáp sáu cạnh. Tinh thể gốc để cho Vành Tuyết Tang.
+const needleGeometry = () => prismGeometry([[-0.3, 0, 0], [0, 0.17, 0.17], [0.26, 0.3, 0.3, 0, 0.5], [0.6, 0.15, 0.15, 0.02, 1.1], [1, 0, 0]], 5);
+const slabGeometry = () => prismGeometry([[-0.3, 0.6, 0.2, 0, TAU / 8], [0.45, 0.7, 0.2, 0.03, TAU / 8 + 0.12], [0.82, 0.6, 0.12, 0.08, TAU / 8 + 0.2], [0.8, 0, 0, 0.08]], 4, 0.2);
+const plateGeometry = () => prismGeometry([[-0.07, 0, 0], [-0.07, 0.38, 0.38], [0, 0.5, 0.5], [0.07, 0.36, 0.36], [0.13, 0.16, 0.16], [0.13, 0, 0]], 6).rotateX(Math.PI / 2).translate(0, 0.5, 0);
 function boltGeometry() {
   const pos = [], uv = [], idx = [], N = KNOTS * 3;
   for (let s = 0; s < STRIPS; s++) for (let i = 0; i <= N; i++) {
@@ -381,8 +403,8 @@ function birdGeometry() {
 export class SorceressFx {
   constructor(game, scene) {
     Object.assign(this, { game, scene, particles: game.particles, uTime: game.effects.uTime, p: { dir: [0, 1, 0] }, m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), s: new THREE.Vector3() });
-    this.geo = { ice: crystalGeometry(), bolt: boltGeometry(), fan: fanGeometry(), mist: layerGeometry(7), ball: new THREE.IcosahedronGeometry(1, 10), card: new THREE.PlaneGeometry(1, 1), orb: new THREE.SphereGeometry(1, 20, 14), serpent: serpentGeometry(), wing: wingGeometry(), bird: birdGeometry() };
-    for (const kind of ['Boom', 'Blast', 'Ball', 'Breath', 'Wall', 'Hydra', 'Bird', 'Torch', 'Case', 'Lance', 'Sprout', 'Shard', 'Burst', 'Ring', 'Coat', 'Frost', 'Ridge', 'Orb', 'Hail', 'Snow', 'Bolt', 'Volt', 'Ghost', 'Rift', 'Gate', 'Balls', 'Cloud']) {
+    this.geo = { ice: crystalGeometry(), needle: needleGeometry(), slab: slabGeometry(), plate: plateGeometry(), bolt: boltGeometry(), fan: fanGeometry(), mist: layerGeometry(7), ball: new THREE.IcosahedronGeometry(1, 10), card: new THREE.PlaneGeometry(1, 1), orb: new THREE.SphereGeometry(1, 20, 14), serpent: serpentGeometry(), wing: wingGeometry(), bird: birdGeometry() };
+    for (const kind of ['Boom', 'Blast', 'Ball', 'Breath', 'Wall', 'Hydra', 'Bird', 'Torch', 'Case', 'Lance', 'Sprout', 'Shard', 'Burst', 'Ring', 'Coat', 'Frost', 'Ridge', 'Orb', 'Hail', 'Snow', 'Bolt', 'Volt', 'Star', 'Ghost', 'Rift', 'Gate', 'Balls', 'Cloud']) {
       const pool = this[`pool${kind}`] = new Pool(() => {
         const o = this[`make${kind}`]();
         Object.assign(o, { t: 0, dur: 1, drip: 0, out: 0 }).obj.visible = false;
@@ -422,8 +444,8 @@ export class SorceressFx {
   flat(u, fs) { const m = this.mesh(FLAT, u, VS_FLAT, fs, 1); m.position.y = 0.05; return m; }
 
   // Cụm `n` tinh thể. `put` đặt từng cái: nghiêng theo (lx, lz), mọc sau `delay` giây.
-  ice(n, tone = 1) {
-    const u = this.uniforms('uT', 'uOut', 'uFall', 'uTone'), geo = this.geo.ice.clone(), grow = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  ice(n, tone = 1, shape = 'ice') {
+    const u = this.uniforms('uT', 'uOut', 'uFall', 'uTone'), geo = this.geo[shape].clone(), grow = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     u.uTone.value = tone; u.uCalm = CALM;
     geo.setAttribute('aGrow', grow);
     const mat3 = fxMaterial(u, VS_ICE, FS_ICE), mesh = new THREE.InstancedMesh(geo, mat3, n);
@@ -438,6 +460,12 @@ export class SorceressFx {
     this.q.setFromUnitVectors(this.s.set(0, 1, 0), this.v).multiply(this.spin ??= new THREE.Quaternion());
     this.spin.setFromAxisAngle(this.s, i * 2.4);
     mesh.setMatrixAt(i, this.m.compose(this.v.set(x, y, z), this.q, this.s.set(w, h, w)));
+    grow.setXYZ(i, delay, Math.random(), Math.random());
+  }
+
+  // Như `put` nhưng cho khối dẹt: `yaw` là hướng mặt phẳng nhìn ra, `lean` là ngả về phía đó.
+  lay({ mesh, grow }, i, x, y, z, [w, h, d], yaw, lean, delay = 0) {
+    mesh.setMatrixAt(i, this.m.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(lean, yaw, 0, 'YXZ')), this.s.set(w, h, d)));
     grow.setXYZ(i, delay, Math.random(), Math.random());
   }
 
@@ -791,10 +819,10 @@ export class SorceressFx {
 
   // Trụ băng bay ngang, mảnh con bám theo sau.
   makeLance() {
-    const ice = this.ice(6, 1.1), obj = new THREE.Group();
+    const ice = this.ice(6, 1.15, 'needle'), obj = new THREE.Group();
     ice.mesh.rotation.x = Math.PI / 2;
-    this.put(ice, 0, 0, -1.3, 0, 0.95, 2.8);
-    for (let i = 1; i < 6; i++) { const a = i * 1.257; this.put(ice, i, Math.sin(a) * 0.42, -1.7 - (i % 2) * 0.5, Math.cos(a) * 0.42, 0.36, 1.45, Math.sin(a) * 0.26, Math.cos(a) * 0.26); }
+    this.put(ice, 0, 0, -0.9, 0, 1.05, 2.9);
+    for (let i = 1; i < 6; i++) { const a = i * 1.257; this.put(ice, i, Math.sin(a) * 0.22, -1.1 - (i % 2) * 0.3, Math.cos(a) * 0.22, 0.38, 1.5, Math.sin(a) * 0.16, Math.cos(a) * 0.16); }
     this.sent(ice);
     obj.add(ice.mesh);
     return { obj, ice, at: null, valid: null };
@@ -823,13 +851,17 @@ export class SorceressFx {
   }
 
   makeSprout() {
-    const ice = this.ice(5, 1.05);
-    for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1; this.put(ice, i, s * rand(0.2, 0.5), -0.1, i * 0.26 - 0.5, rand(0.22, 0.34), rand(0.45, 0.95), s * 0.5, 0.5, i * 0.015); }
+    const ice = this.ice(5, 1.05, 'needle');
+    for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1; this.put(ice, i, s * rand(0.1, 0.35), -0.05, i * 0.26 - 0.5, rand(0.24, 0.34), rand(0.7, 1.3), s * 0.45, 1.5, i * 0.015); }
     this.sent(ice);
     return { obj: ice.mesh, u: ice.u, ice };
   }
 
-  sprout(x, z, yaw) { this.spawn(this.poolSprout, x, z, 0.5).obj.rotation.y = yaw; }
+  sprout(x, z, yaw, duration = 0.5) {
+    const { obj } = this.spawn(this.poolSprout, x, z, duration);
+    obj.rotation.y = yaw;
+    obj.scale.setScalar(duration > 1 ? 1.7 : 1);
+  }
 
   stepSprout(o, dt) { return this.stepBurst(o, dt); }
 
@@ -857,15 +889,19 @@ export class SorceressFx {
     return k >= 1;
   }
 
-  // Trụ băng nổ thành bông: tinh thể xòe từ điểm chạm.
+  // Trụ băng nổ: chùm dằm dài phóng theo đà bay; không có `yaw` thì xòe đều thành bông.
   makeBurst() {
-    const ice = this.ice(16);
+    const ice = this.ice(18, 1.05, 'needle');
     return { obj: ice.mesh, u: ice.u, ice };
   }
 
-  burst(x, z, { radius = 2.3 } = {}) {
-    const o = this.spawn(this.poolBurst, x, z, 0.55);
-    for (let i = 0; i < 16; i++) { const inner = i < 5, a = (i / (inner ? 5 : 11)) * TAU + rand(-0.2, 0.2), r = radius * (inner ? 0.16 : rand(0.4, 0.62)); this.put(o.ice, i, Math.sin(a) * r, -0.1, Math.cos(a) * r, radius * rand(0.17, 0.25), radius * (inner ? rand(0.75, 1) : rand(0.45, 0.7)), Math.sin(a) * (inner ? 0.3 : 1), Math.cos(a) * (inner ? 0.3 : 1), r * 0.03); }
+  burst(x, z, { radius = 2.3, yaw = null } = {}) {
+    const o = this.spawn(this.poolBurst, x, z, 0.62);
+    for (let i = 0; i < 18; i++) {
+      const front = yaw !== null && i < 12, a = front ? yaw + ((i % 6) / 5 - 0.5) * 1.9 + rand(-0.1, 0.1) : i * 1.05 + rand(-0.2, 0.2), far = front && i > 5, r = radius * (far ? 0.42 : 0.12);
+      const flat = front ? (far ? 1.7 : 1) : 1.2; // hàng xa nằm rạp về phía trước, hàng gần dựng hơn
+      this.put(o.ice, i, Math.sin(a) * r, 0, Math.cos(a) * r, radius * rand(0.2, 0.27), radius * (front ? rand(0.7, 0.95) : rand(0.45, 0.65)), Math.sin(a) * flat, Math.cos(a) * flat, r * 0.03);
+    }
     this.sent(o.ice);
     this.frost(x, z, { radius: radius * 1.15, duration: 1.6 });
     this.shards(x, 0.8, z, { count: 14, speed: radius * 2.4 });
@@ -885,15 +921,15 @@ export class SorceressFx {
     return { obj: ice.mesh, u: ice.u, ice };
   }
 
-  nova(x, z, { radius = 6, duration = 0.3 } = {}) {
-    const o = this.spawn(this.poolRing, x, z, 0.62 + duration);
+  nova(x, z, { radius = 6, duration = 0.3, stay = 0 } = {}) {
+    const o = this.spawn(this.poolRing, x, z, 0.62 + duration + stay);
     let i = 0;
     for (const [share, tall] of [[0.34, 0.65], [0.66, 0.95], [0.95, 1.35]]) {
       const r = radius * share, n = Math.min(84 - i, Math.round(r * 6.2));
       for (let j = 0; j < n; j++, i++) { const a = (j / n) * TAU + rand(-0.06, 0.06), d = r + rand(-0.3, 0.3), big = j % 3 === 0; this.put(o.ice, i, Math.sin(a) * d, -0.1, Math.cos(a) * d, tall * rand(0.36, 0.5), tall * (big ? rand(1.1, 1.4) : rand(0.55, 0.85)), Math.sin(a) * 0.75, Math.cos(a) * 0.75, duration * (1 - (1 - share) ** 0.55)); }
     }
     this.sent(o.ice, i);
-    this.frost(x, z, { radius: radius * 1.08, duration: 3, grow: duration });
+    this.frost(x, z, { radius: radius * 1.08, duration: 3 + stay, grow: duration });
     this.grain(FOG_P, x, 0.4, z, 26, { speed: radius * 2.6, spread: 0.95, up: 0.3, size: 1, drag: 2.6 });
     this.grain(SNOW_P, x, 0.7, z, 50, { speed: radius * 3, drag: 2.4 });
     this.stepRing(o, 0);
@@ -903,9 +939,11 @@ export class SorceressFx {
 
   // Giáp băng: phiến tinh thể quay quanh người, sương giá dưới chân.
   makeCoat() {
-    const obj = new THREE.Group(), ice = this.ice(17, 1.3), u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow', 'uThin'), rime = this.flat(u, FS_FROST);
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; this.put(ice, i, Math.sin(a) * 0.78, 0.02, Math.cos(a) * 0.78, 0.42, i % 3 ? 0.95 : 1.4, Math.sin(a) * 0.42, Math.cos(a) * 0.42, i * 0.02); } // đài băng dưới chân
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; this.put(ice, 9 + i, Math.sin(a) * 1.02, 1.15 + (i % 2) * 0.45, Math.cos(a) * 1.02, 0.34, 0.85, Math.sin(a) * -0.12, Math.cos(a) * -0.12, 0.12 + i * 0.02); } // khiên lơ lửng ngang thân
+    const obj = new THREE.Group(), ice = this.ice(11, 1.2, 'plate'), u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow', 'uThin'), rime = this.flat(u, FS_FROST);
+    for (let i = 0; i < 11; i++) { // hai tầng phiến giáp lơ lửng xếp so le, chừa khe để thấy người bên trong
+      const low = i < 6, a = low ? (i / 6) * TAU : ((i - 5.5) / 5) * TAU, d = low ? 1.02 : 0.98;
+      this.lay(ice, i, Math.sin(a) * d, low ? 0.12 : 1.02, Math.cos(a) * d, low ? [0.74, 0.92, 0.9] : [0.6, 0.72, 0.8], a, low ? -0.2 : 0.16, i * 0.025);
+    }
     this.sent(ice);
     rime.scale.setScalar(2);
     u.uDur.value = 1e4;
@@ -944,18 +982,18 @@ export class SorceressFx {
 
   stepFrost(o) { o.u.uT.value = o.t; return o.t >= o.dur; }
 
-  // Sống băng: hàng tinh thể cao dần, chồm về phía trước.
+  // Sống băng: những tảng băng dẹt bị xô gối lên nhau, chồm về phía trước.
   makeRidge() {
-    const ice = this.ice(72);
+    const ice = this.ice(40, 1.05, 'slab');
     return { obj: ice.mesh, u: ice.u, ice, x: 0, z: 0, yaw: 0, long: 1, n: 0 };
   }
 
   ridge(x, z, yaw, { length = 12, width = 2.6, duration = 0.4, stand = 1.7 } = {}) {
-    const o = this.spawn(this.poolRidge, x, z, stand), n = Math.min(72, Math.round(length * 3.4 * Math.sqrt(width / 2.6)));
+    const o = this.spawn(this.poolRidge, x, z, stand), n = Math.min(40, Math.round(length * 2 * Math.sqrt(width / 2.6)));
     o.obj.rotation.y = yaw;
     for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n, side = rand(-1, 1), mid = 1 - Math.abs(side), big = i % 4 === 0;
-      this.put(o.ice, i, (big ? side * 0.3 : side) * width * 0.46, -0.15, 0.7 + t * (length - 0.7), rand(0.45, 0.7) * (big ? 1.35 : 1), (big ? rand(1.9, 2.6) : 0.6 + mid * 1.1) * (0.6 + 0.5 * Math.sin(t * 2.6)), side * 0.55, 0.38, t * duration);
+      const t = (i + 0.5) / n, s = i % 2 ? 1 : -1, big = i % 3 === 0, rise = 0.7 + 0.45 * Math.sin(t * 2.6);
+      this.lay(o.ice, i, s * width * (big ? 0.08 : rand(0.2, 0.32)), -0.2, 0.7 + t * (length - 0.9), [width * (big ? rand(0.6, 0.72) : rand(0.38, 0.52)), (big ? rand(1.9, 2.5) : rand(0.9, 1.5)) * rise, rand(1.4, 2)], s * rand(0.15, 0.55), rand(0.35, 0.62), t * duration);
     }
     this.sent(o.ice, n);
     for (let d = 1.5; d < length; d += 2.4) this.frost(x + Math.sin(yaw) * d, z + Math.cos(yaw) * d, { radius: width * 0.85, duration: stand + 1, grow: 0.3 + (d / length) * duration });
@@ -1007,7 +1045,10 @@ export class SorceressFx {
       this.shard(at.x, at.z, o.turn, 3.8, { y: 1.35, seconds: 0.34 });
       this.grain(n % 2 ? FOG_P : SNOW_P, at.x, 0.5, at.z, 2, { radius: 0.9 });
     }
-    if (Math.floor(o.t * 5) !== Math.floor((o.t - dt) * 5)) this.frost(at.x, at.z, { radius: 1.7, duration: 1.5 });
+    if (Math.floor(o.t * 3) !== Math.floor((o.t - dt) * 3)) { // đường cầu lăn qua còn đóng băng lâu, gai băng mọc hai bên: cầu nổ ở xa, ngoài khung hình
+      this.frost(at.x, at.z, { radius: 2.3, duration: 4 });
+      this.sprout(at.x + rand(-0.9, 0.9), at.z + rand(-0.9, 0.9), Math.random() * TAU, 2.6);
+    }
     return false;
   }
 
@@ -1105,6 +1146,28 @@ export class SorceressFx {
 
   spark(x, z, count = 8) { this.grain(VOLT_P, x, 1, z, count); }
 
+  // Chớp sao ngay trên con bị sét đánh.
+  makeStar() {
+    const u = Object.assign(this.uniforms('uT', 'uSeed'), { uColor: { value: new THREE.Color(VOLT) }, uCard: { value: new THREE.Vector2(1, 1) }, uCalm: CALM });
+    return { obj: this.mesh(this.geo.card, u, VS_CARD, FS_STAR, 6), u };
+  }
+
+  star(x, z, { size = 3.6, y = 1.3, duration = 0.42 } = {}) {
+    const o = this.spawn(this.poolStar, x, z, duration);
+    o.u.uCard.value.setScalar(size);
+    o.obj.position.y = y - size / 2;
+  }
+
+  stepStar(o) { o.u.uT.value = clamp01(o.t / o.dur); return o.t >= o.dur; }
+
+  // Nhịp sét của đòn thường: tia ngắn giáng từ trên đầu, chớp sao, điện bò dưới chân.
+  jolt(x, z) {
+    this.bolt({ x: x - 0.6, z: z - 1 }, { x, z }, { y1: 4, y2: 0.1, width: 0.75, duration: 0.24 });
+    this.star(x, z, { size: 2.3, duration: 0.3 });
+    this.spark(x, z, 14);
+    this.linger(x, z, 1.4);
+  }
+
   makeVolt() {
     const u = Object.assign(this.uniforms('uT', 'uDur', 'uSeed'), { uColor: { value: new THREE.Color() } });
     return { obj: this.flat(u, FS_VOLT), u };
@@ -1183,6 +1246,7 @@ export class SorceressFx {
   // Trường điện: tia bò sát đất ra rìa rồi dựng thành lồng sét, cột nọ phóng sang cột kia.
   field({ x, z }, { radius = 7, duration = 0.7 } = {}) {
     this.ground(x, z, radius, duration);
+    this.ground(x, z, radius * 0.8, duration + 1.8); // đất còn rạn điện sau khi lồng sét tắt
     const n = 9, at = (i, r = radius * 0.94) => ({ x: x + Math.sin((i / n) * TAU) * r, z: z + Math.cos((i / n) * TAU) * r });
     for (let i = 0; i < n; i++) {
       this.bolt({ x, z }, at(i + rand(-0.2, 0.2)), { y1: 0.15, y2: 0.1, width: 1.05, duration: duration * rand(0.45, 0.75) });
