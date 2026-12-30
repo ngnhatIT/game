@@ -462,7 +462,7 @@ export class HolyFx {
     return { obj, us };
   }
 
-  bash(x, z, yaw, { radius = 2, duration = 0.55 } = {}) {
+  bash(x, z, yaw, { radius = 2, duration = 0.75 } = {}) {
     const o = this.spawn(this.flashes, duration, { r: radius });
     o.obj.position.set(x, 0, z);
     o.obj.rotation.y = yaw;
@@ -479,10 +479,10 @@ export class HolyFx {
     const k = clamp01(o.t / o.dur);
     o.obj.children.forEach((m, i) => {
       const q = clamp01(k * 1.25 - i * 0.12), e = 1 - (1 - q) ** 4;
-      m.position.set(0, 1.6, -0.5 + e * o.r * 0.75);
+      m.position.set(0, 2.1, -0.5 + e * o.r * 0.75); // trên đầu quái nhỏ
       m.rotation.x = -0.7; // ngả ra sau cho máy quay thấy mặt khiên
-      m.scale.setScalar(o.r * (0.65 + 0.5 * e));
-      o.us[i].uK.value = q > 0 ? (1 - q) ** 1.2 * (i ? 0.45 : 1.15) : 0;
+      m.scale.setScalar(o.r * (0.8 + 0.5 * e));
+      o.us[i].uK.value = q <= 0 ? 0 : i ? (1 - q) ** 1.2 * 0.35 : 1.15 * clamp01((1 - q) * 2.4); // tấm chính đứng rõ rồi mới tan
     });
     return k >= 1;
   }
