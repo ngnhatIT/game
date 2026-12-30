@@ -160,13 +160,117 @@ const FS_AURA = /* glsl */`
     gl_FragColor=vec4(uColor*I*.85, smoothstep(1.,.5,r)*.22);
   }`;
 
+// ---- Lấy đà: mỗi lớp một kiểu, xem CHARGE
+const CHARGE = { necromancer: 0, barbarian: 1, sorceress: 2, paladin: 3, amazon: 4 };
+// Dấu dưới đất. +y của vP là phía trước mặt, uK 0 tới 1 là lấy đà tới đâu, uSeed đổi mỗi lần.
+const FS_CHARGE = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uK, uFade, uSeed, uStyle, uR; varying vec2 vP;
+  float line(float x,float w){ float e=fwidth(x); return smoothstep(w+e,w-e*.2,abs(x)); }
+  float glyph(vec2 q, float id){
+    vec2 g=q*vec2(3.,4.), i=floor(g), f=fract(g)-.5; float s=0.;
+    if (h21(i+id*7.1)>.42) s=max(s, smoothstep(.2,.1,abs(f.x))*step(abs(f.y),.5));
+    if (h21(i+id*3.7+9.)>.62) s=max(s, smoothstep(.2,.1,abs(f.y))*step(abs(f.x),.5));
+    return s*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.); }
+  // Nhánh gãy tỏa từ tâm: n hướng, khúc khuỷu dần ra xa. Trả khoảng cách ngang tới nhánh gần nhất, theo mét.
+  float rays(vec2 p, float n, float jag, float grit, out float id){
+    float r=length(p), a=atan(p.y,p.x)/6.28318*n; a+=(fbm(vec2(r*grit, floor(a+.5)*7.)+uSeed)-.5)*jag*smoothstep(0.,.5,r);
+    id=mod(floor(a+.5),n); return abs(fract(a+.5)-.5)*6.28318/n*r*uR; }
+  void main(){
+    float r=length(vP), a=atan(vP.x,vP.y), m=smoothstep(1.,.8,r), dark=0., id=0.; vec3 c=vec3(0.);
+    if (uStyle < .5) { // Tử Linh Sư: hai đàn chữ rune rời trôi ngược nhau, sáng dần từng chữ, sương hồn cuộn vào chân; không vành không sao
+      float turn=a/6.28318, g=0., arm=fract(turn*2.+r*1.15+uK*.7+uTime*.08);
+      for(float i=0.;i<2.;i++){ float n=i<.5?18.:11., x=turn*n+(i-.5)*(uTime*1.4+uK*2.), cell=mod(floor(x),n), at=i<.5?.76:.47;
+        g+=glyph(vec2((fract(x)-.17)/.66,(r-at-.05*h21(vec2(cell,i)))/.15),cell+i*31.)*step(.3,h21(vec2(cell,uSeed+i)))*smoothstep(0.,.18,uK+.12-h21(vec2(uSeed-i,cell))*.75); }
+      float mist=fbm(vec2(arm*3.,r*4.+uTime*1.6)+uSeed)*smoothstep(.62,.1,abs(arm-.5));
+      c=uColor*(g*1.25+mist*.24+exp(-r*6.)*uK*.6); dark=mist*.4;
+    } else if (uStyle < 1.5) { // Man Tộc: đất nứt toác từ gót, than đỏ hé trong khe, mép đất vênh
+      float grow=.25+.8*pow(uK,.7), d=rays(vP,7.,1.5,5.,id), l=grow*(.55+.45*h21(vec2(id,uSeed)));
+      float w=.13*(1.-r/l)*step(r,l), e=.02; float gap=smoothstep(w+e,w-e,d)*smoothstep(.0,.03,w)*smoothstep(.04,.17,r);
+      float lip=smoothstep(w+.07,w,d)*smoothstep(.0,.06,w)*(1.-gap), d2=rays(vP*1.7+.3,11.,2.2,8.,id), fine=smoothstep(.045,.0,d2)*smoothstep(l*.8,.1,r);
+      float dust=fbm(vP*4.-uTime*.5+uSeed)*smoothstep(grow,.1,r);
+      float hot=gap*smoothstep(.09,.0,d)*smoothstep(l*.85,.0,r);
+      c=vec3(.95,.26,.05)*hot*(.5+1.1*uK)+vec3(.2,.16,.125)*dust*.25; dark=max(max(gap*.95,max(lip*.55,fine*.5)),dust*.3);
+    } else if (uStyle < 2.5) { // Phù Thủy: nguyên tố bò trên đất. Lửa liếm, băng kết nhánh, sét phóng
+      float fire=step(uColor.b,uColor.r)*step(uColor.b*1.4,uColor.r), volt=(1.-fire)*step(uColor.g,uColor.r*1.9);
+      if (fire > .5) { float n=fbm(vec2(a*2.2,r*5.-uTime*2.4)+uSeed), t=smoothstep(.45,.75,n+.28*(1.-r))*smoothstep(.15+.75*uK,.0,r-.12); c=uColor*t*.8+uColor*vec3(.3,1.3,.6)*t*t*.35; dark=t*.35; }
+      else if (volt > .5) { float t=floor(uTime*22.), d=rays(vP+vec2(vn(vec2(t,r*9.)),vn(vec2(r*8.,t)))*.12-.06,5.,1.6,7.,id); float on=step(.35,h21(vec2(id,t)))*smoothstep(.3+.7*uK,.1,r); c=uColor*exp(-d*13.)*.7*on+vec3(.8,.75,1.)*exp(-d*70.)*on; }
+      else { float d=rays(vP,6.,.25,3.,id), l=.3+.7*uK, vein=smoothstep(.05,.0,d)*step(r,l);
+        float tw=abs(fract(r*7.-d*1.6/uR*7.)-.5), twig=smoothstep(.13,.05,tw)*smoothstep(.34*(1.-r/l),.0,d-.02)*step(r,l)*step(d,.42*(1.-r/l));
+        float rime=smoothstep(l,.0,r)*smoothstep(.5,.8,fbm(vP*9.+uSeed)); c=mix(uColor,vec3(.8,.93,1.),.35)*(vein*.9+twig*.6+rime*.28); dark=(vein+twig)*.4+rime*.3; }
+    } else if (uStyle < 3.5) { // Thánh Kỵ: mặt trời khắc trên đất, tia thẳng và tia lượn xen nhau
+      vec3 gold=mix(uColor,vec3(1.,.72,.26),.65); float k=a/6.28318*12., wavy=step(.5,fract(k*.5+.25));
+      float bend=wavy*sin(r*14.)*.13*smoothstep(.2,.35,r), q=abs(fract(k+.5+bend)-.5), tip=mix(.94,.7,wavy)*(.35+.65*uK);
+      float w=.34*(1.-(r-.2)/(tip-.2)), ray=smoothstep(w,w-.09,q)*step(.24,r)*step(r,tip), rim=smoothstep(w-.17,w-.1,q)*ray;
+      float disc=smoothstep(.2,.185,r), face=line(r-.14,.012)+smoothstep(.075,.06,r);
+      c=gold*(rim*.95+ray*.16+disc*.22+face*.8+smoothstep(.75,.0,r)*.16*uK); dark=(ray+disc)*.22;
+    } else { // Nữ Chiến Binh: làn ngắm phía trước và gió rẽ hai bên chân
+      float z=vP.y, x=vP.x, len=.35+.63*uK, lane=step(.1,z)*smoothstep(len,len-.12,z);
+      float v=abs(x)*1.5+z*3.2-uTime*2.2, chev=smoothstep(.36,.28,fract(v))*smoothstep(.105,.085,abs(x))*lane*smoothstep(.1,.3,z);
+      float edge=line(abs(x)-.13*(1.-z*.5),.004)*lane;
+      float s=length(vec2(x*1.25,z+.12)), gust=0.; for(float i=0.;i<3.;i++){ float h=a*.5+i*2.1-uTime*(1.3+i*.3); gust+=line(s-(.24+i*.13)-.05*sin(a*2.+i),.006)*smoothstep(.35,1.,sin(h*2.)); }
+      m=1.; c=uColor*(chev*.75+edge*.8+gust*.55)+vec3(.9,1.,.8)*gust*.2; dark=chev*.2;
+    }
+    gl_FragColor=vec4(c*m*uFade, clamp(dark*m*uFade,0.,1.));
+  }`;
+
+// Vật bay quanh người, một lưới cho cả năm kiểu: hồn, đá vụn, mảnh nguyên tố, cột nắng và tia vàng, lá và lông vũ.
+const MOTES = 16;
+const VS_MOTE = /* glsl */`${NOISE}
+  attribute float aId; uniform float uTime, uK, uSeed, uStyle, uR; uniform vec3 uTip;
+  varying vec2 vQ; varying float vI, vL;
+  void main(){
+    float h=h21(vec2(aId,uSeed)), h2=h21(vec2(uSeed,aId+3.)), an=aId*2.399+uSeed, k=uK; vec3 c; vec2 s; float roll=0.;
+    vI=aId; vL=1.;
+    if (uStyle < .5) { an+=k*2.4; float r=mix(uR*.75,.45,k*k); c=vec3(sin(an)*r,.25+k*(.5+1.5*h),cos(an)*r); s=vec2(.2,.5)*(.7+.5*h); roll=.35*sin(uTime*4.+aId); vL=step(aId,8.)*smoothstep(0.,.25,k); }
+    else if (uStyle < 1.5) { float t=clamp(k*1.25-h*.25,0.,1.), r=.5+uR*.55*h2; c=vec3(sin(an)*r,(.2+1.1*h)*sin(t*2.2)*t,cos(an)*r); s=vec2(.09+.1*h2); roll=uTime*(h-.5)*9.+aId; vL=step(.02,t); }
+    else if (uStyle < 2.5) { an+=uTime*(2.+k*5.); float r=mix(1.15,.16,k*k)*(.6+.6*h), q=aId*1.7; c=uTip+vec3(sin(an)*r,cos(q+uTime*2.)*r*.7,cos(an)*r); s=vec2(.12,.26)*(.65+.5*h); roll=atan(sin(an),.4); vL=smoothstep(0.,.2,k); }
+    else if (uStyle < 3.5) {
+      if (aId < 4.) { c=vec3((aId-1.5)*.42,2.7,sin(aId*2.)*.3); s=vec2(.16+.12*h,2.7); roll=(aId-1.5)*.05; vL=smoothstep(0.,.5,k)*(.6+.4*sin(uTime*3.+aId*2.)); }
+      else { float y=fract(h+uTime*.55); c=vec3(sin(an)*(.35+.8*h2),3.2-y*3.,cos(an)*(.35+.8*h2)); s=vec2(.1+.08*h2)*(1.+.4*sin(uTime*9.+aId)); vL=sin(y*3.14159)*smoothstep(0.,.3,k); }
+    } else { an+=uTime*(3.2+h)+k*2.; float r=mix(uR*.6,.7,k)*(.7+.5*h2); c=vec3(sin(an)*r,.2+1.7*fract(h+k*.7),cos(an)*r); s=vec2(.075,.19)*(1.+.5*h)*vec2(.35+.65*abs(cos(uTime*5.+aId)),1.); roll=an*1.3; vL=smoothstep(0.,.2,k); }
+    vQ=position.xz; float cs=cos(roll), sn=sin(roll); vec2 q=vQ*s; q=vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs);
+    vec4 v=modelViewMatrix*vec4(c,1.);
+    if (uStyle > 2.5 && uStyle < 3.5 && aId < 4.) { vec3 up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); v.xyz+=vec3(q.x,0.,0.)+up*q.y; } else v.xy+=q;
+    gl_Position=projectionMatrix*v;
+  }`;
+const FS_MOTE = /* glsl */`
+  uniform vec3 uColor; uniform float uTime, uK, uFade, uSeed, uStyle; varying vec2 vQ; varying float vI, vL;
+  void main(){
+    vec2 q=vQ; float a=0., h=h21(vec2(vI,uSeed)); vec3 c=uColor;
+    if (uStyle < .5) { // đầu hồn hai hốc mắt, đuôi khói
+      float w=.12+.75*smoothstep(-1.,.55,q.y); q.x+=sin(q.y*4.+uTime*6.+vI)*.22*(1.-smoothstep(-.6,.5,q.y));
+      float body=smoothstep(w,w*.35,abs(q.x))*smoothstep(1.,.7,length(vec2(q.x,max(0.,q.y-.35)*1.6)));
+      float eye=length((vec2(abs(q.x)-.27,q.y-.42-.25*abs(q.x)))*vec2(1.,.8));
+      a=body*smoothstep(-1.,-.1,q.y)*mix(.25,1.,smoothstep(.1,.2,eye))*(.55+.6*fbm(q*2.2-vec2(0.,uTime*2.)+vI)); c=mix(uColor,vec3(.75,1.,.88),.35*smoothstep(0.,.8,q.y))*.8; gl_FragColor=vec4(c*a,a*.35)*vL*uFade;
+    } else if (uStyle < 1.5) { // đá vụn hất khỏi mặt đất, dưới hắt than
+      float t=atan(q.y,q.x), r=length(q)*(1.05+.1*sin(t*3.+vI)+.07*sin(t*5.+h*9.)); a=smoothstep(.86,.78,r);
+      c=vec3(.075,.062,.055)*(.45+.6*step(.1,q.y+.5*q.x)+.7*step(.45,q.y-.3*q.x))+vec3(.9,.22,.03)*smoothstep(-.1,-.9,q.y)*uK*.4; gl_FragColor=vec4(c*a,a)*vL*uFade;
+    } else if (uStyle < 2.5) {
+      float fire=step(uColor.b*1.4,uColor.r), volt=(1.-fire)*step(uColor.g,uColor.r*1.9);
+      if (fire > .5) { float w=.7*(1.-smoothstep(-.7,1.,q.y))*smoothstep(-1.,-.6,q.y); a=smoothstep(w,w*.2,abs(q.x+sin(q.y*4.-uTime*14.+vI)*.2*(q.y+1.)*.5)); c=mix(uColor,vec3(1.,.8,.35),a*.45*smoothstep(.4,-.8,q.y)); gl_FragColor=vec4(c*a,a*.25)*vL*uFade; }
+      else if (volt > .5) { float t=floor(uTime*24.), z=(vn(vec2(q.y*3.5+vI*5.,t))-.5)*1.1; float d=abs(q.x-z); a=smoothstep(1.,.6,abs(q.y)); gl_FragColor=vec4((uColor*exp(-d*5.)*.8+vec3(.85,.8,1.)*exp(-d*26.))*a,0.)*vL*uFade; }
+      else { float d=abs(q.x)*1.25+abs(q.y+.15*step(0.,-q.y)); a=smoothstep(1.,.93,d); c=mix(uColor*.45,vec3(.8,.94,1.),.15+.55*step(0.,q.x)*smoothstep(-.6,.6,q.y)+.3*smoothstep(.8,.95,d)); gl_FragColor=vec4(c*a,a*.75)*vL*uFade; }
+    } else if (uStyle < 3.5) {
+      vec3 gold=mix(uColor,vec3(1.,.78,.36),.5);
+      if (vI < 4.) { a=smoothstep(1.,.0,abs(q.x))*smoothstep(1.,.2,q.y)*smoothstep(-1.,-.75,q.y); gl_FragColor=vec4(gold*a*.42,a*.06)*vL*uFade; }
+      else { a=exp(-abs(q.x*q.y)*26.)*smoothstep(1.,.1,length(q)); gl_FragColor=vec4(gold*a,0.)*vL*uFade; }
+    } else { // lá có gân; cứ ba chiếc lá một chiếc lông vũ
+      float quill=step(2.,mod(vI,3.)), w=mix((1.-q.y*q.y)*.85, .62*smoothstep(-1.,-.5,q.y)*sqrt(max(0.,1.-q.y)), quill);
+      a=smoothstep(w,w-.1,abs(q.x)); if (quill > .5) a*=1.-.75*step(.7,fract(q.y*4.+abs(q.x)*1.6)); float rib=smoothstep(.13,.05,abs(q.x));
+      c=mix(mix(vec3(.16,.34,.09),uColor*.75,.35+.4*h),vec3(.9,.88,.78),quill)*(.62+.38*step(0.,q.x))+rib*.18; a=max(a,rib*step(abs(q.y),1.)); gl_FragColor=vec4(c*a,a*.95)*vL*uFade;
+    }
+  }`;
+
 // Phần cố định của các hạt nhả liên tục; mỗi khung hình chỉ ghi đè số đổi, không tạo object mới.
 const DRIP = { spread: 0.14, up: 0, gravity: 1, drag: 0.8, size: 0.15, life: 0.45, radius: 0.25, blend: 'add' };
 const TAIL = { color2: 0x3a0a04, speed: 1.6, spread: 1, up: 0, gravity: -0.5, drag: 1, life: 0.7, blend: 'add' };
 const EMBER = { y: 0.1, color2: 0x3a0a04, speed: 0.8, spread: 1, up: 1.8, gravity: -0.6, drag: 0.8, size: 0.11, life: 1.1, blend: 'add' };
 const SUCK_LIFE = 0.3;
 const SUCK = { count: 1, spread: 0, up: 0, gravity: 0, drag: 0.5, size: 0.13, life: SUCK_LIFE, radius: 0, blend: 'add' };
-const CORE = { count: 1, y: 1.3, speed: 0, spread: 1, up: 0, gravity: 0, drag: 1, life: 0.09, radius: 0, blend: 'add' };
+const DUST = { y: 0.12, count: 1, color: 0x6a5c4c, color2: 0x201c18, speed: 1.1, spread: 0.9, up: 0.9, gravity: 0.4, drag: 1.6, size: 0.55, life: 0.8, radius: 0.2, blend: 'normal' };
+const BREATH = { count: 1, color: 0xb8bcc0, color2: 0x50565c, speed: 2.6, spread: 0.12, up: 0.1, gravity: -0.5, drag: 3.2, size: 0.2, life: 0.55, radius: 0.04, blend: 'normal' };
+const SUNFALL = { y: 3, count: 1, color2: 0x6a3a08, speed: 4.5, spread: 0.04, up: 0, gravity: 0, drag: 0.6, size: 0.08, life: 0.6, radius: 0.2, blend: 'add' };
+const GUST = { count: 1, color: 0xdfeccf, color2: 0x4a6a3a, speed: 3.4, spread: 0.08, up: 0, gravity: 0, drag: 1.8, size: 0.07, life: 0.45, radius: 0.1, blend: 'add' };
 const FLAME = { y: 0.1, color2: 0x4a0c02, speed: 0.6, spread: 1, up: 2.6, gravity: -0.8, drag: 0.9, size: 0.42, life: 0.7, blend: 'add' };
 const SOOT = { y: 0.8, count: 1, color: 0x2c2420, color2: 0x0e0c0b, up: 1.8, size: 1, life: 1.4, blend: 'normal' };
 
@@ -504,50 +608,91 @@ export class Effects {
     return t >= 2.4;
   }
 
-  // ---- Lấy đà: vòng rune siết lại, hạt sáng bị hút vào người
+  // ---- Lấy đà: dấu dưới đất, vật bay quanh người và hạt, mỗi lớp một kiểu
   makeCharge() {
-    const { mesh, u } = this.flat(FS_AURA);
-    mesh.position.y = 0.06;
-    return { obj: mesh, u, target: null, valid: null, r: 1, drip: 0, color: 0, color2: 0, out: 0 };
+    const obj = new THREE.Group();
+    const { mesh: mark, u } = this.flat(FS_CHARGE, { uK: { value: 0 }, uFade: { value: 1 }, uSeed: { value: 0 }, uStyle: { value: 0 }, uR: { value: 1 }, uTip: { value: new THREE.Vector3() } });
+    mark.position.y = 0.06;
+    if (!this.moteGeo) {
+      this.moteGeo = new THREE.InstancedBufferGeometry();
+      this.moteGeo.index = FLAT.index;
+      this.moteGeo.setAttribute('position', FLAT.attributes.position);
+      this.moteGeo.setAttribute('aId', new THREE.InstancedBufferAttribute(Float32Array.from({ length: MOTES }, (_, i) => i), 1));
+      this.moteGeo.instanceCount = MOTES;
+    }
+    const motes = new THREE.Mesh(this.moteGeo, fxMaterial(u, VS_MOTE, FS_MOTE));
+    motes.frustumCulled = false;
+    motes.renderOrder = 4;
+    obj.add(mark, motes);
+    return { obj, mark, u, target: null, valid: null, style: 0, r: 1, drip: 0, color: 0, color2: 0, out: 0 };
   }
 
-  // `valid()` trả false thì tắt ngay; dùng khi chiêu bị ngắt hoặc đã tung.
-  charge(target, { radius = 3, color = 0x2ff0a4, color2 = 0x06382c, duration = 0.3, valid = null } = {}) {
-    const o = this.spawn(this.charges, duration);
-    Object.assign(o, { target, valid, r: radius, drip: 0, color, color2, out: 0 });
+  // `valid()` trả false thì tắt ngay; dùng khi chiêu bị ngắt hoặc đã tung. `style`: id lớp, bỏ trống thì theo lớp của `target`, không biết thì kiểu rune.
+  charge(target, { radius = 3, color = 0x2ff0a4, color2 = 0x06382c, duration = 0.3, valid = null, style = target.cls?.rig ?? target.def?.type } = {}) {
+    const o = this.spawn(this.charges, duration), { u } = o;
+    Object.assign(o, { target, valid, r: radius, drip: 0, color, color2, out: 0, style: CHARGE[style] ?? 0 });
+    u.uStyle.value = o.style;
+    u.uSeed.value = Math.random() * 40;
+    u.uColor.value.set(color);
     this.stepCharge(o, 0);
   }
 
   stepCharge(o, dt) {
-    const { target: a, obj, r } = o, k = clamp01(o.t / o.dur);
+    const { target: a, obj, u, style } = o, k = clamp01(o.t / o.dur), yaw = a.yaw ?? 0;
     if (o.out > 0 || k >= 1 || (o.valid && !o.valid())) o.out += dt;
-    const fade = 1 - clamp01(o.out / 0.1);
-    obj.position.x = a.x; obj.position.z = a.z;
-    obj.scale.set(r * (1 - 0.6 * k * k), 1, r * (1 - 0.6 * k * k));
-    obj.rotation.y = -k * k * 2.5;
-    o.u.uColor.value.set(o.color).multiplyScalar((0.25 + 0.9 * k) * fade);
+    const fade = 1 - clamp01(o.out / 0.12), size = o.r * (style ? 1 : 1 - 0.45 * k * k);
+    obj.position.set(a.x, 0, a.z);
+    obj.rotation.y = style === 4 ? yaw : 0; // chỉ làn ngắm quay theo người
+    o.mark.scale.set(size, 1, size);
+    u.uR.value = size;
+    u.uK.value = k;
+    u.uFade.value = fade * clamp01(o.t / 0.05 + 0.35);
+    if (style === 2 && a.rig?.weaponTip?.isObject3D) obj.worldToLocal(a.rig.weaponTip.getWorldPosition(u.uTip.value));
+    else u.uTip.value.set(0, 1.7, 0);
+    if (style === 1 && !o.out) a.rig?.heat?.(0.25 + 0.6 * k);
     if (o.out > 0) {
       if (fade > 0) return false;
       o.target = o.valid = null;
       return true;
     }
-    o.drip += dt * (90 + r * 30);
-    const p = Object.assign(this.p, SUCK);
-    p.color = o.color; p.color2 = o.color2;
-    for (; o.drip >= 1; o.drip--) {
-      const t = Math.random() * TAU, d = r * (0.6 + 0.4 * Math.random()), c = Math.cos(t), s = Math.sin(t);
-      // Lệch tiếp tuyến một chút để dòng hút xoáy chứ không đi thẳng.
-      p.dir[0] = -c - s * 0.45; p.dir[1] = 0.35; p.dir[2] = -s + c * 0.45;
-      p.x = a.x + c * d; p.y = 0.2 + Math.random() * 0.7; p.z = a.z + s * d;
-      p.speed = (d / SUCK_LIFE) * 1.3;
-      this.particles.emit(p);
-    }
-    if (Math.floor(o.t * 30) !== Math.floor((o.t - dt) * 30)) { // nhịp cố định để độ sáng không theo FPS
-      Object.assign(p, CORE);
-      p.x = a.x; p.z = a.z; p.size = 0.25 + k * 0.6;
-      this.particles.emit(p);
-    }
+    o.drip += dt * 60;
+    for (; o.drip >= 1; o.drip--) this.chargeMote(o, a, k, yaw);
     return false;
+  }
+
+  // Một nhịp hạt trong 1/60 giây.
+  chargeMote(o, a, k, yaw) {
+    const p = this.p, t = Math.random() * TAU, d = o.r * (0.5 + 0.4 * Math.random()), c = Math.cos(t), s = Math.sin(t), sin = Math.sin(yaw), cos = Math.cos(yaw);
+    p.color = o.color; p.color2 = o.color2; p.x = a.x; p.z = a.z;
+    if (o.style === 1) {
+      Object.assign(p, DUST);
+      p.x += c * d * 0.7; p.z += s * d * 0.7;
+      if (Math.random() < 0.55) this.particles.emit(p);
+      if (Math.random() < 0.3 + 0.4 * k) { // hơi thở trắng phì ra trước mặt
+        Object.assign(p, BREATH);
+        p.x = a.x + sin * 0.35; p.y = (a.rig?.height ?? 2) * 0.86; p.z = a.z + cos * 0.35;
+        p.dir[0] = sin; p.dir[1] = -0.12; p.dir[2] = cos;
+        this.particles.emit(p);
+      }
+    } else if (o.style === 3) {
+      if (Math.random() > 0.5) return;
+      Object.assign(p, SUNFALL);
+      p.x += c * 0.7; p.z += s * 0.7;
+      p.dir[0] = 0; p.dir[1] = -1; p.dir[2] = 0;
+      this.particles.emit(p);
+    } else if (o.style === 4) {
+      Object.assign(p, GUST);
+      p.x += c * d * 0.6; p.y = 0.15 + Math.random() * 1.3; p.z += s * d * 0.6;
+      p.dir[0] = -s - c * 0.3; p.dir[1] = 0.25; p.dir[2] = c - s * 0.3;
+      if (Math.random() < 0.7) this.particles.emit(p);
+    } else { // hồn hoặc nguyên tố bị hút về người, về đầu trượng
+      Object.assign(p, SUCK);
+      const tip = o.u.uTip.value, reach = o.style ? 0.9 + 0.5 * Math.random() : d, y = o.style ? tip.y + (Math.random() - 0.5) : 0.2 + Math.random() * 0.7;
+      if (o.style) { p.x += tip.x; p.z += tip.z; }
+      p.dir[0] = -c - s * 0.45; p.dir[1] = o.style ? (tip.y - y) / reach : 0.35; p.dir[2] = -s + c * 0.45;
+      p.x += c * reach; p.y = y; p.z += s * reach; p.speed = (reach / SUCK_LIFE) * 1.3;
+      this.particles.emit(p);
+    }
   }
 
   // ---- Lá chắn: mảnh xương xoay quanh người
