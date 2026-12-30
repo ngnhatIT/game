@@ -120,7 +120,8 @@ export default {
         x: p.x + Math.sin(yaw) * 0.6, z: p.z + Math.cos(yaw) * 0.6, y: 1.35, yaw, speed: 38, life: 0.38, color, size: 0.4, source: p, mult: mult * k, hit,
         skin: g.huntFx?.bolt({ color, len: heavy ? 4.6 : 3, size: heavy ? 1.7 : 1.25 }),
         onHit(m) {
-          g.huntFx?.impact(m.x, 1.2, m.z, yaw, color, heavy ? 1.3 : 0.7);
+          g.huntFx?.impact(m.x, 1.2, m.z, yaw, color, heavy ? 1.1 : 0.6);
+          if (m.alive) g.huntFx?.stick(m, yaw, { color, size: heavy ? 1.35 : 1.05, life: 1.8 });
           if (!fed) p.energy = Math.min(p.maxEnergy, p.energy + (heavy ? 11 : 7));
           fed = true;
           hunt?.land(m, mult * k);
@@ -131,6 +132,8 @@ export default {
       });
     };
     loose(0, 1);
+    g.huntFx?.hoop(p.x + Math.sin(p.yaw) * 1.1, 1.35, p.z + Math.cos(p.yaw) * 1.1, p.yaw, { color, radius: heavy ? 1.2 : 0.7, drift: heavy ? 1.6 : 0.8 });
+    if (heavy) g.huntFx?.furrow(p.x + Math.sin(p.yaw) * 0.8, p.z + Math.cos(p.yaw) * 0.8, p.yaw, 3, 0.36, { color, duration: 1.6 });
     if (g.rng.chance(RULE.twin * p.tree.rank('ama_twin'))) loose(0.05, 1);
     if (hunt) for (const turn of [-0.14, 0.14]) loose(turn, 0.35);
   },
