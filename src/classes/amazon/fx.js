@@ -7,7 +7,7 @@ import { fxMaterial } from '../../fx/particles.js';
 import { CALM, soften } from '../../fx/calm.js';
 import { Kit, ball, box, cyl, makeMaterial, mat, ring, surf } from '../../entities/models/kit.js';
 
-const BOLTS = 384, STREAKS = 640, PINS = 90, SCRAPS = 160, CORNERS = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]);
+const BOLTS = 384, STREAKS = 640, PINS = 90, SCRAPS = 160, SOLID_CAP = 32, CORNERS = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]);
 const WOOD = mat(0x8a6238, 0, 0.7), STEEL = mat(0xe6ecf2, 0.6, 0.25, 0.5), QUILL = mat(0xb9ae90, 0, 0.85), BRASS = mat(0xd09a3c, 0.9, 0.3), LIT = mat(0xfff0b8, 0.2, 0.3, 1);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const TRAIL = 0, SPARK = 1, BEAM = 2, WAKE = 3, LENS = 4, DAWN = 5;
@@ -141,7 +141,8 @@ const FS_MARK = /* glsl */`
       float n=vn(vec2(r*5.5+uTime*1.7+id*3.1,id)), line=exp(-f*f*(60.+50.*r))*smoothstep(.42,.8,n);
       float thin=exp(-g*g*220.)*smoothstep(.55,.85,vn(vec2(r*8.+uTime*2.6,id+9.)));
       float inside=smoothstep(1.,.72,rag)*smoothstep(.1,.4,r);
-      k=inside*(.09+.28*line); c=uColor*inside*(line*.5+thin*.28+.03);
+      float under=exp(-f*f*(16.+14.*r))*smoothstep(.36,.62,n); // nền sẫm rộng hơn nét sáng: đứng trên muối trắng vẫn đọc ra xoáy
+      k=inside*(.12+.72*under); c=uColor*inside*(line*.55+thin*.28+.03)+uColor*vec3(.03,.1,.09)*under*inside;
     }
     gl_FragColor=vec4(c*uFade,k*uFade);
   }`;
@@ -154,6 +155,27 @@ const FS_HOOP = /* glsl */`
     float brush=smoothstep(.25,.75,vn(vec2(a*2.2+uSeed,r*7.-uK*4.))), d=(r-rr+.05*sin(a*2.+uSeed))/w, tail=exp(-d*d*(d>0.?3.:.55));
     float k=tail*(.25+.95*brush)*(1.-uK)*(1.-uK)*smoothstep(1.,.92,r);
     gl_FragColor=vec4(uColor*k*1.15+k*k*.25,k*.22);
+  }`;
+
+// Khối ánh sáng đặc: mặt vát cạnh sáng tối theo hướng đèn, lõi nóng ở mút, tan bằng lỗ thủng loang dần. aV chạy 0 ở gốc tới 1 ở mút để mọc dài ra.
+// uPad > 0 là lớp vỏ tối lộn mặt phía sau, làm viền: đứng trên nền muối trắng vẫn ra hình.
+const VS_SOLID = /* glsl */`
+  attribute float aV; uniform float uPad; varying vec3 vV, vO; varying float vA;
+  void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); mv.xyz+=normalize(normalMatrix*normal)*uPad; vV=mv.xyz; vO=position; vA=aV; gl_Position=projectionMatrix*mv; }`;
+const FS_SOLID = /* glsl */`
+  uniform float uTime, uGrow, uGone, uHot, uPad, uSeed, uBody, uFray; uniform vec3 uColor, uDeep; varying vec3 vV, vO; varying float vA;
+  void main(){
+    float n=fbm(vO.xz*4.+vO.y*3.+uSeed), tear=fbm(vec2(vA*5.-uTime*5.,(vO.x+vO.y)*16.+uSeed)), gone=max(uGone*1.05,uFray*smoothstep(.5,0.,vA)*.72);
+    float left=(uGone*1.05>=gone?n:tear)-gone; if (vA>uGrow || left<-.05) discard; // đuôi xơ ra thành sợi theo chiều bay
+    float ember=(1.-smoothstep(0.,.14,left+.05))*step(.02,gone);
+    vec3 c=uDeep*.35;
+    if (uPad<=0.) {
+      vec3 f=normalize(cross(dFdx(vV),dFdy(vV))); float lit=dot(f,normalize(vec3(-.75,.5,.4)))*.5+.5, rim=pow(1.-clamp(f.z,0.,1.),2.), vein=smoothstep(.12,.0,abs(vn(vec2(vA*9.-uTime*6.,vO.x*5.+vO.y*5.+uSeed))-.5));
+      float flow=smoothstep(.3,.75,tear), heat=smoothstep(.4,1.,vA)*uHot;
+      c=mix(uDeep,uColor,clamp(smoothstep(.4,.95,lit)*.6+flow*.55,0.,1.)); c+=(uColor*.4+.5)*smoothstep(.82,.99,lit)*.4+uColor*rim*.5;
+      c+=(uColor*.7+.3)*(heat*heat*(.35+.5*flow)+vein*max(uHot-.7,0.)*.7+ember*.9);
+    }
+    gl_FragColor=vec4(c,uBody);
   }`;
 
 // Dải gió quấn quanh người: năm dải ở năm tầm cao, position.z là số thứ tự dải.
@@ -170,7 +192,8 @@ const FS_GUST = /* glsl */`
   void main(){
     float u=clamp(vP.x,0.,1.), v=clamp(vP.y,0.,1.), n=fbm(vec2(u*3.-uTime*1.1+vId*5.,v*9.)), ends=smoothstep(0.,.3,u)*smoothstep(1.,.75,u);
     float k=smoothstep(.42,.78,n)*ends*smoothstep(0.,.25,v)*smoothstep(1.,.75,v)*uFade;
-    gl_FragColor=vec4(uColor*k*.6,k*.2);
+    float under=smoothstep(.3,.55,n)*ends*smoothstep(0.,.12,v)*smoothstep(1.,.88,v)*uFade;
+    gl_FragColor=vec4(uColor*(k*.6+under*.05),clamp(k*.2+under*.6,0.,.8));
   }`;
 
 // Chim ưng linh hồn: position.x theo sải cánh, uv.x từ thân ra mút, uv.y từ mép trước ra mép sau.
@@ -261,6 +284,65 @@ function spiresGeo() {
   return k.build();
 }
 
+// Lưới của khối ánh sáng, mũi chỉ về +Z. Đỉnh dùng chung để pháp tuyến trơn, vỏ viền không hở mép.
+function solidGeo(draw) {
+  const spots = [], along = [], idx = [], vert = (x, y, z, v) => { spots.push(x, y, z); along.push(v); return along.length - 1; };
+  // Tấm vát: viền `rim` [x, z] đi theo chiều từ +X sang mũi rồi về -X, gồ lên `h` ở tâm (cx, cz); `turn` xoay quanh trục Z.
+  const plate = (rim, cz, h, turn = 0) => {
+    const c = Math.cos(turn), s = Math.sin(turn), put = (x, y, z) => vert(x * c - y * s, x * s + y * c, z, clamp01(z + 1)), top = put(0, h, cz), low = put(0, -h, cz), at = rim.map(([x, z]) => put(x, 0, z));
+    at.forEach((a, i) => { const b = at[(i + 1) % at.length]; idx.push(top, b, a, low, a, b); });
+  };
+  // Cành thuôn theo đường gấp khúc `pts` [x, y, z], bán kính từ r0 tới r1.
+  const limb = (pts, r0, r1, v0 = 0, v1 = 1, sides = 4) => {
+    const rings = pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], k = i / (pts.length - 1), r = r0 + (r1 - r0) * k;
+      quat.setFromUnitVectors(UP, dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize());
+      return Array.from({ length: sides }, (_, j) => { const t = (j / sides) * Math.PI * 2; pos.set(Math.cos(t) * r, Math.sin(t) * r, 0).applyQuaternion(quat); return vert(p[0] + pos.x, p[1] + pos.y, p[2] + pos.z, v0 + (v1 - v0) * k); });
+    });
+    for (let i = 1; i < rings.length; i++) for (let j = 0; j < sides; j++) { const n = (j + 1) % sides, [a, b, c, d] = [rings[i - 1][j], rings[i - 1][n], rings[i][j], rings[i][n]]; idx.push(a, b, c, b, d, c); }
+    for (const [ring, flip] of [[rings[0], true], [rings.at(-1), false]]) for (let j = 1; j < sides - 1; j++) idx.push(ring[0], ring[flip ? j + 1 : j], ring[flip ? j : j + 1]);
+  };
+  draw({ plate, limb });
+  const g = new THREE.BufferGeometry().setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  g.setAttribute('aV', new THREE.Float32BufferAttribute(along, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+const mirror = (half) => [...half, ...half.filter(([x]) => x).reverse().map(([x, z]) => [-x, z])];
+const SOLIDS = {
+  // Lưỡi lao khổng lồ: thân lá liễu, hai ngạnh vuốt ra sau, chuôi ngắn.
+  blade: ({ plate, limb }) => { plate(mirror([[0, -0.72], [0.17, -0.94], [0.2, -0.74], [0.32, -0.8], [0.235, -0.48], [0.13, -0.2], [0, 0]]), -0.55, 0.2); limb([[0, 0, -1.25], [0, 0, -0.6]], 0.02, 0.055, 0, 0.3); },
+  // Mũi tên gió: đầu tên to có ngạnh, thân dày, ba cánh đuôi.
+  gale: ({ plate, limb }) => { plate(mirror([[0, -0.3], [0.25, -0.46], [0.14, -0.2], [0, 0]]), -0.26, 0.15); limb([[0, 0, -1], [0, 0, -0.25]], 0.022, 0.034, 0, 0.7, 5); for (const a of [0, 2.09, 4.19]) plate([[0, -0.66], [0, -0.92], [0.17, -1.08], [0.15, -0.84]], -0.86, 0.012, a); },
+  // Lao ánh sáng: thân dài đặc, đầu thoi.
+  lance: ({ plate, limb }) => { plate(mirror([[0, -0.26], [0.13, -0.36], [0.085, -0.2], [0, 0]]), -0.22, 0.075); limb([[0, 0, -1], [0, 0, -0.6], [0, 0, -0.22]], 0.008, 0.032, 0, 0.75, 5); },
+  // Quả sấm: lõi nhiều mặt mọc gai nhọn.
+  fruit: ({ limb }) => {
+    limb([[0, 0, -0.62], [0, 0, 0]], 0.12, 0.56, 0.5, 0.6, 7); limb([[0, 0, 0], [0, 0, 0.62]], 0.56, 0.12, 0.6, 0.8, 7);
+    for (let i = 0; i < 13; i++) { const y = 1 - (2 * i + 1) / 13, a = i * 2.39996, r = Math.sqrt(1 - y * y), l = 0.95 + ((i * 5) % 4) * 0.13, d = [Math.cos(a) * r, y, Math.sin(a) * r]; limb([d.map((x) => x * 0.3), d.map((x) => x * l)], 0.2, 0.004, 0.3, 1); }
+  },
+  // Cú trúng: chùm gai lệch, dồn về phía đòn đâm tới.
+  burst: ({ limb }) => { for (let i = 0; i < 12; i++) { const z = 0.95 - i * 0.135, a = i * 2.39996, r = Math.sqrt(1 - z * z), l = (0.5 + 0.5 * Math.max(0, z)) * (0.75 + ((i * 7) % 5) * 0.12), d = [Math.cos(a) * r, Math.sin(a) * r, z]; limb([d.map((x) => x * 0.04), d.map((x) => x * l * 0.35), d.map((x) => x * l)], 0.085, 0.002, 1, 0.3); } },
+  // Cây sét: thân gấp khúc dựng đứng, năm cành toả tán, bộ rễ bò trên đất dồn về phía trước.
+  tree: ({ limb }) => {
+    const zig = (from, d, len, n, seed, r, v0, v1) => {
+      const pts = [from]; let p = from;
+      for (let i = 1; i <= n; i++) { const s = (len / n) * (0.8 + 0.4 * ((i * 3 + seed) % 3) / 2), w = (i % 2 ? 1 : -1) * len * 0.09; p = [p[0] + d[0] * s + d[2] * w, Math.max(0.03, p[1] + d[1] * s + (i % 2 ? 0.5 : -0.5) * w), p[2] + d[2] * s - d[0] * w]; pts.push(p); }
+      limb(pts, r, 0.012, v0, v1); return pts;
+    };
+    const trunk = [[0, 0, 0], [0.16, 0.42, 0.05], [-0.1, 0.72, 0.08], [0.1, 1.2, 0.12], [0, 1.5, 0.16]];
+    limb(trunk, 0.2, 0.1, 0, 0.45, 5);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047 + 0.3, up1 = 0.55 + ((i * 5) % 3) * 0.28, d = [Math.sin(a) * 0.85, up1, Math.cos(a) * 0.85 + 0.15];
+      const main = zig(trunk[i % 2 ? 4 : 3], d, 1.35, 4, i, 0.1, 0.4, 0.95);
+      zig(main[2], [Math.sin(a + 0.9), up1 * 0.6, Math.cos(a + 0.9)], 0.75, 3, i + 1, 0.055, 0.7, 1); zig(main[3], [Math.sin(a - 0.8), up1, Math.cos(a - 0.8)], 0.55, 2, i, 0.04, 0.8, 1);
+    }
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 3.9, far = 2.4 - Math.abs(a) * 0.55, main = zig([0, 0.05, 0], [Math.sin(a), 0, Math.cos(a)], far, 5, i, 0.12, 0.1, 1); zig(main[3], [Math.sin(a + 0.7), 0, Math.cos(a + 0.7)], 0.7, 3, i, 0.05, 0.6, 1); }
+  },
+};
+
 // Cánh, thân, đuôi phẳng; vỗ cánh ở shader.
 function hawkGeo() {
   const pos = [], uv = [], idx = [];
@@ -327,6 +409,8 @@ export class HuntFx {
     this.marks = kind(14, this.makeMark, this.stepMark);
     this.hoops = kind(8, this.makeHoop, this.stepHoop);
     this.spires = kind(3, this.makeSpires, this.stepSpires);
+    this.solids = kind(14, this.makeSolid, this.stepSolid);
+    this.kinds.pop(); // chạy riêng ở update: một chiêu bung cả chục khối, đếm vào calm.js thì chính nó tự mờ đi
     this.gusts = kind(2, this.makeGust, this.stepGust);
     this.hawks = kind(1, this.makeHawk, this.stepHawk);
     this.dolls = kind(2, this.makeDoll, this.stepDoll);
@@ -507,6 +591,7 @@ export class HuntFx {
   update(dt, time) {
     Effects.prototype.update.call(this, dt, time);
     this.uTime.value = time;
+    for (const o of [...this.solids.active]) { o.t += dt; if (this.stepSolid(o)) { o.obj.visible = false; this.solids.release(o); } }
     let arrows = 0, lances = 0, n = 0;
     const [head, tail, col, misc] = this.attrs;
     const put = (x, y, z, x2, y2, z2, color, width, alpha, kind, seed) => {
@@ -569,11 +654,11 @@ export class HuntFx {
   }
 
   clear() {
-    for (const pool of this.kinds) {
+    for (const pool of [...this.kinds, this.solids]) {
       while (pool.active.length) {
         const o = pool.active[pool.active.length - 1];
         o.obj.visible = false;
-        o.target = o.flow = null;
+        o.target = o.flow = o.move = null;
         pool.release(o);
       }
     }
@@ -718,6 +803,59 @@ export class HuntFx {
     const k = clamp01(o.t / 0.13), left = clamp01((o.dur - o.t) / 0.22);
     o.obj.scale.set(o.r * (0.55 + 0.45 * k), Math.max(0.01, o.r * (k + 0.22 * Math.sin(k * Math.PI)) * left), o.r * (0.55 + 0.45 * k));
     return left <= 0;
+  }
+
+  // ---- Khối ánh sáng: lưỡi lao, mũi tên gió, quả sấm, cây sét, cú trúng
+  makeSolid() {
+    const shared = { uTime: this.uTime, uGrow: { value: 1 }, uGone: { value: 0 }, uHot: { value: 1 }, uSeed: { value: 0 }, uBody: { value: 1 }, uFray: { value: 0 }, uColor: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uCalm: CALM }, obj = new THREE.Group();
+    this.solidGeos ??= Object.fromEntries(Object.entries(SOLIDS).map(([k, draw]) => [k, solidGeo(draw)]));
+    const skins = [0.016, 0].map((pad) => {
+      const mesh = new THREE.Mesh(this.solidGeos.blade, Object.assign(fxMaterial({ ...shared, uPad: { value: pad } }, VS_SOLID, FS_SOLID, pad ? THREE.BackSide : THREE.FrontSide), { depthWrite: true }));
+      mesh.renderOrder = 3; // trước dải sáng để tia sét còn vẽ đè lên khối
+      mesh.frustumCulled = false;
+      obj.add(mesh);
+      return mesh;
+    });
+    obj.rotation.order = 'YXZ';
+    return { obj, u: shared, skins, move: null };
+  }
+
+  /** Một khối trong `SOLIDS` tại (x, y, z), mũi chỉ theo `yaw`, chúc xuống `pitch`. `size`: cỡ hoặc [ngang, dày, dài]. `move(o, k)` dời khối mỗi khung, trả về true để tắt sớm; tan dần từ quãng `melt` của `duration`. */
+  solid(shape, { x = 0, y = 1.1, z = 0, yaw = 0, pitch = 0, size: s = 1, color, deep, duration = 0.4, melt = 0.55, hot = 1, move = null }) {
+    if (this.solids.active.length >= SOLID_CAP) return;
+    const o = this.spawn(this.solids, duration), { u } = o;
+    for (const mesh of o.skins) mesh.geometry = this.solidGeos[shape];
+    o.obj.position.set(x, y, z);
+    o.obj.rotation.set(pitch, yaw, 0);
+    if (typeof s === 'number') o.obj.scale.setScalar(s); else o.obj.scale.set(...s);
+    Object.assign(o, { move, melt });
+    o.skins[0].visible = shape !== 'burst'; u.uBody.value = shape === 'burst' ? 0.35 : 0.92; u.uFray.value = { blade: 1, lance: 0.9, gale: 0.35 }[shape] ?? 0; // cú trúng là ánh sáng loé, không viền
+    u.uGrow.value = 1; u.uHot.value = hot; u.uSeed.value = Math.random() * 40;
+    u.uColor.value.set(color); u.uDeep.value.set(deep);
+    this.stepSolid(o);
+  }
+
+  stepSolid(o) {
+    const k = clamp01(o.t / o.dur);
+    o.u.uGone.value = clamp01((k - o.melt) / (1 - o.melt));
+    if (!o.move?.(o, k) && k < 1) return false;
+    o.move = null;
+    return true;
+  }
+
+  /** Lưỡi lao vàng khổng lồ đâm tới `length` mét rồi đứng lại tan dần. */
+  blade(x, y, z, yaw, length, { color, deep, wide = 1, duration = 0.34 }) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw), long = length * 0.78;
+    this.streak(x + sin * length * 1.12, y - 0.3, z + cos * length * 1.12, x - sin * 0.3, y - 0.3, z - cos * 0.3, deep, wide * 1.1, duration, LENS);
+    this.solid('blade', { yaw, size: [wide * 1.7, wide * 1.7, long], color, deep, duration, move: (o) => {
+      const far = length * (0.6 + 0.4 * (1 - (1 - clamp01(o.t / 0.05)) ** 3)) + o.t * 0.5;
+      o.obj.position.set(x + sin * far, y, z + cos * far);
+    } });
+  }
+
+  /** Cú trúng có khối: chùm gai bung về phía `yaw`. */
+  burst(x, y, z, yaw, { color, deep, size: s = 1, duration = 0.3 }) {
+    this.solid('burst', { x, y, z, yaw, color, deep, duration, melt: 0.4, move: (o) => { o.obj.scale.setScalar(s * (0.45 + 0.55 * clamp01(o.t / 0.05)) * (1 + o.t * 0.6)); } });
   }
 
   // ---- Gió Đứng

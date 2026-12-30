@@ -934,6 +934,52 @@ def god():
     return out + both(eyes)
 
 
+# ---------- tà và giáp chân riêng của bốn bộ giáp vảy ----------
+def panel(deg, width, z0, low, grow, mat, trim, nu=6, nv=6):
+    """Một vạt rủ quanh hông; `low(x)`: cao độ gấu theo bề ngang -1 tới 1. Viền gấu ốp `trim`."""
+    fn = lambda u, v, off=0.0: layer(deg + (u * 2 - 1) * width, z0 - v * (z0 - low(u * 2 - 1)), grow + off + 0.02 * v)
+    wt = lambda u, v, p: skirt_weights(deg + (u * 2 - 1) * width, p.z)
+    return [outward(grid(nu, nv, fn, mat, wt)), outward(grid(nu, 1, lambda u, v: fn(u, 0.9 + 0.105 * v, 0.007), trim, wt))]
+
+
+def moonhem():
+    """Huyết Nguyệt: bốn vạt dài tới bắp chân, gấu khoét hình trăng khuyết; hai lưỡi trăng trên ống quyển."""
+    out = []
+    for deg, low in ((34, 0.3), (-34, 0.3), (146, 0.24), (-146, 0.24)):
+        out += panel(deg, 21, 1.0, lambda x, low=low: low + 0.17 * (1 - x * x), 0.046, WINE, PLATE)
+    return out + both([crescent((0.117, 0.125, 0.4), 0.105, 0.05, 0.016, PLATE, 'shin_R', lambda u, v, t: (u, t, v), n=8)])
+
+
+def phalanx():
+    """Quân Đoàn Câm: tà thép xếp như hàng khiên vuông quanh hông, khiên con ốp gối."""
+    out = []
+    for i in range(6):
+        deg = i * 60
+        out += panel(deg, 24, 0.93, lambda x: 0.45, 0.056, DUSK, PLATE, 3, 4)
+        out.append(ellipsoid(layer(deg, 0.66, 0.075), (0.034, 0.034, 0.05), PLATE, skirt_weights(deg, 0.66), seg=6, rings=4))
+    return out + both([bevel_box(C((0.117, 0.12, 0.47)), (0.13, 0.03, 0.2), DUSK, 'shin_R', b=0.2), bevel_box(C((0.117, 0.138, 0.47)), (0.03, 0.02, 0.17), PLATE, 'shin_R', b=0.2)])
+
+
+def ribs():
+    """Da Của Thần: xương sườn thần chết xòe quanh hông thay váy, gai sừng mọc ngược ở bắp chân."""
+    out = []
+    for i in range(8):
+        deg = 24 + i * 45
+        wt = skirt_weights(deg, 0.72)
+        out.append(curve([layer(deg, 0.99, 0.03), layer(deg, 0.84, 0.13), layer(deg + 7, 0.64, 0.12), layer(deg + 16, 0.44, 0.02)], [0.024, 0.026, 0.02, 0.002], HORN, wt, seg=5, n=5))
+    return out + both([curve([(0.13, -0.05, 0.4), (0.17, -0.13, 0.47), (0.17, -0.17, 0.6)], [0.024, 0.018, 0.001], HORN, 'shin_R', seg=5, n=4), curve([(0.117, 0.08, 0.42), (0.12, 0.15, 0.48), (0.12, 0.16, 0.6)], [0.026, 0.02, 0.001], HORN, 'shin_R', seg=5, n=4)])
+
+
+def apron():
+    """Vua Lò Nung: tạp dề thợ rèn dài quá gối, khe than đỏ trên thép, đe con đeo hai hông, ủng nung."""
+    out = panel(0, 40, 1.0, lambda x: 0.32 + 0.06 * abs(x), 0.05, HIDE, DUSK, 8, 7) + panel(180, 34, 1.0, lambda x: 0.36, 0.05, HIDE, DUSK, 6, 6)
+    for z in (0.78, 0.64, 0.5):
+        out.append(tube([layer(d, z - 0.0008 * abs(d), 0.066) for d in (-20, -10, 0, 10, 20)], [0.004, 0.011, 0.004], LEAF, lambda u, v, p: skirt_weights(math.degrees(math.atan2(p.x, -p.y)), p.z), seg=4, n=6))
+    side = [bevel_box(C((0.26, -0.01, 0.86)), (0.06, 0.17, 0.14), DUSK, 'hips', b=0.2), curve([(0.29, -0.06, 0.86), (0.29, 0.04, 0.86)], [0.012, 0.012], LEAF, 'hips', seg=4, n=1)]
+    side += [tube([shank(d, h, 0.022) for d in range(-90, 91, 30)], [0.012, 0.012], m, 'shin_R', seg=4, n=6) for h, m in ((0.3, LEAF), (0.5, LEAF), (0.7, LEAF))]
+    return out + both(side)
+
+
 def bow_god():
     """Sừng xoắn mọc ra từ hai cánh, một con mắt mở ở giữa."""
     out = [ellipsoid(wp((0, 0.05, 0.16)), (0.034, 0.034, 0.045), HORN, 'weapon', seg=8, rings=6), ellipsoid(wp((0, 0.075, 0.16)), (0.024, 0.02, 0.03), LEAF, 'weapon', seg=8, rings=5)]
@@ -1171,9 +1217,9 @@ def build(meshes, host):
 
 # Phải khớp `suits` và `bits` trong src/entities/defs/amazon.js.
 SUITS = {'tang': (0, []), 'king': (3, []), 'grave': (1, ['cloak', 'ruff', 'stag']), 'marrow': (1, ['ruff', 'skull']), 'plague': (1, ['cloak', 'doctor']), 'frost': (1, ['nun']),
-         'blood': (2, ['casque', 'moon']), 'legion': (2, ['casque', 'legate']), 'ember': (2, ['casque', 'forge']), 'myth': (2, ['god'])}
+         'blood': (2, ['casque', 'moon', 'moonhem']), 'legion': (2, ['casque', 'legate', 'phalanx']), 'ember': (2, ['casque', 'forge', 'apron']), 'myth': (2, ['god', 'ribs'])}
 HOST = {x: n for n, bits in SUITS.values() for x in bits}
 build({'body': legs_fit() + arms_fit() + face() + hair(), 'armor0': armor_common(), 'armor1': armor_wild(), 'armor2': armor_war(), 'armor3': armor_legend(),
        'weapon0': bow_common(), 'weapon1': bow_wild(), 'weapon2': bow_war(), 'weapon3': bow_legend()}
-      | {f'armorbit_{n}': f() for n, f in dict(cloak=cloak, ruff=ruff, stag=stag, skull=skull_helm, doctor=doctor, nun=nun, casque=casque, moon=moon, legate=legate, forge=forge, god=god).items()}
+      | {f'armorbit_{n}': f() for n, f in dict(cloak=cloak, ruff=ruff, stag=stag, skull=skull_helm, doctor=doctor, nun=nun, casque=casque, moon=moon, legate=legate, forge=forge, god=god, moonhem=moonhem, phalanx=phalanx, apron=apron, ribs=ribs).items()}
       | {f'weaponbit_{n}': flex(f()) for n, f in dict(stag=bow_stag, skull=bow_skull, doctor=bow_doctor, nun=bow_nun, moon=bow_moon, legate=bow_legate, forge=bow_forge, god=bow_god).items()}, HOST)

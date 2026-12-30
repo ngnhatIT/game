@@ -7,7 +7,7 @@ export default {
   // Mảnh rời làm nên bóng dáng từng bộ; phải khớp SUITS ở cuối tools/blender/amazon.py.
   bits: {
     grave: ['cloak', 'ruff', 'stag'], marrow: ['ruff', 'skull'], plague: ['cloak', 'doctor'], frost: ['nun'],
-    blood: ['casque', 'moon'], legion: ['casque', 'legate'], ember: ['casque', 'forge'], myth: ['god'],
+    blood: ['casque', 'moon', 'moonhem'], legion: ['casque', 'legate', 'phalanx'], ember: ['casque', 'forge', 'apron'], myth: ['god', 'ribs'],
   },
   ring: { bone: 'hand_L', at: [0, 0.07, 0.02], size: 0.3 },
   clips: { cast: 'cast', spin: 'cast' },
