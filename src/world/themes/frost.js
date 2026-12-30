@@ -360,7 +360,14 @@ const rim = (b, rng) => {
   else { b.add(rng.pick(SHAPE.rocks), [0, 0.5, 0], [1.1, 1.5, 1], tone(STONE, 0.8), [0, rng.range(0, 6), 0.1]).add(SHAPE.ball, [0, 1.75, 0], [0.7, 0.3, 0.65], SNOW, null, false); }
 };
 
+// Cổng băng nhọn mọc chéo; chưa nạp đạo cụ thì vài cột băng thẳng.
+const iceRing = (b) => {
+  if (b.prop('canh_cong_bang')) return;
+  for (const s of [-1, 1]) b.add(SHAPE.taper, [s * 2.1, 1.6, 0], [0.5, 3.2, 0.5], SNOW).add(SHAPE.taper, [s * 2.6, 0.8, 0.2], [0.35, 1.6, 0.35], SNOW);
+};
+
 export default {
+  gate: { ring: iceRing },
   ground: 'soil',
   path: [0.62, 0.62, 0.72],
   mist: [0.2, 0.27, 0.38, 0.5],

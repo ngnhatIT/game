@@ -6,6 +6,7 @@ import { generateDungeon, toWorld } from './dungeon.js';
 import { buildLevel } from './level.js';
 import { findPath } from './pathfinding.js';
 import { CRYPTS, REGIONS } from './regions.js';
+import { furnish } from './themes/halls.js';
 import { generateTown } from './town.js';
 import { generateWild } from './wild.js';
 
@@ -36,10 +37,10 @@ export class Zones {
   }
 
   #generate(id) {
-    if (id === 'rift') return riftMap(this.riftPlan);
+    if (id === 'rift') return furnish(riftMap(this.riftPlan));
     const def = REGIONS[id], opts = { ...def, region: id, caves: def.links.filter((to) => REGIONS[to].side) };
     if (def.gen === 'town') return generateTown();
-    return def.gen === 'wild' ? generateWild(this.#seedOf(id), opts) : generateDungeon(this.#seedOf(id), opts);
+    return def.gen === 'wild' ? generateWild(this.#seedOf(id), opts) : furnish(generateDungeon(this.#seedOf(id), opts));
   }
 
   // Tầng hầm đổi theo vòng, vùng ngoài trời và hang giữ nguyên cả ván.
