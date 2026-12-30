@@ -117,6 +117,13 @@ export class BossCore extends Actor {
     this.game.audio.setMusic('explore');
   }
 
+  // Sắp ra khỏi tầm thì nhắc một câu, kẻo người chơi lùi thêm vài bước là boss hồi đầy máu mà không hiểu vì sao.
+  #recall() {
+    const p = this.game.player, far = Math.hypot(p.x - this.homeX, p.z - this.homeZ) > this.def.leash - 6;
+    if (far && !this.strayed) this.game.ui.toast(`Đi xa nữa là ${this.def.name} bỏ trận và hồi đầy máu!`, '#ffb060');
+    this.strayed = far;
+  }
+
   // Giai đoạn đầu không có quân: boss tự rơi xác để lối chơi dùng xác không bị đói.
   bleed() {
     const bled = Math.floor((1 - this.hp / this.maxHp) * 20);
@@ -188,7 +195,10 @@ export class BossCore extends Actor {
       if (g.player.alive && this.contains(g.player) && !g.deeds?.held?.ward) this.engage(); // đang dắt người đi ngang bãi thì nó chưa thèm để ý
     } else if (!g.player.alive || Math.hypot(g.player.x - this.homeX, g.player.z - this.homeZ) > this.def.leash) {
       this.disengage();
-    } else this.fight(dt);
+    } else {
+      this.#recall();
+      this.fight(dt);
+    }
     const near = dist(this, g.player) < 42;
     this.rig.group.visible = near;
     this.syncRig();

@@ -122,4 +122,17 @@ test('nhấp nhãn đồ nằm đè cầu thang: đi nhặt đồ, không đi c�
   p.game.ui.dropAt = () => null;
   p.readInput();
   assert.equal(p.visit, stairs);
+
+  // Giữa đám quái: biển chỉ đường không ăn cú bấm, cầu thang thì vẫn đi được.
+  const sign = { kind: 'sign', x: 1, z: 1 }, click = (at) => {
+    p.visit = null;
+    p.game.interactAt = () => at;
+    Object.assign(p.game.input.mouse, { down: true, clicked: true });
+    p.readInput();
+    return p.visit;
+  };
+  assert.equal(click(sign), sign);
+  p.game.enemyList = [{ alive: true, x: 2, z: 2 }];
+  assert.equal(click(sign), null);
+  assert.equal(click(stairs), stairs);
 });

@@ -20,6 +20,7 @@ import { canStand, lineClear, nearestFree, moveCircle } from '../world/pathfindi
 import { toCell, toWorld } from '../world/dungeon.js';
 import { RIGHT } from '../core/input.js';
 
+const BRAWL = 4; // quái gần vật hơn chừng này thì bấm chuột là đánh, không phải dùng vật
 const VISIT_POINT = { x: 0, z: 0 };
 const SPEED = 7.4, DASH_TIME = 0.2, WINGS_FLOOR = 0.3, DASH_SPEED = 26;
 const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', RIGHT, 'KeyA'], wasd: [null, null, null, null, RIGHT, 'KeyE'] };
@@ -444,7 +445,9 @@ export class Player extends Actor {
       // Nhãn đồ vẽ đè lên cảnh nên được chọn trước: bấm nhặt đồ cạnh cầu thang không được thành đi cầu thang.
       const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       // Cắt tia ở ngang ngực để bấm vào người chứ không phải nền sau lưng họ.
-      const seen = !drop && !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      let seen = !drop && !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      // Quái đứng sát chỗ bấm thì đó là cú đánh trượt, đừng mở bảng giữa trận; muốn dùng vật thì có phím F. Lối đi vẫn bấm được để chạy thoát.
+      if (seen && !seen.to && g.enemyList?.some((m) => m.alive && Math.hypot(m.x - seen.x, m.z - seen.z) < BRAWL)) seen = null;
       if (seen) {
         this.setDest(seen);
         this.visit = seen;
