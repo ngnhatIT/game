@@ -705,7 +705,7 @@ export class HuntFx {
     const spread = (n, near, far) => Array.from({ length: n }, (_, i) => {
       const side = (i % 2 ? 1 : -1) * half * (near + (far - near) * Math.random()), a = i * 2.39996, r = half * (near + (far - near) * Math.random());
       const [e, s] = length ? [side, ((i + 0.2 + 0.6 * Math.random()) / n) * length] : [Math.sin(a) * r, Math.cos(a) * r];
-      return { x: x + Math.sin(yaw) * s + Math.cos(yaw) * e, z: z + Math.cos(yaw) * s - Math.sin(yaw) * e, wait: length ? s / 26 : 0.1 * Math.random(), seed: Math.random(), size: 0.65 + 0.6 * Math.random() };
+      return { x: x + Math.sin(yaw) * s + Math.cos(yaw) * e, z: z + Math.cos(yaw) * s - Math.sin(yaw) * e, wait: length ? s / 34 : 0.1 * Math.random(), seed: Math.random(), size: 0.65 + 0.6 * Math.random() };
     });
     Object.assign(o, { flow, x, z, yaw, length, half, puff: 0, shrooms: spread(Math.round(4 + length * 1.1), 0.55, 1.05), blisters: spread(Math.round(6 + length * 1.1), 0.05, 0.8) });
   }
@@ -716,7 +716,7 @@ export class HuntFx {
     for (const o of this.pools.active) {
       const left = clamp01((o.dur - o.t) * 2.5);
       for (const s of o.shrooms) {
-        const t = o.t - s.wait - 0.05 - s.seed * 0.12, k = clamp01(t / 0.16);
+        const t = o.t - s.wait - s.seed * 0.05, k = clamp01(t / 0.09);
         if (k <= 0 || caps >= SHROOMS) continue;
         const grow = s.size * (k + 0.35 * Math.sin(k * Math.PI)) * left, sway = Math.sin(o.t * 2.4 + s.seed * 9) * 0.06;
         mtx.compose(pos.set(s.x, 0, s.z), quat.setFromEuler(euler.set(sway, s.seed * 6.28, sway)), size.set(grow * (1.25 - 0.25 * k), grow, grow * (1.25 - 0.25 * k)));
@@ -724,9 +724,9 @@ export class HuntFx {
         this.shrooms.setColorAt(caps++, WHITE);
       }
       for (const s of o.blisters) {
-        const beat = 0.55 + s.seed * 0.6, t = o.t - s.wait - 0.02, turn = Math.floor(t / beat + s.seed * 0.6), k = (t / beat + s.seed * 0.6) % 1, a = turn * 2.4 + s.seed * 20;
+        const beat = 0.85 + s.seed * 0.4, t = o.t - s.wait - 0.02, turn = Math.floor(t / beat + 0.3 + s.seed * 0.4), k = (t / beat + 0.3 + s.seed * 0.4) % 1, a = turn * 2.4 + s.seed * 20;
         if (t <= 0 || balls >= BUBBLES) continue;
-        const burst = clamp01((k - 0.84) / 0.16), r = (0.12 + s.seed * s.seed * 0.3) * (0.25 + 0.75 * Math.min(1, k * 1.5)) * (1 + 0.45 * burst) * left * Math.min(1, t * 12);
+        const burst = clamp01((k - 0.84) / 0.16), r = (0.17 + s.seed * s.seed * 0.28) * (0.25 + 0.75 * Math.min(1, k * 1.5)) * (1 + 0.45 * burst) * left * Math.min(1, t * 20);
         mtx.compose(pos.set(s.x + Math.sin(a) * 0.25, 0.04 + r * 0.55 + k * k * 0.35, s.z + Math.cos(a) * 0.25), quat.identity(), size.set(r, r * (1 + 0.12 * Math.sin(o.t * 9 + a)), r));
         this.bubbles.setMatrixAt(balls, mtx);
         this.bubbles.setColorAt(balls++, tint.setRGB(burst, 0, 0));
