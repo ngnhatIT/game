@@ -75,7 +75,7 @@ export class FootShadows {
     const k = on && 0.12 + crowd * 1.1;
     p.rig.material.userData.edge.value.copy(RIM).multiplyScalar(k);
     for (const m of p.rig.cloths) m.userData.edge.value.copy(RIM).multiplyScalar(k);
-    for (const m of [p.rig.material, ...p.rig.cloths]) m.userData.mark.value = on ? -MARK : -1; // âm cả lúc vắng: người chơi không tự khoét mình
+    for (const m of [p.rig.material, ...p.rig.cloths]) m.userData.mark.value = on ? -MARK : 1;
     veil.color.copy(RIM).multiplyScalar(0.2 + crowd * 0.4);
     for (const name in p.rig.parts) {
       const part = p.rig.parts[name];

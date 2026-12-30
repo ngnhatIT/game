@@ -77,9 +77,9 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        // Quái đứng trước người chơi thì thủng lỗ chỗ như tường; người chơi (alpha âm) không tự khoét mình.
+        // Quái đứng trước người chơi thì thủng lỗ chỗ như tường; chỉ địch mới có alpha lớn, bạn đường và dân thành không thủng.
         vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz, away = -vViewPosition - hv, toEye = -normalize(hv);
-        float ahead = dot(away, toEye), hole = uMark < 0.0 ? 0.0 : smoothstep(0.35, 0.8, ahead) * smoothstep(1.35, 0.7, length((away - toEye * ahead).xy * vec2(1.0, 0.72)));
+        float ahead = dot(away, toEye), hole = uMark < 1.5 ? 0.0 : smoothstep(0.35, 0.8, ahead) * smoothstep(1.35, 0.7, length((away - toEye * ahead).xy * vec2(1.0, 0.72)));
         if (hole > 0.0) {
           vec2 q = mod(floor(gl_FragCoord.xy), 4.0), h = mod(q, 2.0), w = floor(q * 0.5);
           if ((4.0 * mod(h.x * 2.0 + h.y * 3.0, 4.0) + mod(w.x * 2.0 + w.y * 3.0, 4.0) + 0.5) / 16.0 < hole * 0.78) discard;
