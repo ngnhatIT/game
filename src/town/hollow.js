@@ -56,7 +56,7 @@ export class Hollow {
     // Ngoài vành là hư không: đất chìm vào tối, mép rực tím.
     this.dark = new THREE.Mesh(RING, fxMaterial(this.u, 'uniform float uR; varying vec2 vP; void main(){ vP = position.xz*uR; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
       `uniform float uTime, uR; uniform vec3 uColor; varying vec2 vP;
-      void main(){ float d = length(vP)-uR, n = fbm(vP*.35+uTime*vec2(.1,-.16)); gl_FragColor = vec4(uColor*(exp(-d*2.2)*.9+exp(-d*.35)*n*.35), smoothstep(0., 3., d)*.88); }`));
+      void main(){ float d = length(vP)-uR, n = fbm(vP*.35+uTime*vec2(.1,-.16)); gl_FragColor = vec4(uColor*(exp(-abs(d-.12)*9.)*2.4+exp(-d*.5)*n*.2), smoothstep(0., 2.2, d)*.94); }`));
     this.wall = new THREE.Mesh(WALL, fxMaterial(this.u, 'uniform float uR; varying vec3 vP; void main(){ vP = vec3(position.x*uR, position.y, position.z*uR); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
       `uniform float uTime; uniform vec3 uColor; varying vec3 vP;
       void main(){ float n = fbm(vec2(atan(vP.x, vP.z)*9., vP.y*2.-uTime*.7)), h = 1.-vP.y; gl_FragColor = vec4(uColor*h*h*(.14+n*n*1.1), h*h*.28); }`));
