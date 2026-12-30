@@ -457,14 +457,15 @@ def pelt(mat, inner, rows, width=1.3, top=1.5, hem=0.62, legs=0.16, k=0.0, w=0.0
         fold = (0.045 * math.sin(x * 7.5 + k) + 0.02 * math.sin(x * 15 + 1 + v * 2)) * v ** 0.8
         return C((x * span + 0.012 * math.sin(v * 9 + k), -0.165 - 0.2 * v ** 0.8 + 0.1 * x * x * (1 - v * 0.5) + fold, z + 0.03 * (1 - v) * (1 - x * x)))
     behind = C((0, -1, 0))
-    out = [grid(nu, nv, P, mat, lambda u, v, p: wt(p))]
+    # Tấm nền lùi sau gốc lông 2 cm: lúc chạy vạt hất lên thành lõm, nền sát gốc thì nuốt hết chùm, lộ mảng trơ.
+    out = [grid(nu, nv, lambda u, v: P(u, v) + C((0, 0.02, 0)), mat, lambda u, v, p: wt(p))]
     normal_out(streaked(out[0]), behind)
-    lining = grid(nu, nv, lambda u, v: P(u, v) + C((0, 0.016, 0)), inner, lambda u, v, p: wt(p))
+    lining = grid(nu, nv, lambda u, v: P(u, v) + C((0, 0.034, 0)), inner, lambda u, v, p: wt(p))
     normal_out(streaked(lining), -behind)  # chạy thì tấm da lật lên, mặt trong cũng phải là lông
     out.append(lining)
-    out += thatch(P, rows, mat, wt, lambda p: behind, 0.14, w, k=k, droop=0.05)  # chùm cứng theo gốc: uốn theo vải là bị kéo thành mảng phẳng
+    out += thatch(P, [(v, n, l * 0.88) for v, n, l in rows], mat, wt, lambda p: behind, 0.34, w * 1.15, k=k, droop=0.05)  # chùm cứng theo gốc: uốn theo vải là bị kéo thành mảng phẳng
     # Lông lót mặt trong: chạy hay ngã thì vạt lật ra, không được lộ tấm trơ.
-    out += thatch(lambda u, v: P(u, v) + C((0, 0.02, 0)), [(0.22 + i * 0.12, 10 + i % 2, 0.17) for i in range(7)], inner, wt, lambda p: -behind, 0.5, w * 1.9, k=k + 2, droop=0.0)  # ngắn và vểnh: vải phồng ra thì lòng lõm, chùm dài áp sát bị vải nuốt
+    out += thatch(lambda u, v: P(u, v) + C((0, 0.036, 0)), [(0.22 + i * 0.12, 10 + i % 2, 0.17) for i in range(7)], inner, wt, lambda p: -behind, 0.5, w * 1.9, k=k + 2, droop=0.0)  # ngắn và vểnh: vải phồng ra thì lòng lõm, chùm dài áp sát bị vải nuốt
     for side in (0.0, 1.0):  # lông mép chìa ra hai bên
         for i in range(12):
             p = P(side, (i + 0.5) / 12)
@@ -1107,7 +1108,7 @@ def export(path):
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', export_animation_mode='ACTIONS', export_frame_range=False,
         export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
-        export_image_format='JPEG', export_image_quality=62)
+        export_image_format='JPEG', export_image_quality=60)
     lib.pack(path)
     slim(path)
 

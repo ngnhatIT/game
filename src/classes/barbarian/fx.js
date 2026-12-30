@@ -167,9 +167,10 @@ const FS_EMBER = /* glsl */`
 // Đất đang rung: khe nứt sâu thấy vách, vai đá nâu gồ lên hai bên, đáy vàng trắng nóng. Tránh hẳn cam đỏ kẻo lẫn vùng báo đòn của quái.
 const FS_QUAKE = /* glsl */`
   uniform vec3 uColor; uniform float uT, uOut, uR, uSeed; varying vec2 vP;
-  float gap(vec2 p){ vec2 i=floor(p), f=fract(p); float a=9., b=9.;
-    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), o=vec2(h21(i+g),h21(i+g+31.7)); float d=length(g+o-f); if(d<a){b=a;a=d;} else b=min(b,d); }
-    return b-a; }
+  // Khoảng cách tới ranh giữa hai ô gần nhất, chia cho khoảng cách hai tâm: hai tâm sát nhau cũng không thành vũng vàng phẳng.
+  float gap(vec2 p){ vec2 i=floor(p), f=fract(p), A=vec2(9.), B=vec2(9.); float a=99., b=99.;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), o=g+vec2(h21(i+g),h21(i+g+31.7))-f; float d=dot(o,o); if(d<a){b=a;B=A;a=d;A=o;} else if(d<b){b=d;B=o;} }
+    return (b-a)/max(length(B-A),.12); }
   void main(){
     float r=length(vP), n=fbm(vP*3.+uSeed); if (r>1.) discard;
     float beat=fract(uT*2.), wave=exp(-pow((r-beat*1.1)*5.,2.)), grit=vn(vP*uR*9.+uSeed);
