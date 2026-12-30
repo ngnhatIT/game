@@ -1,6 +1,7 @@
 // Đồ của lính Tử Linh Sư, khoác thêm lên khung xương lúc chơi: Đô Đốc cũng gọi lính bằng model `skeleton` nên không nướng vào GLB.
 // Dựng ngay trong tư thế nghỉ của khung xương, tọa độ [ngang, cao, trước]; bên trái nhân vật là x dương.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, ball, blade, makeMaterial, mat, robe, surf, tube } from './models/kit.js';
 
 const TAU = Math.PI * 2, JADE = 0x2ff0a4;
@@ -80,20 +81,24 @@ const WEAR = {
 const cache = {};
 let material;
 
+// Gộp mọi món thành một lưới, mỗi món theo trọn một xương: mỗi lính chỉ tốn thêm một lưới để vẽ.
+function outfit(type, bones) {
+  return mergeGeometries(Object.entries(WEAR[type]).map(([bone, make]) => {
+    const geo = make(), n = geo.attributes.position.count, at = bones.findIndex((b) => b.name === bone);
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(n * 4).fill(at), 4));
+    return geo.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+  }));
+}
+
 /** Khoác đồ riêng cho lính `type`. Mỗi khung xương chỉ gọi một lần; rig giả trong test thì bỏ qua. */
 export function dress(rig, type) {
   if (!rig.skeleton || !WEAR[type]) return;
-  const { bones, boneInverses } = rig.skeleton;
   if (!material) (material = makeMaterial(JADE)).userData.u.uTint.value = 1;
-  cache[type] ??= Object.entries(WEAR[type]).map(([bone, make]) => [bone, make()]);
-  for (const [bone, geo] of cache[type]) {
-    const i = bones.findIndex((b) => b.name === bone), mesh = new THREE.Mesh(geo, material);
-    mesh.castShadow = bone !== 'head';
-    mesh.receiveShadow = true;
-    mesh.matrixAutoUpdate = false;
-    mesh.matrix.copy(boneInverses[i]);
-    bones[i].add(mesh);
-  }
+  const mesh = new THREE.SkinnedMesh(cache[type] ??= outfit(type, rig.skeleton.bones), material);
+  mesh.bind(rig.skeleton, new THREE.Matrix4()); // đỉnh đã nằm sẵn trong tư thế nghỉ
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.frustumCulled = false; // khung bao tính ở tư thế nghỉ
+  rig.parts.body.parent.add(mesh);
 }
 
 /** Dấu phe mình: xương ngả ngọc và viền sáng ngọc. Không dùng setEdge vì nó còn ghi dấu quái cho postfx. */
