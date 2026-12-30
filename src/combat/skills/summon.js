@@ -94,7 +94,7 @@ function swap(g, p, aim) {
     if (has(p, 'swap_all')) for (const m of g.minions.active) if (m !== ally && m.alive && !m.leap) g.minions.warp(m);
     g.boneFx.passage(x, z, { radius: SWAP.radius });
     g.boneFx.passage(to.x, to.z, { radius: 2 });
-    g.effects.beam({ x, z }, to, { color: SOUL, color2: 0x04201a, duration: 0.35 });
+    g.boneFx.trade({ x, z }, to);
     g.lighting.flash(x, 2, z, SOUL, 22, 0.4);
     g.audio.play('spirit', { x, z });
     g.audio.play('dash', to);
@@ -195,29 +195,33 @@ function army(g, p, aim) {
 }
 
 // ---- Hai lời nguyền: yểm một lần ở nhịp tung, quái vào vòng sau đó không dính
-function curse(g, p, aim, { radius, time }, [color, dark], afflict) {
+// `kind` chọn hình trên đất và dấu trên thân.
+function curse(g, p, aim, { radius, time }, kind, [color, dark], afflict) {
   const at = clampAim(g, p, aim, CAST_RANGE), { x, z } = at, deep = p.tree?.rank('curse_deep') ?? 0;
   const area = { type: 'circle', x, z, radius: radius + 0.4 * deep };
   g.audio.play('cast', p);
   windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color, color2: dark }, () => {
     g.audio.play('curse', at);
-    g.boneFx.curse(x, z, { radius: area.radius, color, duration: 1.2 });
-    g.decals?.add(x, z, { kind: 'rune', radius: area.radius, color, life: 2.2, yaw: p.yaw });
+    g.boneFx[kind](x, z, { radius: area.radius });
+    g.decals?.add(x, z, { kind: kind === 'hex' ? 'crack' : 'scorch', radius: area.radius * 0.8, color: dark, life: 3, yaw: p.yaw });
     g.lighting.flash(x, 2, z, color, 20, 0.5);
     g.camera.shake(0.15);
     const hexed = g.enemies().filter((m) => m.alive && !m.invulnerable && inShape(area, m.x, m.z, m.r));
     for (const m of hexed) {
       afflict(m, time + deep);
+      brand(g, m, kind === 'hex' ? 'amplify' : 'decrepify');
       g.particles.emit({ x: m.x, y: m.rig.height, z: m.z, count: 8, color, color2: dark, radius: 0.35, spread: 0.6, speed: 1.6, drag: 2, size: 0.15, life: 0.8 });
     }
     // Dư chấn: lời nguyền ngấm xuống đất, khói rỉ ra từ những con đã dính.
     later(g, p, 0.3, () => {
-      g.effects.shockwave(x, z, { radius: area.radius, color: dark, duration: 0.6 });
       ash(g, x, z, area.radius * 0.8, dark, 18);
       for (const m of hexed) if (m.alive) smoke(g, m.x, m.z, 0.5, dark, 3);
     });
   });
 }
+
+// Dấu trên thân sống đúng bằng lời nguyền: hết hạn hay bị gỡ là rụng.
+const brand = (g, m, id) => g.boneFx.brand(id, m, id === 'amplify' ? () => g.combat.marked(m, id) : () => m.weakUntil > g.time);
 
 // Nguyền Lây: quái chết khi dính nguyền truyền nguyền sang con chưa dính ở quanh.
 const CONTAGION = { radius: 4, time: 6 };
@@ -227,6 +231,7 @@ function infect(g, p, m) {
   for (const e of g.enemies()) {
     if (!e.alive || e.invulnerable || g.combat.marked(e, 'amplify') || dist(e, m) > CONTAGION.radius + e.r) continue;
     g.combat.expose(e, 'amplify', amp, CONTAGION.time);
+    brand(g, e, 'amplify');
     g.effects.beam(m, e, { color: HEX, color2: HEX_DEEP, duration: 0.35 });
   }
 }
@@ -244,12 +249,12 @@ function recoil(g, p, m) {
 
 function amplify(g, p, aim) {
   const n = numsOf(p, AMPLIFY);
-  curse(g, p, aim, { ...n, radius: up(p, 'amplify_wide') ? 7 : n.radius }, [HEX, HEX_DEEP], (m, time) => g.combat.expose(m, 'amplify', n.amp, time));
+  curse(g, p, aim, { ...n, radius: up(p, 'amplify_wide') ? 7 : n.radius }, 'hex', [HEX, HEX_DEEP], (m, time) => g.combat.expose(m, 'amplify', n.amp, time));
 }
 
 function decrepify(g, p, aim) {
   const n = numsOf(p, DECREPIFY), stop = up(p, 'decrepify_stop');
-  curse(g, p, aim, n, [ROT, ROT_DEEP], (m, time) => {
+  curse(g, p, aim, n, 'wither', [ROT, ROT_DEEP], (m, time) => {
     g.combat.weaken(m, n.amp, time);
     m.slowUntil = Math.max(m.slowUntil ?? 0, g.time + time);
     if (stop) g.combat.hold(m, 0.8);
