@@ -29,7 +29,7 @@ function heroRing(uOn, behind) {
 const veil = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
 veil.onBeforeCompile = (s) => {
   // Kéo về phía máy quay một thân người: chỉ vật nằm hẳn phía trước mới tính là che, tay áo của chính mình thì không.
-  s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 front = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 1.1 / length(mvPosition.xyz)), 1.0); gl_Position.z = front.z / front.w * gl_Position.w;');
+  s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 front = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 1.8 / length(mvPosition.xyz)), 1.0); gl_Position.z = front.z / front.w * gl_Position.w;');
 };
 
 /** Bóng mềm dưới chân mọi nhân vật gần người chơi, lõi đậm ngay chỗ chạm đất, một lần vẽ. */
