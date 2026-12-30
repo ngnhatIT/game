@@ -66,7 +66,10 @@ export function placesOf(map, region, jobs, folk) {
     else if (!ranked.length) for (let k = 0; k < n; k++) list.push(near(start.cx + rng.range(-7, 7), start.cz + rng.range(-7, 7)));
     else if (host) { const by = steps[i - 1]?.do === 'boss' && steps[i - 1].region === region && lair; list.push(guests[`${key}:${step.npc}`] ??= by ? near(toCell(lair.x), toCell(lair.z)) : near(MARKS.start.cx, MARKS.start.cz, true)); }
     else if (step.at ?? step.to) list.push(near(MARKS[step.at ?? step.to].cx, MARKS[step.at ?? step.to].cz));
-    else if (step.prop?.endsWith('print')) {
+    else if (step.rim) { // từ bãi xa huyệt cuối nhất vào dần, để vành khép tới đâu thì phải đi tới đó
+      const to = MARKS.far, off = (r) => Math.hypot(r.cx - to.cx, r.cz - to.cz), yards = rooms.filter((r) => r !== to).sort((a, b) => off(b) - off(a));
+      for (let k = 0; k < n; k++) { const r = yards[Math.floor((k * yards.length) / n)]; list.push(near(r.cx, r.cz)); }
+    } else if (step.prop?.endsWith('print')) {
       const to = MARKS.far, path = findPath(map, toWorld(start.cx), toWorld(start.cz), toWorld(to.cx), toWorld(to.cz), 0.5);
       for (let k = 0; k < n; k++) { const p = path[Math.floor((path.length - 1) * TRAIL * ((k + 0.6) / n))] ?? { x: toWorld(to.cx), z: toWorld(to.cz) }; list.push(near(toCell(p.x), toCell(p.z))); }
     } else for (let k = 0; k < n; k++) {

@@ -169,7 +169,7 @@ class Campfire {
 /** Phần "người" của một vùng, trong thành hay ngoài bãi. Ai có mặt do `game.deeds.folk()` quyết, dựng lại khi `deeds.rev` đổi. */
 export class Settlers {
   constructor(game, group) {
-    Object.assign(this, { game, group, people: new Map(), fire: null, rev: -1, targets: [] });
+    Object.assign(this, { game, group, people: new Map(), fire: null, rev: -1, targets: [], extra: [] }); // `extra`: người đứng trong một cảnh, cảnh tự dựng tự gỡ
   }
 
   #sync() {
@@ -184,8 +184,9 @@ export class Settlers {
       if (!p) this.people.set(id, new Settler(this.game, this.group, id, at));
       else if (p.x !== at.x || p.z !== at.z) p.place(at.x, at.z);
     }
-    this.targets = here.map((id) => this.people.get(id)).filter(Boolean);
-    const host = !zones.inTown && this.targets.find((p) => SETTLERS[p.id]?.region);
+    const own = here.map((id) => this.people.get(id)).filter(Boolean);
+    this.targets = [...own, ...this.extra];
+    const host = !zones.inTown && own.find((p) => SETTLERS[p.id]?.region);
     if (host && !this.fire) this.fire = new Campfire(this.game, this.group, { x: host.x + 0.2, z: host.z + 1.7 });
   }
 

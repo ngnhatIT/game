@@ -44,6 +44,7 @@ function journey(game, to) {
 }
 
 export function lead(game, region, ways) {
+  if (region === 'rift' && game.zones.inTown) return { kind: 'rift', at: game.town.tear, region: 'town' };
   const { stone, home } = journey(game, region);
   if (stone) return { kind: 'stone', at: game.town.stone.targets[0], to: stone, region, home };
   const { zones, waypoints } = game, post = zones.current?.map?.waypoint;

@@ -76,8 +76,8 @@ export class Town {
     this.exit = new Portal(game, group, gate(map.exit, { kind: 'exit', name: 'Ra Hoang Dã', color: 0x59c26a, deep: 0x0f5a3a }));
     Object.defineProperty(this.exit, 'name', { get: () => `Ra ${REGIONS[game.zones.outside].name}` }); // cổng dẫn về vùng ghé gần nhất
     // Quay mặt về camera, không theo hướng quảng trường, để xoáy hư không luôn thấy chính diện.
-    this.tear = Object.assign(new Portal(game, group, { ...gate(map.rift), yaw: 0, kind: 'rift', color: 0xb060ff, deep: 0x3a0a6a }), { use: () => game.ui.rift.open() });
-    Object.defineProperty(this.tear, 'name', { get: () => (game.rift?.open ? 'Vết Nứt Hư Vô' : 'Vết Nứt đang ngủ') });
+    this.tear = Object.assign(new Portal(game, group, { ...gate(map.rift), yaw: 0, kind: 'rift', color: 0xb060ff, deep: 0x3a0a6a }), { use: () => game.debt?.enter() || game.ui.rift.open() });
+    Object.defineProperty(this.tear, 'name', { get: () => (game.debt?.calls ? 'Vết Nứt gọi tên ngươi' : game.rift?.open ? 'Vết Nứt Hư Vô' : 'Vết Nứt đang ngủ') });
     this.stone = new WaypointStone(game, game.zones.town);
     const smith = this.npcs.find((n) => n.id === 'smith');
     this.verdict = new VerdictMark(game, group, { grave: { x: start.x - 10.8, z: start.z - 0.4 }, well: { x: start.x - 1.6, z: start.z - 1.4 }, stall: { x: smith.x - 1.9, z: smith.z + 0.4 }, oar: { x: start.x + 1.5, z: start.z - 1.5 } });
