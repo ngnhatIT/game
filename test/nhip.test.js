@@ -8,6 +8,8 @@ import { handOver } from '../src/rpg/gifts.js';
 import { herd, nextStop } from '../src/rpg/guide.js';
 import { Quests } from '../src/rpg/quests.js';
 import { CHAPTERS } from '../src/rpg/story.js';
+import { DEEDS } from '../src/rpg/deedsData.js';
+import { CHAPTER_STEPS } from '../src/rpg/story2.js';
 import { questLine } from '../src/ui/dom.js';
 import { pressTarget } from '../src/town/folk.js';
 import { chapterAt, makeGame, run, slay } from './cr-001-world.js';
@@ -56,7 +58,7 @@ test('truyện: vùng nào, chương nào, bước nào cũng có chỗ để đ
     g.boss.alive = false;
     assert.equal(nextStop(g, 'story')?.region, 'crypt3', id);
   }
-  const { CHAPTER_STEPS } = await import('../src/rpg/story2.js'), g = await makeGame({ chapter: 'winter', deeds: { deeds: [], chapters: CHAPTER_STEPS } });
+  const g = await makeGame({ chapter: 'winter', deeds: { deeds: [], chapters: CHAPTER_STEPS } });
   g.boss.alive = false;
   run(g, 0.1);
   g.deeds.tale.at = g.deeds.tale.steps.findIndex((s) => s.do === 'boss');
@@ -138,6 +140,42 @@ test('thoại: cả năm lớp, một lần gặp không quá bảy trang; ký �
   assert.equal(b.story.late, null);
 });
 
+test('dọn bãi nhận từ bảng việc thật: mở lại ván vẫn đúng bãi ấy và làm xong được', async () => {
+  const g = await makeGame({ zone: 'wild', chapter: 'end', keepPacks: true });
+  let q = null;
+  for (let i = 0; i < 300 && !q; i++) {
+    const { quest } = g.quests.accept('seer', i % 2);
+    if (quest.kind === 'clear' && quest.camp.region === 'wild') q = quest;
+    else g.quests.abandon(quest.id);
+  }
+  const b = await makeGame({ saved: JSON.parse(JSON.stringify(snapshot(g))), keepPacks: true }), mine = b.quests.active.find((o) => o.id === q.id);
+  b.zones.enter('wild');
+  for (let i = 0; i < 60 && !mine.done; i++) {
+    herd(b);
+    const stop = nextStop(b, mine);
+    Object.assign(b.player, { x: stop.at.x, z: stop.at.z });
+    if (stop.kind === 'foe') slay(b, stop.at);
+    else b.time += 20;
+  }
+  assert.ok(mine.done, mine.title);
+});
+
+test('mọi bước của truyện và việc phụ: đứng đúng vùng, bãi trống trơn, V vẫn chỉ đúng chỗ của bước ấy', async () => {
+  const worlds = {}, all = [...Object.entries(CHAPTER_STEPS).map(([id, steps]) => [id, steps, `tale:${id}`]), ...DEEDS.map((d) => [d.id, d.steps, d.id])];
+  for (const [id, steps, key] of all) for (const [at, s] of steps.entries()) {
+    const g = worlds[s.region] ??= await makeGame({ chapter: 'end', zone: s.region, deeds: { deeds: DEEDS, chapters: CHAPTER_STEPS } }), { deeds } = g, name = `${id} bước ${at} (${s.do})`;
+    const j = { id, tale: false, key, def: DEEDS.find((d) => d.id === id) ?? CHAPTERS.find((c) => c.id === id), steps, at, run: { hit: new Set(), have: 0, foe: null, hold: null } };
+    deeds.active = [j];
+    if (g.monsters?.active) wipe(g); // trong thành không có quái
+    const stop = deeds.stop(id), spots = deeds.spots(j);
+    assert.ok(stop?.at && Number.isFinite(stop.at.x), `${name}: hết đường`);
+    if (['reach', 'use', 'guard', 'moor', 'slay'].includes(s.do)) assert.ok(spots.includes(stop.at), `${name}: ${stop.kind} không phải chỗ của bước`);
+    if (['talk', 'choose', 'escort'].includes(s.do)) assert.equal(stop.npc, s.npc, name);
+    if (s.do === 'boss') assert.equal(stop.kind, 'boss', name);
+    if (s.do === 'gather') assert.notEqual(stop.at, deeds.places.marks.mid, `${name}: phải ra bãi có quái, không phải giữa bản đồ`);
+  }
+});
+
 test('F: người đang có chuyện thắng biển, cổng đứng gần hơn; vật của việc đang làm và cú bấm chuột thì không', () => {
   const pell = { id: 'pell', kind: 'npc', x: 2, z: 0 }, sign = { kind: 'sign', x: 0.5, z: 0 }, lamp = { kind: 'deed', x: 0.4, z: 0 };
   const at = (mark, list, range) => pressTarget({ deeds: { mark: () => mark } }, list, 0, 0, 2.6, range);
@@ -166,6 +204,18 @@ test('bảng việc: mục tiêu, người nhờ và bãi vừa làm chưa ra l�
   }
   assert.deepEqual([...seen].sort(), ['clear', 'collect', 'elite', 'hunt', 'kill']);
   assert.ok(again / taken < 0.05, `${again}/${taken} việc lặp mục tiêu trong ba lượt`);
+});
+
+test('khúc ngoặt cũng nhớ: hai việc liền nhau không lòi ra cùng một kẻ', () => {
+  const camps = Array.from({ length: 5 }, (_, i) => ({ name: `Bãi ${i}`, region: 'wild', cx: i * 5, cz: 10, kind: 'normal' })), names = [];
+  const q = new Quests(makeRng(3), camps);
+  for (let i = 0; i < 6; i++) {
+    const o = { id: 900 + i, npc: 'seer', kind: 'elite', camp: camps[0], goal: 1, have: 0, done: false, turn: 0, reward: { gold: 10, xp: 10, item: null } };
+    q.active = [o];
+    q.kill({ type: 'ghoul', elite: true });
+    if (o.kind === 'hunt') names.push(o.name);
+  }
+  assert.ok(names.length > 1 && new Set(names).size === names.length, names.join(', '));
 });
 
 test('dọn bãi: con cuối của đúng bãi mới tính; tinh anh: chỉ đếm tinh anh', () => {

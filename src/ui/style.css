@@ -207,7 +207,7 @@ kbd { font: inherit; color: var(--bone); }
 #ui:has(.boss.on) .banner-title { font-size: 1.9rem; }
 .banner-title { font-size: 2.7rem; line-height: 1.2; color: #e8dcbe; text-shadow: 0 2px 0 #000, 0 0 1rem #000; }
 .banner-sub { font-size: 1.1rem; color: #c9a583; }
-.banner.again { top: 4.6rem; padding: .15rem 0 .3rem; background: linear-gradient(90deg, transparent 32%, #070504b8 44% 56%, transparent 68%); animation-duration: 1.8s; }
+.banner.again { top: 7.6rem; padding: .15rem 0 .3rem; background: linear-gradient(90deg, transparent 32%, #070504b8 44% 56%, transparent 68%); animation-duration: 1.8s; }
 .banner.again .banner-title { font-size: 1.45rem; }
 .banner.again .banner-sub { font-size: .9rem; }
 @keyframes banner { from { opacity: 0; } 12%, 76% { opacity: 1; } to { opacity: 0; } }

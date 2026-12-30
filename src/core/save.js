@@ -52,7 +52,7 @@ export function restore({ player: p, zones, den, waypoints, quests, shop, rift, 
   // Bãi săn phải là đúng object trong bản đồ, vì quái và mốc đường đọc thẳng từ đó.
   const camps = s.quests.regions.flatMap((id) => zones.record(id).map.rooms.filter((r) => r.kind === 'normal'));
   const real = (list) => list.map((q) => (q.camp ? { ...q, camp: camps.find((c) => c.region === q.camp.region && c.name === q.camp.name) } : q))
-    .filter((q) => q.kind !== 'hunt' || q.camp); // bản mới bỏ bãi này thì chỉ mất một việc săn
+    .filter((q) => !['hunt', 'clear', 'elite'].includes(q.kind) || q.camp); // bản mới bỏ bãi này thì chỉ mất một việc gắn với bãi
   quests.nextId = s.quests.nextId;
   quests.recent = s.quests.recent ?? [];
   quests.chart(camps);

@@ -117,8 +117,14 @@ export class Quests {
     else {
       const prey = this.#prey(q.camp), { reward: r } = q, more = (v) => Math.round((v * BONUS) / 5) * 5;
       Object.assign(q, { ...prey, kind: 'hunt', have: 0, title: `Săn ${prey.name}`, news: t.say(prey.name, prey.camp.name), reward: { ...r, gold: more(r.gold), xp: more(r.xp) } });
+      this.#note(q);
     }
     q.desc = q.news;
+  }
+
+  // Nhớ vài mục tiêu gần nhất, kể cả kẻ hiện ra ở khúc ngoặt, để `#fresh` tránh. Vào bản lưu nên chỉ giữ chữ.
+  #note({ by, kind, type, name, camp }) {
+    this.recent = [...this.recent, { by, name, type: kind === 'kill' ? type ?? 'any' : type, place: camp?.name }].slice(-MEMORY);
   }
 
   accept(npc, index) {
@@ -127,8 +133,7 @@ export class Quests {
     if (this.active.length >= MAX_ACTIVE) return { ok: false, reason: `Chỉ nhận được ${MAX_ACTIVE} việc cùng lúc` };
     this.board[npc].splice(index, 1);
     this.active.push(quest);
-    const { by, kind, type, name, camp } = quest;
-    this.recent = [...this.recent, { by, name, type: kind === 'kill' ? type ?? 'any' : type, place: camp?.name }].slice(-MEMORY); // vào bản lưu nên chỉ giữ chữ
+    this.#note(quest);
     this.#fill(npc);
     return { ok: true, quest };
   }
