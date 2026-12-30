@@ -51,7 +51,7 @@ const FS_BOOM = /* glsl */`${RAMP}
   void main(){
     vec2 q=vQ.xy*2.2+vQ.z*1.7+uSeed; q+=vec2(fbm(q+uT*1.3),fbm(q+5.-uT))*1.4; // xoắn nhiễu cho lửa cuộn
     float n=fbm(q-vec2(0.,uT*1.8)), f=abs(vN.z);
-    float m=fbm(q*2.7+3.), heat=.8-uT*.95+(n-.5)*1.6+(m-.5)*1.1+(f-.7)*.5,  a=smoothstep(uT*1.3-.25,uT*1.3+.02,n+f*.25)*smoothstep(0.,.4,f);
+    float m=fbm(q*2.7+3.), heat=.68-uT*.85+(n-.5)*1.6+(m-.5)*1.1+(f-.7)*.5,  a=smoothstep(uT*1.3-.25,uT*1.3+.02,n+f*.25)*smoothstep(0.,.4,f);
     vec3 c=mix(vec3(.022,.017,.016),ramp(heat),smoothstep(.02,.3,heat))*mix(.16,1.,smoothstep(.12,.5,f)); // rìa cầu sẫm như khói để tách khỏi nền sáng
     gl_FragColor=vec4(c*a,a*smoothstep(1.,.55,uT)*.95);
   }`;
