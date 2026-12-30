@@ -118,8 +118,9 @@ export default {
       const yaw = p.yaw + turn;
       g.projectiles.fire({
         x: p.x + Math.sin(yaw) * 0.6, z: p.z + Math.cos(yaw) * 0.6, y: 1.35, yaw, speed: 38, life: 0.38, color, size: 0.4, source: p, mult: mult * k, hit,
-        skin: g.huntFx?.bolt({ color, len: heavy ? 3.6 : 2.4, size: heavy ? 1.25 : 1 }),
+        skin: g.huntFx?.bolt({ color, len: heavy ? 4.6 : 3, size: heavy ? 1.7 : 1.25 }),
         onHit(m) {
+          g.huntFx?.impact(m.x, 1.2, m.z, yaw, color, heavy ? 1.3 : 0.7);
           if (!fed) p.energy = Math.min(p.maxEnergy, p.energy + (heavy ? 11 : 7));
           fed = true;
           hunt?.land(m, mult * k);

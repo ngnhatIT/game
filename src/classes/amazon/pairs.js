@@ -25,7 +25,7 @@ export const PAIRS = [
     desc: `Hồi ngay một lượt lướt; quái trong ${WAKE.range} mét bị sét giật, chịu ${WAKE.mult * 100}% sát thương.`,
     run(g, p, k) {
       if (p.dash) p.dash.charges = Math.min(p.dash.max, p.dash.charges + 1);
-      g.effects.shockwave(p.x, p.z, { radius: WAKE.range, color: JADE, duration: 0.4 });
+      g.huntFx?.gust(p, { radius: WAKE.range, color: JADE, duration: 0.5 });
       g.audio.play('dash', p);
       for (const m of around(g, p, WAKE.range, 10)) shock(g, p, m, WAKE.mult * k, { x: p.x, z: p.z, y: 1.4 });
     },
