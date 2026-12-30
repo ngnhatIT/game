@@ -382,7 +382,7 @@ export class Story {
     const { game: g } = this, { player: p, ui } = g;
     const late = CHAPTERS.find((c) => c.id === this.late);
     if (g.zones.inTown || !ui.tale?.play || (!late && (this.heard || !this.met || this.asks))) return;
-    const { memory } = this.telling(late), busy = !p.alive || ui.hasModal || ui.panels?.some((o) => o.isOpen) || g.activeBoss || g.scenes?.run || g.deeds?.held || g.enemyList?.some((m) => m.alive && Math.hypot(m.x - p.x, m.z - p.z) < 16);
+    const { memory } = this.telling(late), busy = !p.alive || ui.hasModal || ui.panels?.some((o) => o.isOpen) || g.activeBoss || g.scenes?.run || g.deeds?.held || g.debt?.closing || g.enemyList?.some((m) => m.alive && Math.hypot(m.x - p.x, m.z - p.z) < 16);
     this.still = busy ? 0 : (this.still ?? 0) + 0.5;
     if (!memory.length || this.still < 4) return;
     this.still = 0;

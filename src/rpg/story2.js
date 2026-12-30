@@ -336,7 +336,7 @@ export const CHAPTER_STEPS = {
     { do: 'boss', region: 'crypt3', text: 'Giằng lại chiếc đinh từ tay Malgrath', boss: 'boss' },
   ],
   coins: [
-    { do: 'reach', region: 'salt', text: 'Theo vệt nước qua Đồng Muối Trắng', at: 'mid', say: 'Vệt nước hết ở đây. Còn lại vài chồng xu ướt, mười đồng một. Kẻ vứt tiền đi thì không xếp thế này. Quanh đó toàn dấu tay bốc muối.' },
+    { do: 'reach', region: 'salt', text: 'Theo vệt nước qua Đồng Muối Trắng', prop: 'coinheap', name: 'Chồng xu ướt', at: 'mid', say: 'Vệt nước hết ở đây. Còn lại vài chồng xu ướt, mười đồng một. Kẻ vứt tiền đi thì không xếp thế này. Quanh đó toàn dấu tay bốc muối.' },
     { do: 'gather', region: 'salt', text: 'Giành lại xu từ lũ ăn muối', item: { id: 'wetcoin', name: 'Xu Ướt Khía Rìa', color: '#ffcf5a' }, from: 'salter', n: 6 },
     { do: 'slay', region: 'salt', text: 'Hạ kẻ đang bốc trộm xu', name: 'Mercer Bụng Muối', type: 'salter', guards: 5, at: 'far', say: 'Đủ tiền rồi... sao đò vẫn chưa tới?' },
     { do: 'talk', region: 'salt', text: 'Hỏi ông già dưới chân hải đăng', npc: 'orsel', lines: COIN_TALK('Đêm trước ngươi có đi ngang mấy nấm mồ mới, phải không? Giày còn dính đất. Thôi, ta không hỏi.'), turn: ['verdict', { bell: { lines: COIN_TALK('Đêm trước gió đưa sang một tiếng chuông nhỏ. Bảy mươi tư tiếng, không thiếu tiếng nào. Ai đánh mà đếm kỹ thế?') } }] },

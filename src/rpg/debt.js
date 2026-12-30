@@ -20,12 +20,15 @@ const VOID = 0xb060ff, SOUL = 0x9ff0dc;
  * Bước nào đang làm, đã khép mấy cụm, mấy xẻng đều do `game.deeds` giữ và lưu; ở đây chỉ có vành `r`, tâm `at` và lũ nằm nhờ.
  */
 export class Debt {
-  constructor(game) { Object.assign(this, { game, map: null, at: null, r: 0 }); }
+  constructor(game) { Object.assign(this, { game, map: null, at: null, r: 0, still: RIM.grace }); }
 
   get #job() { const { tale } = this.game.deeds; return tale?.id === 'debt' ? tale : null; }
   /** Vết nứt giữa thành đang gọi: chạm vào là vào thẳng, không qua bảng thẻ. */
   get calls() { return this.game.story.step?.region === 'rift' && this.game.story.chapter.id === 'debt'; }
   get inside() { const { zones } = this.game; return zones.id === 'rift' && Boolean(zones.current.map.story); }
+
+  /** Vành đang khép: ký ức cũ phải đợi, đừng cắt ngang. */
+  get closing() { return this.inside && this.still <= 0; }
 
   enter() {
     const { zones, actions } = this.game;

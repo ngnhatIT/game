@@ -295,6 +295,8 @@ export class Farewell {
 
   #call() {
     const { game: g, map } = this, [spot] = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`];
+    for (const p of this.people ?? []) p.rig.group.removeFromParent();
+    this.rev = g.deeds.rev; // khép thêm một việc phụ rồi quay lại thì có thêm người ra
     this.people = g.deeds.farewell.filter((o) => o.npc).map(({ npc }, i) => {
       const p = new Settler(g, this.group, npc, nearestFree(map, spot.x + STAND[i][0], spot.z + STAND[i][1]));
       p.home.yaw = yawTo(p, { x: spot.x - 0.8, z: spot.z - 0.8 }); // mặt quay về phía đò
@@ -319,7 +321,7 @@ export class Farewell {
       this.crew.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true;
       this.mat.userData.u.uTime.value = this.pool.userData.u.uTime.value = this.time;
     }
-    if (j && g.deeds.passed('crossing', 'moor') && !this.people) this.#call();
+    if (j && g.deeds.passed('crossing', 'moor') && this.rev !== g.deeds.rev) this.#call();
     for (const p of this.people ?? []) p.update(dt, g.time, null);
   }
 }
