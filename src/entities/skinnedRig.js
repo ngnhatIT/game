@@ -33,7 +33,7 @@ export function loadOutfit(id) {
 
 export const hasModel = (type) => type in DEFS;
 
-const NO_DYE = { value: new THREE.Vector4() }; // xyz màu nhuộm, w độ ăn màu
+const NO_DYE = { value: new THREE.Vector4(0, 0, 0, 0) }; // xyz màu nhuộm, w độ ăn màu
 function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
   const m = source.clone();
   m.userData = { edge: { value: new THREE.Color(0) }, mark: { value: 1 } }; // màu viền thân, đen là không có; `mark`: alpha ghi vào ảnh cảnh
@@ -88,7 +88,7 @@ export class SkinnedRig {
     root.scale.setScalar(def.scale);
     this.group.add(root);
     this.uFlash = { value: 0 };
-    this.uDye = { value: new THREE.Vector4() };
+    this.uDye = { value: new THREE.Vector4(0, 0, 0, 0) };
     this.cloths = [];
     this.parts = {};
     root.traverse((o) => {
