@@ -317,8 +317,8 @@ function strafe(g, p) {
   windUp(g, p, ['cast', 0.24, free ? 0.2 : STRAFE.time + 0.05, free ? 'shoot' : 'strafe'], draw(2), () => {
     const { act } = p;
     let shots = 0, last = null;
-    // Tên chờ xòe nan quạt sau vai, bắn mũi nào mất mũi đó.
-    const spare = Array.from({ length: n }, () => ({ on: true })), held = spare.map((flow) => g.huntFx?.bolt({ ...arrow(LEAF), len: 1.2, size: 1.35, flow }));
+    // Tên chờ xòe nan quạt sau vai, bắn mũi nào mất mũi đó. Vệt sáng để mờ cho thấy từng mũi tên, không thành một phiến xanh.
+    const spare = Array.from({ length: n }, () => ({ on: true })), held = spare.map((flow) => g.huntFx?.bolt({ ...arrow(0x59603f), len: 1.2, size: 1.35, flow }));
     const fanOut = (t) => held.forEach((b, i) => {
       if (!b || !spare[i].on) return;
       const a = ((i + 0.5) / n - 0.5) * 2.7, r = 1.45 * Math.min(1, t * 9), side = Math.sin(a) * r, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
@@ -911,7 +911,7 @@ function brand(g, p, m, k, leaps) {
         g.huntFx.stick(m, a + Math.PI, { color: HUNT, size: 1.5, life: PREY.time - t });
         g.huntFx.impact(m.x, 1.15, m.z, a + Math.PI, HUNT, 0.9);
         g.lighting.flash(m.x, 1.5, m.z, HUNT, 14, 0.2);
-        m.rig.flash(0.4, -Math.sin(a), -Math.cos(a));
+        if (m.alive) m.rig.flash(0.4, -Math.sin(a), -Math.cos(a));
       }
       return k >= 1 || !flow.on;
     } });
@@ -948,7 +948,7 @@ function goddess(g, p, x, z, seconds, k) {
     g.huntFx?.scatter(x, 3.4, z, { kind: 'feather', color: FEATHER, count: 34, speed: 5, up: 1.5, radius: 1.6, life: 3, size: 1.5 });
     g.audio.play('slam', { x, z });
     g.camera.shake(0.6);
-    strike(g, p, { type: 'circle', x, z, radius: VALK.radius }, VALK.land * k, { knock: 1.2, launch: 7, color: 0xf0ffa0 });
+    strike(g, p, { type: 'circle', x, z, radius: VALK.radius }, VALK.land * k, { knock: 1.2, launch: 7, color: 0xffe08a });
     if (!m) return;
     m.rig?.setOutfit({ armor: 'king', weapon: 'king', dye: 'bone', ring: null }); // vải trắng ngà: quái hay xanh lục, để tà lục thì lẫn
     if (m.rig) g.huntFx?.wing(m);
