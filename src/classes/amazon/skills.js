@@ -265,9 +265,9 @@ function guided(g, p, aim) {
         again: true, stay: 0, fair: (m) => m === prey, look: arrow(0xf0ff8a, { len: 2.4, size: 1.1 }),
         steer(b, dt) {
           for (const i of [0, 1]) g.huntFx?.silk(paths[i], b.x, 1.08 + i * 0.26, b.z, 0xb4ac48, 0.13 - i * 0.04, 1.9); // đường lượn treo lại giữa không trung
-          if ((shed -= dt) <= 0) { // bóng én rơi lại sau đuôi, nhỏ dần
+          if ((shed -= dt) <= 0) { // bóng én rơi lại sau đuôi, nhỏ dần; đông khối thì nhường chỗ cho cú trúng
             shed = 0.075;
-            g.huntFx?.solid('swift', { x: b.x, y: 1.25, z: b.z, yaw: b.yaw, size: 0.85, color: SWIFT[0], deep: SWIFT[1], hot: 0.2, duration: 0.45, melt: 0.1, move: (o, k) => { o.obj.scale.setScalar(0.85 - 0.45 * k); } });
+            if (g.huntFx?.solids.active.length < 20) g.huntFx.solid('swift', { x: b.x, y: 1.25, z: b.z, yaw: b.yaw, size: 0.85, color: SWIFT[0], deep: SWIFT[1], hot: 0.2, duration: 0.45, melt: 0.1, move: (o, k) => { o.obj.scale.setScalar(0.85 - 0.45 * k); } });
           }
           if ((rest -= dt) > 0) return;
           if (!prey?.alive || prey.invulnerable) { prey = nearest(g, b, SEEK.range); keen = 0; }
@@ -772,7 +772,7 @@ function hush(g, p) {
     });
     g.huntFx?.mark(p, { kind: 'wind', radius: HUSH.radius * 1.08, color: JADE, duration: HUSH.time, flow });
     // Sóng gió có khối quét ra ngay lúc buông tay; vùng gió đứng thì hiện sau lưng nó.
-    g.huntFx?.solid('swirl', { x: p.x, y: 0.05, z: p.z, yaw: p.yaw, color: 0xa8f4cc, deep: 0x1c7a5a, hot: 0.5, duration: 0.6, melt: 0.2, pad: 0.03, clear: 0.7, move: (o) => {
+    g.huntFx?.solid('swirl', { x: p.x, y: 0.05, z: p.z, yaw: p.yaw, color: 0xa8f4cc, deep: 0x1c7a5a, hot: 0.5, duration: 0.6, melt: 0.2, pad: 0.03, clear: 0.4, move: (o) => {
       const k = 1 - (1 - clamp01(o.t / 0.42)) ** 3, r = HUSH.radius * (0.45 + 0.55 * k);
       o.obj.scale.set(r, 3.4, r);
       o.obj.rotation.y = p.yaw + k * 1.6;
