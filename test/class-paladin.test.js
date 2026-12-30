@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DEFS } from '../src/entities/defs/index.js';
 import look from '../src/entities/defs/paladin.js';
 import { HITS } from '../src/combat/combo.js';
-import { KINDS } from '../src/classes/paladin/auras.js';
+import { KINDS, tread } from '../src/classes/paladin/auras.js';
 import { HolyFx } from '../src/classes/paladin/fx.js';
 import { auraOf, auraRadius } from '../src/classes/paladin/skills.js';
 import { hero } from './hero.js';
@@ -248,3 +248,18 @@ for (const level of [6, 12, 30]) {
     assert.deepEqual(off, []);
   });
 }
+
+test('Dấu chân Cường Kiện: đứng yên có sẵn sau lưng, đi thì in thêm, dịch chuyển thì rải lại', () => {
+  const a = { x: 0, z: 0, yaw: 0 }, first = tread(null, a), n = first.length;
+  assert.ok(first.every((s) => s[5] < 0), 'cả hàng nằm sau lưng');
+  assert.equal(tread(first, a), first, 'đứng yên không in thêm');
+  let trail = first;
+  for (let i = 0; i < 200; i++) { a.z += 0.1; trail = tread(trail, a); assert.equal(trail.length, n); }
+  for (let i = 1; i < n; i++) {
+    const gap = trail[i - 1][5] - trail[i][5];
+    assert.ok(gap > 0.6 && gap < 2, `bước đều, đây là ${gap}`);
+    assert.notEqual(trail[i][3], trail[i - 1][3], 'hai chân thay phiên');
+  }
+  a.x = 50;
+  assert.ok(tread(trail, a).every((s) => Math.abs(s[0] - 50) < 1), 'tới chỗ mới thì rải lại từ đầu');
+});

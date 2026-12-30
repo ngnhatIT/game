@@ -147,8 +147,8 @@ const FS_RIBBON = /* glsl */`
 const VS_WING = /* glsl */`
   attribute vec2 aRow; uniform float uOpen, uTime; varying vec2 vUv; varying vec2 vR;
   void main(){ vUv=uv; vR=aRow; vec3 p=position; float s=sign(p.x);
-    float fold=.62+(1.-uOpen)*.8+sin(uTime*2.4-abs(p.x)*.7)*.09; float c=cos(fold), q=sin(fold);
-    p=vec3(s*(abs(p.x)*c), p.y+(.5+sin(uTime*2.4-abs(p.x))*.05)*abs(p.x), p.z-abs(p.x)*q-(p.y+.5*abs(p.x))*.5); // giương chữ V và ngả ra sau: nhìn từ trên xuống vẫn thấy cả đôi
+    float fold=.2+(1.-uOpen)*1.2+sin(uTime*2.4-abs(p.x)*.7)*.09; float c=cos(fold), q=sin(fold);
+    p=vec3(s*(abs(p.x)*c), p.y+(.12+sin(uTime*2.4-abs(p.x))*.05)*abs(p.x), p.z-abs(p.x)*q-p.y*.45); // dang rộng hai bên, hơi ngả ra sau cho máy quay nhìn thẳng mặt lông
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p*mix(.4,1.,uOpen),1.); }`;
 const FS_WING = /* glsl */`${SQ}
   uniform vec3 uColor; uniform float uTime, uOpen; varying vec2 vUv; varying vec2 vR;
@@ -178,15 +178,21 @@ const FS_DOME = /* glsl */`${SQ}
 const LIGHT = mat(0x5a3a10, 0, 0.4, 1), GILT = mat(0xd9962e, 0.85, 0.3, 0.12), PEARL = mat(0xe6d9bd, 0.15, 0.4, 0.1);
 
 function hammerGeo() {
-  const k = new Kit();
-  k.add(tube([[0, -0.75, 0], [0, 0, 0], [0, 0.4, 0]], [0.05, 0.04, 0.05], 7), GILT);
-  k.add(box(0.36, 0.34, 0.6), PEARL, [0, 0.5, 0]);
+  // Đầu búa thép sẫm vát cạnh, đai vàng, thập tự nổi bốn mặt; chỉ khe hẹp phát sáng để khối không cháy.
+  const k = new Kit(), STEEL = mat(0x7a808c, 0.65, 0.36), DARK = mat(0x23262e, 0.5, 0.55), GOLD2 = mat(0xb9761c, 0.85, 0.3), WOOD = mat(0x3a1f12, 0, 0.7), z8 = [Math.PI / 2, Math.PI / 8, 0];
+  k.add(tube([[0, -0.75, 0], [0, 0, 0], [0, 0.4, 0]], [0.05, 0.042, 0.05], 7), WOOD);
+  for (const y of [-0.6, -0.35, -0.1, 0.15]) k.add(ring(0.048, 0.014, 10), GOLD2, [0, y, 0], [Math.PI / 2, 0, 0]);
+  k.add(cyl(0.235, 0.235, 0.5, 8), STEEL, [0, 0.5, 0], z8, 1, true);
+  k.add(cyl(0.255, 0.255, 0.07, 8), GOLD2, [0, 0.5, 0], z8, 1, true);
   for (const s of [-1, 1]) {
-    k.add(cyl(0.27, 0.2, 0.18, 8), GILT, [0, 0.5, s * 0.36], [s * Math.PI / 2, 0, 0], 1, true);
-    k.add(cyl(0.2, 0.2, 0.03, 8), LIGHT, [0, 0.5, s * 0.46], [Math.PI / 2, 0, 0]);
-    k.add(box(0.02, 0.2, 0.34), LIGHT, [s * 0.185, 0.5, 0]);
+    k.add(cyl(0.2, 0.2, 0.05, 8), LIGHT, [0, 0.5, s * 0.265], z8, 1, true); // khe sáng giữa thân và mặt búa
+    k.add(cyl(0.29, 0.29, 0.13, 8), STEEL, [0, 0.5, s * 0.35], z8, 1, true);
+    k.add(cyl(s > 0 ? 0.23 : 0.29, s > 0 ? 0.29 : 0.23, 0.07, 8), GOLD2, [0, 0.5, s * 0.45], z8, 1, true);
+    k.add(cyl(0.2, 0.2, 0.03, 8), DARK, [0, 0.5, s * 0.485], z8, 1, true);
+    k.add(box(0.05, 0.3, 0.03), GOLD2, [0, 0.5, s * 0.505]); k.add(box(0.3, 0.05, 0.03), GOLD2, [0, 0.5, s * 0.505]);
+    k.add(box(0.03, 0.05, 0.4), GOLD2, [s * 0.225, 0.5, 0]); k.add(box(0.03, 0.17, 0.05), GOLD2, [s * 0.235, 0.5, 0.13]); k.add(box(0.03, 0.17, 0.05), GOLD2, [s * 0.235, 0.5, -0.13]);
   }
-  k.add(ball(0.08, 8, 6), GILT, [0, -0.8, 0]);
+  k.add(ball(0.08, 8, 6), GOLD2, [0, -0.8, 0]);
   k.add(tube([[0, 0.66, 0], [0, 0.8, 0], [0, 0.98, 0]], [0.09, 0.05, 0.002], 6), GILT);
   return k.build();
 }
@@ -206,26 +212,26 @@ function swordGeo() {
   return k.build();
 }
 
-// Nắm tay thép giáng xuống: đốt ngón chạm đất ở gốc tọa độ, ngả ra sau để máy quay thấy bốn ngón gập và ngón cái; bao tay loe lên trên như miệng loa.
+// Nắm tay thép giáng xuống, ngả ra sau để máy quay thấy bốn ngón cuộn và ngón cái khóa ngang; gốc tọa độ ở đốt ngón chạm đất.
 function fistGeo() {
-  const k = new Kit(), S = mat(0x7c8aa8, 0.6, 0.42), D = mat(0x2a3248, 0.5, 0.6), L = mat(0x9cc4ff, 0, 0.4, 1), T = -0.75, c = Math.cos(T), n = Math.sin(T);
-  const add = (g, m, [x, y, z], r = [0, 0, 0], s = 1, flat = true) => k.add(g, m, [x, y * c - z * n, y * n + z * c], [r[0] + T, r[1], r[2]], s, flat);
-  add(ball(1, 14, 10), D, [0, 1.05, -0.1], [0, 0, 0], [1.08, 0.86, 0.6]); // lòng nắm tay
-  add(ball(1, 10, 6), S, [0, 1.4, -0.2], [0, 0, 0], [1.02, 0.68, 0.62]); // mu bàn tay
-  for (let i = 0; i < 4; i++) { // bốn ngón gập: đốt gốc, khớp, đốt giữa, đầu ngón cuộn vào
-    const x = -0.81 + i * 0.54, h = [0.07, -0.05, -0.02, 0.1][i], w = i === 3 ? 0.235 : 0.265;
-    add(ball(1, 8, 6), S, [x, 0.36 + h, 0.12], [0, 0, 0], [w * 1.08, 0.28, 0.34]);
-    add(cyl(w, w * 0.94, 0.62, 8), S, [x, 0.72 + h, 0.46], [-0.12, 0, 0]);
-    add(ball(1, 8, 6), S, [x, 1.06 + h, 0.44], [0, 0, 0], [w, 0.2, 0.24]);
-    add(ring(w * 1.02, 0.03, 12), L, [x, 0.45 + h, 0.42], [1.45, 0, 0]);
+  const k = new Kit(), S = mat(0xb4b6bc, 0.55, 0.36), P = mat(0x8b8b92, 0.6, 0.4), D = mat(0x1e2436, 0.4, 0.65), G = mat(0xb98a34, 0.85, 0.3), L = mat(0x9cc4ff, 0, 0.4, 1), T = -0.75, c = Math.cos(T), n = Math.sin(T);
+  const add = (g, m, [x, y, z], r = [0, 0, 0], s = 1) => k.add(g, m, [x, y * c - z * n, y * n + z * c], [r[0] + T, r[1], r[2]], s);
+  const O = [0, 0, 0];
+  add(ball(1, 16, 12), D, [0, 1.02, 0], O, [0.98, 0.78, 0.56]); // lòng tay bọc da
+  add(ball(1, 16, 12), P, [0, 1.12, -0.2], O, [1.06, 0.86, 0.52]); // giáp mu bàn tay
+  for (let i = 0; i < 4; i++) { // ngón tròn cuộn từ khớp gốc xuống đất rồi gập vào lòng tay
+    const x = -0.76 + i * 0.5, h = [0.1, 0, 0.02, 0.14][i], w = [0.25, 0.27, 0.265, 0.225][i];
+    add(tube([[x, 0.62 + h, -0.42], [x, 0.24 + h, -0.12], [x, 0.24 + h, 0.32], [x, 0.62 + h, 0.6], [x, 0.98 + h, 0.54], [x, 1.06 + h, 0.26]], [w, w * 1.08, w * 1.04, w, w * 0.9, w * 0.5], 10, 16), S, O);
+    add(ball(1, 12, 8), P, [x, 0.27 + h, 0.42], [0.75, 0, 0], [w * 1.12, w * 0.95, w * 0.8]); // chụp khớp
+    add(ball(1, 12, 8), P, [x, 0.74 + h, 0.68], [-0.15, 0, 0], [w * 0.98, w * 1.05, w * 0.62]); // lá giáp đốt giữa
+    add(ring(w * 0.98, 0.026, 16), G, [x, 0.53 + h, 0.57], [1.0, 0, 0]);
+    add(ball(0.07, 8, 6), L, [x, 0.27 + h, 0.42 + w * 0.8]);
   }
-  for (const [x, y, z, r, a, b, l] of [[1.06, 1.24, 0.2, -0.45, 0.27, 0.3, 0.7], [0.6, 1.26, 0.72, 1.35, 0.24, 0.27, 0.72], [0.02, 1.16, 0.78, 1.65, 0.17, 0.24, 0.52]]) add(cyl(a, b, l, 8), S, [x, y, z], [0, 0, r]); // ngón cái khóa ngang
-  add(ball(0.29, 8, 6), S, [0.96, 1.38, 0.56]);
-  add(cyl(0.6, 0.68, 0.34, 10), D, [0, 1.98, -0.2], [0, 0, 0], [1, 1, 0.75]); // cổ tay thắt lại
-  add(cyl(0.74, 0.56, 0.5, 10), S, [0, 2.3, -0.2], [0, 0, 0], [1, 1, 0.78]);
-  add(cyl(0.98, 0.72, 0.56, 10), S, [0, 2.78, -0.2], [0, 0, 0], [1, 1, 0.78]); // miệng bao tay loe
-  add(cyl(0.9, 0.9, 0.02, 10), L, [0, 3.04, -0.2], [0, 0, 0], [1, 1, 0.78]); // sấm trào ra từ miệng
-  for (const [y, r] of [[2.08, 0.6], [2.53, 0.75]]) add(ring(r, 0.04, 20), L, [0, y, -0.2], [Math.PI / 2, 0, 0], [1, 0.8, 1]);
+  add(tube([[1.0, 1.5, -0.12], [1.14, 1.2, 0.4], [0.82, 1.06, 0.84], [0.3, 1.02, 0.94], [0.02, 1.02, 0.84]], [0.3, 0.32, 0.27, 0.25, 0.14], 10, 16), S, O);
+  add(ball(1, 12, 8), P, [0.86, 1.1, 0.88], [0, 0.6, 0], [0.32, 0.27, 0.22]);
+  add(tube([[0, 1.55, -0.2], [0, 1.85, -0.2], [0, 2.2, -0.2], [0, 2.62, -0.2]], [0.6, 0.5, 0.58, 0.72], 18, 12), P, O); // cổ tay thắt, bao tay loe
+  for (const [y, r, m] of [[1.84, 0.53, G], [2.16, 0.6, G], [2.6, 0.73, G]]) add(ring(r, 0.045, 28), m, [0, y, -0.2], [Math.PI / 2, 0, 0]);
+  add(cyl(0.6, 0.6, 0.03, 18), L, [0, 2.63, -0.2]);
   return k.build();
 }
 
@@ -319,10 +325,10 @@ export class HolyFx {
     this.flashes = kind(2, this.makeFlash, this.stepFlash);
     this.rings = kind(1, this.makePlates, this.stepPlates);
     this.crescents = kind(6, this.makeCrescent, this.stepCrescent);
-    this.hammers = kind(8, () => this.makeFlyer(this.geo.hammer), this.stepHammer);
+    this.hammers = kind(8, () => this.makeFlyer(this.geo.hammer, 0.8, 0.22), this.stepHammer);
     this.discs = kind(1, () => this.makeFlyer(this.geo.shield), this.stepDisc);
     this.swords = kind(3, this.makeSword, this.stepSword);
-    this.fists = kind(2, () => this.makeFaller(this.geo.fist, 0x6aa0ff, 0.5), this.stepFaller);
+    this.fists = kind(2, () => this.makeFaller(this.geo.fist, 0x6aa0ff, 0.4), this.stepFaller);
     this.verdicts = kind(1, () => this.makeFaller(this.geo.verdict, 0xffd890, 1.2), this.stepFaller);
     this.lancets = kind(12, () => this.makeFaller(this.geo.lancet, 0xffd890, 1.3), this.stepFaller);
     this.pairs = kind(1, this.makeWings, this.stepWings);
@@ -370,7 +376,7 @@ export class HolyFx {
 
   // ---- Hào quang: mặt đất và vật riêng của từng cái, xem auras.js
   makeAura(id) {
-    const kind = KINDS[id], obj = new THREE.Group(), { mesh, u } = this.flat(kind.ground, { uFade: val(0), uR: val(7), uAt: { value: new THREE.Vector2() } }), parts = kind.make(this);
+    const kind = KINDS[id], obj = new THREE.Group(), { mesh, u } = this.flat(kind.ground, { uFade: val(0), uR: val(7), uAt: { value: new THREE.Vector2() }, uDir: kind.dir ?? { value: new THREE.Vector2(1, 0) } }), parts = kind.make(this);
     mesh.position.y = 0.055;
     obj.add(mesh, ...Object.values(parts));
     return { obj, mesh, u, parts, kind, kick: 0 };
@@ -667,10 +673,10 @@ export class HolyFx {
   }
 
   // ---- Vật bay bám theo điểm `at` do chiêu dời: búa và khiên
-  makeFlyer(geo) {
+  makeFlyer(geo, glow = 2.2, disc = 0.55) {
     const m = makeMaterial(0xffb040), obj = new THREE.Group(), body = new THREE.Mesh(geo, m), { mesh, u } = this.flat(FS_BURST, { uK: val(0.25), uSeed: val(1) });
-    m.userData.u.uGlow.value = 2.2;
-    u.uColor.value.set(GOLD).multiplyScalar(0.55);
+    m.userData.u.uGlow.value = glow;
+    u.uColor.value.set(GOLD).multiplyScalar(disc);
     body.position.y = 1;
     mesh.scale.set(1.2, 1, 1.2);
     obj.add(body, mesh);
@@ -747,13 +753,13 @@ export class HolyFx {
     return { obj, body, m };
   }
 
-  #fall(pool, at, { fall, stay, valid = null, scale = 1, from = 12, sink = 0, ease = 2, color = GOLD, yaw = Math.PI / 4 }) {
-    const o = this.spawn(pool, fall + stay, { target: at, fall, valid, scale, from, sink, ease, color });
+  #fall(pool, at, { fall, stay, valid = null, scale = 1, from = 12, sink = 0, ease = 2, color = GOLD, yaw = Math.PI / 4, melt = 0 }) {
+    const o = this.spawn(pool, fall + stay, { target: at, fall, valid, scale, from, sink, ease, color, melt });
     o.obj.rotation.y = yaw; // mặt vật bày ra máy quay
     this.stepFaller(o, 0);
   }
 
-  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 1, scale: 1.45, from: 9, sink: 0.12, color: 0x6aa0ff }); }
+  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 0.75, scale: 1.08, from: 9, sink: 0.1, color: 0x6aa0ff, melt: 0.62 }); }
   /** Cán cân hiện lơ lửng trên chỗ phán xét từ lúc lấy đà, tới hạn mới sập xuống. */
   verdict(at, { fall = 1, stay = 2.3, valid = null } = {}) { this.#fall(this.verdicts, at, { fall, stay, valid, scale: 1.15, from: 2.2, ease: 7, sink: 0.5, color: 0xffe0a0 }); }
   lancet(x, z, { fall = 0.18, stay = 1.7 } = {}) { this.#fall(this.lancets, { x, z }, { fall, stay, from: 8, sink: 0.22, color: 0xffe0a0 }); }
@@ -766,6 +772,11 @@ export class HolyFx {
     if (k === null) return true;
     const f = clamp01(o.t / o.fall), late = o.t - o.fall, jolt = landed ? Math.exp(-late * 11) * Math.sin(late * 55) * 0.06 : 0;
     o.body.position.y = o.from * (1 - f ** o.ease) - o.sink - (1 - (o.out ? k : 1)) * 2.4 * o.scale;
+    if (o.melt) { // giáng xong thì nảy lên và rã thành sáng, trả lại chỗ nhìn mục tiêu
+      const q = clamp01((late - 0.14) / o.melt);
+      o.m.userData.u.uDissolve.value = q;
+      o.body.position.y += q * 1.1;
+    }
     o.body.rotation.z = jolt;
     o.body.scale.setScalar(o.scale * (0.3 + 0.7 * k)); // hết giờ thì vừa thu lại vừa lún xuống đất
     o.m.userData.u.uGlow.value = (o.glow ??= o.m.userData.u.uGlow.value) * (1 + 1.4 * Math.exp(-Math.max(0, late) * 7) * (landed ? 1 : 0));
@@ -776,8 +787,8 @@ export class HolyFx {
   // ---- Đôi cánh Sứ Giả
   makeWings() {
     const obj = new THREE.Group(), u = { uTime: this.uTime, uOpen: val(0), uColor: { value: new THREE.Color(0xffb84a) } }, mesh = new THREE.Mesh(this.geo.wing, fxMaterial(u, VS_WING, FS_WING));
-    mesh.position.set(0, 1.62, -0.34);
-    mesh.scale.setScalar(1.12);
+    mesh.position.set(0, 1.55, 0);
+    mesh.scale.setScalar(0.74);
     mesh.frustumCulled = false;
     mesh.renderOrder = 4;
     obj.add(mesh);
@@ -790,11 +801,13 @@ export class HolyFx {
     const k = this.life(o, dt, 0.4, 0.35), { target: a } = o;
     if (k === null) return true;
     o.u.uOpen.value = 1 - (1 - k) ** 3;
-    o.obj.position.set(a.x, a.y ?? 0, a.z);
-    o.obj.rotation.y = a.yaw;
+    // Đôi cánh mọc sau lưng nhưng luôn bày mặt ra máy quay, chỉ nghiêng nhẹ theo thân: nhìn hướng nào cũng đủ hai bên.
+    const c = Math.SQRT1_2, yaw = Math.PI / 4;
+    o.obj.position.set(a.x - Math.sin(a.yaw) * 0.2, a.y ?? 0, a.z - Math.cos(a.yaw) * 0.2);
+    o.obj.rotation.y = yaw + 0.16 * Math.sin(a.yaw - yaw);
     for (o.drip += dt * 14; o.drip >= 1; o.drip--) {
-      const s = Math.random() < 0.5 ? -1 : 1, w = 0.5 + Math.random() * 1.8, c = Math.cos(a.yaw), n = Math.sin(a.yaw);
-      this.mote(a.x + c * s * w - n * 0.4, 1.4 + Math.random(), a.z - n * s * w - c * 0.4, GOLD, { up: -0.4, gravity: 0.6, size: 0.12, life: 1.3 });
+      const w = (Math.random() - 0.5) * 3.4;
+      this.mote(a.x + c * w, 1.4 + Math.random(), a.z - c * w, GOLD, { up: -0.4, gravity: 0.6, size: 0.12, life: 1.3 });
     }
     return false;
   }
