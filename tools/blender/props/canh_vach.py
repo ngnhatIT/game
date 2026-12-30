@@ -24,7 +24,7 @@ RIFT = material('voidrock', (0.095, 0.075, 0.13), (0.045, 0.035, 0.07), 'slate',
 VEIN = material('voidglow', (0.6, 0.25, 1.0), (0.4, 0.12, 0.8), 'flat', 0.3, wear=0, bump=0.002, vary=0.2, grime=0, glow=(0.5, 0.16, 1.0))
 
 
-def chunk(c, s, mat, cuts=5, rot=None, deep=0.8):
+def chunk(c, s, mat, cuts=5, rot=None, deep=0.8, back=True):
     """Tảng đá nứt: hộp bị chẻ vài nhát nên cạnh thẳng, góc vỡ, không tròn như cuội."""
     m = bmesh.new()
     bmesh.ops.create_cube(m, size=1)
@@ -35,8 +35,10 @@ def chunk(c, s, mat, cuts=5, rot=None, deep=0.8):
         bmesh.ops.holes_fill(m, edges=[e for e in m.edges if e.is_boundary], sides=0)
     bmesh.ops.recalc_face_normals(m, faces=m.faces[:])
     m.verts.index_update()
+    m.normal_update()
+    keep = lambda n: n.z > -0.4 and n.y > -0.75  # back=False: bỏ mặt lưng và mặt đáy chìm trong sườn đất
     r = rot or R(ri(-0.07, 0.07), ri(-0.16, 0.16), ri(-0.06, 0.06))
-    out = Piece([V(c) + r @ V((v.co.x * s[0], v.co.y * s[1], v.co.z * s[2])) for v in m.verts], [tuple(v.index for v in f.verts) for f in m.faces], mat)
+    out = Piece([V(c) + r @ V((v.co.x * s[0], v.co.y * s[1], v.co.z * s[2])) for v in m.verts], [tuple(v.index for v in f.verts) for f in m.faces if back or keep(r @ f.normal)], mat)
     m.free()
     return out
 
@@ -49,11 +51,11 @@ def cliff(k):
         while y > -3.3:
             h = min(cut * ri(0.8, 1.25), y + 3.6)
             c = V((x + w / 2 + lean * (y - h / 2) * -0.4, y - h / 2, z + n * 0.16 + ri(-0.08, 0.14) - 0.1))
-            out.append(chunk(c, (w * ri(1.12, 1.35), h * 1.08, ri(1.05, 1.4)), CRAG, 7, R(ri(-0.06, 0.1), ri(-0.35, 0.35), lean + ri(-0.07, 0.07)), 0.62))
+            out.append(chunk(c, (w * ri(1.12, 1.35), h * 1.08, ri(1.05, 1.4)), CRAG, 7, R(ri(-0.06, 0.1), ri(-0.35, 0.35), lean + ri(-0.07, 0.07)), 0.62, False))
             y, n = y - h, n + 1
         x += w
     # Phiến mỏng tróc ra trước mặt, mảnh vỡ kẹt trên bậc
-    out += [chunk((ri(-1.1, 1.1), ri(-2.4, -1.2), ri(0.62, 0.78)), (ri(0.35, 0.6), ri(0.9, 1.5), 0.34), CRAG, 5, R(0.12, ri(-0.3, 0.3), lean), 0.6) for _ in range(2)]
+    out += [chunk((ri(-1.1, 1.1), ri(-2.4, -1.2), ri(0.62, 0.78)), (ri(0.35, 0.6), ri(0.9, 1.5), 0.34), CRAG, 5, R(0.12, ri(-0.3, 0.3), lean), 0.6, False) for _ in range(2)]
     return out + [chunk((ri(-1.1, 1.1), ri(-1.5, -0.5), ri(0.5, 0.72)), [ri(0.18, 0.4) for _ in range(3)], CRAG, 4, R(ri(0, 3), ri(0, 3), 0), 0.6) for _ in range(3)]
 
 

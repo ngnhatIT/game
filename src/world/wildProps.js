@@ -354,7 +354,7 @@ function clad(chunk, d, { S, PAD, D, at }, H, site, seed) {
   for (let j = 0; j * 1.55 < S; j++) for (let i = 0; i * 1.75 < S; i++) {
     const x = (i + (j % 2) / 2) * 1.75 - PAD + rng.range(-0.45, 0.45), z = j * 1.55 - PAD + rng.range(-0.45, 0.45), pick = rng.int(0, 2), k = rng.range(0.85, 1.45), turn = rng.range(-0.3, 0.3), shade = rng.range(0.82, 1.14), lift = rng.range(-0.1, 0.3), fall = rng.next();
     const q = at(D, x, z), y = tall(x, z);
-    if (q < 0.4 || q > 6.5 || y < -4.4) continue;
+    if (q < 0.4 || q > 5.5 || y < -4.4) continue;
     const gx = tall(x + 0.7, z) - tall(x - 0.7, z), gz = tall(x, z + 0.7) - tall(x, z - 0.7), slope = Math.hypot(gx, gz) / 1.4;
     if (slope < 0.22 || gates.some((e) => Math.hypot(toWorld(e.x) - x, toWorld(e.z) - z) < 2.6)) continue;
     const up = y > 0.1; // vách dựng lên, hay bờ vực đổ xuống
