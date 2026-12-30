@@ -108,8 +108,8 @@ def mine_low():
 
 
 def mine_cap(k):
-    fn = lambda u, v: ((u - 0.5) * 1.04, 0.1 + 0.07 * (noise.cell(V((round(u * 4) * 2.7 + k * 11, round(v * 4) * 4.1, k))) - 0.5) * (0 < u < 1) * (0 < v < 1) * 2, (0.5 - v) * 1.04)
-    out = [sheet(4, 4, fn, [SALT, PALE, SALT][k]), box((0, -0.06, 0), (1.04, 0.3, 1.04), ROSE, skip='yY')]
+    out = [box((0, -0.06, 0), (1.04, 0.24, 1.04), ROSE, skip='y')]
+    out += [box(((i - 1) * 0.345 + ri(-0.015, 0.015), 0.06 + ri(-0.03, 0.04), (j - 1) * 0.345), (0.36, 0.14, 0.36), [SALT, PALE, SALT, ROSE][(i * 2 + j * 3 + k) % 4], (ri(-0.09, 0.09), ri(-0.12, 0.12), ri(-0.09, 0.09)), j=0.025, b=0.03, skip='y') for i in range(3) for j in range(3)]
     if k == 1:
         out += cubes((0.12, 0.08, -0.05), 8, 0.32, 0.11)
     if k == 2:
@@ -276,7 +276,7 @@ NACRE = material('nacre', (0.36, 0.31, 0.35), (0.25, 0.27, 0.31), 'flat', 0.35, 
 DADO = material('dado', (0.12, 0.155, 0.16), (0.065, 0.088, 0.1), 'wood', 0.7, edge=(0.36, 0.38, 0.36), wear=0.6, bump=0.013, vary=0.4)
 TRIM = material('trim', (0.46, 0.38, 0.3), (0.32, 0.25, 0.2), 'wood', 0.6, edge=(0.68, 0.6, 0.5), wear=0.5, bump=0.008, vary=0.2)
 CORAL = material('coralred', (0.42, 0.085, 0.09), (0.27, 0.045, 0.06), 'stone', 0.7, edge=(0.78, 0.36, 0.32), wear=0.8, bump=0.014, vary=0.35, grime=0.3, scale=2.4, glow=(0.05, 0.004, 0.006))
-SILK = material('silk', (0.66, 0.61, 0.57), (0.52, 0.47, 0.45), 'cloth', 0.62, edge=(0.8, 0.76, 0.72), wear=0.3, bump=0.004, vary=0.14, grime=0.3, glow=(0.02, 0.016, 0.018))
+SILK = material('silk', (0.56, 0.51, 0.48), (0.43, 0.385, 0.375), 'cloth', 0.62, edge=(0.8, 0.76, 0.72), wear=0.3, bump=0.004, vary=0.14, grime=0.3, glow=(0.02, 0.016, 0.018))
 VEIL = material('veilcloth', (0.74, 0.7, 0.7), (0.62, 0.58, 0.6), 'cloth', 0.55, edge=(0.9, 0.86, 0.86), wear=0.3, bump=0.003, vary=0.1, grime=0.15, glow=(0.12, 0.085, 0.095))
 THREAD = material('thread', (0.45, 0.02, 0.045), (0.3, 0.012, 0.03), 'straw', 0.7, edge=(0.7, 0.1, 0.12), wear=0.3, bump=0.008, vary=0.25, grime=0.2)
 PEARL = material('pearl', (0.9, 0.78, 0.7), (0.85, 0.7, 0.66), 'flat', 0.25, wear=0, bump=0.002, grime=0, vary=0.1, glow=(1.0, 0.72, 0.56))
@@ -489,13 +489,13 @@ def runner():
     y = lambda x, z: 0.03 + 0.012 * math.sin(z * PI * 2 + x * 3) + 0.01 * math.cos(z * PI)
     out = [sheet(6, 8, lambda u, v: ((u - 0.5) * 1.3, y((u - 0.5) * 1.3, 1 - v * 2), 1 - v * 2), SILK)]
     for s in (-1, 1):
-        out += [sheet(1, 8, lambda u, v, x=x: (x + (u - 0.5) * 0.045, y(x, 1 - v * 2) + 0.012, 1 - v * 2), THREAD) for x in (s * 0.56,)] + [sheet(1, 8, lambda u, v: (s * 0.65 + (u - 0.5) * 0.06, 0.02, 1 - v * 2), VEIL)]
+        out += [sheet(1, 8, lambda u, v, x=x: (x + (u - 0.5) * 0.09, y(x, 1 - v * 2) + 0.012, 1 - v * 2), THREAD) for x in (s * 0.56,)] + [sheet(1, 8, lambda u, v: (s * 0.65 + (u - 0.5) * 0.06, 0.02, 1 - v * 2), VEIL)]
     return out
 
 
 def runner_bend():
     flat = lambda a, b, y, n=6: bend([(a + (b - a) * i / n, y) for i in range(n + 1)], 8)
-    return [Piece(*flat(-0.65, 0.65, 0.036), SILK)] + [Piece(*flat(o - 0.022, o + 0.022, 0.052, 1), THREAD) for o in (-0.56, 0.56)]
+    return [Piece(*flat(-0.65, 0.65, 0.036), SILK)] + [Piece(*flat(o - 0.045, o + 0.045, 0.052, 1), THREAD) for o in (-0.56, 0.56)]
 
 
 def gown():

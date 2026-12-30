@@ -82,21 +82,21 @@ export const HALLS = {
   },
   mine: {
     look: {
-      grade: grade([1.02, 0.94, 1.02], [1.08, 1, 0.9], 1.02, 1.2, 0.92, 0.84, 0.5), weather: ['dust'],
+      grade: grade([0.98, 0.95, 1.08], [1.04, 1, 0.96], 1.08, 1.2, 0.86, 0.84, 0.48), weather: ['dust'],
       ground: { pool: 0, wet: 0.15, dirt: [[0.2, 0.1, 0.085], 0.4], dust: [[0.42, 0.33, 0.3], 0.35], sky: [0.05, 0.04, 0.04], rain: 0 },
     },
-    mood: { fog: 0x160b0a, density: 0.0185, sky: 0xe0c4c0, ground: 0x6c4038, ambient: 0.66, moon: 0xffe4d8, moonPower: 1.3, lamp: 300 },
+    mood: { fog: 0x120c10, density: 0.0175, sky: 0xe4d4dc, ground: 0x7c5a56, ambient: 0.85, moon: 0xf4e8f4, moonPower: 1.9, lamp: 230 },
     mist: [0.15, 0.09, 0.08, 0.75], shaft: [0.8, 0.58, 0.44], arch: [1.1, 0.8, 0.72],
-    glow: 0xffa04c, wash: [0.8, 0.76, 0.74],
+    glow: 0xffa04c, wash: [0.92, 0.9, 0.9],
     floor: ['brine', 'salt'], tint: [0.94, 0.84, 0.8], stone: [0.95, 0.66, 0.58],
-    fire: { color: 0xff9048, flame: false }, brazier: { y: 1.15, scale: 1 }, litter: ['cubes', 'cubes', 'cubes', 'picks', 'sacks', 'rubble', 'bones'], loose: 0.045,
+    fire: { color: 0xffb880, flame: false }, brazier: { y: 1.15, scale: 1 }, litter: ['cubes', 'cubes', 'cubes', 'picks', 'sacks', 'rubble', 'bones'], loose: 0.045,
   },
   bridal: {
     look: {
-      grade: grade([0.84, 0.98, 1.14], [1.08, 1, 0.94], 1.06, 1.22, 0.96, 0.84, 0.6), weather: ['motes'],
+      grade: grade([0.84, 0.98, 1.14], [1.06, 1, 0.95], 1, 1.22, 0.96, 0.84, 0.52), weather: ['motes'],
       ground: { pool: 0.2, wet: 0.45, dirt: [[0.05, 0.055, 0.06], 0.4], dust: NONE, sky: [0.08, 0.14, 0.17], rain: 0 },
     },
-    mood: { fog: 0x070d13, density: 0.0185, sky: 0xa4c0cc, ground: 0x4c3a40, ambient: 0.74, moon: 0xb0dce8, moonPower: 1.7, lamp: 300 },
+    mood: { fog: 0x070d13, density: 0.0185, sky: 0xa4c0cc, ground: 0x4c3a40, ambient: 0.74, moon: 0xb0dce8, moonPower: 1.8, lamp: 200 },
     mist: [0.07, 0.1, 0.12, 0.75], shaft: [0.5, 0.8, 0.9], arch: [0.95, 0.62, 0.62],
     glow: 0xffc0b0,
     floor: ['herring', 'reef'], tint: [0.95, 0.9, 0.92], stone: [0.5, 0.4, 0.44],
