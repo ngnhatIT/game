@@ -72,3 +72,18 @@ test('tên ghim trên quái đi theo nó, quái chết thì rụng; cắm nhiề
   run(fx, 1, 11);
   assert.equal(fx.bolts.some((o) => o.on), false);
 });
+
+test('khối ánh sáng: đủ hình, tự tan đúng hạn hoặc khi `move` bảo thôi, có trần, đổi vùng là sạch', () => {
+  const fx = new HuntFx(new Scene(), quiet()), look = { color: 1, deep: 1 };
+  for (const g of Object.values(fx.solidGeos)) for (const k of ['position', 'normal']) assert.ok(g.attributes[k].array.every(Number.isFinite), k);
+  fx.blade(0, 1, 0, 0, 4, { ...look, duration: 0.3 });
+  fx.solid('tree', { ...look, duration: 9, move: (o) => o.t > 0.2 });
+  run(fx, 0, 0.1);
+  assert.equal(fx.solids.active.length, 2);
+  run(fx, 0.1, 0.5);
+  assert.equal(fx.solids.active.length, 0);
+  for (let i = 0; i < 80; i++) fx.burst(i, 1, 0, 0, look);
+  assert.ok(fx.solids.active.length <= 32);
+  fx.clear();
+  assert.equal(fx.solids.active.length, 0);
+});

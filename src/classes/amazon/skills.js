@@ -8,6 +8,7 @@ import { RULE } from './data.js';
 const LEAF = 0xc8ff7a, LEAF_DEEP = 0x5a8a2a, VOLT = 0xffd45a, VOLT_DEEP = 0x8a5a10, ICE = 0x9ae8ff, ICE_DEEP = 0x2a7aa8, TOXIN = 0x8fd62a, FLAME = 0xff7a2a, HUNT = 0xffc23a, JADE = 0x7fe0b0, AMBER = 0xffb648, FEATHER = 0xf4ead0;
 const SHOCK_TIME = 4;
 const nums = (r) => ({ k: growth(r) });
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const refund = (p, amount) => { p.energy = Math.min(p.maxEnergy, p.energy + amount); };
 const draw = (radius, color = LEAF, color2 = 0x1c3a08) => ({ radius, color, color2 });
 
@@ -68,6 +69,7 @@ function loose(g, p, { x = p.x, z = p.z, y = 1.3, yaw = p.yaw, speed = 34, range
   const bolt = g.huntFx?.bolt({ ...look, flow });
   if (bolt) Object.assign(bolt, { x, y, z, dx: Math.sin(yaw), dy: 0, dz: Math.cos(yaw) });
   b.stop = stop;
+  b.flow = flow;
   return b;
 }
 
@@ -102,7 +104,25 @@ function muzzle(g, p, color, k) {
   g.particles.emit({ x, y: 1.3, z, count: Math.round(8 * k), color, color2: 0x1c3a08, dir: [sin, 0.05, cos], spread: 0.3, speed: 9, drag: 4, size: 0.1, life: 0.3 });
 }
 
+// Cú trúng có khối, chỉ cho vài con đầu mỗi đòn: hai mươi con cùng nổ thì chẳng còn thấy con nào.
+const FEW = 4, GOLD = [0xffcc66, 0x8a4208], WIND_HUE = [0xb4e07a, 0x245a34];
+const pop = (g, m, yaw, [color, deep], size, y = 1.15) => g.huntFx?.burst(m.x, y, m.z, yaw, { color, deep, size });
+
 // ---- Mũi Tên Phép
+// Mũi tên gió khổng lồ bám theo tên thật `b`; tên dừng thì nó xuyên thêm một đoạn, ghim lại rồi tan.
+function gale(g, b, long) {
+  let past = 0, last = 0;
+  g.huntFx?.solid('gale', { yaw: b.yaw, size: [long * 0.95, long * 0.95, long], color: WIND_HUE[0], deep: WIND_HUE[1], duration: 1.4, melt: 1, hot: 0.55, move: (o) => {
+    const dt = o.t - last; last = o.t;
+    if (!b.flow.on) past += dt;
+    const far = 0.55 + 0.9 * (1 - Math.exp(-past * 16));
+    o.obj.position.set(b.x + Math.sin(b.yaw) * far, 1.3, b.z + Math.cos(b.yaw) * far);
+    o.obj.rotation.set(0, b.yaw, past ? Math.sin(past * 60) * 0.12 * Math.exp(-past * 9) : o.t * 9);
+    o.u.uGone.value = clamp01((past - 0.28) / 0.4);
+    return past > 0.68;
+  } });
+}
+
 const SHOT = { mult: 1.9, hop: 1, range: 7, burst: 0.9, radius: 2.2 };
 
 function shot(g, p) {
@@ -113,10 +133,10 @@ function shot(g, p) {
     const struck = (m, b) => {
       seen.add(m);
       if (feed) refund(p, 3);
-      land(g, m, b, LEAF, 1.35);
       const sin = Math.sin(b.yaw), cos = Math.cos(b.yaw);
-      for (const i of [0, 1]) g.huntFx?.hoop(m.x + sin * i * 0.8, 1.2, m.z + cos * i * 0.8, b.yaw, { color: LEAF, radius: 1.5 - i * 0.45, duration: 0.42 + i * 0.1, drift: 1.4 });
-      g.huntFx?.furrow(m.x - sin * 0.6, m.z - cos * 0.6, b.yaw, 3.4, 0.55, { color: LEAF, duration: 2.6 });
+      pop(g, m, b.yaw, WIND_HUE, 1.5);
+      g.huntFx?.hoop(m.x - sin * 0.5, 1.2, m.z - cos * 0.5, b.yaw, { color: LEAF, radius: 1.7, duration: 0.42, drift: 1.4 });
+      g.huntFx?.furrow(m.x - sin * 0.6, m.z - cos * 0.6, b.yaw, 2.6, 0.8, { color: 0x8fd04a, duration: 2.6 });
       g.huntFx?.scatter(m.x, 1.2, m.z, { color: 0xb8e06a, count: 9, speed: 4, life: 2 });
       if (burst) {
         g.effects.shockwave(m.x, m.z, { radius: SHOT.radius * 1.1, color: FLAME, duration: 0.35 });
@@ -125,12 +145,12 @@ function shot(g, p) {
         strike(g, p, { type: 'circle', x: m.x, z: m.z, radius: SHOT.radius }, SHOT.burst * k, { color: 0xff9a4a });
       }
       const next = hops-- > 0 ? nearest(g, m, SHOT.range, seen) : null;
-      if (next) loose(g, p, { x: m.x, z: m.z, yaw: yawTo(m, next), range: SHOT.range + 2, width: 0.5, mult: SHOT.mult * SHOT.hop * k, fair: (o) => !seen.has(o), look: arrow(LEAF, { size: 1.8, wake: 1, twist: 0.4 }), onHit: struck });
+      if (next) gale(g, loose(g, p, { x: m.x, z: m.z, yaw: yawTo(m, next), range: SHOT.range + 2, width: 0.5, mult: SHOT.mult * SHOT.hop * k, fair: (o) => !seen.has(o), look: arrow(LEAF, { size: 1.8, wake: 1 }), onHit: struck }), 2);
     };
     twang(g, p);
-    loose(g, p, { width: 0.45, mult: SHOT.mult * k, opts: { knock: 0.3 }, look: arrow(LEAF, { len: 6, size: 2.3, twist: 0.6 }), onHit: struck });
-    g.huntFx?.furrow(p.x + Math.sin(p.yaw), p.z + Math.cos(p.yaw), p.yaw, 3.2, 0.4, { color: LEAF, duration: 1.8 });
-    muzzle(g, p, LEAF, 1.4);
+    gale(g, loose(g, p, { width: 0.45, mult: SHOT.mult * k, opts: { knock: 0.3 }, look: arrow(LEAF, { len: 6, size: 2.3 }), onHit: struck }), 3);
+    g.huntFx?.furrow(p.x + Math.sin(p.yaw), p.z + Math.cos(p.yaw), p.yaw, 3.2, 0.75, { color: 0x8fd04a, duration: 1.8 });
+    muzzle(g, p, LEAF, 0.9);
   });
 }
 
@@ -363,10 +383,13 @@ function fend(g, p, aim) {
       if (p.act !== act && i) return;
       const lean = (i % 3 - 1) * 0.16, { x, z } = p, last = i === n - 1;
       g.audio.play('slash', { x, z, volume: 0.6 });
-      g.huntFx?.thrust(x + sin * 0.6, 1.05 + (i % 3) * 0.18, z + cos * 0.6, yaw + lean, FEND.length, 0xffd890, { time: last ? 0.34 : 0.24, wide: last ? 0.95 : 0.6, size: last ? 1.6 : 1.3 });
+      // Ba nhịp một to dần: trái, phải rồi nhát chốt giữa; hai lưỡi trước còn đứng lại khi nhát cuối vọt qua.
+      const side = last ? 0 : (i % 2 ? 0.55 : -0.55);
+      g.huntFx?.blade(x + sin * 0.4 + cos * side, 1.05 + (i % 3) * 0.2, z + cos * 0.4 - sin * side, yaw + lean, FEND.length * (last ? 1.12 : 0.86), { color: GOLD[0], deep: GOLD[1], wide: last ? 1.75 : 1.15, duration: last ? 0.72 : 0.36 });
       g.huntFx?.furrow(x + sin * 0.7, z + cos * 0.7, yaw + lean * 1.7, FEND.length * (last ? 1.2 : 0.98), last ? 0.7 : 0.45, { color: 0xffc860, duration: 2.6 });
-      if (last) { g.huntFx?.hoop(x + sin * 2.4, 1.1, z + cos * 2.4, yaw, { color: 0xffd890, radius: 1.7, duration: 0.4, drift: 2 }); g.debris?.burst(x + sin * 3.4, 0.2, z + cos * 3.4, { kind: 'stone', count: 8, speed: 4.5, up: 4, color: 0x6b645a }); }
-      strike(g, p, { type: 'line', x, z, yaw: yaw + lean, length: FEND.length, width: FEND.width }, FEND.mult * k, { knock: last ? 0.7 : 0.1, color: 0xffe08a }, (m) => g.huntFx?.gash(m.x, 1.05 + (i % 3) * 0.18, m.z, yaw + lean, 0xffc860, last ? 1.35 : 0.95));
+      if (last) { g.huntFx?.hoop(x + sin * 2.4, 1.1, z + cos * 2.4, yaw, { color: 0xffc860, radius: 1.9, duration: 0.4, drift: 2 }); g.debris?.burst(x + sin * 3.4, 0.2, z + cos * 3.4, { kind: 'stone', count: 8, speed: 4.5, up: 4, color: 0x6b645a }); }
+      let few = FEW;
+      strike(g, p, { type: 'line', x, z, yaw: yaw + lean, length: FEND.length, width: FEND.width }, FEND.mult * k, { knock: last ? 0.7 : 0.1, color: 0xffe08a }, (m) => { if (few-- > 0) pop(g, m, yaw + lean, GOLD, last ? 1.6 : 1.05); });
       if (last) g.camera.shake(0.15);
       if (!last || !has(p, 'ama_fend_arc')) return;
       const far = reach(g, x, z, yaw, FEND.far);
@@ -422,18 +445,24 @@ const CHARGE = { stab: 1.5, mult: 0.75, bolts: 5, more: 8, range: 9, numb: 0.5, 
 
 function charged(g, p) {
   const { k } = numsOf(p, CHARGED), numb = up(p, 'ama_charged_numb');
-  windUp(g, p, ['cast', 0.2, 0.26, 'lunge'], draw(1.8, VOLT, 0x3a2404), () => {
+  const winding = windUp(g, p, ['cast', 0.2, 0.26, 'lunge'], draw(1.8, VOLT, 0x3a2404), () => {
     const { x, z, yaw } = p, sin = Math.sin(yaw), cos = Math.cos(yaw), n = up(p, 'ama_charged_more') ? CHARGE.more : CHARGE.bolts;
     let forks = has(p, 'ama_charged_fork') ? CHARGE.forks : 0;
     g.audio.play('launch', p);
-    g.huntFx?.thrust(x + sin * 0.6, 1.15, z + cos * 0.6, yaw, 3.6, VOLT);
-    g.huntFx?.mark({ x: x + sin * 2, z: z + cos * 2 }, { kind: 'volt', radius: 3, color: VOLT, duration: 1.1 });
-    g.huntFx?.spray(x + sin * 2.6, 1.1, z + cos * 2.6, yaw, VOLT, 1.7);
-    for (const a of [-0.5, 0, 0.5]) g.huntFx?.furrow(x + sin * 0.9, z + cos * 0.9, yaw + a, 4.4 - Math.abs(a) * 1.6, 0.5, { color: VOLT, duration: 2.8 });
+    g.huntFx?.thrust(x + sin * 0.6, 1.15, z + cos * 0.6, yaw, 3.6, VOLT, { wide: 0.2 });
+    // Quả sấm vỡ ở mũi lao: cây sét mọc vọt lên, rễ bò về phía trước, đứng đó run rẩy rồi mới rụng.
+    g.huntFx?.solid('tree', { x: x + sin * 2.1, y: 0.02, z: z + cos * 2.1, yaw, color: 0xffd860, deep: 0xc06a08, hot: 1.5, duration: 1.15, melt: 0.55, move: (o) => {
+      const jolt = o.t < 0.7 ? Math.sin(Math.floor(o.t * 24) * 2.4) : 0;
+      o.u.uGrow.value = clamp01(0.4 + o.t / 0.06);
+      o.obj.scale.set(1 + jolt * 0.05, 0.95 - jolt * 0.05, 1 - jolt * 0.04);
+    } });
+    g.decals?.add(x + sin * 2.1, z + cos * 2.1, { kind: 'scorch', radius: 1.7, color: VOLT, life: 4 });
+    g.debris?.burst(x + sin * 2.1, 0.2, z + cos * 2.1, { kind: 'stone', count: 9, speed: 5, up: 5, color: 0x6b645a });
+    let few = FEW;
     for (let i = 1; i <= 7; i++) later(g, p, 0.35 + i * 0.16, () => { const a = yaw + ((i * 0.37) % 1 - 0.5) * 1.3, r = 1.5 + (i % 3); g.huntFx?.arc(x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, x + Math.sin(a + 0.35) * (r + 1.3), 0.12, z + Math.cos(a + 0.35) * (r + 1.3), { color: VOLT, width: 0.42, life: 0.2 }); });
     g.camera.shake(0.18);
     g.lighting.flash(x + sin * 2, 1.2, z + cos * 2, VOLT, 24, 0.3);
-    for (const m of g.enemies()) if (m.alive && inShape({ type: 'line', x, z, yaw, length: 3.6, width: 2 }, m.x, m.z, m.r)) shock(g, p, m, CHARGE.stab * k, null, { knock: 0.4 });
+    for (const m of g.enemies()) if (m.alive && inShape({ type: 'line', x, z, yaw, length: 3.6, width: 2 }, m.x, m.z, m.r)) { shock(g, p, m, CHARGE.stab * k, null, { knock: 0.4 }); if (few-- > 0) pop(g, m, yaw, GOLD, 1.35); }
     // Tia bò sát đất, ngoằn ngoèo, hơi bị quái gần hút về.
     const crawl = (from, dir, seen) => {
       let twist = 0, wait = 0;
@@ -448,7 +477,7 @@ function charged(g, p) {
           b.yaw += twist * dt;
         },
         onHit(m, b) {
-          land(g, m, b, VOLT, 1.1);
+          if (few-- > -4) pop(g, m, b.yaw, GOLD, 1);
           shock(g, p, m, 0.01);
           if (numb) g.combat.hold(m, CHARGE.numb);
           if (forks-- > 0) crawl(m, g.rng.range(0, Math.PI * 2), m);
@@ -457,36 +486,80 @@ function charged(g, p) {
     };
     for (let i = 0; i < n; i++) crawl({ x: x + sin * 1.2, z: z + cos * 1.2 }, yaw + ((i + 0.5) / n - 0.5) * 1.7, null);
   });
+  // Quả sấm nén dần ở mũi lao suốt lúc lấy đà.
+  g.huntFx?.solid('fruit', { color: 0xffd860, deep: 0xc06a08, hot: 1.5, duration: 0.6, melt: 1, move: (o) => {
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), k1 = clamp01(o.t / 0.12);
+    o.obj.position.set(p.x + sin * 1.5, 1.35, p.z + cos * 1.5);
+    o.obj.rotation.set(o.t * 13, o.t * 17, 0);
+    o.obj.scale.setScalar((0.2 + 0.55 * k1) * (1 + 0.1 * Math.sin(o.t * 70)));
+    return !winding();
+  } });
 }
 
 // ---- Lao Sấm
 const FURY = { mult: 2, bolt: 1.15, range: 14, radius: 7, most: 10, chain: 0.5, twin: 0.6 };
 
+// Bầy lao ánh sáng nối đuôi ngọn thật `b`; ngọn thật dừng thì cả bầy lần lượt cắm quanh đó, đứng chừng giây rưỡi rồi tan. Chỉ để nhìn.
+const HERD = 7;
+const spot = ({ x, z, yaw }, i) => { const a = yaw + i * 2.4, r = i ? 1 + (i % 3) * 0.45 : 0; return { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; };
+
+function herd(g, b, swarm) {
+  for (let i = 0; i < HERD; i++) {
+    const long = i ? 2.5 - (i % 3) * 0.25 : 3.4, lag = i * 1.05, wave = i ? (i % 2 ? 1 : -1) * (0.35 + i * 0.08) : 0, start = { x: b.x, z: b.z };
+    let from = null;
+    g.huntFx?.solid('lance', { yaw: b.yaw, size: [long * 1.15, long * 1.15, long], color: 0xffd878, deep: 0x9a4c08, hot: 1.2, duration: 3, melt: 1, move: (o) => {
+      const { position: at, rotation: turn } = o.obj, sin = Math.sin(b.yaw), cos = Math.cos(b.yaw);
+      if (!swarm.land) { // đang bay: xếp hàng so le sau ngọn đầu, chưa rời tay thì chưa hiện
+        const gone = Math.hypot(b.x - start.x, b.z - start.z) - lag, side = wave * clamp01(gone / 2);
+        o.obj.visible = gone > 0.2;
+        o.obj.scale.z = Math.min(long, Math.max(0.3, gone + 0.8)); // rút khỏi tay dài dần, không thò ra sau lưng
+        at.set(b.x - sin * lag + cos * side, 1.3 + (i % 3) * 0.35, b.z - cos * lag - sin * side);
+        from = null;
+        return !b.flow.on; // người ném gục giữa chừng: cả bầy tắt theo
+      }
+      if (!from) { // ngọn chưa rời tay thì phóng nốt từ tay
+        const gone = clamp01((Math.hypot(swarm.land.x - start.x, swarm.land.z - start.z) - lag) / 1.5);
+        from = { x: start.x + (at.x - start.x) * gone + sin * 1.2 * (1 - gone), y: at.y + 0.5 * gone, z: start.z + (at.z - start.z) * gone + cos * 1.2 * (1 - gone), t: o.t };
+      }
+      const to = spot(swarm.land, i), t = o.t - from.t, go = clamp01((t - i * 0.022) / 0.1), sink = go * go;
+      at.set(from.x + (to.x - from.x) * go, from.y + (0.05 - from.y) * sink, from.z + (to.z - from.z) * go);
+      o.obj.visible = go > 0 || i < 3;
+      o.obj.scale.z = long * (0.4 + 0.6 * clamp01(go * 2));
+      turn.set(0.98 * clamp01(go * 1.5), b.yaw + Math.sin(i * 1.7) * 0.5 * go, 0);
+      o.u.uGone.value = clamp01((t - 1.25 - i * 0.05) / 0.5);
+      return t > 1.8 + i * 0.05;
+    } });
+  }
+}
+
 function hurl(g, p, k) {
   const chain = up(p, 'ama_fury_chain'), core = up(p, 'ama_fury_core');
   g.audio.play('launch', p);
-  loose(g, p, {
+  const swarm = { land: null }, lead = loose(g, p, {
     speed: 30, range: FURY.range, width: 0.6, mult: FURY.mult * k * (core ? 2 : 1), opts: { knock: 0.6, color: 0xffe08a, launch: core ? 6 : 0 }, look: { kind: 'lance', color: VOLT, len: 5, size: 1.25 },
     onEnd({ x, z, yaw, hit }) {
-      thunderclap(g, x, z, 2.4);
-      // Ngọn lao còn đứng đó phóng điện lách tách.
-      g.huntFx?.plant(x, z, yaw, { kind: 'lance', color: VOLT, size: 1.45, life: 2.2, steep: 0.72 });
-      for (let i = 1; i <= 6; i++) later(g, p, 0.25 + i * 0.27, () => {
-        const a = i * 2.4, r = 1.1 + (i % 3) * 0.5;
-        g.huntFx?.arc(x - Math.sin(yaw) * 0.9, 1.3, z - Math.cos(yaw) * 0.9, x + Math.sin(a) * r, 0.08, z + Math.cos(a) * r, { color: VOLT, width: 0.4, life: 0.24 });
+      swarm.land = { x, z, yaw, t: 0 };
+      thunderclap(g, x, z, 1.9);
+      // Bầy lao còn cắm thành vòng, điện nhảy từ cán này sang cán kia.
+      for (let i = 1; i <= 9; i++) later(g, p, 0.2 + i * 0.17, () => {
+        const [a, b] = [spot(swarm.land, i % HERD), spot(swarm.land, (i * 3 + 1) % HERD)];
+        g.huntFx?.arc(a.x, 1.5, a.z, b.x, 1.3, b.z, { color: VOLT, width: 0.75, life: 0.22 });
       });
       for (const m of hit) g.combat.expose(m, 'shock', 0, SHOCK_TIME);
       const from = { x, z, y: 0.8 }, list = around(g, from, FURY.radius, FURY.most);
       // Ít quái thì tia thừa tóe ra khoảng trống cho đủ chùm.
-      for (let i = list.length; i < 6; i++) { const a = i * 1.05 + g.rng.next(), r = FURY.radius * 0.7; g.huntFx?.arc(x, 0.8, z, x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, { color: VOLT, width: 0.4 }); }
+      for (let i = list.length; i < 6; i++) { const a = i * 1.05 + g.rng.next(), r = FURY.radius * 0.7; g.huntFx?.arc(x, 0.8, z, x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, { color: VOLT, width: 0.7 }); }
+      let few = FEW;
       for (const m of list) {
         shock(g, p, m, FURY.bolt * k, from);
+        if (few-- > 0) pop(g, m, yawTo(from, m), GOLD, 1.35);
         if (!chain) continue;
         const next = nearest(g, m, 5, new Set([m]));
         if (next) later(g, p, 0.1, () => { if (next.alive) shock(g, p, next, FURY.bolt * FURY.chain * k, m); });
       }
     },
   });
+  herd(g, lead, swarm);
 }
 
 function fury(g, p) {
