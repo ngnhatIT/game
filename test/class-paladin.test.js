@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Scene } from 'three';
 import { DEFS } from '../src/entities/defs/index.js';
 import look from '../src/entities/defs/paladin.js';
 import { HITS } from '../src/combat/combo.js';
@@ -262,4 +263,22 @@ test('Dấu chân Cường Kiện: đứng yên có sẵn sau lưng, đi thì in
   }
   a.x = 50;
   assert.ok(tread(trail, a).every((s) => Math.abs(s[0] - 50) < 1), 'tới chỗ mới thì rải lại từ đầu');
+});
+
+test('dấu đất: có trần số lượng, tan hết hạn, và không tính vào số chiêu đang hiện', () => {
+  const game = { particles: { emit() {} }, dungeon: {}, player: { x: 0, z: 0 } };
+  const fx = new HolyFx(game, new Scene());
+  const rock = { x: 0, z: 0 };
+  for (let i = 0; i < 40; i++) { fx.crater(i, 0, { last: 3 }); fx.furrow(rock); rock.x += 1; fx.update(0.016, i * 0.016); }
+  const trail = fx.furrows.active[0], P = trail.obj.geometry.attributes.position; // đầu rãnh không được nối về gốc bản đồ
+  assert.equal(P.getX(trail.n * 2), trail.px);
+  assert.ok(fx.craters.active.length <= 14 && fx.craters.active.length > 5);
+  assert.ok(fx.furrows.active.length <= 5);
+  assert.ok(fx.kinds.every((k) => !fx.marks.includes(k)));
+  for (let i = 0; i < 40; i++) fx.update(0.1, 1 + i * 0.1);
+  assert.equal(fx.craters.active.length, 0);
+  fx.crater(0, 0);
+  game.dungeon = {}; // sang vùng khác thì dấu cũ phải sạch
+  fx.update(0.016, 6);
+  assert.equal(fx.craters.active.length + fx.furrows.active.length, 0);
 });

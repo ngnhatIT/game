@@ -133,7 +133,8 @@ function bash(g, p) {
     }
     const fx = x + Math.sin(yaw) * 1.7, fz = z + Math.cos(yaw) * 1.7;
     g.holyFx?.bash(fx, fz, yaw, { radius: 2.7 });
-    g.decals?.add(fx, fz, { kind: 'crack', radius: 2.2, color: GOLD, life: 2.4, yaw });
+    g.decals?.add(fx, fz, { kind: 'crack', radius: 2.4, color: GOLD, life: 7, yaw });
+    g.holyFx?.crater(fx, fz, { radius: 1.7, last: 7, height: 0.5, yaw });
     g.debris?.burst(fx, 0.3, fz, { kind: 'stone', count: 5, speed: 4, up: 3, color: 0x6a5c48 });
     glint(g, fx, 1.2, fz, GOLD, 1.2);
     sparks(g, fx, fz, 16);
@@ -178,12 +179,13 @@ function zeal(g, p) {
         if (up(p, 'pal_zeal_sip')) g.combat.heal(p, p.maxHp * 0.008);
       }
       const at = m ?? { x: p.x + Math.sin(p.yaw) * 2, z: p.z + Math.cos(p.yaw) * 2 };
-      g.holyFx?.cut(p.x, p.z, p.yaw, { radius: 3.4, tilt: [0.5, -0.45, 0.12, -0.6, 0.35][i % 5], flip: i % 2 > 0, color: i % 2 ? 0xffd890 : GOLD });
+      g.holyFx?.cut(p.x, p.z, p.yaw, { radius: 4.5, duration: 0.3, tilt: [0.5, -0.45, 0.12, -0.6, 0.35][i % 5], flip: i % 2 > 0, color: i % 2 ? 0xffd890 : GOLD });
       glint(g, at.x, 1.2, at.z, 0xffd890, 1);
       sparks(g, at.x, at.z, 9);
       g.camera.shake(0.07);
       g.audio.play(['slash', 'slash2', 'slash3'][i % 3], { x: p.x, z: p.z, volume: 0.6 });
-      if (i === blows - 1) g.decals?.add(at.x, at.z, { kind: 'crack', radius: 2, color: GOLD, life: 2.2, yaw: p.yaw });
+      if (i === blows - 1) g.decals?.add(at.x, at.z, { kind: 'crack', radius: 2.6, color: GOLD, life: 7, yaw: p.yaw });
+      else g.decals?.add(p.x + Math.sin(p.yaw) * 1.9, p.z + Math.cos(p.yaw) * 1.9, { kind: 'scorch', radius: 1.1, color: GOLD, life: 6 });
       if (has(p, 'pal_zeal_wave')) lance(g, p, p.x, p.z, p.yaw, { length: 8, width: 2, mult: ZEAL.wave * k });
     });
   });
@@ -222,7 +224,8 @@ function rush(g, p, aim) {
       g.holyFx?.bash(x, z, yaw, { radius: 3 });
       g.holyFx?.cone(x, z, yaw, { radius: RUSH.radius * 1.25, arc: Math.PI * 2 });
       g.combat.hitStop(0.05);
-      g.decals?.add(x, z, { kind: 'crack', radius: 2.6, color: GOLD, life: 3, yaw });
+      g.decals?.add(x, z, { kind: 'crack', radius: 3, color: GOLD, life: 8, yaw });
+      g.holyFx?.crater(x, z, { radius: 2.3, last: 8, height: 0.75 });
       g.debris?.burst(x, 0.3, z, { kind: 'stone', count: 8, speed: 5, up: 5, color: 0x6a5c48 });
       g.audio.play('slam', { x, z });
       g.camera.shake(0.4);
@@ -288,7 +291,8 @@ function plantBlade(g, p, x, z, k, delay) {
   later(g, p, delay, () => g.holyFx?.sword(x, z, { fall: BLADE.fall, duration: BLADE.fall + stay, radius: BLADE.radius }));
   later(g, p, delay + BLADE.fall, () => {
     g.effects.shockwave(x, z, { radius: BLADE.radius * 1.4, color: GOLD, duration: 0.6 });
-    g.decals?.add(x, z, { kind: 'crack', radius: BLADE.radius, color: GOLD, life: stay + 1, yaw: x });
+    g.decals?.add(x, z, { kind: 'crack', radius: BLADE.radius, color: GOLD, life: stay + 8, yaw: x });
+    g.holyFx?.crater(x, z, { radius: 2, last: stay + 8, height: 1 });
     g.debris?.burst(x, 0.4, z, { kind: 'stone', count: 14, speed: 7, up: 7, color: 0x6a5c48 });
     g.lighting.flash(x, 2.5, z, GOLD, 34, 0.5);
     g.audio.play('slam', { x, z });
@@ -329,6 +333,9 @@ function dawn(g, p) {
     g.holyFx?.wings(p, { valid: () => p.alive && p.dawn === form });
     g.holyFx?.pillar(x, z, { radius: 3, color: GOLD });
     g.holyFx?.cone(x, z, p.yaw, { radius: DAWN.radius * 1.3, arc: Math.PI * 2, duration: 1 }); // mặt trời mọc dưới chân
+    g.decals?.add(x, z, { kind: 'scorch', radius: 4.6, color: GOLD, life: 14 });
+    g.decals?.add(x, z, { kind: 'crack', radius: 3.8, color: GOLD, life: 14 });
+    g.holyFx?.crater(x, z, { radius: 3, last: 13, height: 0.6 });
     g.lighting.flash(x, 3, z, GOLD, 30, 0.9);
     g.combat.hitStop(0.07);
     g.camera.shake(0.7);
@@ -373,7 +380,11 @@ function skyfall(g, p, at, k, share, rim = 0) {
   const bolts = up(p, 'pal_fist_more') ? 12 : 8, storm = p.tree.rank('wrath_storm');
   g.holyFx?.pillar(at.x, at.z, { radius: FIST.radius, color: SKY, jag: 1 });
   g.lighting.flash(at.x, 2.5, at.z, SKY, 20, 0.25);
-  g.decals?.add(at.x, at.z, { kind: 'crack', radius: 2.4, color: SKY, life: 3, yaw: at.x });
+  g.decals?.add(at.x, at.z, { kind: 'crack', radius: 3.4, color: SKY, life: 8, yaw: at.x });
+  g.decals?.add(at.x, at.z, { kind: 'scorch', radius: 2.4, color: SKY, life: 8 });
+  g.holyFx?.crater(at.x, at.z, { radius: 1.9, last: 8, height: 0.8 });
+  g.holyFx?.cone(at.x, at.z, 0, { radius: 4.2, arc: Math.PI * 2, duration: 0.45, color: SKY });
+  g.debris?.burst(at.x, 0.3, at.z, { kind: 'stone', count: 10, speed: 6, up: 6, color: 0x5a5650 });
   g.audio.play('explosion', { x: at.x, z: at.z, volume: 0.6 });
   g.camera.shake(0.25);
   let count = 0;
@@ -384,7 +395,7 @@ function skyfall(g, p, at, k, share, rim = 0) {
   if (up(p, 'pal_fist_feed')) p.energy = Math.min(p.maxEnergy, p.energy + 3 * Math.min(3, count));
   for (let i = 0; i < bolts; i++) {
     const yaw = (i / bolts) * Math.PI * 2 + 0.2, off = rim && rim + 0.3;
-    g.projectiles.fire({ x: at.x + Math.sin(yaw) * off, z: at.z + Math.cos(yaw) * off, y: 0.9, yaw, speed: 17, color: GOLD, size: 0.26, source: p, mult: FIST.bolt * k * share, life: 0.45 });
+    g.projectiles.fire({ x: at.x + Math.sin(yaw) * off, z: at.z + Math.cos(yaw) * off, y: 0.9, yaw, speed: 17, color: SKY, size: 0.2, source: p, mult: FIST.bolt * k * share, life: 0.45 });
   }
 }
 
@@ -414,13 +425,14 @@ function judge(g, p, aim) {
       if (up(p, 'pal_judge_mark')) g.combat.expose(m, 'pal_judge', 0.2, 6);
     }
     pillar(g, p, x, z, radius, mult, { color: LAW, girth: 0.7, launch: 6 });
-    g.decals?.add(x, z, { kind: 'crack', radius: radius * 0.9, color: LAW, life: 4, yaw: x });
+    g.decals?.add(x, z, { kind: 'crack', radius: radius * 0.9, color: LAW, life: radius > 3 ? 14 : 7, yaw: x });
+    if (radius > 3) g.holyFx?.crater(x, z, { radius: 2.4, last: 13, height: 1 });
     g.camera.shake(radius > 3 ? 0.9 : 0.3);
   };
   let struck = false;
   g.audio.play('charge', p);
   const winding = windUp(g, p, ['cast', 0.5, 0.5, 'judge'], charge(4.4, LAW, 'tip'), () => {
-    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 6.5, color: 0x8a7444, life: 2.6, yaw: p.yaw });
+    g.holyFx?.seal(at.x, at.z, { radius: 6.5, color: LAW });
     g.audio.play('toll', at);
     struck = true;
     later(g, p, 0.5, () => {
@@ -453,7 +465,8 @@ function guard(g, p) {
     const amount = p.maxHp * GUARD.share * k;
     p.guardedUntil = g.time + seconds;
     bless(g, p, amount, Math.max(amount, p.shield || 0), seconds);
-    g.holyFx?.cone(p.x, p.z, p.yaw, { radius: GUARD.radius, arc: Math.PI * 2, duration: 0.5 });
+    g.holyFx?.cone(p.x, p.z, p.yaw, { radius: GUARD.radius, arc: Math.PI * 2, duration: 0.6 });
+    g.decals?.add(p.x, p.z, { kind: 'scorch', radius: 2.8, color: GOLD, life: 7 });
     smiteArea(g, p, p.x, p.z, GUARD.radius, GUARD.burst * k, { knock: 1 });
     if (!has(p, 'pal_shield_orbit')) return;
     const { guardedUntil } = p;
@@ -497,7 +510,8 @@ function salvation(g, p) {
     });
     for (const h of allies(g, p, r)) if (h !== p) bless(g, h, h.maxHp * 0.2, h.maxHp * 0.2, DOME.time);
     g.holyFx?.dome(at, { radius: r, valid: () => flow.on && p.alive });
-    g.decals?.add(at.x, at.z, { kind: 'crack', radius: 2.4, color: GOLD, life: 5, yaw: p.yaw });
+    g.decals?.add(at.x, at.z, { kind: 'crack', radius: 3, color: GOLD, life: 14, yaw: p.yaw });
+    g.holyFx?.crater(at.x, at.z, { radius: 1.8, last: 13, height: 0.6 });
     g.audio.play('slam', p);
     g.audio.play('toll', p);
     g.camera.shake(0.5);
