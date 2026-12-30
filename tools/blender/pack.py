@@ -38,5 +38,34 @@ def pack(path):
     open(path, 'wb').write(raw[:8] + word(28 + len(js) + len(out)) + word(len(js)) + b'JSON' + js + word(len(out)) + b'BIN\0' + out)
 
 
+def pack_normals(path):
+    """Pháp tuyến về 8 bit (KHR_mesh_quantization, three đọc sẵn), bớt 8 byte mỗi đỉnh. Gọi sau pack()."""
+    raw = open(path, 'rb').read()
+    n = int.from_bytes(raw[12:16], 'little')
+    g, data = json.loads(raw[20:20 + n]), raw[28 + n:]
+    normals = {a['bufferView']: a for a in (g['accessors'][p['attributes']['NORMAL']] for m in g['meshes'] for p in m['primitives'])}
+    out = b''
+    for i, v in enumerate(g['bufferViews']):
+        b = data[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]
+        a = normals.get(i)
+        if a and a['componentType'] == 5126:
+            x = np.frombuffer(b, np.float32).reshape(-1, 3)
+            assert len(x) == a['count'], 'pháp tuyến phải có bufferView riêng'
+            q = np.zeros((len(x), 4), np.int8)  # byte thứ tư là đệm cho chẵn 4
+            q[:, :3] = np.rint(np.clip(x, -1, 1) * 127)
+            b, v['byteStride'] = q.tobytes(), 4
+            a.update(componentType=5120, normalized=True)
+            a.pop('min', None), a.pop('max', None)
+        v['byteOffset'], v['byteLength'] = len(out), len(b)
+        out += b + bytes(-len(b) % 4)
+    for k in ('extensionsUsed', 'extensionsRequired'):
+        g[k] = sorted({*g.get(k, ()), 'KHR_mesh_quantization'})
+    g['buffers'][0]['byteLength'] = len(out)
+    js = json.dumps(g, separators=(',', ':'), ensure_ascii=False).encode()
+    js += b' ' * (-len(js) % 4)
+    word = lambda x: x.to_bytes(4, 'little')
+    open(path, 'wb').write(raw[:8] + word(28 + len(js) + len(out)) + word(len(js)) + b'JSON' + js + word(len(out)) + b'BIN\0' + out)
+
+
 if __name__ == '__main__':
     pack(sys.argv[-1])

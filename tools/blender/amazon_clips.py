@@ -31,9 +31,9 @@ class HunterSolver(Solver):
         rest = m.translation.copy()
         hand = G['hand_L'] @ V((0, 0.075, 0))
         shake = P['vib'] * math.sin(P['vib'] * 45)
-        at = rest.lerp(hand, P['draw']) + G['weapon'].to_3x3() @ V((0, 0, 0.035 * shake))
+        at = rest.lerp(hand, P['draw']) + G['weapon'].to_3x3() @ V((0, 0, 0.06 * shake))
         # Kéo dây tới đâu cánh cung cong tới đó, buông ra thì bật quá đà rồi rung.
-        pull = math.radians(21 * min(1, (at - rest).length / 0.6) * P['draw'] - 6 * shake)
+        pull = math.radians(25 * min(1, (at - rest).length / 0.6) * P['draw'] - 13 * shake)
         side = G['weapon'].to_3x3() @ V((1, 0, 0))
         for n, k in (('bend_U', -1), ('bend_D', 1)):
             self.place(G, n, Matrix.Rotation(k * pull, 3, side) @ self.attach(G, n).to_3x3())
@@ -97,28 +97,43 @@ AIM = {'hips': (0, -0.05, 0.86), 'hrot': (-3, -52, 0), 'spine': (-7, -30, 0), 'h
 CHEEK = {'lh': (-0.01, 0.03, 1.48), 'el': (-0.4, -1, 0.3), 'lpalm': (0.2, 0.2, -1)}
 
 
-def shot(full, aim={}, cheek={}, after={}, hold=0.34):
-    """Khung chung của mọi phát bắn: lắp tên, kéo hết dây, giữ một nhịp, buông."""
+def loosed(full, a, c, after={}):
+    """Buông dây: ngực giật mở, tay kéo văng ra sau, cung chúi tới trong lòng bàn tay rồi thân mới dội lại; tóc và áo choàng ăn theo cú giật."""
+    kick = {'hips': plus(a['hips'], (0, 0.13 * full, -0.015)), 'lh': (-0.3 - 0.12 * full, -0.34, 1.46), 'w': plus(a['w'], (0.02, 0.05, -0.05 * full)), 'dir': plus(a['dir'], (-0.1, 0.5 * full, 0)), 'spine': plus(a['spine'], (15 * full, 12 * full, 0)), 'head': plus(a['head'], (-5 * full, 0, 0)), **after}
+    return [(0.45, 'lin', {'draw': 0.0, 'ar': 0.0, 'vib': 1.0}), (0.5, 'out', {'vib': 0.72, **kick}),
+            (0.6, 'io', {'vib': 0.3, 'spine': plus(kick['spine'], (-9 * full, -5 * full, 0)), 'hips': plus(kick['hips'], (0, -0.05 * full, 0.01)), 'lh': plus(kick['lh'], (0.02, 0.05, -0.12))}), (0.72, 'lin', {'vib': 0.0})]
+
+
+def shot(full, aim={}, cheek={}, after={}, hold=0.33):
+    """Khung chung của mọi phát bắn: rút tên lắp dây, kéo hết cỡ, nín một nhịp, buông."""
     a, c = {**AIM, **aim}, {**CHEEK, **cheek}
     return keys(
         G0,
-        (0.09, 'io', {'draw': 0.0, 'w': (0.22, 0.46, 1.2), 'dir': (-0.12, 0.1, 1), 'edge': (0.1, 1, 0), 'lh': (0.1, 0.3, 1.18), 'lpalm': (0.2, 0.2, -1)}),
+        (0.09, 'io', {'draw': 0.0, 'w': (0.22, 0.46, 1.2), 'dir': (-0.12, 0.1, 1), 'edge': (0.1, 1, 0), 'lh': (0.1, 0.3, 1.18), 'lpalm': (0.2, 0.2, -1), 'spine': (6, -8, 0)}),
         (0.11, 'lin', {'ar': 1.0, 'draw': 1.0}),
         (hold, 'out', {**a, **c}),
-        (0.449, 'lin', {'lh': plus(c['lh'], (-0.01, -0.05 * full, 0.005)), 'hips': plus(a['hips'], (0, -0.03 * full, -0.01)), 'spine': plus(a['spine'], (-2 * full, -2, 0))}),
-        (0.45, 'lin', {'draw': 0.0, 'ar': 0.0, 'vib': 1.0}),
-        # Buông: người đổ theo tên, tay kéo văng ra sau, cung ngả tới trước trong lòng bàn tay.
-        (0.56, 'out', {'vib': 0.55, 'hips': plus(a['hips'], (0, 0.1 * full, -0.02)), 'lh': (-0.26 - 0.14 * full, -0.28, 1.42), 'w': plus(a['w'], (0.01, 0.03, -0.06 * full)), 'dir': (-0.28, 0.42 * full, 1), 'spine': plus(a['spine'], (11 * full, 5, 0)), **after}),
-        (0.72, 'lin', {'vib': 0.0}),
+        (0.449, 'lin', {'lh': plus(c['lh'], (-0.01, -0.06 * full, 0.005)), 'hips': plus(a['hips'], (0, -0.04 * full, -0.01)), 'spine': plus(a['spine'], (-3 * full, -3, 0))}),
+        *loosed(full, a, c, after),
         (1, 'io', REST))
 
 
-attack1 = shot(0.7)
-# Nhịp hai: hạ trọng tâm, cung nghiêng ngang, thân đổ sang trái.
-attack2 = shot(0.8, {'hips': (-0.05, 0.02, 0.82), 'spine': (4, -30, -9), 'head': (4, 0, -12), 'w': (0.1, 0.72, 1.32), 'dir': (0.62, 0.0, 0.8), 'fr': (0.17, 0.34, 0.1), 'fl': (-0.22, -0.28, 0.1)}, {'lh': (-0.03, 0.02, 1.35), 'el': (-0.8, -1, 0)})
-# Nhịp ba: xoạc rộng, ngả lưng kéo quá tai rồi buông cả người theo tên.
-attack3 = shot(1.4, {'hips': (0, -0.08, 0.8), 'hrot': (-4, -58, 0), 'spine': (-10, -30, 0), 'head': (4, 0, -8), 'w': (0.05, 0.68, 1.46), 'fr': (0.13, 0.4, 0.1), 'fl': (-0.18, -0.42, 0.1)}, {'lh': (-0.05, -0.1, 1.47)},
-               {'hips': (0, 0.1, 0.82), 'lh': (-0.42, -0.36, 1.36)}, 0.32)
+# Nhịp một: đứng thẳng cao người, chân trước duỗi, khuỷu kéo cao ngang tai.
+attack1 = shot(0.8, {'hips': (0, -0.06, 0.91), 'spine': (-6, -30, 3), 'w': (0.05, 0.75, 1.52), 'fr': (0.11, 0.24, 0.1), 'fl': (-0.12, -0.24, 0.1)}, {'lh': (-0.01, 0.0, 1.55), 'el': (-0.4, -0.8, 0.8)})
+# Nhịp hai: sụp xuống quỳ một gối, cung ngả ngang, bắn từ dưới lên.
+KNEEL = {'hips': (-0.02, -0.05, 0.49), 'hrot': (4, -46, 0), 'spine': (6, -30, -10), 'head': (2, 0, -10), 'w': (0.1, 0.74, 1.08), 'dir': (0.75, 0.0, 0.66), 'fr': (0.26, 0.4, 0.1), 'fry': 4, 'fl': (-0.32, -0.42, 0.14), 'flp': -62, 'fly': -18, 'kl': (-0.35, 1, -0.5)}
+attack2 = shot(0.75, KNEEL, {'lh': (-0.05, 0.0, 1.13), 'el': (-1, -0.8, 0.3)}, {'lh': (-0.46, -0.24, 1.12)}, 0.3)
+# Nhịp ba: xoay trọn một vòng trên không, đáp xoạc rộng rồi buông cả người theo tên.
+_a3 = {**AIM, 'hips': (0, -0.1, 0.76), 'hrot': (-6, -60, 0), 'spine': (-14, -30, 0), 'head': (6, 0, -8), 'w': (0.05, 0.66, 1.46), 'dir': (-0.3, 0.0, 1), 'fr': (0.14, 0.46, 0.1), 'fl': (-0.2, -0.5, 0.12), 'flp': -20, 'turn': -360.0}
+_c3 = {**CHEEK, 'lh': (-0.06, -0.14, 1.48), 'el': (-0.5, -1, 0.5)}
+attack3 = keys(
+    G0,
+    (0.09, 'io', {'turn': -24.0, 'hips': (0, 0, 0.78), 'hrot': (8, 0, 0), 'spine': (14, 14, 0), 'w': (0.26, 0.4, 1.16), 'dir': (0.1, 0.3, 1), 'edge': (0.1, 1, 0), 'lh': (0.12, 0.26, 1.14), 'lpalm': (0.2, 0.2, -1)}),
+    (0.11, 'lin', {'ar': 1.0, 'draw': 1.0}),
+    (0.22, 'lin', {'turn': -205.0, 'hips': (0, 0, 1.1), 'hrot': (-4, -30, 0), 'spine': (-4, -16, 0), 'w': (0.18, 0.56, 1.52), 'lh': (0.04, 0.16, 1.5), 'el': (-0.6, -1, 0.3), 'fr': (0.14, 0.2, 0.46), 'frp': -30, 'fl': (-0.14, -0.26, 0.56), 'flp': -64}),
+    (0.32, 'out', {**_a3, **_c3, 'frp': 0}),
+    (0.449, 'lin', {'lh': plus(_c3['lh'], (-0.01, -0.07, 0.01)), 'hips': plus(_a3['hips'], (0, -0.05, -0.02)), 'spine': plus(_a3['spine'], (-4, -4, 0))}),
+    *loosed(1.3, _a3, _c3, {'hips': (0, 0.12, 0.8), 'dir': (0.3, 0.7, 0.8), 'w': (0.24, 0.62, 1.26)}),
+    (1, 'io', {**REST, 'turn': -360.0}))
 shoot = shot(1.1, {'hips': (0, -0.03, 0.85), 'fr': (0.13, 0.32, 0.1), 'fl': (-0.17, -0.32, 0.1)}, {'lh': (-0.03, -0.03, 1.48)})
 # Bắn cầu vồng: ngửa người, mũi tên chỉ lên trời.
 volley = shot(1.0, {'hips': (0, -0.04, 0.86), 'spine': (-20, -28, 0), 'head': (-34, 0, -6), 'w': (0.05, 0.42, 1.83), 'dir': (-0.12, -0.8, 0.6), 'edge': (0, 0.6, 0.8), 'fl': (-0.17, -0.3, 0.1)},
