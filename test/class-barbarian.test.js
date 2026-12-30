@@ -11,3 +11,10 @@ test('Man Tộc: mỗi trang phục chọn đúng một trong bốn hình có th
   assert.equal(new Set(Object.values(suits)).size, 4);
   for (const n of Object.values(suits)) assert.ok(blades[n] && names.has(`armor${n}`) && names.has(`weapon${n}`), `hình ${n}`);
 });
+
+test('Man Tộc: mười trang phục là mười tổ hợp hình khác nhau, mỗi bộ có mũ, vai lưng và đầu vũ khí riêng', () => {
+  const { suits, bits } = DEFS.barbarian, looks = Object.keys(suits).map((id) => `${suits[id]}:${bits[id] ?? ''}`);
+  assert.equal(new Set(looks).size, 10);
+  const uses = Object.values(bits).flat();
+  for (const [id, own] of Object.entries(bits)) assert.ok(own.filter((x) => uses.filter((y) => y === x).length === 1).length >= 3, `bộ ${id} thiếu mảnh riêng`);
+});

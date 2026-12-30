@@ -31,6 +31,8 @@ const sparks = (g, x, y, z, count, color = STEEL) => g.particles.emit({ x, y, z,
 const gore = (g, x, z, count) => g.particles.emit({ x, y: 0.9, z, count, color: 0xa00a0a, color2: 0x240202, radius: 0.3, spread: 1, speed: 7, up: 3, gravity: 15, drag: 0.8, size: 0.19, life: 0.8, blend: 'normal' });
 
 // Vệt rìu nặng kèm tia thép văng theo mép lưỡi.
+// Mặt cung nghiêng phía nào thì máy quay (đứng ở góc π/4) thấy bản rộng; nghiêng ngược lại chỉ còn một vạch mảnh.
+const lean = (yaw) => (Math.cos(yaw - Math.PI * 0.75) > 0 ? -1 : 1);
 function cleave(g, x, z, yaw, o) {
   g.barFx?.cleave(x, z, yaw, o);
   const tip = ahead({ x, z }, yaw, o.radius * 0.85);
@@ -118,7 +120,9 @@ function bash(g, p) {
   const { k } = numsOf(p, SMASH);
   wind(g, p, 'fury', ['attack', 0.17, 0.25, 'upper'], { radius: 2 }, () => {
     const { x, z, yaw } = p, tip = ahead(p, yaw, 1.9), struck = hit(g, p, { type: 'cone', x, z, yaw, radius: BASH.radius, arc: BASH.arc }, BASH.hit * k, { launch: 6 });
-    cleave(g, x, z, yaw, { radius: BASH.radius * 1.12, arc: 2.7, tilt: -0.5, pitch: -0.22, y: 1.15, color: 0xffd9a8, body: 0x3a261a, duration: 0.42 });
+    // Móc từ dưới đất lên: vệt dựng gần đứng, đất bị xới thành rãnh đá ngay nhịp chạm.
+    cleave(g, x, z, yaw, { radius: BASH.radius * 1.3, arc: 3, tilt: lean(yaw) * 1.15, y: 1, dir: lean(yaw), color: 0xffd9a8, body: 0x3a261a, duration: 0.42, lead: 0.24 });
+    g.barFx?.crater(x, z, { radius: BASH.radius * 1.15, form: 'rip', yaw });
     g.decals?.add(tip.x, tip.z, { kind: 'crack', radius: 1.7, color: FORGE, life: 3, yaw });
     g.audio.play('slash3', p);
     dust(g, tip.x, tip.z, 0.7, 22, 7);
@@ -147,7 +151,7 @@ function frenzy(g, p) {
     for (let i = 0; i < 2; i++) later(g, p, i * 0.09, () => {
       const { x, z, yaw } = p, struck = hit(g, p, { type: 'cone', x, z, yaw, radius: FRENZY.radius, arc: FRENZY.arc }, FRENZY.hit * k, { knock: 0.15 });
       const side = (i ? 1 : -1) * (left ? 1 : -1); // hai nhát bắt chéo hình chữ X, càng say càng dài
-      cleave(g, x, z, yaw, { radius: FRENZY.radius * (1.02 + 0.03 * stack), arc: 2.5, tilt: side * 0.72, y: 1.2, dir: side, color: i ? 0xffb060 : 0xf4e2c4, body: i ? 0x4a1c0a : 0x2c2622, duration: 0.32 });
+      cleave(g, x, z, yaw, { radius: FRENZY.radius * (1.22 + 0.03 * stack), arc: 2.7, tilt: side * (side === lean(yaw) ? 0.8 : 0.25), y: 1.2, dir: side, color: i ? 0xff9a3a : 0xffecc8, body: i ? 0x5a1c08 : 0x3a2c22, duration: 0.36, lead: 0.26 });
       g.audio.play(i ? 'slash2' : 'slash', p);
       for (const m of struck.slice(0, 3)) gore(g, m.x, m.z, 5);
       if (struck.length && !any && up(p, 'bar_frenzy_feast')) g.combat.heal(p, p.maxHp * 0.012);
@@ -185,9 +189,11 @@ function landing(g, p, aim, range) {
 function leap(g, p, aim) {
   const { k } = numsOf(p, JUMP), at = landing(g, p, aim, LEAP.range), seconds = 0.36 + dist(p, at) * 0.018;
   let down = null;
-  wind(g, p, 'fury', ['attack', seconds, 0.3, 'leap'], { radius: 1.8 }, () => {
+  wind(g, p, 'fury', ['cast', seconds, 0.3, 'leap'], { radius: 1.8 }, () => {
     down();
     crush(g, at.x, at.z, LEAP.radius, { weight: 0.75, rocks: 'leap', yaw: p.yaw });
+    // Trạng thái 'cast' tắt vệt rìu chung (bay nhanh quá nên vệt gãy khúc); một nhát bổ dọc liền mạch thay chỗ.
+    cleave(g, at.x, at.z, p.yaw, { radius: 4.6, arc: 3.4, tilt: Math.PI / 2, y: 0.9, color: 0xffdcaa, body: 0x3a1c0c, duration: 0.42, lead: 0.3 });
     const struck = hit(g, p, disc(at.x, at.z, LEAP.radius), LEAP.hit * k, { knock: 1, launch: 7 });
     if (up(p, 'bar_leap_stun')) for (const m of struck) if (m.alive) g.combat.hold(m, 1.2);
     if (up(p, 'bar_leap_again')) p.book.bar_leap.cd = Math.max(0, p.book.bar_leap.cd - Math.min(5, struck.length));
@@ -410,7 +416,7 @@ const HOOK = { hit: 1.5, length: 12, width: 1.9, most: 6, out: 0.12, back: 0.26,
 
 function hook(g, p, aim) {
   const { k } = numsOf(p, CHAIN), yaw = yawTo(p, aim);
-  wind(g, p, 'arms', ['attack', 0.18, 0.42, 'throw'], { radius: 1.6, color: STEEL }, () => {
+  wind(g, p, 'arms', ['cast', 0.18, 0.42, 'throw'], { radius: 1.6, color: STEEL }, () => {
     const seen = new Set();
     let dragged = false;
     for (const turn of up(p, 'bar_hook_three') ? [0, -0.38, 0.38] : [0]) {
@@ -513,7 +519,7 @@ function quake(g, p, aim) {
   wind(g, p, 'arms', ['cast', 0.34, 0.34, 'stomp'], { radius: 4 }, () => {
     const at = follow ? p : spot, seconds = QUAKE.time + (up(p, 'bar_quake_long') ? 2 : 0), zone = (p.quake = { at, radius: QUAKE.radius, k, next: g.time + 0.3 });
     let beat = 0, rock = 0.5;
-    crush(g, at.x, at.z, QUAKE.radius, { weight: 0.9 });
+    crush(g, at.x, at.z, QUAKE.radius, { weight: 0.9, color: 0xffb84a, rocks: 'quake' });
     zone.flow = g.combat.during(seconds, (_, dt) => {
       if ((rock -= dt) <= 0) {
         rock += 1;
@@ -527,7 +533,7 @@ function quake(g, p, aim) {
       beat += QUAKE.beat;
       hit(g, p, disc(at.x, at.z, QUAKE.radius), QUAKE.hit * k, { arms: true, slow: 0.9 });
       const a = g.rng.next() * 6.28, r = QUAKE.radius * (0.2 + 0.7 * g.rng.next()), x = at.x + sin(a) * r, z = at.z + cos(a) * r;
-      g.decals?.add(x, z, { kind: 'crack', radius: 1.8 + g.rng.next(), color: FORGE, life: 3, yaw: a });
+      g.decals?.add(x, z, { kind: 'crack', radius: 1.8 + g.rng.next(), color: 0xffc860, life: 3, yaw: a });
       g.debris?.burst(x, 0.2, z, { kind: 'stone', count: 6, speed: 3, up: 6, color: EARTH });
       dust(g, x, z, 1.2, 10, 4);
       g.audio.play('slam', { x, z, volume: 0.4 });
