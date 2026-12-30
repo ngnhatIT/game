@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
-import { CALM, note } from './calm.js';
+import { CALM, note, soften } from './calm.js';
 import { skinMaterial, wingBones, wingSkin } from './wings.js';
 import { Kit, ball, blade, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
 
@@ -435,7 +435,7 @@ export class BloodFx {
     const blob = this.mesh(this.blobGeo ??= new THREE.IcosahedronGeometry(1, 8), fxMaterial(u, VS_BLOB, FS_BLOB), 2, true);
     blob.position.y = 0.35;
     const gibs = this.mesh(this.gibGeo ??= gibGeometry(), gm, 0, true);
-    const bm = makeMaterial(0x7a1010), bloom = new THREE.Mesh(this.bloomGeo ??= bloomGeometry(), bm);
+    const bm = soften(makeMaterial(0x7a1010)), bloom = new THREE.Mesh(this.bloomGeo ??= bloomGeometry(), bm);
     bloom.castShadow = true;
     obj.add(splat, crown, blob, gibs, bloom);
     return { obj, u, splat, crown, blob, gibs, bloom, bu: bm.userData.u, gu: gm.userData.u, r: 1, burst: false, force: false };
@@ -587,7 +587,7 @@ export class BloodFx {
     const m = makeMaterial(0xff1a0a), mu = m.userData.u;
     mu.uTime = this.uTime;
     mu.uTint.value = 1;
-    const su = { uTime: this.uTime, uColor: { value: new THREE.Color(0xff3a22).multiplyScalar(1.35) }, uFade: { value: 1 }, uDense: { value: 1 } }, skin = skinMaterial(su);
+    const su = { uTime: this.uTime, uColor: { value: new THREE.Color(0xc01c34).multiplyScalar(1.5) }, uFade: { value: 1 }, uDense: { value: 1 } }, skin = skinMaterial(su);
     this.wingGeo ??= wingBones(mat(0xa8493a, 0, 0.4), mat(0xd8bf94, 0, 0.5));
     this.skinGeo ??= wingSkin();
     for (let i = 0; i < 2; i++) {
@@ -723,7 +723,7 @@ export class BloodFx {
 
   // ---- Lưỡi hái ném: chạy theo `target` do chiêu lái, tan khi `valid()` thôi đúng
   makeSickle() {
-    const obj = new THREE.Group(), u = this.uniforms('uSpin', 'uFade', 'uSeed'), m = makeMaterial(0xa02038);
+    const obj = new THREE.Group(), u = this.uniforms('uSpin', 'uFade', 'uSeed'), m = soften(makeMaterial(0xa02038));
     m.userData.u.uTime = this.uTime;
     m.userData.u.uTint.value = 0.6;
     const whirl = this.flat(u, FS_WHIRL), body = new THREE.Mesh(this.sickleGeo ??= sickleGeometry(), m);
