@@ -1,10 +1,12 @@
 """Thầy Thuốc Dịch Hạch: mỏ quạ, mũ rộng vành, áo da dài, bình thuốc sáng và lư hương."""
 import os
 import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-from kit import *
+sys.path.insert(0, os.path.dirname(__file__))
+from _a import *
 
 HIDE = material('hide', (0.062, 0.036, 0.02), (0.032, 0.019, 0.012), 0.5, bump='hammer', scale=48, strength=0.3, edge=(0.3, 0.18, 0.09), edge_amt=0.75)
+PATCH = material('patch', (0.15, 0.09, 0.045), (0.09, 0.055, 0.03), 0.75, bump='weave', scale=50, strength=0.45, edge=(0.36, 0.24, 0.12), edge_amt=0.7)
+muddy(braid(patches(creased(HIDE, 13, (0.011, 0.006, 0.004), 0.98), 5, 0.56, 0.7, (0.1, 0.062, 0.03)), 0.4, 0.006, (0.34, 0.21, 0.08), 34, 0.016), 0.36, (0.115, 0.09, 0.055), 0.26)  # da sờn từng mảng, chỉ khâu, gấu khô bùn
 BLACK = material('blackhide', (0.02, 0.016, 0.014), (0.011, 0.009, 0.009), 0.45, bump='hammer', scale=60, strength=0.25, edge=(0.17, 0.12, 0.08), edge_amt=0.8)
 BEAK = material('beak', (0.4, 0.29, 0.17), (0.22, 0.14, 0.08), 0.55, bump='hammer', scale=55, strength=0.3, edge=(0.62, 0.45, 0.26), edge_amt=0.8)
 OCHRE = material('ochre', (0.3, 0.165, 0.025), (0.17, 0.085, 0.015), 0.92, bump='weave', scale=55, strength=0.4, edge=(0.5, 0.32, 0.1), edge_amt=0.5)
@@ -37,13 +39,19 @@ def chain(pts, w, n, r=0.012):
 
 
 armor = [torso(HIDE)]
-sleeve = curve([(0.17, -0.01, 1.47), (0.28, -0.015, 1.385), (0.4, -0.02, 1.27)], [0.098, 0.086, 0.079], HIDE, W_ARM, seg=12, n=7)
+# Tay áo da dồn nếp ở bắp và khuỷu, hai đai siết, một miếng lót khuỷu.
+_arm = [V(p) for p in ((0.17, -0.01, 1.47), (0.28, -0.015, 1.385), (0.4, -0.02, 1.27))]
+sleeve = curve([tuple(p) for p in _arm], [0.1, 0.092, 0.102, 0.084, 0.097, 0.08, 0.095, 0.077, 0.09, 0.08], HIDE, W_ARM, seg=12, n=20)
+straps = [curve([tuple(_arm[0].lerp(_arm[1], a)), tuple(_arm[0].lerp(_arm[1], a + 0.16))], [r, r], BLACK, W_ARM, seg=12, n=1) for a, r in ((0.62, 0.097),)] + [curve([(0.335, -0.018, 1.332), (0.352, -0.018, 1.316)], [0.094, 0.093], BLACK, W_ARM, seg=12, n=1),
+          ball((0.29, 0.085, 1.405), (0.014, 0.012, 0.018), BRASS, 'arm_R', seg=6, rings=4), ball((0.39, -0.085, 1.27), (0.046, 0.03, 0.05), PATCH, 'arm_R', seg=8, rings=5)]
 glove = [curve([(0.395, -0.022, 1.275), (0.41, -0.02, 1.26), (0.49, 0, 1.18), (0.575, 0.01, 1.095)], [0.098, 0.096, 0.062, 0.052], BLACK, 'fore_R', seg=12, n=7),
          curve([(0.445, -0.012, 1.225), (0.455, -0.01, 1.215)], [0.086, 0.084], BRASS, 'fore_R', seg=12, n=1), curve([(0.53, 0.005, 1.14), (0.54, 0.006, 1.13)], [0.064, 0.062], BRASS, 'fore_R', seg=10, n=1)]
-armor += both([sleeve] + glove)
+armor += both([sleeve] + straps + glove)
 
 # Áo da dài sát gót, hở giữa, khuy đồng chạy hai hàng; lót vàng đất ló ra trong vạt.
-armor += coat(HIDE, 16, 178, 0.1, 0.02, 0.028, folds=7, trim=BLACK) + coat(HIDE, 182, 344, 0.1, 0.02, 0.028, folds=7, trim=BLACK)
+armor += pleat(coat(HIDE, 16, 178, 0.1, 0.07, 0.028, folds=9, nu=34, trim=BLACK) + coat(HIDE, 182, 344, 0.1, 0.07, 0.028, folds=9, nu=34, trim=BLACK), 13, 0.02, 0.98, 0.06)
+for a, z, q, t in ((82, 0.5, (0.17, 0.2), 9), (118, 0.33, (0.13, 0.12), -14), (262, 0.44, (0.18, 0.17), -8), (222, 0.62, (0.12, 0.15), 12), (150, 0.62, (0.12, 0.13), 6)):
+    armor += patch(a, z, q, 0.028, PATCH, BRASS, t, 13, 0.02, 0.98)
 armor += coat(OCHRE, 20, 340, 0.2, 0.05, 0.006, folds=7, nu=36, nv=8)
 for i in range(4):
     for k in (1, -1):
@@ -149,4 +157,4 @@ weapon += vial((0.625, 0.015 + 0.085, 1.045 + 0.9), 1.75, 'weapon')
 weapon += [shaft([(0, 0.085, 1.04), (0, 0.13, 1.1), (0, 0.24, 1.17), (0, 0.42, 1.27)], [0.011, 0.01], BRASS, seg=6, n=10)]
 weapon += [shaft([(0, 0.085 + math.cos(a) * 0.066, 0.86 + math.sin(a) * 0.0), (0, 0.0, 0.86)], [0.01, 0.01], BRASS, seg=5, n=1) for a in (0, math.pi)]
 weapon += [shaft([(0, -0.02, -0.98), (0, -0.02, -1.08), (0, -0.02, -1.2)], [0.03, 0.026, 0.004], BRASS, seg=8, n=3)]
-finish_outfit(armor, weapon)
+finish_outfit(armor, weapon, 82)

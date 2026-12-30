@@ -11,12 +11,11 @@ const HEX = 0x9a3aff, HEX_DEEP = 0x3a1070, ROT = 0x86a32e, ROT_DEEP = 0x2c3a10;
 // Đất nứt, vụn xương văng lên và một con lính trồi khỏi mộ.
 function rise(g, type, at, { size = 1, ...opts } = {}) {
   const { x, z } = nearestFree(g.dungeon, at.x, at.z);
-  g.boneFx.grave(x, z, { duration: 0.9 * size, stone: type === 'skeleton' });
+  g.boneFx.grave(x, z, { duration: 1.1 * size, stone: type === 'skeleton' });
   g.minions.summon(type, x, z, opts);
-  g.decals?.add(x, z, { kind: 'crack', radius: 1.3 * size, color: SOUL_DEEP, life: 3.5, yaw: g.rng.next() * 6.28 });
+  g.decals?.add(x, z, { kind: 'crack', radius: 1.3 * size, color: SOUL_DEEP, life: 7, yaw: g.rng.next() * 6.28 });
   g.debris?.burst(x, 0.2, z, { kind: 'bone', count: Math.round(5 * size), speed: 2.6 * size, up: 4, color: BONE });
   g.particles.emit({ x, y: 0.2, z, count: Math.round(16 * size), color: 0x5b5146, color2: 0x1a1612, radius: 0.5 * size, spread: 0.5, dir: [0, 1, 0], speed: 4, gravity: 12, size: 0.18, life: 0.7, blend: 'normal' });
-  glint(g, x, 0.9 * size, z, SOUL_DEEP, 1.1 * size);
 }
 
 // ---- Lính Xương và Pháp Sư Xương: dựng dậy từ xác quanh con trỏ
@@ -172,8 +171,8 @@ function army(g, p, aim) {
   windUp(g, p, ['cast', 0.5, 0.55, 'nova'], { radius: 5, color: SOUL, color2: 0x06382c, style: 'small' }, () => {
     g.audio.play('army', at);
     g.boneFx.mark('graves', x, z, p.yaw);
-    g.effects.shockwave(x, z, { radius: 5.5, color: SOUL_DEEP, duration: 0.7 });
-    glint(g, x, 1, z, SOUL_DEEP, 2.4);
+    g.effects.shockwave(x, z, { radius: 5.5, color: 0x5b5146, duration: 0.7 }); // sóng bụi, để màu lục cho mắt lính
+    g.decals?.add(x, z, { kind: 'crack', radius: 5, color: SOUL_DEEP, life: 13, yaw: p.yaw });
     g.lighting.flash(x, 2.5, z, SOUL, 34, 0.8);
     g.postfx.pulse(0.25);
     g.camera.shake(0.6);
@@ -186,8 +185,8 @@ function army(g, p, aim) {
       later(g, p, i * ARMY_STEP, () => rise(g, 'skeleton', { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }, opts));
     }
     later(g, p, ARMY_SIZE * ARMY_STEP + 0.1, () => {
-      smoke(g, x, z, 4, 0x24453a, 20);
-      ash(g, x, z, 4.6, SOUL_DEEP, 32);
+      smoke(g, x, z, 4, 0x3a352c, 12);
+      ash(g, x, z, 4.6, SOUL_DEEP, 20);
       g.camera.shake(0.3);
     });
   });
@@ -202,7 +201,7 @@ function curse(g, p, aim, { radius, time }, kind, [color, dark], afflict) {
   windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color, color2: dark, style: 'tip' }, () => {
     g.audio.play('curse', at);
     g.boneFx[kind](x, z, { radius: area.radius });
-    g.decals?.add(x, z, { kind: kind === 'hex' ? 'crack' : 'scorch', radius: area.radius * 0.8, color: dark, life: 3, yaw: p.yaw });
+    g.decals?.add(x, z, { kind: kind === 'hex' ? 'crack' : 'scorch', radius: area.radius * 0.8, color: dark, life: 8, yaw: p.yaw });
     g.lighting.flash(x, 2, z, color, 20, 0.5);
     g.camera.shake(0.15);
     const hexed = g.enemies().filter((m) => m.alive && !m.invulnerable && inShape(area, m.x, m.z, m.r));

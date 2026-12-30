@@ -284,3 +284,106 @@ def fade(m, axis, a, b, color, glow):
     sep = nt.nodes.new('ShaderNodeSeparateXYZ')
     nt.links.new(co, sep.inputs[0])
     return paint(m, ramp(m, sep.outputs[axis], a, b), color, glow)
+
+
+# ---------- chất vải: nếp, viền thêu, gấu bẩn, miếng vá ----------
+def _calc(m, op, a, b=0.0, c=0.0):
+    nt, _ = _nodes(m)
+    x = nt.nodes.new('ShaderNodeMath')
+    x.operation = op
+    for sock, v in zip(x.inputs, (a, b, c)):
+        if hasattr(v, 'node'):
+            nt.links.new(v, sock)
+        else:
+            sock.default_value = v
+    return x.outputs[0]
+
+
+def _where(m):
+    """Góc quanh thân (0 ở giữa lưng) và độ cao."""
+    nt, co = _nodes(m)
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(co, sep.inputs[0])
+    return _calc(m, 'ARCTAN2', sep.outputs['X'], sep.outputs['Y']), sep.outputs['Z']
+
+
+def _noise(m, scale, detail=5):
+    nt, co = _nodes(m)
+    n = nt.nodes.new('ShaderNodeTexNoise')
+    n.inputs['Scale'].default_value, n.inputs['Detail'].default_value = scale, detail
+    nt.links.new(co, n.inputs['Vector'])
+    return n.outputs[0]
+
+
+def pleat(parts, n, depth, top=1.0, tear=0.0):
+    """Đẩy các tấm vải thành nếp lớn dọc thân, càng gần gấu càng sâu; cùng góc với `creased` nên bóng sơn rơi đúng lòng nếp. `tear`: gấu rách thêm chừng ấy mét."""
+    for p in parts:
+        low = min(v.z for v in p.verts)
+        for v in p.verts:
+            k = max(0.0, min(1.0, (top - v.z) / (top - low)))
+            a, r = math.atan2(v.x, v.y), math.hypot(v.x, v.y)
+            s = 1 - depth * k ** 0.7 * math.cos(n * a) / max(r, 1e-3)
+            v.x, v.y = v.x * s, v.y * s
+            v.z += tear * k ** 5 * (0.5 + 0.5 * math.sin(a * 23 + 3 * math.sin(a * 9)))
+    return parts
+
+
+def creased(m, n, color, top=1.0, amount=1.0):
+    """Lòng nếp ngả sang `color`, đậm dần từ `top` xuống."""
+    a, z = _where(m)
+    wave = _calc(m, 'ADD', _calc(m, 'COSINE', _calc(m, 'MULTIPLY', a, n)), _calc(m, 'MULTIPLY', _noise(m, 6), 0.5))
+    return paint(m, _calc(m, 'MULTIPLY', _calc(m, 'MULTIPLY', ramp(m, wave, 0.35, 1.25), ramp(m, z, top, top - 0.3)), amount), color, 0.0)
+
+
+def braid(m, z0, wide, color, waves=0, high=0.0, glow=0.0):
+    """Đường thêu chạy ngang thân ở độ cao z0, lượn răng cưa `waves` nhịp cao `high`."""
+    a, z = _where(m)
+    y = _calc(m, 'SUBTRACT', z, z0)
+    if waves:
+        y = _calc(m, 'SUBTRACT', y, _calc(m, 'MULTIPLY', _calc(m, 'SUBTRACT', _calc(m, 'PINGPONG', _calc(m, 'MULTIPLY', a, waves / 3.14159), 1.0), 0.5), high * 2))
+    return paint(m, ramp(m, _calc(m, 'ABSOLUTE', y), wide, wide * 0.6), color, glow)
+
+
+def muddy(m, top, color, reach=0.3):
+    """Bùn thấm từ gấu lên, mép loang lổ."""
+    _, z = _where(m)
+    h = _calc(m, 'ADD', z, _calc(m, 'MULTIPLY', _calc(m, 'SUBTRACT', _noise(m, 9, 7), 0.5), reach * 1.6))
+    return paint(m, _calc(m, 'MULTIPLY', ramp(m, h, top, top - reach), 0.85), color, 0.0)
+
+
+def patch(deg, z, size, grow, mat, thread, turn=0.0, n=0, depth=0.0, top=1.0, low=0.1):
+    """Miếng vá khâu lên vạt áo ở góc `deg` (0 là trước mặt), nằm theo mặt vải và nếp của `pleat`; mũi khâu thô quanh mép."""
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+
+    def on(x, y, out=0.0):
+        x, y = x * c - y * s, x * s + y * c
+        d, h = deg + math.degrees(x / 0.3), z + y
+        p = V(C(coat_point(d, h, grow + 0.018 * math.sin(math.radians(d) * 9) * max(0, 1.02 - h) * 2.4 + 0.008 + out)))
+        return pleat([Part([p, V((0, 1, low))], [], mat, 'hips')], n, depth, top)[0].verts[0] if n else p
+    w = lambda u, v, p: coat_weights(math.degrees(math.atan2(-p.x, -p.y)), p.z)
+    out = [grid(4, 4, lambda u, v: on((u - 0.5) * size[0] * (1 + 0.12 * math.sin(v * 5)), (0.5 - v) * size[1] * (1 + 0.1 * math.sin(u * 7))), mat, w)]
+    for i in range(12):
+        k, e = i % 3 / 3 - 0.33, i // 3
+        x, y = [(k, 0.5), (0.5, k), (k, -0.5), (-0.5, k)][e]
+        dx, dy = [(0.0, 1), (1, 0.0)][e % 2]
+        q = [on(x * size[0] + dx * t, y * size[1] + dy * t, 0.004) for t in (-0.014, 0.014)]
+        side = V((0, 0, 0.004)) if e % 2 else V((0.004, 0, 0))
+        out.append(Part([q[0] - side, q[0] + side, q[1] + side, q[1] - side], [(0, 1, 2, 3)], thread, w(0, 0, q[0])))
+    return out
+
+
+def sewn(cloth, lines, r, mat, out=0.006):
+    """Chỉ nổi may sát mặt sau của tấm `cloth`; mỗi đường là các điểm (ngang, cao), trọng số lấy theo vải ngay dưới nó."""
+    def near(x, z):
+        return sorted(((v.x + x) ** 2 + (v.z - z) ** 2, i) for i, v in enumerate(cloth.verts))[:4]
+    parts = []
+    for line in lines:
+        pts = []
+        for x, z in line:
+            hit = near(x, z)
+            k = [1 / (d + 1e-5) for d, _ in hit]
+            pts.append(V((-x, sum(q * cloth.verts[i].y for q, (_, i) in zip(k, hit)) / sum(k) + out, z)))
+        t = tube(pts, [r, r], mat, 'chest', seg=3, n=len(line) - 1, flat=0.6)
+        t.weights = [cloth.weights[near(-v.x, v.z)[0][1]] for v in t.verts]
+        parts.append(t)
+    return parts

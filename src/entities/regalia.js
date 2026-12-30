@@ -5,14 +5,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, ball, blade, makeMaterial, mat, robe, surf, tube } from './models/kit.js';
 
 const TAU = Math.PI * 2, JADE = 0x2ff0a4;
-const PLATE = mat(0x23443f, 0.75, 0.42), TRIM = mat(0x8fb8a0, 0.8, 0.35), HIDE = mat(0x0b201d, 0, 0.9), CLOTH = mat(0x0f4a41, 0, 0.85), HEM = mat(0x3d8f78, 0, 0.8), FANG = mat(0xb9c9a4, 0, 0.55), SOUL = mat(0x1c6a50, 0, 0.4, 0.95);
+const PLATE = mat(0xb9ae94, 0.1, 0.62), IRON = mat(0x34333a, 0.7, 0.45), TRIM = mat(0x4a4038, 0.5, 0.5), HIDE = mat(0x241d1c, 0, 0.9), CLOTH = mat(0x9c927c, 0, 0.9), HEM = mat(0x4b3f36, 0, 0.85), FANG = mat(0xece2c6, 0, 0.5), SOUL = mat(0x1c6a50, 0, 0.4, 0.95); // giáp ghép bằng xương ngà để khác hẳn quái, chỉ SOUL mới lục
 
 const dome = (r, reach) => new THREE.SphereGeometry(r, 14, 6, 0, TAU, 0, reach);
 
 function helm(k) {
   k.add(dome(0.185, 1.5), PLATE, [0, 1.765, 0.01], [-0.12, 0, 0], [0.95, 1, 1.12]);
-  k.add(tube([[-0.17, 1.79, 0.09], [0, 1.8, 0.215], [0.17, 1.79, 0.09]], [0.022, 0.034, 0.022], 6, 10), TRIM);
-  k.add(blade([[1.83, 0.24], [2.16, 0.12], [2.14, -0.14], [1.72, -0.36]], [[1.86, 0.16], [1.96, 0.05], [1.93, -0.1], [1.7, -0.22]], 0.05, 14), SOUL); // mào hồn dọc sống mũ
+  k.add(tube([[-0.17, 1.79, 0.09], [0, 1.8, 0.215], [0.17, 1.79, 0.09]], [0.026, 0.04, 0.026], 6, 10), IRON);
+  for (const s of [-1, 1]) k.add(ball(0.034, 8, 6), SOUL, [s * 0.062, 1.735, 0.175]); // mắt hồn, thấy được từ trên cao
+  k.add(blade([[1.86, 0.22], [2.05, 0.1], [2.03, -0.12], [1.74, -0.3]], [[1.86, 0.16], [1.93, 0.05], [1.9, -0.1], [1.7, -0.22]], 0.05, 14), IRON); // sống mũ sắt
   for (const s of [-1, 1]) {
     k.add(tube([[s * 0.165, 1.8, 0.09], [s * 0.15, 1.69, 0.14], [s * 0.1, 1.6, 0.17]], [0.045, 0.05, 0.012], 5, 6), PLATE);
     k.add(tube([[s * 0.16, 1.86, 0.02], [s * 0.3, 1.94, 0], [s * 0.36, 2.1, 0.06]], [0.05, 0.036, 0.003], 6, 8), FANG);
@@ -33,9 +34,9 @@ function pauldrons(k) {
 function shield() {
   const k = new Kit(), half = (v) => 0.33 * (v < 0.4 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - 0.4) / 0.6) ** 2)));
   const at = (x, v, lift = 0) => [x, 0.42 - 0.98 * v + (v === 0 ? 0.07 * (1 - (x / 0.33) ** 2) : 0), 0.09 * (1 - (x / 0.33) ** 2) + lift];
-  k.add(surf(10, 12, (u, v) => at((u * 2 - 1) * half(v), v), true), PLATE);
-  for (const s of [-1, 1]) k.add(tube([0, 0.2, 0.4, 0.6, 0.8, 0.93, 1].map((v) => at(s * half(v), v)), [0.03, 0.03], 5, 18), TRIM);
-  k.add(tube([-1, -0.5, 0, 0.5, 1].map((x) => at(x * 0.33, 0)), [0.03, 0.03], 5, 10), TRIM);
+  k.add(surf(10, 12, (u, v) => at((u * 2 - 1) * half(v), v), true), IRON);
+  for (const s of [-1, 1]) k.add(tube([0, 0.2, 0.4, 0.6, 0.8, 0.93, 1].map((v) => at(s * half(v), v)), [0.036, 0.036], 5, 18), PLATE);
+  k.add(tube([-1, -0.5, 0, 0.5, 1].map((x) => at(x * 0.33, 0)), [0.036, 0.036], 5, 10), PLATE);
   // Sọ nổi giữa khiên, hai mắt và vệt hàm cháy hồn.
   k.add(ball(0.13, 12, 8), FANG, [0, 0.12, 0.1], [0, 0, 0], [1, 1, 0.55]);
   k.add(ball(0.085, 10, 6), FANG, [0, -0.02, 0.1], [0, 0, 0], [0.9, 0.9, 0.55]);
@@ -93,7 +94,7 @@ function outfit(type, bones) {
 /** Khoác đồ riêng cho lính `type`. Mỗi khung xương chỉ gọi một lần; rig giả trong test thì bỏ qua. */
 export function dress(rig, type) {
   if (!rig.skeleton || !WEAR[type]) return;
-  if (!material) (material = makeMaterial(JADE)).userData.u.uTint.value = 1;
+  if (!material) material = makeMaterial(JADE);
   const mesh = new THREE.SkinnedMesh(cache[type] ??= outfit(type, rig.skeleton.bones), material);
   mesh.bind(rig.skeleton, new THREE.Matrix4()); // đỉnh đã nằm sẵn trong tư thế nghỉ
   mesh.castShadow = mesh.receiveShadow = true;
@@ -101,8 +102,9 @@ export function dress(rig, type) {
   rig.parts.body.parent.add(mesh);
 }
 
-/** Dấu phe mình: xương ngả ngọc và viền sáng ngọc. Không dùng setEdge vì nó còn ghi dấu quái cho postfx. */
+/** Dấu phe mình: xương ngà sáng, mắt cháy hồn, viền ngọc mảnh. Thân mà cũng ngả ngọc thì cả toán dính thành một cụm. */
 export function pledge(rig) {
-  rig.dye?.(0x86bfa6);
-  rig.material?.userData.edge?.value.set(JADE).multiplyScalar(0.6);
+  rig.setTint?.(0x1f9e6e);
+  rig.dye?.(0xfff0d2);
+  rig.material?.userData.edge?.value.set(JADE).multiplyScalar(0.3);
 }

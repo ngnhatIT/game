@@ -9,6 +9,24 @@ export default {
   id: 'necromancer', name: 'Tử Linh Sư', rig: 'necromancer', role: 'Triệu hồi và lời nguyền',
   blurb: 'Đi một mình mà không bao giờ một mình. Gọi xương dậy, nổ xác, để người chết đánh thay.',
   base: { damage: 22, armor: 20, crit: 0.12, critDamage: 1.8, maxHp: 240 },
+  /* Đòn thường: số đo như đòn chung, chỉ khác dấu vết. Hồn của địch bị móc về phía mình, nhịp bổ cắm lưỡi thì đất nứt và lật lên. */
+  strike(g, p, { clip, mult, radius, arc, knock, heavy }) {
+    const { x, z, yaw } = p, sin = Math.sin(yaw), cos = Math.cos(yaw);
+    if (g.combat.sweep(p, { type: 'cone', x, z, yaw, radius, arc }, mult, { knock })) p.energy = Math.min(p.maxEnergy, p.energy + (heavy ? 11 : 7));
+    if (!heavy) {
+      g.effects.slash(x, z, yaw, { radius, arc: arc + 0.2, color: p.gleam, duration: 0.24 });
+      if (clip === 'attack1') for (const a of [-0.7, 0, 0.7]) g.particles.emit({ x: x + Math.sin(yaw + a) * radius, y: 0.9, z: z + Math.cos(yaw + a) * radius, count: 7, color: p.gleam, color2: 0x06382c, dir: [-Math.sin(yaw + a), 0.1, -Math.cos(yaw + a)], spread: 0.12, speed: 9, drag: 2.5, size: 0.13, life: 0.4 });
+      return;
+    }
+    // Mũi hái cắm xuống đúng 1,9 mét trước mặt.
+    const at = { x: x + sin * 1.9, z: z + cos * 1.9 };
+    g.effects.shockwave(at.x, at.z, { radius: 1.7, color: 0x12a070, duration: 0.3 });
+    g.decals?.add(at.x, at.z, { kind: 'crack', radius: 1.5, color: 0x12a070, life: 6, yaw });
+    g.debris?.burst(at.x, 0.2, at.z, { kind: 'stone', count: 7, speed: 3.6, up: 4.2, color: 0x6b645a });
+    g.particles.emit({ ...at, y: 0.2, count: 34, color: 0x9a8f80, color2: 0x201c18, blend: 'normal', radius: 0.5, spread: 0.6, dir: [0, 1, 0], speed: 5, gravity: 13, size: 0.24, life: 0.8 });
+    g.audio.play('slam', { ...at, volume: 0.5 });
+    g.camera.shake(0.28);
+  },
   reach: 2.5, hits: HITS, gleam: 0x4dffc0, dash: [0x3dffc0, 0x05302a, 0x2a8a78],
   free: 'cleave', minions: true, peak: 'Đại Tử Linh Sư',
   branches: { bone: 'Hài Cốt', blood: 'Huyết Thi', summon: 'Triệu Hồi' },
