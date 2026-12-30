@@ -177,12 +177,12 @@ export class BossCore extends Actor {
     this.open = vulnerable > 0;
     if (this.open) this.fed = false;
     this.vulnerable = vulnerable || 1;
-    this.opening.visible = this.open;
+    this.opening.visible = this.open && !this.warded; // Malgrath còn đinh thì chỉ mệt chứ hồn chưa tuột ra
     this.rig.setGlow(0.2);
     if (this.open) g.effects.shockwave(this.x, this.z, { radius: 5, color: 0x3dffb0, duration: 0.6 });
     g.particles.emit({ x: this.x, y: 2.4, z: this.z, count: 50, color: 0x8a94a0, color2: 0x14181c, blend: 'normal', radius: 1, spread: 0.6, dir: [0, 1, 0], speed: 2.5, gravity: -0.5, drag: 1, size: 0.6, life: 1.6 });
     g.audio.play('slam', this);
-    if (!this.open || this.warded) return; // Malgrath còn đinh thì chỉ mệt chứ hồn chưa tuột ra
+    if (!this.opening.visible) return;
     if (!this.hinted) g.ui.toast(this.def.hint, '#6affc8');
     this.hinted = true;
   }

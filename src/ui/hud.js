@@ -285,7 +285,7 @@ export class Hud {
     this.marks.forEach((n, i) => flag(n, 'past', b.hp / b.maxHp <= phases[i]));
     put(this.bossPhase, b.phase ? `Giai đoạn ${ROMAN[b.phase] ?? b.phase}${phases.length ? ` / ${ROMAN[phases.length + 1]}` : ''}` : '');
     put(this.bossRule, b.rule ?? '');
-    flag(this.bossRule, 'open', Boolean(b.open));
+    flag(this.bossRule, 'open', Boolean(b.opening?.visible));
     flag(this.boss, 'rage', phases.length > 0 && b.phase > phases.length);
   }
 }
