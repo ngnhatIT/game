@@ -4,10 +4,25 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from _halls import *
 
+_sheet = sheet
+
+
+def sheet(nu, nv, fn, mat, thick=0.0, loc=None):
+    """Tấm một mặt ở đây luôn ngửa lên trời hoặc quay ra phòng; để kit tự đoán thì có tấm nướng nhầm mặt trong, đen kịt hoặc vỡ thành ô vuông."""
+    p = _sheet(nu, nv, fn, mat, thick, loc)
+    if not thick:
+        n = sum(((p.v[f[1]] - p.v[f[0]]).cross(p.v[f[2]] - p.v[f[0]]) for f in p.f), V())
+        if max(n, key=abs) < 0:
+            p.f = [tuple(reversed(f)) for f in p.f]
+        p.open = True
+    return p
+
+
 # ---------- Mỏ Muối Số Bốn ----------
 SALT = material('salt', (0.5, 0.33, 0.285), (0.6, 0.46, 0.41), edge=(0.86, 0.75, 0.7), wear=0.8, crack=0.3, bump=0.022, vary=0.22, grime=0.35)
 PALE = material('pale', (0.68, 0.59, 0.55), (0.56, 0.45, 0.41), edge=(0.92, 0.86, 0.82), wear=0.7, crack=0.2, bump=0.02, vary=0.2, grime=0.3)
 ROSE = material('rose', (0.35, 0.155, 0.12), (0.45, 0.23, 0.19), edge=(0.72, 0.5, 0.44), wear=0.7, crack=0.4, bump=0.024, vary=0.25, grime=0.4)
+CRUST = material('crust', (0.29, 0.19, 0.17), (0.4, 0.285, 0.255), edge=(0.52, 0.4, 0.36), wear=0.4, crack=0.3, bump=0.024, vary=0.1, grime=0.35)
 CUBE = material('cube', (0.72, 0.56, 0.52), (0.6, 0.4, 0.36), 'flat', 0.22, edge=(0.95, 0.88, 0.85), wear=0.8, bump=0.004, vary=0.35, grime=0.25, radius=0.012, glow=(0.09, 0.03, 0.02))
 EMBER = material('saltlamp', (0.9, 0.42, 0.2), (0.8, 0.3, 0.12), 'stone', 0.4, wear=0, bump=0.02, vary=0.2, grime=0, glow=(1.0, 0.4, 0.14))
 PROP = material('prop', (0.25, 0.165, 0.1), (0.12, 0.078, 0.05), 'log', 0.85, edge=(0.46, 0.35, 0.24), wear=0.55, bump=0.02, vary=0.5)
@@ -36,9 +51,9 @@ def hewn(h=TALL, z=0.17, seed=0, deep=0.17):
             x = u * 2 - 1
             lo, up = y0 + a * seam(i, x), y1 + b * seam(i + 1, x)
             rim = min(1, (1 - abs(x)) * 6)
-            hit = 0.5 + 0.5 * noise.cell(V((round(u * 7) * 3.7 + seed * 9.1, round(v * n) * 5.3 + i * 17.7, seed * 3.3)))
-            fold = (v == 0 and a) or (v == 1 and b)  # mép vỉa gập vào trong, chìm sau vỉa kề
-            return (x + rim * (hit - 0.5) * 0.1, lo + (up - lo) * v + (0.07 * (2 * v - 1) if fold else 0), 0.13 if fold else z + out_i * 0.6 + rim * (hit * deep))
+            fold = (v == 0 and a) or (v == 1 and b)  # hai vỉa chung một đường mép, lõm vào thành rãnh
+            hit = 0.5 + 0.5 * noise.cell(V((round(u * 7) * 3.7 + seed * 9.1, (i + v) * 11.9 if fold else round(v * n) * 5.3 + i * 17.7, seed * 3.3)))
+            return (x + rim * (hit - 0.5) * 0.1, lo + (up - lo) * v, z - 0.02 + rim * hit * deep * 0.4 if fold else z + out_i * 0.6 + rim * hit * deep)
         out.append(sheet(7, n, fn, mat, loc=lambda u, v: (u * 2, v, 0)))
     return out
 
@@ -108,12 +123,15 @@ def mine_low():
 
 
 def mine_cap(k):
-    out = [box((0, -0.06, 0), (1.04, 0.24, 1.04), ROSE, skip='y')]
-    out += [box(((i - 1) * 0.345 + ri(-0.015, 0.015), 0.06 + ri(-0.03, 0.04), (j - 1) * 0.345), (0.36, 0.14, 0.36), [SALT, PALE, SALT, ROSE][(i * 2 + j * 3 + k) % 4], (ri(-0.09, 0.09), ri(-0.12, 0.12), ri(-0.09, 0.09)), j=0.025, b=0.03, skip='y') for i in range(3) for j in range(3)]
+    """Nóc vách: mặt muối vỡ liền tấm, mép phẳng để ô kề khớp nhau, lác đác chùm tinh thể."""
+    def fn(u, v):
+        rim = min(1, min(u, 1 - u, v, 1 - v) * 5)
+        return ((u - 0.5) * 1.04, 0.07 + rim * (0.13 * noise.noise(V((u * 2.6, v * 2.6, k * 7.3))) + 0.05 * noise.cell(V((round(u * 7) * 3.1, round(v * 7) * 2.7, k * 5.1)))), (0.5 - v) * 1.04)
+    out = [box((0, -0.08, 0), (1.04, 0.28, 1.04), ROSE, skip='yY'), sheet(7, 7, fn, CRUST)]
     if k == 1:
-        out += cubes((0.12, 0.08, -0.05), 8, 0.32, 0.11)
+        out += cubes((0.12, 0.08, -0.05), 7, 0.28, 0.11)
     if k == 2:
-        out += [box((-0.1, 0.17, 0.02), (0.26, 0.09, 1.02), PROP, (0, 0.05, 0), j=0.012, b=0.015), rock((0.32, 0.14, 0.25), 0.13, PALE), rock((0.28, 0.13, -0.2), 0.09, ROSE)]
+        out += [rough(ball((0.12, 0.06, 0.1), (0.36, 0.17, 0.26), PALE, seg=9, rings=6), 0.07), rock((-0.3, 0.12, -0.25), 0.11, ROSE)]
     return out
 
 
@@ -276,11 +294,12 @@ NACRE = material('nacre', (0.36, 0.31, 0.35), (0.25, 0.27, 0.31), 'flat', 0.35, 
 DADO = material('dado', (0.12, 0.155, 0.16), (0.065, 0.088, 0.1), 'wood', 0.7, edge=(0.36, 0.38, 0.36), wear=0.6, bump=0.013, vary=0.4)
 TRIM = material('trim', (0.46, 0.38, 0.3), (0.32, 0.25, 0.2), 'wood', 0.6, edge=(0.68, 0.6, 0.5), wear=0.5, bump=0.008, vary=0.2)
 CORAL = material('coralred', (0.42, 0.085, 0.09), (0.27, 0.045, 0.06), 'stone', 0.7, edge=(0.78, 0.36, 0.32), wear=0.8, bump=0.014, vary=0.35, grime=0.3, scale=2.4, glow=(0.05, 0.004, 0.006))
-SILK = material('silk', (0.56, 0.51, 0.48), (0.43, 0.385, 0.375), 'cloth', 0.62, edge=(0.8, 0.76, 0.72), wear=0.3, bump=0.004, vary=0.14, grime=0.3, glow=(0.02, 0.016, 0.018))
-VEIL = material('veilcloth', (0.74, 0.7, 0.7), (0.62, 0.58, 0.6), 'cloth', 0.55, edge=(0.9, 0.86, 0.86), wear=0.3, bump=0.003, vary=0.1, grime=0.15, glow=(0.12, 0.085, 0.095))
+SILK = material('silk', (0.46, 0.395, 0.375), (0.34, 0.285, 0.28), 'cloth', 0.62, edge=(0.8, 0.76, 0.72), wear=0.3, bump=0.004, vary=0.14, grime=0.3, glow=(0.02, 0.016, 0.018))
+VEIL = material('veilcloth', (0.62, 0.56, 0.56), (0.5, 0.45, 0.47), 'cloth', 0.55, edge=(0.9, 0.86, 0.86), wear=0.3, bump=0.003, vary=0.1, grime=0.3, glow=(0.05, 0.034, 0.038))
 THREAD = material('thread', (0.45, 0.02, 0.045), (0.3, 0.012, 0.03), 'straw', 0.7, edge=(0.7, 0.1, 0.12), wear=0.3, bump=0.008, vary=0.25, grime=0.2)
-PEARL = material('pearl', (0.9, 0.78, 0.7), (0.85, 0.7, 0.66), 'flat', 0.25, wear=0, bump=0.002, grime=0, vary=0.1, glow=(1.0, 0.72, 0.56))
-GLASSY = material('mirror', (0.1, 0.2, 0.22), (0.16, 0.28, 0.3), 'flat', 0.12, wear=0, bump=0.002, grime=0, glow=(0.05, 0.14, 0.15))
+PEARL = material('pearl', (0.9, 0.78, 0.7), (0.85, 0.7, 0.66), 'flat', 0.25, wear=0, bump=0.002, grime=0, vary=0.1, glow=(0.62, 0.42, 0.32))
+GLASSY = material('mirror', (0.1, 0.2, 0.22), (0.16, 0.28, 0.3), 'flat', 0.12, wear=0, bump=0.002, grime=0.5, glow=(0.012, 0.035, 0.04))
+LANE = material('lane', (0.4, 0.31, 0.29), (0.34, 0.255, 0.245), 'flat', 0.7, edge=(0.6, 0.5, 0.46), wear=0.3, bump=0.004, vary=0.05, grime=0.5)
 
 
 def sprig(p, d, length, r, depth=2, spread=0.6):
@@ -485,17 +504,18 @@ def slippers():
 
 
 def runner():
-    """Một ô dải thảm lụa dọc trục Z, hai mép chỉ đỏ; gợn khớp nhau ở đầu ô."""
-    y = lambda x, z: 0.03 + 0.012 * math.sin(z * PI * 2 + x * 3) + 0.01 * math.cos(z * PI)
-    out = [sheet(6, 8, lambda u, v: ((u - 0.5) * 1.3, y((u - 0.5) * 1.3, 1 - v * 2), 1 - v * 2), SILK)]
+    """Một ô dải thảm lụa dọc trục Z, mép viền chỉ đỏ, giữa thêu chuỗi hình thoi; gợn khớp nhau ở đầu ô."""
+    y = lambda x, z: 0.034 + 0.012 * math.sin(z * PI * 2 + x * 3) + 0.01 * math.cos(z * PI)
+    out = [sheet(6, 8, lambda u, v: ((u - 0.5) * 1.3, y((u - 0.5) * 1.3, 1 - v * 2), 1 - v * 2), LANE)]
+    strip = lambda x, w, n=8, d=0.02: sheet(1, n, lambda u, v: (x(v) + (u - 0.5) * w, y(x(v), 1 - v * 2) + d, 1 - v * 2), THREAD)
     for s in (-1, 1):
-        out += [sheet(1, 8, lambda u, v, x=x: (x + (u - 0.5) * 0.09, y(x, 1 - v * 2) + 0.012, 1 - v * 2), THREAD) for x in (s * 0.56,)] + [sheet(1, 8, lambda u, v: (s * 0.65 + (u - 0.5) * 0.06, 0.02, 1 - v * 2), VEIL)]
+        out += [strip(lambda v: s * 0.56, 0.075), strip(lambda v: s * 0.46, 0.022), strip(lambda v: s * 0.24 * abs((v * 4) % 2 - 1), 0.04, 16)]
     return out
 
 
 def runner_bend():
-    flat = lambda a, b, y, n=6: bend([(a + (b - a) * i / n, y) for i in range(n + 1)], 8)
-    return [Piece(*flat(-0.65, 0.65, 0.036), SILK)] + [Piece(*flat(o - 0.045, o + 0.045, 0.052, 1), THREAD) for o in (-0.56, 0.56)]
+    flat = lambda a, b, y, n=6: sheet(n, 10, lambda u, v: (lambda t, o: (1 - math.cos(t) * (1 + o), y, 1 - math.sin(t) * (1 + o)))(v * HALF, a + (b - a) * u), LANE if n > 1 else THREAD, loc=lambda u, v: (u * 1.3, v * 1.6, 0))
+    return [flat(-0.65, 0.65, 0.036)] + [flat(o - w, o + w, 0.05, 1) for o, w in ((-0.56, 0.038), (0.56, 0.038), (-0.46, 0.011), (0.46, 0.011))]
 
 
 def gown():
