@@ -72,7 +72,7 @@ export class FootShadows {
       r.rotation.y = p.yaw ?? 0;
     }
     if (!p.rig.cloths) return;
-    const k = on && 0.12 + crowd * 1.1;
+    const k = on && 0.1 + crowd * 0.3; // nét ngà ở postfx đã tách người khỏi đám đông, đây chỉ hắt nhẹ để giữ màu lớp
     p.rig.material.userData.edge.value.copy(RIM).multiplyScalar(k);
     for (const m of p.rig.cloths) m.userData.edge.value.copy(RIM).multiplyScalar(k);
     for (const m of [p.rig.material, ...p.rig.cloths]) m.userData.mark.value = on ? -MARK : 1;
