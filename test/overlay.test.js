@@ -51,6 +51,15 @@ test('nhãn đồ và tên tinh anh không chui dưới bản đồ góc và b�
   assert.ok(o.plates[0].x + o.plates[0].w < 780);
 });
 
+test('tên tinh anh né người chơi', () => {
+  const { o } = build();
+  o.g.setTransform = () => {};
+  o.body = { x: 480, y: 200, w: 52, h: 90 };
+  o.plate('Ông Mổ Lợn', 500, 230);
+  o.drawPlates();
+  assert.ok(o.plates[0].y + o.plates[0].h <= 200);
+});
+
 test('ô nhập chat chỉ chiếm chỗ khi đang gõ', () => {
   for (const [typing, y] of [[false, 430], [true, 250 - 22.5 + 20]]) {
     const { o } = build([item(100, 430)], typing);

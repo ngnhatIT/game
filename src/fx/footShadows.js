@@ -67,7 +67,7 @@ export class FootShadows {
     const crowd = Math.max(1 - CALM.value, Math.min(0.6, this.mesh.count / 30)), on = this.on.value = idle || p.alive === false || !p.rig.group.visible ? 0 : Math.min(1, 0.3 + crowd * 1.4);
     HERO.value.x = p.x; HERO.value.z = p.z;
     for (const r of this.rings) {
-      r.visible = on > 0;
+      r.visible = on > 0 && (r === this.rings[0] || crowd > 0.2); // vắng thì khỏi in xuyên, kẻo vòng kẻ ngang ống chân
       r.position.set(p.x, 0.05, p.z);
       r.rotation.y = p.yaw ?? 0;
     }

@@ -164,6 +164,12 @@ export class Overlay {
       this.text(n.text, 0, 0, color, n.crit ? 5 : 4);
     }
     g.globalAlpha = 1;
+    // Người chơi cũng là vật phải né: tên tinh anh đè lên mặt mình lúc cận chiến thì không thấy mình đang làm gì.
+    this.body = null;
+    if (!inTown && this.project(p.x, 0, p.z)) {
+      const { x, y } = v;
+      if (this.project(p.x, 2.3, p.z)) this.body = { x: x - 26 * k, y: v.y, w: 52 * k, h: y - v.y };
+    }
     this.drawPlates(); // sau cùng: số bay ngang thì chui ra sau tên
   }
 
@@ -186,11 +192,11 @@ export class Overlay {
       const r = this.plates[i], right = this.walls[2];
       if (r.x + r.w > right.x && r.y < right.h) r.x = right.x - r.w - 3; // chui dưới bảng việc thì mất nửa tên
       // Tên nhường nhãn đồ chứ không ngược lại: quái đi lại, nhãn mà chạy theo thì không bấm trúng được.
-      for (let j = 0; j < labelCount + i; j++) {
-        const o = j < labelCount ? labels[j] : this.plates[j - labelCount];
-        if (r.x >= o.x + o.w || o.x >= r.x + r.w || r.y >= o.y + o.h || o.y >= r.y + r.h) continue;
+      for (let j = -1; j < labelCount + i; j++) {
+        const o = j < 0 ? this.body : j < labelCount ? labels[j] : this.plates[j - labelCount];
+        if (!o || r.x >= o.x + o.w || o.x >= r.x + r.w || r.y >= o.y + o.h || o.y >= r.y + r.h) continue;
         r.y = o.y - r.h - 3; // chỉ đi lên nên chắc chắn dừng
-        j = -1;
+        j = -2;
       }
       g.fillStyle = 'rgba(12,7,4,.78)';
       g.fillRect(r.x, r.y, r.w, r.h);
