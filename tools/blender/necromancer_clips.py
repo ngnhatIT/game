@@ -28,10 +28,11 @@ def run(t):
     fr, frp = foot(t, 1)
     fl, flp = foot(t + 0.5, -1)
     s, c = math.sin(a), math.cos(a)
-    return {**P, 'hips': (0, 0, 0.87 + 0.035 * math.cos(2 * a + 1.2)), 'hrot': (16, 12 * c, 3 * s), 'spine': (12, -20 * c - 4, 0), 'head': (8, 0, 0),
+    lag = math.cos(a - 0.7)  # cán hái nặng nên theo sau tay một nhịp
+    return {**P, 'hips': (0.012 * s, 0, 0.87 + 0.035 * math.cos(2 * a + 1.2)), 'hrot': (16, -9 * c, 3 * s), 'spine': (12 + 2 * math.cos(2 * a), 20 * c + 2, -3 * s), 'head': (8, 0, 0),
             'fr': fr, 'fl': fl, 'frp': frp, 'flp': flp, 'fry': 0, 'fly': 0,
-            'w': (0.36, 0.06 + 0.06 * c, 0.96 + 0.025 * math.cos(2 * a)), 'dir': (0.32, -0.75 + 0.06 * c, 0.62), 'edge': (0.5, 0.5, 0.6),
-            'lh': (-0.3, 0.12 - 0.3 * c, 1.02 + 0.1 * max(0, -c)), 'lpalm': (0, 0.6, -0.4)}
+            'w': (0.37 + 0.02 * s, 0.05 - 0.2 * c, 0.97 - 0.05 * lag + 0.05 * math.cos(2 * a - 0.5)), 'dir': (0.34 + 0.26 * lag, -0.72, 0.62 + 0.46 * lag + 0.12 * math.cos(2 * a - 1.1)), 'edge': (0.5 - 0.2 * lag, 0.5, 0.6),
+            'lh': (-0.3, 0.12 + 0.3 * c, 1.02 + 0.1 * max(0, c)), 'lpalm': (0, 0.6, -0.4)}
 
 
 def dash(t):
