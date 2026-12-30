@@ -146,7 +146,7 @@ function frenzy(g, p) {
       const { x, z, yaw } = p, struck = hit(g, p, { type: 'cone', x, z, yaw, radius: FRENZY.radius, arc: FRENZY.arc }, FRENZY.hit * k, { knock: 0.15 });
       const at = ahead(p, yaw, 2);
       g.barFx?.chop(at.x, at.z, { side: i ? 1 : -1, size: 2.7 + 0.08 * stack }); // hai rìu lửa bắt chéo chữ X, càng say càng to
-      if (!i) g.barFx?.scar(at.x, at.z, { form: 'cross', size: [2.1, 2.1], yaw: Math.PI / 4 + (Math.random() - 0.5) * 0.3, dur: 1.9 });
+      if (!i) g.barFx?.scar(at.x, at.z, { form: 'cross', size: [2.7, 2.7], yaw: Math.PI / 4 + (Math.random() - 0.5) * 0.3, dur: 2.4 });
       sparks(g, at.x, 1, at.z, 10);
       g.audio.play(i ? 'slash2' : 'slash', p);
       for (const m of struck.slice(0, 3)) gore(g, m.x, m.z, 5);

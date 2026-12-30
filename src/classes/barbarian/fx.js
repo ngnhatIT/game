@@ -108,7 +108,7 @@ const SCAR = (deep, heat = 1) => /* glsl */`
   }`;
 const SCARS = {
   // Hai vết rìu lửa bắt chéo.
-  cross: SCAR('float deep(vec2 p){ vec2 a=vec2(p.x-p.y,p.x+p.y)*.7071; return max(groove(a,uSize.y*.97,.34),groove(a.yx,uSize.y*.9,.3)); }', 1.2),
+  cross: SCAR('float deep(vec2 p){ vec2 a=vec2(p.x-p.y,p.x+p.y)*.7071; return max(groove(a,uSize.y*.97,.46),groove(a.yx,uSize.y*.9,.42)); }', 1.5),
   // Rãnh cày chạy dài theo vật kéo qua, hiện dần từ chân ra.
   furrow: SCAR('float deep(vec2 p){ float front=uSize.y*(-1.+uT*26./uSize.y); return max(groove(p,uSize.y,uSize.x*.5),.7*groove(p+vec2(uSize.x*.42,.3),uSize.y*.86,uSize.x*.2))*smoothstep(front,front-.5,p.y); }', .55),
   // Đất toác hình nón: các khe tỏa từ chân, càng xa càng nhiều nhánh.
