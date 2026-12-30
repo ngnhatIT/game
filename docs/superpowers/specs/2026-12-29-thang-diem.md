@@ -24,3 +24,4 @@ Hai trục Nhân vật và Chiêu thức cùng luật "mọi trục từ 8.0" th
 | Gốc (main 9ed08fa) | 7,2 | 6,2 | 5,5 | 7,7 | 7,4 | 6,8 | chưa chấm | chưa chấm |
 | Lần 1 (2d0cf5b, trước lượt sửa truyện thứ hai) | 8,7 | 7,8 | 8,6 | 8,0 | 8,4 | 8,3, chưa đạt vì Bản đồ | chưa chấm | chưa chấm |
 | Nền hai trục mới (main 714d5d9 gộp hh/mill, hh/fx) | | | | | | chưa đạt | 6,6 | 6,3 |
+| Lần 2 (38073ab) | 9,1 | 8,6 | 8,5 | 8,2 | 8,0 | chưa đạt vì hai trục đồ họa lớp | 7,8 | 7,7 |

@@ -149,14 +149,23 @@ test('dấu nguyền trên thân: gia hạn chứ không nhân đôi, rụng khi
   assert.deepEqual([s.fx.brands.decrepify.list.length, s.fx.brands.decrepify.mesh.visible], [0, false]);
 });
 
-test('Đổi Hồn: hai bóng khác nhau, đổi chỗ cho nhau rồi về pool', () => {
+test('Đổi Hồn: dải hồn nối đúng hai chỗ rồi về pool', () => {
   const s = stage();
   s.fx.trade({ x: 0, z: 0 }, { x: 0, z: 8 }, { duration: 0.5 });
-  const [one, two] = s.fx.shades.active, z = (o) => o.bodies.find((b) => b.visible).instanceMatrix.array[14];
-  assert.notEqual(one.bodies.findIndex((b) => b.visible), two.bodies.findIndex((b) => b.visible));
-  near(z(one), 0); near(z(two), 8);
+  const [{ u }] = s.fx.trades.active;
+  near(u.uFrom.value.z, 0); near(u.uTo.value.z, 8);
   s.run(0.55);
-  near(z(one), 8); near(z(two), 0);
-  s.run(0.5);
+  assert.equal(s.live(), 0);
+});
+
+test('dấu đất của các chiêu gọi và bia mộ hiện rồi về pool, không NaN', () => {
+  const s = stage();
+  for (const kind of ['graves', 'wick', 'rift']) s.fx.mark(kind, 1, 2, 0.5);
+  s.fx.gather(0, 0);
+  s.fx.grave(0, 0, { stone: true });
+  s.run(1.5);
+  assert.equal(s.live(), 5); // bia đứng lâu hơn hai cánh tay
+  assertFinite(s);
+  s.run(2);
   assert.equal(s.live(), 0);
 });
