@@ -9,7 +9,7 @@ import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
 import { ACT2, CHAPTER_STEPS, FAREWELL, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
 import { REGIONS } from '../src/world/regions.js';
 
-const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman hatch scare mooring namedGrave smallGrave'.split(' ');
+const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman scare mooring handlamp hatch namedGrave smallGrave sack valve forge stall'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
 // Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.
@@ -18,8 +18,14 @@ const CAST = { ...FOLK, ...Object.fromEntries(Object.entries(SETTLERS).map(([id,
 const SIDES = ['sunken', 'foundry', 'ossuary', 'icehall', 'wreck'];
 const NEEDS = {
   use: ['prop', 'name', 'n'], slay: ['name', 'type'], gather: ['item', 'n'], guard: ['prop', 'name', 'waves', 'foes', 'size'], moor: ['prop', 'name', 'n', 'waves', 'foes', 'size'], escort: ['npc', 'to', 'foes'],
+  bear: ['prop', 'name', 'n', 'rule', 'ambush'], chase: ['prop', 'name', 'type', 'path', 'n', 'bolt'], trail: ['prop', 'name', 'n', 'rule', 'slip'],
   talk: ['npc', 'lines'], reach: [], boss: ['boss'], clear: [], choose: ['npc', 'lines', 'options'], dig: ['prop', 'name', 'n'],
 };
+const MODES = ['lamp', 'load', 'heavy', 'items', 'last', 'noise', 'still', 'beat', 'weak', 'drain', 'glyphs', 'hail'];
+/** Động tác của một bước: kiểu bước cộng lối chơi riêng. */
+const act = (s) => [s.do, ...MODES.filter((k) => s[k]), ...(s.do === 'bear' && s.npc ? ['dẫn người'] : [])].join('+');
+/** Các đường đi của một việc: mỗi ngả một đường, không có lựa chọn thì một đường. */
+const paths = (d) => (d.steps.find((s) => s.do === 'choose')?.options.map((o) => o.id) ?? [undefined]).map((pick) => d.steps.filter((s) => !s.pick || s.pick === pick));
 const chapterIds = [...CHAPTERS, ...ACT2].map((c) => c.id);
 
 const lineOk = (line) => {
@@ -37,9 +43,9 @@ function stepOk(s, where) {
   if (s.name) assert.ok(s.name.length <= 26, `${where}: ${s.name}`);
   if (s.npc) assert.ok(SETTLERS[s.npc], `${where}: ${s.npc}`);
   for (const type of [s.type, ...(s.foes ?? []), ...(s.ambush?.foes ?? []), s.from].filter(Boolean)) assert.ok(FOES.includes(type), `${where}: ${type}`);
-  if (s.at) assert.ok(['mid', 'far', 'end'].includes(s.at), `${where}: ${s.at}`);
-  if (s.to) assert.ok(['far', 'end'].includes(s.to), `${where}: ${s.to}`);
-  if (s.do === 'use' && s.say) assert.equal(s.say.length, s.n, `${where}: mỗi vật một câu`);
+  if (s.at) assert.ok(['start', 'mid', 'far', 'end'].includes(s.at), `${where}: ${s.at}`);
+  if (s.to) assert.ok(['start', 'far', 'end'].includes(s.to), `${where}: ${s.to}`);
+  if (s.do === 'use' && s.say) assert.equal(s.say.length, s.items?.length ?? s.n, `${where}: mỗi vật một câu`);
   if (s.do === 'boss') assert.equal(LAIRS[s.boss], s.region, `${where}: ${s.boss}`);
   if (s.do === 'clear') assert.ok(REGIONS[s.region].side, where);
   // Người đứng ngoài bãi chỉ nói chuyện ở chỗ mình đứng; ai không có chỗ thì hiện ra tại bước.
@@ -54,7 +60,8 @@ function stepOk(s, where) {
     const [by, ways] = s.turn, picks = by === 'verdict' ? Object.keys(VERDICTS) : DEEDS.find((d) => d.id === by).steps.find((o) => o.do === 'choose')?.options.map((o) => o.id) ?? ['done'];
     for (const id in ways) { assert.ok(picks.includes(id), `${where}: ${id}`); assert.ok(!['do', 'region', 'n', 'prop'].some((k) => k in ways[id]), where); stepOk({ ...s, ...ways[id], turn: null }, `${where} ${id}`); }
   }
-  for (const line of [].concat(s.say ?? [], s.lines ?? [], ...(s.options ?? []).map((o) => o.lines ?? []))) lineOk(line);
+  if (s.items) assert.ok(s.slots.length === s.n && s.items.every((v) => v.to < s.n && v.clue), where);
+  for (const line of [].concat((s.say ?? []).flatMap?.((v) => (Array.isArray(v) && Array.isArray(v[0]) || (Array.isArray(v) && / /.test(v[0])) ? v : [v])) ?? s.say, Object.values(s.cues ?? {}), s.lines ?? [], ...(s.options ?? []).map((o) => o.lines ?? []))) lineOk(line);
   for (const o of s.options ?? []) { assert.ok(o.id && o.name && o.sub && o.reward, where); assert.ok(!o.reward.gift, `${where}: quà vĩnh viễn không nằm ở lựa chọn`); mats(o.reward); }
 }
 
@@ -89,7 +96,7 @@ test('việc phụ: đủ mười hai, phủ mọi vùng, dẫn vào mọi hầm
     assert.ok(d.name && d.why && d.hush && d.open.length && d.close.length, d.id);
     assert.equal(SETTLERS[d.giver]?.region, d.region, d.id);
     assert.ok(d.after === null || chapterIds.includes(d.after), d.id);
-    assert.ok(d.steps.length >= 3 && d.steps.length <= 4 && new Set(d.steps.map((s) => s.do)).size >= 3, d.id);
+    for (const list of paths(d)) assert.ok(list.length >= 3 && list.length <= 4 && new Set(list.map(act)).size >= 3, d.id);
     [...d.open, ...d.close].forEach(lineOk);
     mats(d.reward);
     assert.ok(d.reward.gold && d.reward.xp && d.reward.gift, d.id);
@@ -101,6 +108,20 @@ test('việc phụ: đủ mười hai, phủ mọi vùng, dẫn vào mọi hầm
   const items = DEEDS.flatMap((d) => d.steps).filter((s) => s.item).map((s) => s.item.id);
   assert.equal(new Set(items).size, items.length);
   assert.ok(!items.some((id) => Object.values(TYPES).some((t) => t.relic?.id === id)), 'trùng vật của việc vặt');
+});
+
+test('việc phụ không lặp khuôn: không trình tự nào quá hai lần, việc nào cũng có động tác riêng, mỗi ngả một bước khác', () => {
+  const seen = {};
+  for (const d of DEEDS) for (const key of new Set(paths(d).map((list) => list.map((s) => s.do).join()))) (seen[key] ??= []).push(d.id);
+  for (const key in seen) assert.ok(seen[key].length <= 2, `${key}: ${seen[key]}`);
+  for (const d of DEEDS) {
+    assert.ok(d.steps.some((s) => ['bear', 'chase', 'trail', 'moor', 'escort'].includes(s.do) || MODES.some((k) => s[k])), `${d.id} chỉ có động tác chung`);
+    const o = d.steps.find((s) => s.do === 'choose')?.options;
+    if (!o) continue;
+    const own = o.map((v) => d.steps.filter((s) => s.pick === v.id).map(act).join());
+    assert.ok(own.every(Boolean) && new Set(own).size === o.length, d.id);
+    for (const v of o) assert.ok(d.stay.some((s) => s.pick === v.id), `${d.id}: ngả ${v.id} không để lại gì`);
+  }
 });
 
 test('hai việc đầu game: Wend nhờ ngay, Pell đợi khép chương I cho người mới khỏi ngợp; thưởng điểm kỹ năng và máu', () => {

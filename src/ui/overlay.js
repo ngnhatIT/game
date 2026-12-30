@@ -257,7 +257,7 @@ export class Overlay {
       for (const { x, z, t } of h.ropes) {
         if (!this.project(x, 2.5, z)) continue;
         this.bar(v.x, v.y, 78 * k, 7 * k, t, t < 0.35 ? '#ff6a50' : '#8fd0a0');
-        this.text(t ? 'Dây' : 'Tuột dây', v.x, v.y - 7 * k, t < 0.35 ? '#ffb0a0' : '#dff2e2');
+        this.text(t ? h.word ?? 'Dây' : h.lost ?? 'Tuột dây', v.x, v.y - 7 * k, t < 0.35 ? '#ffb0a0' : '#dff2e2');
       }
       return;
     }

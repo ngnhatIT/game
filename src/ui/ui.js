@@ -281,7 +281,7 @@ export class UI {
 
   showDeath(onRevive) {
     const { cause, tip } = deathReport(this.game, this.game.lastFoe);
-    this.modal('death', 'Bạn Đã Gục Ngã', cause, { body: (box) => el('p', 'advice', box, tip), buttons: [{ label: this.game.rift?.inside ? `Đứng dậy, mất ${TOLL} giây` : 'Hồi sinh ở thành', run: onRevive }] });
+    this.modal('death', 'Bạn Đã Gục Ngã', cause, { body: (box) => el('p', 'advice', box, tip), buttons: [{ label: this.game.rift?.inside ? `Đứng dậy, mất ${TOLL} giây` : this.game.deeds?.refuge ? 'Tỉnh dậy bên bếp của Wulf' : 'Hồi sinh ở thành', run: onRevive }] });
   }
 
   showVictory(onRestart) {
