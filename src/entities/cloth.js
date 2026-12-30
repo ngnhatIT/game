@@ -1,34 +1,50 @@
 import * as THREE from 'three';
 
-const STEP = 1 / 60, GRAVITY = 9 * STEP * STEP;
+const STEP = 1 / 60, GRAVITY = 13 * STEP * STEP;
+const AIR = 0.99, REST = 0.93; // phần tốc độ còn lại mỗi bước: so với không khí, so với thân
 const Y = new THREE.Vector3(0, 1, 0);
 const ONE = new THREE.Vector3(1, 1, 1);
 const head = new THREE.Vector3(), goal = new THREE.Vector3(), dir = new THREE.Vector3(), axis = new THREE.Vector3();
-const vel = new THREE.Vector3(), near = new THREE.Vector3();
+const vel = new THREE.Vector3(), near = new THREE.Vector3(), drag = new THREE.Vector3();
 const a = new THREE.Vector3(), b = new THREE.Vector3();
 const parentQ = new THREE.Quaternion(), worldQ = new THREE.Quaternion(), align = new THREE.Quaternion(), scale = new THREE.Vector3();
 const M = new THREE.Matrix4(), local = new THREE.Matrix4();
 
-// Áo choàng lò xo: mỗi chuỗi xương là một sợi verlet, neo vào thân, bị chân đẩy ra.
+// Kéo về nếp may ở từng khớp; góc gập tối đa: khớp nào cũng được cong một ít nên vải lượn, không gãy ở một chỗ;
+// độ dốc cao nhất từng đoạn được hất lên: càng về gấu càng phải rủ, nên tung mạnh thì thành vòm chứ không dựng như ván.
+const KINDS = [
+  { name: 'coat', count: 6, stiff: [0.09, 0.03, 0.02], bend: [0.9, 0.5, 0.5], lift: [0.35, 0.15, 0], ring: true },
+  { name: 'cape', count: 3, stiff: [0.03, 0.012, 0.008], bend: [1.2, 0.7, 0.7], lift: [0.3, -0.1, -0.45] },
+];
+
+// Trục Z của xương trong hệ thế giới, chỉ lấy một thành phần ngang.
+const parentZ = (q, i) => (i ? 1 - 2 * (q.x * q.x + q.y * q.y) : 2 * (q.x * q.z + q.w * q.y));
+
+// Áo choàng lò xo: mỗi chuỗi xương là một sợi verlet, neo vào thân, bị lưng và chân đẩy ra, giữ khoảng cách với sợi bên cạnh.
 export class Cloth {
   constructor(root, k, kinds = ['coat', 'cape']) {
     this.k = k;
     this.chains = [];
+    this.pairs = [];
     const bone = (n) => root.getObjectByName(n);
-    for (const [name, count, stiff] of [['coat', 6, 0.1], ['cape', 3, 0.045]]) {
+    for (const { name, count, stiff, bend, lift, ring } of KINDS) {
       if (!kinds.includes(name)) continue;
+      const first = this.chains.length;
       for (let i = 0; i < count; i++) {
-        const bones = [0, 1, 2].map((j) => bone(`${name}${i}_${j}`));
+        const bones = [0, 1, 2].map((j) => bone(`${name}${i}_${j}`)), three = () => bones.map(() => new THREE.Vector3());
         this.chains.push({
-          stiff, legs: name === 'coat', bones, parent: bones[0].parent,
+          stiff, lift, bones, parent: bones[0].parent, turn: bend.map((v) => [Math.cos(v), Math.sin(v)]), phase: i * 2.3 + first,
           rest: bones.map((o) => ({ p: o.position.clone(), q: o.quaternion.clone() })),
           len: bones.map((o, j) => (bones[j + 1] ?? o).position.length() * k),
-          tip: bones.map(() => new THREE.Vector3()), prev: bones.map(() => new THREE.Vector3()),
+          tip: three(), prev: three(), aim: three(),
         });
+        if (i) this.pairs.push([first + i - 1, first + i, [0, 0, 0]]);
       }
+      if (ring) this.pairs.push([first + count - 1, first, [0, 0, 0]]);
     }
-    this.legs = ['R', 'L'].flatMap((s) => [[bone(`thigh_${s}`), bone(`shin_${s}`), 0.115 * k], [bone(`shin_${s}`), bone(`foot_${s}`), 0.1 * k]]);
-    this.acc = 0;
+    const body = [['hips', 'neck', 0.15], ...['R', 'L'].flatMap((s) => [[`thigh_${s}`, `shin_${s}`, 0.115], [`shin_${s}`, `foot_${s}`, 0.1]])];
+    this.body = body.map(([from, to, r]) => [bone(from), bone(to), r * k]).filter(([from, to]) => from && to);
+    this.acc = this.time = 0;
     this.fresh = true;
     this.anchor = new THREE.Vector3(Infinity);
   }
@@ -37,10 +53,12 @@ export class Cloth {
   update(dt, group) {
     if (group.position.distanceToSquared(this.anchor) > 4 * this.k * this.k) this.fresh = true; // vừa dịch chuyển
     this.anchor.copy(group.position);
+    this.time += dt;
     this.acc = Math.min(this.acc + dt, STEP * 2);
     const steps = this.fresh ? 0 : Math.floor(this.acc / STEP + 1e-3);
     this.acc -= steps * STEP;
     for (const c of this.chains) this.solve(c, steps);
+    for (const [i, j, gap] of this.pairs) this.hold(this.chains[i], this.chains[j], gap);
     this.fresh = false;
   }
 
@@ -52,23 +70,30 @@ export class Cloth {
       M.multiply(local).decompose(head, worldQ, scale);
       axis.copy(Y).applyQuaternion(worldQ);
       goal.copy(head).addScaledVector(axis, c.len[j]);
-      const tip = c.tip[j], prev = c.prev[j];
+      const tip = c.tip[j], prev = c.prev[j], aim = c.aim[j];
       if (this.fresh) {
         tip.copy(goal);
         prev.copy(goal);
+        aim.copy(goal);
       }
+      if (steps) drag.subVectors(goal, aim).divideScalar(steps);
       for (let k = 0; k < steps; k++) {
-        vel.subVectors(tip, prev).multiplyScalar(0.92);
+        vel.subVectors(tip, prev).sub(drag).multiplyScalar(REST).addScaledVector(drag, AIR);
         prev.copy(tip);
         tip.add(vel);
         tip.y -= GRAVITY;
-        tip.lerp(goal, j === 0 ? c.stiff * 2 : c.stiff);
+        // Gió do chính mình chạy và vung: các sợi phập phồng lệch nhịp nên vạt áo có nếp.
+        const wave = Math.sin(this.time * 9 + c.phase - j * 1.3) * Math.min(0.09, vel.length()) * 0.16;
+        tip.x += parentZ(worldQ, 0) * wave;
+        tip.z += parentZ(worldQ, 2) * wave;
+        tip.lerp(goal, c.stiff[j]);
       }
+      if (steps) aim.copy(goal);
       this.reach(tip, c.len[j]);
-      if (c.legs) for (const [from, to, r] of this.legs) this.pushOut(tip, from, to, r);
+      for (const [from, to, r] of this.body) this.pushOut(tip, from, to, r);
       if (tip.y < 0.04) tip.y = 0.04;
-      this.reach(tip, c.len[j]);
-      align.setFromUnitVectors(axis, dir.subVectors(tip, head).normalize());
+      this.bend(tip, c.turn[j], c.lift[j], c.len[j]);
+      align.setFromUnitVectors(axis, dir);
       worldQ.premultiply(align);
       c.bones[j].quaternion.copy(parentQ.invert()).multiply(worldQ);
       M.compose(head, worldQ, scale);
@@ -78,6 +103,35 @@ export class Cloth {
   reach(tip, len) {
     dir.subVectors(tip, head).normalize();
     tip.copy(head).addScaledVector(dir, len);
+  }
+
+  // Giữ chiều dài, và không gập quá góc cho phép so với đoạn trên.
+  bend(tip, [cos, sin], lift, len) {
+    dir.subVectors(tip, head).normalize();
+    const along = dir.dot(axis);
+    if (along < cos) {
+      dir.addScaledVector(axis, -along);
+      if (dir.lengthSq() < 1e-8) dir.set(axis.y, -axis.x, 0); // ngược hẳn hướng: ngả về một bên bất kỳ
+      dir.normalize().multiplyScalar(sin).addScaledVector(axis, cos).normalize();
+    }
+    if (dir.y > lift) {
+      const flat = Math.hypot(dir.x, dir.z), k = Math.sqrt(1 - lift * lift) / (flat || 1);
+      dir.set(flat ? dir.x * k : k, lift, dir.z * k);
+    }
+    tip.copy(head).addScaledVector(dir, len);
+  }
+
+  // Hai sợi cạnh nhau là cùng một tấm vải: không bị kéo rời, không chập vào nhau.
+  hold(c, d, gap) {
+    for (let j = 0; j < 3; j++) {
+      const p = c.tip[j], q = d.tip[j], l = near.subVectors(q, p).length();
+      if (this.fresh) { gap[j] = l; continue; }
+      const want = Math.min(gap[j] * 1.2, Math.max(gap[j] * 0.65, l));
+      if (want === l || l < 1e-5) continue;
+      near.multiplyScalar((l - want) / l / 2);
+      p.add(near); c.prev[j].add(near);
+      q.sub(near); d.prev[j].sub(near);
+    }
   }
 
   pushOut(p, from, to, r) {
