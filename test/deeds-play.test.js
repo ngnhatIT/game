@@ -1,7 +1,7 @@
 // Chơi thật từng việc phụ, từng ngả, trong ván giả: mỗi động tác mới đi đúng luật của nó, bản lưu cũ đi tiếp được tới lúc trả việc.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gap, is, makeGame, perish, run, slay, STEP, wire } from './cr-001-world.js';
+import { gap, is, makeGame, perish, run, settled, slay, STEP, wire } from './cr-001-world.js';
 import { DEEDS } from '../src/rpg/deedsData.js';
 import { nextStop, stopText } from '../src/rpg/guide.js';
 import { canStand, findPath } from '../src/world/pathfinding.js';
@@ -332,5 +332,19 @@ test('chữ viết và cụm lửa luôn nằm trên bãi trống: nét nào cũ
       const [a, b, c] = g.deeds.places.steps[`${id}:${i}`], [short, long] = [gap(a, b), gap(b, c), gap(a, c)].sort((x, y) => x - y);
       assert.ok((short + long) / 4.5 + 2 * s.hold < s.last, `hạt ${seed}: ${id} chạy không kịp`);
     }
+  }
+});
+
+test('áp giải tới đầu vùng đi trọn được cả khi boss của vùng còn đứng đó', async () => {
+  for (const seed of [5, 99]) for (const [id, pick] of [['stakes', 'exile'], ['letters', 'tell']]) {
+    const g = await begin(id, { seed }), j = job(g);
+    g.deeds.choice[id] = pick;
+    j.at = j.steps.findIndex((s) => s.do === 'escort');
+    g.deeds.rev++;
+    g.zones.enter(j.steps[j.at].region);
+    await settled(g);
+    assert.ok(g.bosses.here?.alive, `${id}: ca này cần có boss`);
+    finish(g, id, pick);
+    assert.equal(g.deeds.state(id), 'ready');
   }
 });

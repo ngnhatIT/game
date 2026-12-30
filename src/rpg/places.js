@@ -95,7 +95,7 @@ export function placesOf(map, region, jobs, folk) {
     }
     if (step.glyphs) for (const p of list) Object.assign(p, nearestFree(map, p.x - PEN, p.z - PEN)); // bảng đứng phía trên, chữ viết trên khoảng trống ngay dưới nó
     if (step.do === 'moor' || step.tight) { // các cọc sau quây quanh cọc đầu, chạy thẳng từ cọc nọ sang cọc kia được
-      taken.length -= list.length - 1;
+      if (step.tight) taken.length -= list.length - 1; // bước cũ không có `tight` thì giữ nguyên chỗ đã chiếm, vật đặt sau khỏi dời
       list.length = 1;
       const [at] = list, x = toCell(at.x), z = toCell(at.z), room = open.filter((p) => lineClear(map, at.x, at.z, toWorld(p.x), toWorld(p.z), 0.5));
       while (list.length < n) {

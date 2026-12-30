@@ -23,7 +23,7 @@ const NEEDS = {
 };
 const MODES = ['lamp', 'load', 'heavy', 'items', 'last', 'noise', 'still', 'beat', 'weak', 'drain', 'glyphs', 'hail'];
 /** Động tác của một bước: kiểu bước cộng lối chơi riêng. */
-const act = (s) => [s.do, ...MODES.filter((k) => s[k])].join('+');
+const act = (s) => [s.do, ...MODES.filter((k) => s[k]), ...(s.do === 'bear' && s.npc ? ['dẫn người'] : [])].join('+');
 /** Các đường đi của một việc: mỗi ngả một đường, không có lựa chọn thì một đường. */
 const paths = (d) => (d.steps.find((s) => s.do === 'choose')?.options.map((o) => o.id) ?? [undefined]).map((pick) => d.steps.filter((s) => !s.pick || s.pick === pick));
 const chapterIds = [...CHAPTERS, ...ACT2].map((c) => c.id);
@@ -76,7 +76,7 @@ test('việc phụ: đủ mười hai, phủ mọi vùng, dẫn vào mọi hầm
     assert.ok(d.name && d.why && d.hush && d.open.length && d.close.length, d.id);
     assert.equal(SETTLERS[d.giver]?.region, d.region, d.id);
     assert.ok(d.after === null || chapterIds.includes(d.after), d.id);
-    for (const list of paths(d)) assert.ok(list.length >= 3 && list.length <= 4 && new Set(list.map(act)).size >= (d.id === 'latehome' ? 2 : 3), d.id); // latehome: đèn mang đi hai lượt, lượt sau có người theo
+    for (const list of paths(d)) assert.ok(list.length >= 3 && list.length <= 4 && new Set(list.map(act)).size >= 3, d.id);
     [...d.open, ...d.close].forEach(lineOk);
     mats(d.reward);
     assert.ok(d.reward.gold && d.reward.xp && d.reward.gift, d.id);
