@@ -223,14 +223,14 @@ export class Decals {
     return free < 0 ? soon : free;
   }
 
-  /** `life`: giây, chiêu nhỏ 6 tới 8, chiêu lớn 12 tới 15; nửa sau mờ dần. */
+  /** `life`: giây, chiêu nhỏ 6 tới 8, chiêu lớn 12 tới 15; hơn một phần ba cuối mờ dần. */
   add(x, z, { kind = 'scorch', radius = 2, color, life, yaw = Math.random() * TAU } = {}) {
     const K = KINDS[kind], i = this.slot(), m = this.mesh.instanceMatrix.array, o = i * 16;
     const c = Math.cos(yaw) * radius, s = Math.sin(yaw) * radius;
     m[o] = c; m[o + 2] = -s; m[o + 5] = 1; m[o + 8] = s; m[o + 10] = c;
     m[o + 12] = x; m[o + 13] = Y; m[o + 14] = z; m[o + 15] = 1;
     const a = this.info.array, j = i * 4;
-    a[j] = K.id; a[j + 1] = this.time; a[j + 2] = Math.min(LONGEST, Math.max(life ?? K.life, kind !== 'rune' && !(life < FLICKER) ? SHORTEST : 0)); a[j + 3] = Math.ceil(a[j + 2] * 4.5) + Math.random() * 0.99;
+    a[j] = K.id; a[j + 1] = this.time; a[j + 2] = Math.min(LONGEST, Math.max(life ?? K.life, kind !== 'rune' && !(life < FLICKER) ? SHORTEST : 0)); a[j + 3] = Math.ceil(a[j + 2] * 3.8) + Math.random() * 0.99;
     C.set(color ?? K.color).toArray(this.color.array, i * 3);
     this.mesh.instanceMatrix.needsUpdate = this.info.needsUpdate = this.color.needsUpdate = true;
   }
