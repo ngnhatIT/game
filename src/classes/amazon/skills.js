@@ -263,6 +263,7 @@ function shatter(g, p, m) {
 
 // ---- Tên Dẫn Lối
 const SWIFT = [0xffe6b8, 0x8a5a2c]; // màu lông én, tách hẳn khỏi lục của Mũi Tên Phép
+const SWIFT_HIT = [0xd8a25a, 0x6a4420];
 const SEEK = { mult: 0.95, hunts: 5, more: 10, range: 13, pair: 0.65, taste: 0.2 };
 
 function guided(g, p, aim) {
@@ -292,7 +293,7 @@ function guided(g, p, aim) {
         onEnd: (b) => { const m = [...b.hit].pop(); if (b.gone < 59 && m?.alive) g.huntFx?.stick(m, b.yaw, { color: SWIFT[0], size: 1.7, life: 2 }); else g.huntFx?.plant(b.x, b.z, b.yaw, { color: SWIFT[0], size: 1.7 }); },
         onHit(m, b) {
           land(g, m, b, SWIFT[0], 0.8);
-          wallop(g, m, b.yaw, SWIFT, 0.8);
+          wallop(g, m, b.yaw, SWIFT_HIT, 0.6);
           g.huntFx?.scatter(m.x, 1.3, m.z, { kind: 'feather', color: 0xffe6c4, count: 5, speed: 3.4, up: 2.4, life: 1.6 });
           g.huntFx?.hoop(m.x, 1.2, m.z, b.yaw, { color: SWIFT[0], radius: 1.1, drift: 0.8 });
           if (taste) b.power += SEEK.mult * k * SEEK.taste;
