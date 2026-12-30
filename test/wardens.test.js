@@ -75,6 +75,17 @@ test('kẻ giữ hầm gục ngay trên cổng: rương dạt ra ngoài tầm b�
   }
 });
 
+test('bản lưu cũ: chủ hầm đã chết, rương nằm giữa phòng cuối nơi nay có thêm cổng thì rương dạt ra, chủ hầm không sống lại', () => {
+  for (const id of ['foundry', 'icehall']) {
+    const { g, map, record } = stage(id), x = toWorld(map.end.cx), z = toWorld(map.end.cz);
+    g.monsters.load(map, 1);
+    record.memo = { warden: true, hoard: { x, z } };
+    g.wardens.settle(record);
+    assert.ok(!g.monsters.active.some((m) => m.warden), id);
+    assert.ok(Math.hypot(record.memo.hoard.x - x, record.memo.hoard.z - z) >= 3, id);
+  }
+});
+
 test('hạ kẻ giữ hầm: chắc chắn món Hiếm và vàng, để lại rương mở đúng một lần, cả vòng không trở lại', () => {
   const { g, record, bosses: [m] } = stage('sunken');
   slay(g, m);

@@ -1,4 +1,4 @@
-"""Nướng nền sáu hầm: npm run models -- ground_halls. Gạch nhà thờ, gạch xưởng đúc, khảm đầu xương, băng nứt, ván tàu, đá đen.
+"""Nướng nền tám hầm: npm run models -- ground_halls. Gạch nhà thờ, gạch xưởng đúc, khảm đầu xương, băng nứt, ván tàu, đá đen, muối đẽo, sàn gỗ xương cá.
 
 Dùng nguyên bộ dựng và chụp của ground.py. Thử nhanh: HALLS=deck SIZE=512 npm run models -- ground_halls
 """
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import ground
 from ground import Ground, fbm, voronoi, step, mix, rgb, SIZE
 
-ground.MEAN['slate'] = 0.13
+ground.MEAN.update(slate=0.13, brine=0.16, herring=0.13)
 G01 = (np.arange(SIZE) + 0.5) / SIZE
 
 
@@ -186,7 +186,66 @@ def slate():
     return g
 
 
-for name in os.environ.get('HALLS', 'tile paver knuckle ice deck slate').split():
+def brine():
+    """Nền mỏ muối: vỉa hồng trắng cuộn vân, nhát cuốc chéo, muối vụn giẫm nát."""
+    R = ground.R
+    a1, a2, big, m = voronoi(49, fbm(3, 1.2) * 0.02, fbm(3, 1.2) * 0.02)
+    mid, fine, slow = fbm(6, 0.9), fbm(80, 0.3), fbm(2, 1.5, 14)
+    band = np.sin(slow * 2.2 + fbm(5, 1.0, 90) * 0.5 + np.arange(SIZE)[:, None] / SIZE * 6.28318 * 2)
+    # Mặt đẽo: mảnh nhỏ gồ ghề, mỗi mảnh nghiêng một phía nên bắt sáng khác nhau
+    c1, c2, chip, k = voronoi(324, fbm(5, 1) * 0.01, fbm(5, 1) * 0.01)
+    g01 = np.arange(SIZE) / SIZE * 18
+    lean = R.normal(0, 1, k)[chip] * np.sin(g01[None, :] * 0.9) + R.normal(0, 1, k)[chip] * np.sin(g01[:, None] * 0.9)
+    col = mix(rgb(0.4, 0.245, 0.215), rgb(0.6, 0.47, 0.43), step(-0.9, 0.5, band + mid * 0.25))
+    col = mix(col, rgb(0.76, 0.68, 0.65), step(0.86, 1.0, band) * 0.7)
+    col = col * (R.uniform(0.82, 1.14, m)[big] * R.uniform(0.86, 1.12, k)[chip] * (1 + 0.09 * mid + 0.05 * fine))[..., None]
+    # Nhát cuốc: vệt ngắn xiên theo từng mảng đẽo
+    strokes = np.maximum(fbm(10, 0.35, 1e9, (0.5, 5)), 0)
+    strokes = np.where((R.random(m) < 0.5)[big], strokes, np.maximum(fbm(10, 0.35, 1e9, (5, 0.5)), 0))
+    split = step(0.007, 0.001, a2 - a1) * step(-0.6, 0.4, fbm(5, 0.9))
+    dust = step(0.35, 1.3, fbm(3, 1.1))
+    col = mix(col, rgb(0.17, 0.07, 0.06), split * 0.8)
+    col = mix(col, rgb(0.66, 0.55, 0.51) * (1 + 0.12 * fine[..., None]), dust * 0.62)
+    h = R.normal(0, 0.02, m)[big] + (lean * 0.007 - step(0.006, 0.0, c2 - c1) * 0.012) * (1 - dust) - step(0.5, 2.2, strokes) * 0.024 * (1 - dust) + mid * 0.006 + fine * 0.0018 - split * 0.05 + dust * 0.012
+    g = Ground(8.0, h, col, 0.72 - 0.18 * step(0.72, 0.97, band) + 0.12 * dust)
+    for _ in range(900):
+        p = g.spot()
+        g.stone(0.012 + 0.018 * R.pareto(2.6), [rgb(0.78, 0.7, 0.66), rgb(0.45, 0.24, 0.2), rgb(0.62, 0.46, 0.41)][R.integers(3)], 0.55, at=p, sharp=1, sink=0.35)
+    return g
+
+
+def herring():
+    """Sàn gỗ xương cá của nhà may: ván sẫm xen ván khảm vỏ trai, cát lọt khe, kim rơi."""
+    n, w = 24, 4
+    R = ground.R
+    x, y = np.broadcast_to(G01[None, :] * n, (SIZE, SIZE)), np.broadcast_to(G01[:, None] * n, (SIZE, SIZE))
+    i, j = x.astype(int), y.astype(int)
+    k, fx, fy = (i - j) % (2 * w), x - i, y - j
+    flat = k < w  # ván nằm ngang, còn lại là ván đứng
+    along = np.where(flat, k + fx, 2 * w - 1 - k + fy)
+    across = np.where(flat, fy, fx)
+    a, b = np.where(flat, (i - k) % n, i), np.where(flat, j, (j - (2 * w - 1 - k)) % n)
+    who = a * n + b
+    e = np.minimum(np.minimum(along, w - along), np.minimum(across, 1 - across)) - np.maximum(fbm(9, 0.8) - 1.2, 0) * 0.06
+    top = step(0.025, 0.08, e)
+    gx, gy = fbm(6, 0.5, 1e9, (6, 0.4)), fbm(6, 0.5, 1e9, (0.4, 6))
+    grain, fine, mid = np.where(flat, gx, gy), fbm(70, 0.3), fbm(5, 1)
+    tone = R.uniform(0.6, 1.3, n * n)[who]
+    wood = mix(rgb(0.13, 0.085, 0.07), rgb(0.3, 0.2, 0.155), step(-1.4, 1.6, grain)) * tone[..., None]
+    nacre = (R.random(n * n) < 0.055)[who]
+    sheen = 0.5 + 0.5 * np.sin(fbm(4, 1.2, 40) * 4)
+    wood = np.where(nacre[..., None], mix(rgb(0.36, 0.31, 0.33), rgb(0.25, 0.32, 0.34), sheen) * (0.9 + 0.1 * tone[..., None]), wood)
+    worn = step(0.3, 1.7, fbm(3, 1.1))
+    wood = mix(wood, rgb(0.33, 0.28, 0.25), worn * 0.4 * ~nacre)
+    col = mix(rgb(0.1, 0.085, 0.075), wood, top)
+    h = (0.05 + R.normal(0, 0.005, n * n)[who] + R.normal(0, 0.008, n * n)[who] * (across - 0.5) + grain * 0.0022 * ~nacre) * top + 0.012 * (1 - top)
+    g = Ground(7.0, h, col, 0.72 - 0.22 * top - 0.12 * nacre + 0.12 * worn)
+    for _ in range(420):
+        g.stone(0.01 + 0.012 * R.pareto(2.8), [rgb(0.5, 0.44, 0.4), rgb(0.42, 0.14, 0.14), rgb(0.35, 0.33, 0.32)][R.integers(3)], 0.6, sharp=R.random() < 0.4, sink=0.4)
+    return g
+
+
+for name in os.environ.get('HALLS', 'tile paver knuckle ice deck slate brine herring').split():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ground.BALL = ground.ball()
     ground.R = np.random.default_rng(sum(map(ord, name)))

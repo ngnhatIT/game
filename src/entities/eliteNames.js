@@ -10,6 +10,8 @@ const FOLK = {
   harbor: ['Thủy Thủ Bram', 'Lão Vá Buồm', 'Cô Bán Cá', 'Anh Thắt Nút', 'Đầu Bếp Tàu', 'Cai Bến Morrow', 'Thằng Trốn Vé', 'Ông Kéo Neo', 'Bà Khách Mũ Xanh', 'Hoa Tiêu Lune', 'Phu Khoang Đáy', 'Lính Đếm Người', 'Cậu Say Sóng', 'Ông Trét Thuyền'],
   coral: ['Người Đứng Thứ Chín', 'Cô Cầm Va Li', 'Ông Hỏi Giờ', 'Bà Giữ Chỗ', 'Anh Đứng Hộ', 'Chị Bế Gối', 'Lão Ngủ Đứng', 'Cậu Chen Hàng', 'Người Không Xu', 'Bà Gói Cơm', 'Ông Mang Lồng Chim', 'Cô Viết Thư', 'Đôi Giày Lẻ', 'Người Quay Lưng'],
   mill: ['Lão Đập Lúa', 'Cô Bó Rạ', 'Thằng Đuổi Quạ', 'Ông Mài Hái', 'Bà Sàng Thóc', 'Chú Đánh Xe Bò', 'Mụ Mót Lúa', 'Anh Vác Bao', 'Bé Coi Trâu', 'Ông Vá Cánh Cối', 'Chị Giần Cám', 'Bác Đếm Thúng', 'Cậu Leo Đụn', 'Người Ngủ Kho'],
+  mine: ['Thợ Cuốc Lem', 'Anh Đẩy Goòng', 'Lão Giữ Đèn', 'Cậu Bấm Chuông', 'Ông Chống Lò', 'Thằng Dắt Ngựa Mù', 'Thợ Khoan Udo', 'Người Ca Đêm', 'Bác Kéo Trục', 'Chị Nhặt Muối Vụn', 'Phu Cõng Bao', 'Lão Gõ Trần', 'Người Thứ Tư', 'Anh Quên Đèn'],
+  bridal: ['Cô Xâu Kim', 'Chị Vắt Sổ', 'Bà Hồ Vải', 'Cô Đính Ngọc', 'Mẹ Cô Dâu', 'Cô Phù Dâu Thừa', 'Người Đo Vai', 'Bà Là Khăn', 'Chú Rể Tới Sớm', 'Cô Thêu Tên', 'Dì Giữ Nhẫn', 'Người Đặt Cọc', 'Cô Thử Lần Ba', 'Bà Nhặt Ghim'],
 };
 const HOME = { den: 'wild', sunken: 'swamp', foundry: 'ash', ossuary: 'abbey', icehall: 'frost', wreck: 'harbor', ferry: 'coral' };
 export const NICKNAMES = {

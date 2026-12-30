@@ -35,6 +35,25 @@ test('bảng vùng: nối hai chiều, đi được từ thành tới mọi nơi
   assert.deepEqual(CRYPTS, ['crypt1', 'crypt2', 'crypt3']);
 });
 
+test('đường tắt dưới đất: hai hầm hai cổng, nextRegion không dẫn xuyên, không lối nào vòng qua khóa đèo sang Hồi Hai', () => {
+  for (const [a, b] of [['mine', 'bridal'], ['foundry', 'icehall'], ['sunken', 'ossuary']]) assert.ok(REGIONS[a].links[1] === b && REGIONS[b].links[1] === a, a);
+  assert.deepEqual([nextRegion('salt', 'coral'), nextRegion('ash', 'frost')], ['harbor', 'abbey']);
+  const seen = new Set(['town']); // đi bộ khi cổng Đèo Băng sang Đồng Muối còn khóa (deeds.bars)
+  for (const id of seen) for (const to of REGIONS[id].links) if (id !== 'frost' || to !== 'salt') seen.add(to);
+  assert.deepEqual([...seen].filter((id) => REGIONS[id].act === 2), []);
+});
+
+test('hầm vòng: hai nhánh rời nhau tới phòng cuối, kho khuất ngoài mọi phòng, đường tim liền mạch và trống', () => {
+  for (const id of ['mine', 'bridal']) for (let seed = 1; seed <= 60; seed++) {
+    const d = make(id, seed), at = `${id}/${seed}`, { start, end, chest } = d;
+    const reach = (shut) => { const seen = new Set([start.cz * d.size + start.cx]); for (const c of seen) for (const n of [c - 1, c + 1, c - d.size, c + d.size]) if (!seen.has(n) && cellAt(d, n % d.size, (n / d.size) | 0) === 1 && !shut(n % d.size, (n / d.size) | 0)) seen.add(n); return seen; };
+    const mids = d.rooms.filter((r) => r !== start && r !== end), inside = (r) => (x, z) => x >= r.x && z >= r.z && x < r.x + r.w && z < r.z + r.h;
+    for (const r of mids) assert.ok(reach(inside(r)).has(end.cz * d.size + end.cx), `${at}: bịt một phòng là hết đường`);
+    assert.ok(reach(() => false).has(chest.z * d.size + chest.x) && !d.rooms.some((r) => inside(r)(chest.x, chest.z)), `${at}: kho`);
+    assert.ok(d.track.length > 30 && d.track.every((c) => c.dirs && cellAt(d, c.x, c.z) === 1), `${at}: đường tim`);
+  }
+});
+
 test('mọi vùng: lối đi khớp bảng nối, lối đi, trụ, bàn thờ, rương đều trống và tới được', () => {
   for (const [name, id, d] of maps) {
     const def = REGIONS[id];
@@ -42,7 +61,7 @@ test('mọi vùng: lối đi khớp bảng nối, lối đi, trụ, bàn thờ, 
     assert.deepEqual(d.exits.map((e) => e.to), def.links, name);
     assert.equal(Boolean(d.waypoint), def.waypoint, name);
     assert.equal(Boolean(d.boss), Boolean(def.boss), name);
-    assert.equal(Boolean(d.chest), def.gen === 'wild', name);
+    assert.equal(Boolean(d.chest), def.gen === 'wild' || Boolean(def.ring), name);
     if (def.gen === 'wild') assert.ok(d.shrines.length >= 2 && d.shrines.length <= 3, `${name}: ${d.shrines.length} bàn thờ`);
     for (const e of d.exits) assert.ok(['gate', 'stairs', 'cave'].includes(e.kind), name);
     const spots = [...d.exits, ...d.shrines, d.waypoint, d.chest].filter(Boolean);
