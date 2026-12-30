@@ -9,13 +9,17 @@ Mỗi trục 0 tới 10, mỗi điểm phải kèm ảnh chụp hoặc bước �
 | Bản đồ | Vài vùng na ná nhau | Nhiều vùng khác màu nhưng nối thành một đường thẳng, ít nơi để rẽ | Có nhánh rẽ, hầm phụ ở phần lớn các vùng, vùng nào cũng có vật mốc riêng, có bản đồ thế giới để thấy mình đang ở đâu và còn gì chưa tới |
 | Nhiệm vụ | Chỉ đếm quái | Có vài loại việc sinh tự động, thưởng vàng đồ | Có việc phụ viết tay gắn với địa điểm, nhiều bước, người giao có chuyện riêng, thưởng vĩnh viễn hoặc độc nhất, có lựa chọn |
 | Hình ảnh | Khối thô, đơn sắc | Có ánh sáng và chất liệu, nhưng cảnh lặp hoặc khó đọc trong giao tranh | Mỗi vùng nhận ra ngay từ ảnh không chữ, ánh sáng có chủ ý, vật mốc đáng nhìn, giao tranh vẫn đọc được, chạy mượt |
+| Nhân vật | Hình khối thô, các lớp na ná nhau | Nhận ra lớp, nhưng chất liệu phẳng, chi tiết giả bằng khối nhọn, động tác cứng | Năm lớp nhận ra từ bóng đen, da vải thép xương phân biệt được, lại gần vẫn có chi tiết đáng nhìn, động tác có đà và sức nặng, đổi trang bị thấy đổi hình |
+| Chiêu thức | Vòng tròn đổi màu | Mỗi chiêu một hiệu ứng nhưng nhiều chiêu na ná, thiếu lực hoặc che mất trận | Mỗi lớp một ngôn ngữ hình riêng, chiêu có lấy đà, bung và dư âm, chiêu lớn trông lớn, trúng đòn thấy lực, trận đông vẫn đọc được |
 | Cuốn hút | Không rõ làm gì tiếp | Biết việc kế tiếp, nhưng nhịp đều đều | 20 phút đầu có móc câu, bất ngờ và phần thưởng dồn dập; lúc nào cũng thấy một thứ kế tiếp muốn tới |
 
-**Đạt** khi điểm chung từ 8.0 trở lên và cả ba trục trọng tâm (cốt truyện, bản đồ, nhiệm vụ) lẫn hình ảnh đều từ 8.0. Không lấy trung bình để che một trục yếu.
+**Đạt** khi CẢ BẢY trục đều từ 8.0 trở lên. Không lấy trung bình để che một trục yếu.
 Bản gốc cũng được chấm bằng đúng thang này trước khi sửa, để biết thang có quá dễ không.
 
+Hai trục Nhân vật và Chiêu thức cùng luật "mọi trục từ 8.0" thêm ngày 2026-12-30 theo yêu cầu người dùng, trước khi bắt đầu nâng đồ họa lớp.
+
 ## Kết quả chấm
-| Bản | Cốt truyện | Bản đồ | Nhiệm vụ | Hình ảnh | Cuốn hút | Chung |
-|---|---|---|---|---|---|---|
-| Gốc (main 9ed08fa) | 7,2 | 6,2 | 5,5 | 7,7 | 7,4 | 6,8 |
-| Lần 1 (2d0cf5b, trước lượt sửa truyện thứ hai) | 8,7 | 7,8 | 8,6 | 8,0 | 8,4 | 8,3, chưa đạt vì Bản đồ |
+| Bản | Cốt truyện | Bản đồ | Nhiệm vụ | Hình ảnh | Cuốn hút | Chung | Nhân vật | Chiêu thức |
+|---|---|---|---|---|---|---|---|---|
+| Gốc (main 9ed08fa) | 7,2 | 6,2 | 5,5 | 7,7 | 7,4 | 6,8 | chưa chấm | chưa chấm |
+| Lần 1 (2d0cf5b, trước lượt sửa truyện thứ hai) | 8,7 | 7,8 | 8,6 | 8,0 | 8,4 | 8,3, chưa đạt vì Bản đồ | chưa chấm | chưa chấm |
