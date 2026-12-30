@@ -8,6 +8,7 @@ import { lineClear, moveCircle, canStand } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
 import { eliteName } from './eliteNames.js';
 import { PACKS, mixOf } from './packs.js';
+import { wearRegion } from './regionBits.js';
 import { TYPES } from './types.js';
 
 export { PACKS, TYPES };
@@ -163,6 +164,7 @@ class Monster extends Actor {
     this.yaw = yaw;
     this.shine = this.elite ? SHINE : 1;
     this.dress((HUES[this.region] ?? HUES.crypt1)[Math.floor(lot * 97) % 3]);
+    wearRegion(this.rig, this.type, this.region);
     this.place(x, z);
     Object.assign(this.anim, { state: 'idle', clip: null, t: 0, speed: 1 });
     this.game.rift?.temper(this);

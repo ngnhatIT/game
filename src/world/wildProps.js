@@ -3,6 +3,7 @@ import { makeRng } from '../core/rng.js';
 import { CELL } from '../core/config.js';
 import { cellAt, toCell, toWorld } from './dungeon.js';
 import { BONE, Builder, DARK, DECOR, EMBER, IRON, SHAPE, STONE, WOOD, flat, skull } from './props.js';
+import { dressEntrance } from './entrance.js';
 import { prop, tend } from './propModels.js';
 import { SPIRE, OAK, PRISM, sheet, sub, tone } from './townProps.js';
 
@@ -347,12 +348,18 @@ const hides = (d, x, z) => {
   return false;
 };
 
+/** Cao nhất được bao nhiêu ở (x, z) mà không che ô đi được nào phía sau, theo hướng nhìn của máy quay. */
+export function ceiling(d, x, z) {
+  for (let k = 0; k < 13; k += 0.5) if (cellAt(d, toCell(x - k * Math.SQRT1_2), toCell(z - k * Math.SQRT1_2))) return k * 0.8;
+  return 11;
+}
+
 /** Ốp khối đá nứt lên sườn dốc và rải đá lở dưới chân: khối nào cũng quay mặt xuống dốc, đỉnh ngang mặt vách nên không che thêm ai. Chuỗi ngẫu nhiên riêng. */
 function clad(chunk, d, { S, PAD, D, at }, H, site, seed) {
   if (!prop('cliff_block0')) return;
   const rng = makeRng(seed * 31 + 7), tall = (x, z) => at(H, x, z), gates = d.exits ?? [];
   for (let j = 0; j * 1.55 < S; j++) for (let i = 0; i * 1.75 < S; i++) {
-    const x = (i + (j % 2) / 2) * 1.75 - PAD + rng.range(-0.45, 0.45), z = j * 1.55 - PAD + rng.range(-0.45, 0.45), pick = rng.int(0, 2), k = rng.range(0.85, 1.45), turn = rng.range(-0.3, 0.3), shade = rng.range(0.82, 1.14), lift = rng.range(-0.1, 0.3), fall = rng.next();
+    const x = (i + (j % 2) / 2) * 1.75 - PAD + rng.range(-0.45, 0.45), z = j * 1.55 - PAD + rng.range(-0.45, 0.45), pick = rng.int(0, 3), k = rng.range(0.85, 1.45), turn = rng.range(-0.3, 0.3), shade = rng.range(0.82, 1.14), lift = rng.range(-0.1, 0.3), fall = rng.next();
     const q = at(D, x, z), y = tall(x, z);
     if (q < 0.4 || q > 5.5 || y < -4.4) continue;
     const gx = tall(x + 0.7, z) - tall(x - 0.7, z), gz = tall(x, z + 0.7) - tall(x, z - 0.7), slope = Math.hypot(gx, gz) / 1.4;
@@ -379,7 +386,7 @@ export function buildBorder(chunkAt, d, seed) {
     H[k] += ((d.theme.landmark.floor ?? -0.12) - H[k]) * w;
   }
   const jitter = Float32Array.from({ length: S * S * 2 }, () => rng.range(-0.34, 0.34));
-  const vert = (i, j) => { const k = j * S + i, w = Math.min(1, D[k]); return [i - PAD + jitter[k * 2] * w, H[k], j - PAD + jitter[k * 2 + 1] * w, D[k]]; };
+  const vert = (i, j) => { const k = j * S + i, w = Math.min(1, D[k]); return [i - PAD + jitter[k * 2] * w, H[k], j - PAD + jitter[k * 2 + 1] * w, D[k], H[j * S + Math.min(S - 1, i + 1)] - H[j * S + Math.max(0, i - 1)], H[Math.min(S - 1, j + 1) * S + i] - H[Math.max(0, j - 1) * S + i]]; };
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   const tri = (out, p, q, r, tint) => {
     a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]).cross(b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])).normalize();
@@ -387,7 +394,9 @@ export function buildBorder(chunkAt, d, seed) {
     for (const v of [p, q, r]) {
       const [s, t] = ay > ax && ay > az ? [v[0], v[2]] : ax > az ? [v[2], v[1]] : [v[0], v[1]];
       const shade = (0.55 + 0.45 * smooth(0, 2.2, v[3])) * (1 - 0.92 * smooth(-0.4, -5, v[1])) * (v[1] < 0 ? 1 : 1 + v[1] * 0.05);
-      out.i.push(out.vertex(v[0], v[1], v[2], a.x, a.y, a.z, s * k, t * k, tint[0] * shade, tint[1] * shade, tint[2] * shade));
+      // Pháp tuyến theo độ dốc chung, chỉ pha chút mặt phẳng của tam giác: sườn đá liền khối, không lộ lưới.
+      b.set(-v[4] / 2, 1, -v[5] / 2).normalize().lerp(a, 0.25).normalize();
+      out.i.push(out.vertex(v[0], v[1], v[2], b.x, b.y, b.z, s * k, t * k, tint[0] * shade, tint[1] * shade, tint[2] * shade));
     }
   };
   for (let j = 0; j + 1 < S; j++) for (let i = 0; i + 1 < S; i++) {
@@ -409,7 +418,8 @@ export function buildBorder(chunkAt, d, seed) {
       const s = 0.18 + 0.5 * rng.next() ** 2, side = rng.range(-1, 1), into = 0.98 - s * rng.range(0.1, 0.7);
       out.at(toWorld(x) + u * into + v * side, -0.05, toWorld(z) + v * into + u * side, rng.range(0, 6.28));
       const kind = rng.int(0, 2), shape = SHAPE.rocks[kind], color = tone(biome.cliff, rng.range(0.75, 1.2)), pebble = `${d.theme.pebble}${kind % 2}`;
-      if (prop(pebble)) out.prop(pebble, [0, 0, 0], 0, [s * 1.35, s * 1.1, s * 1.2]);
+      if (prop('da_cuoi0')) out.prop(`da_cuoi${kind % 2}`, [0, 0, 0], 0, [s * 1.35, s * 1.1, s * 1.2], color);
+      else if (prop(pebble)) out.prop(pebble, [0, 0, 0], 0, [s * 1.35, s * 1.1, s * 1.2]);
       else out.add(shape, [0, s * 0.35, 0], [s * 1.25, s * 0.85, s], color, [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)]);
     }
     // Cây chỉ mọc trên vách phía xa camera: tia nhìn của người chơi không đi qua đó.
@@ -421,6 +431,7 @@ export function buildBorder(chunkAt, d, seed) {
     biome.rim(tree, rng, steep);
   }
   clad(chunk, d, field, H, site, seed);
+  dressEntrance(d, (x, z) => chunk(x, z).trim, (x, z) => field.at(H, x, z));
 }
 
 const BLADE = flat(new THREE.ConeGeometry(1, 1, 3, 1, true));

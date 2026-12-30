@@ -174,6 +174,7 @@ function basaltRing(b, rng, extra) {
 
 /** Tượng khổng lồ đổ sấp trong dòng dung nham đã đóng vỏ: đầu đội mũ gai, bàn tay còn với lên. */
 function fallenGiant(b, rng, extra) {
+  const HUSK = [0.72, 0.7, 0.74];
   const ROCK = tone(BASALT, 1.7), shade = (k = 1) => tone(ROCK, k * rng.range(0.85, 1.12));
   // Vỏ dung nham: phiến sẫm ghép khít trên nền than âm ỉ.
   extra.glow.add(SHAPE.stick, [0, -0.09, 0], [5.4, 0.04, 4.6], tone(COAL, 0.55), null, false);
@@ -185,6 +186,10 @@ function fallenGiant(b, rng, extra) {
   const crack = (x, y, z, len, a, k = 1.6) => { for (let i = 0; i < 4; i++) extra.glow.add(SHAPE.box, [x + Math.cos(a) * len * (i - 1.5) / 4, y + Math.sin(a) * len * (i - 1.5) / 4, z], [len / 3.6, rng.range(0.025, 0.055), 0.03], tone(COAL, k * rng.range(0.6, 1.2)), [0, 0, a + (i % 2 ? 0.45 : -0.45)], false); };
   // Đầu: nằm nghiêng, mặt quay về người xem.
   pose(b, extra, [-1.75, 0.95, 2.0], [-0.55, 0.35, 0.62], 1.18, () => {
+    if (b.prop('da_dau', undefined, 0, 1, HUSK)) {
+      for (const s of [-1, 1]) extra.glow.add(SHAPE.ball, [s * 0.38, 0.2, 0.72], [0.15, 0.06, 0.08], tone(COAL, 2.2), null, false);
+      return;
+    }
     b.add(SHAPE.ball, [0, 0.25, -0.15], [0.95, 1.05, 0.95], shade(), null, false).add(SHAPE.taper, [0, -0.3, 0.32], [1.25, 1.25, 0.95], shade(1.05), [Math.PI, 0, 0], false)
       .add(SHAPE.box, [0, 0.33, 0.72], [1.5, 0.26, 0.4], shade(1.15), [0.15, 0, 0], false).add(SHAPE.taper, [0, -0.08, 0.95], [0.3, 0.72, 0.36], shade(1.2), [-0.12, 0, 0], false)
       .add(SHAPE.box, [0, -0.56, 0.82], [0.62, 0.09, 0.2], [0.05, 0.045, 0.05], null, false).add(SHAPE.box, [0, -0.45, 0.84], [0.7, 0.12, 0.2], shade(1.1), null, false).add(SHAPE.box, [0, -0.7, 0.8], [0.6, 0.15, 0.22], shade(1.1), null, false);
@@ -199,12 +204,14 @@ function fallenGiant(b, rng, extra) {
   });
   // Vai và ngực chìm nửa người.
   pose(b, extra, [0.5, 0.35, -0.9], [-1.05, 0.25, 0.3], 1.25, () => {
+    if (b.prop('da_nguc', undefined, 0, 1, HUSK)) return;
     b.add(SHAPE.taper, [0, 0.2, 0], [2.5, 2.2, 1.5], shade(0.95), [Math.PI, 0, 0], false).add(SHAPE.box, [0, 0.55, 0.62], [1.7, 0.16, 0.3], shade(1.1), null, false).add(SHAPE.box, [0, 0.1, 0.68], [0.2, 1.4, 0.24], shade(1.1), null, false);
     for (const s of [-1, 1]) { b.add(SHAPE.ball, [s * 1.45, 1.05, 0], [0.72, 0.62, 0.72], shade(), null, false).add(SHAPE.cyl, [s * 1.45, 0.9, 0], [0.76, 0.16, 0.76], shade(0.75), [0, 0, s * 0.4], false); for (const i of [-1, 0, 1]) b.add(SHAPE.taper, [s * (1.5 + i * 0.3), 1.72 - Math.abs(i) * 0.15, 0], [0.2, 0.6, 0.2], shade(0.85), [0, 0, -s * i * 0.4], false); }
     crack(0.3, 0.2, 0.8, 1.5, 0.9); crack(-0.6, -0.1, 0.8, 1.0, -0.5);
   });
   // Cánh tay chống từ dưới vỏ nham, năm ngón xòe.
   pose(b, extra, [2.75, -0.2, 1.5], [0.22, -0.35, -0.2], 1.12, () => {
+    if (b.prop('da_tay', undefined, 0, 1, HUSK)) return;
     b.add(SHAPE.cone, [0, 0.9, 0], [0.52, 1.9, 0.5], shade(), null, false).add(SHAPE.cyl, [0, 1.75, 0], [0.5, 0.26, 0.5], shade(0.75), null, false).add(SHAPE.cyl, [0, 0.55, 0], [0.62, 0.16, 0.6], shade(0.75), null, false)
       .add(SHAPE.box, [0, 2.25, 0], [0.92, 0.85, 0.4], shade(1.05), null, false);
     for (let i = 0; i < 4; i++) { const x = -0.35 + i * 0.235, h = [0.5, 0.62, 0.6, 0.45][i]; limb(b, [x, 2.6, 0], [x * 1.2, 2.65 + h, 0.12], 0.13, shade()); if (i !== 2) limb(b, [x * 1.2, 2.62 + h, 0.12], [x * 1.25, 2.72 + h * 1.5, 0.45], 0.11, shade()); }

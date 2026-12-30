@@ -74,8 +74,10 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
     shader.uniforms.uEdge = m.userData.edge;
     shader.uniforms.uMark = m.userData.mark;
     shader.uniforms.uHero = HERO;
+    // Mảnh mọc theo vùng (regionBits.js): màu riêng từng đỉnh, phần vượt 1 tự sáng. Lưới không có `aBit` đọc ra 0 nên giữ nguyên.
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aBit; varying vec3 vBit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBit = aBit;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBit;\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         // Quái đứng trước người chơi thì thủng lỗ chỗ như tường; chỉ địch mới có alpha lớn, bạn đường và dân thành không thủng.
         vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz, away = -vViewPosition - hv, toEye = -normalize(hv);
@@ -85,9 +87,12 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
           if ((4.0 * mod(h.x * 2.0 + h.y * 3.0, 4.0) + mod(w.x * 2.0 + w.y * 3.0, 4.0) + 0.5) / 16.0 < hole * 0.78) discard;
         }`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        float bit = step(0.003, vBit.r + vBit.g + vBit.b);
+        diffuseColor.rgb = mix(diffuseColor.rgb, min(vBit, vec3(1.0)), bit); metalnessFactor *= 1.0 - bit; roughnessFactor = mix(roughnessFactor, 0.62, bit);
         float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
         diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không
         ${SURFACE}`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, max(vBit - 1.0, vec3(0.0)) * 1.6, step(0.003, vBit.r + vBit.g + vBit.b));')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHTS}`)
       .replace('#include <opaque_fragment>', `float rim = pow(graze, 2.5);
         outgoingLight += (diffuseColor.rgb * (0.62 - 0.4 * peak) + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)

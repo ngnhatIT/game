@@ -357,7 +357,7 @@ const laden = baked(pine, ['frost_pine0', 'frost_pine1', 'frost_pine2'], { spin:
 const RIMED = [0.6, 0.7, 0.86], HEATH = [0.34, 0.36, 0.48];
 const rim = (b, rng) => {
   if (rng.chance(0.75)) laden(b, rng, null, { size: rng.range(0.9, 1.3) });
-  else { b.add(rng.pick(SHAPE.rocks), [0, 0.5, 0], [1.1, 1.5, 1], tone(STONE, 0.8), [0, rng.range(0, 6), 0.1]).add(SHAPE.ball, [0, 1.75, 0], [0.7, 0.3, 0.65], SNOW, null, false); }
+  else if (!b.prop('cliff_rubble', undefined, 0, 1.7, tone(STONE, 0.8))) { b.add(rng.pick(SHAPE.rocks), [0, 0.5, 0], [1.1, 1.5, 1], tone(STONE, 0.8), [0, rng.range(0, 6), 0.1]).add(SHAPE.ball, [0, 1.75, 0], [0.7, 0.3, 0.65], SNOW, null, false); }
 };
 
 // Cổng băng nhọn mọc chéo; chưa nạp đạo cụ thì vài cột băng thẳng.
@@ -366,8 +366,23 @@ const iceRing = (b) => {
   for (const s of [-1, 1]) b.add(SHAPE.taper, [s * 2.1, 1.6, 0], [0.5, 3.2, 0.5], SNOW).add(SHAPE.taper, [s * 2.6, 0.8, 0.2], [0.35, 1.6, 0.35], SNOW);
 };
 
+/** Một bên cổng đèo: tượng người trùm áo ôm mặt, bên phải đã gãy ngang ngực; nhũ băng rủ quanh vai, đèn lửa lạnh đặt trên tay đòn. */
+function mournGate(b, rng, extra, { side: s }) {
+  const X = s * 0.55, whole = s < 0, e = ice(b, extra);
+  if (!b.prop(whole ? 'da_khoc0' : 'da_khoc1', [X, 0, 0], -s * 0.35, whole ? 1.12 : 1.2, tone(STONE, 0.85))) {
+    b.add(SHAPE.box, [X, 0.3, 0], [2.5, 0.6, 2.2], tone(STONE, 0.7)).add(ROBE, [X, 0.6, 0], [1.6, whole ? 2.4 : 1.4, 1.4], tone(STONE, 0.9), null, false);
+    if (whole) b.add(VEIL, [X, 3.4, 0], [1.6, 1.8, 1.3], tone(STONE, 0.8), [0.24, 0, 0], false);
+  }
+  sub(b, extra, X, 0, 0, () => { bank(b, rng, 1.7, 1.5, 0.5); crystals(e, rng, 4, 1.0, 1.4, 0.16); });
+  for (let i = 0; i < 9; i++) { const a = i * 0.7, h = rng.range(0.35, 0.9); e.add(ICICLE, [X + Math.cos(a) * 0.95, whole ? 3.5 : 2.5, Math.sin(a) * 0.8], [0.07, h, 0.07], PALE, null, false); }
+  // Chảo lửa lạnh khớp với đèn cổng khai trong wild.js: (-s·0,35; 2,5; 1,35).
+  limb(b, [X, 2.1, 0.6], [-s * 0.35, 2.3, 1.35], 0.07, tone(BARK, 0.6));
+  b.add(SHAPE.bowl, [-s * 0.35, 2.4, 1.35], [0.2, 0.2, 0.2], tone(STONE, 0.5), null, false);
+  extra.glow.add(SHAPE.ball, [-s * 0.35, 2.52, 1.35], [0.13, 0.09, 0.13], [0.2, 0.9, 1.9], null, false);
+}
+
 export default {
-  gate: { ring: iceRing },
+  gate: { post: mournGate, ring: iceRing, light: { color: 0x24587a, flame: false } },
   ground: 'soil',
   path: [0.62, 0.62, 0.72],
   mist: [0.2, 0.27, 0.38, 0.5],
