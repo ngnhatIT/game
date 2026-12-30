@@ -250,6 +250,40 @@ export const ACT2 = [
   },
 ];
 
+// Lời đổi một câu theo phán quyết ở chương Món Nợ; mấy câu còn lại ngả nào cũng nghe.
+const COIN_TALK = (heard) => [
+  O('Đừng hỏi ta ai để xu ở đấy. Ta mù một nửa, không điếc. Đêm nào ta cũng nghe ông ta đếm.'),
+  'Ngươi mở tay ra. Đồng nào cũng khía rìa, đồng nào cũng ướt. Quá nửa là xu nhỏ, loại nửa giá cho trẻ con.',
+  O('Ông ta từ dưới bến lên, xếp xong một chồng thì đi. Chưa bao giờ ông ta đếm sai.'),
+  O(heard),
+  O('Về bảo bà khâm liệm nhà ngươi: đò không chạy nữa. Người ta chỉ trả lại tiền khi đã thôi đợi khách.'),
+  O('Còn ta à. Ta giữ đèn. Đèn tắt rồi thì ta vẫn giữ.'),
+];
+const MAN_TALK = (asked) => [
+  'Cô này đứng đây lâu nhất. Có cá con ở trong tóc cô.', asked, 'Cậu chết chưa? Chết rồi thì sao cậu lại thở?',
+  'Có ông mười ngón không còn móng nào cho tớ nửa ổ bánh. Ông hỏi tớ có lạnh không. Tớ bảo có. Ông đứng im lâu lắm.', 'Tới rồi. Ơ, đò đâu?',
+];
+const SEAT_TALK = (above) => [
+  F('Thôi. Ta chèo bằng tay này, đừng đánh hỏng nốt tay kia.'),
+  F('Mỗi đầu người ta gõ mạn một tiếng. Trên kia các ngươi nghe thành tiếng chuông. Đêm ấy ta gõ đủ bảy mươi tư.'),
+  F('Ra giữa dòng thì có người gọi, và ngươi đứng dậy. Ta không giữ. Trẻ con nghe gọi về thì phải về.'),
+  F('Nhưng thiếu một người thì đò không chạm được bờ. Hôm trước nghe nói ngươi biết ngủ rồi, ta mới đem tiền đi trả họ.'),
+  F(above),
+  F('Đồng của ngươi ta chưa trả. Chỗ của ngươi thì là của ngươi. Muốn nhường ai thì nhường, miễn là người ấy còn sống.'),
+  F('Về thu xếp đi. Ta đợi thêm một đêm. Ta đợi giỏi lắm.'),
+];
+
+/**
+ * Ai ra bến tiễn chuyến đò, tùy cách đã khép việc phụ của họ: `[người, việc, {ngả: lời}]`, 'done' là việc không phải chọn.
+ * Lời trần là lời kể: người ấy không tới, nhưng vẫn có dấu.
+ */
+export const FAREWELL = [
+  ['ansel', 'fifteenth', { done: ['ansel', 'Mười bốn suất, còn nóng. Bạn đưa lên đò hộ tôi. Lần này tôi không về trước.'] }],
+  ['tobin', 'readnames', { done: ['tobin', 'Tôi chép đủ bảy mươi ba tên. Không gạch dòng nào. Tôi đọc to, họ thưa cả.'] }],
+  ['wulf', 'relief', { came: ['wulf', 'Ta được đổi gác rồi nên mới xuống đây được. Chào họ một cái, rồi ta về ngủ.'], none: 'Xa trên đèo có một đống lửa hiệu cháy suốt đêm. Wulf còn gác, nhưng đêm nay ông quay mặt về phía bến.' }],
+  ['pell', 'rings', { give: ['pell', 'Tôi dắt bảy đứa nhỏ ra xem. Cho chúng nó biết là ai đi cũng có người tiễn.'], bury: ['pell', 'Túi tôi rỗng thật đấy. Còn sót một chiếc nhẫn, tôi đem ra trả tận tay.'] }],
+];
+
 // Hai mươi bốn mùa đông, năm cụm huyệt; mỗi cụm một người đã gặp dưới hầm, trên cao nguyên hay qua tay Pell.
 const SLEEPERS = ['Hanna', 'Thầy Corvin', 'Rusk', 'Berta', 'Osric'];
 const REST_WELL = ['Ba đồng xu còn nguyên dưới đáy. Thôi, cô ngủ đây.', 'Có người khắc xin lỗi thầy ba lần. Thầy đọc rồi. Đúng chính tả.', 'Lò nguội rồi à? Vậy thì tôi nằm.', 'Bảo Gorrim khỏi thắp đèn nữa. Mẹ về tới nơi rồi.'];
@@ -278,9 +312,7 @@ export const CHAPTER_STEPS = {
     { do: 'use', region: 'crypt1', text: 'Đọc tên trên nấm mồ bị lấy, tầng một', prop: 'openGrave', name: 'Nấm mồ trống', n: 1, hold: 2, say: [
       'Hanna, hàng bánh. Vách huyệt cạo phẳng, góc vuông. Dưới đáy có ba đồng xu xếp chồng: một tuần lương của ai đó.',
     ] },
-    { do: 'use', region: 'crypt2', text: 'Đọc tên trên nấm mồ bị lấy, tầng hai', prop: 'openGrave', name: 'Nấm mồ trống', n: 1, hold: 2, ambush: { foes: ['wraith', 'ghoul'], n: 7 }, say: [
-      'Thầy Corvin, dạy chữ. Bên dưới có người khắc thêm ba dòng, nét nhỏ, nắn nót: xin lỗi thầy, xin lỗi thầy, xin lỗi thầy.',
-    ] },
+    { do: 'slay', region: 'crypt2', text: 'Chặn kẻ đang khắc bia trộm ở tầng hai', name: 'Trò Cũ Của Thầy Corvin', type: 'wraith', guards: 6, at: 'mid', say: 'Xin lỗi thầy. Em khắc ba lần rồi, lần nào cũng trống không.' },
     { do: 'use', region: 'crypt3', text: 'Đọc tên trên nấm mồ bị lấy, tầng ba', prop: 'openGrave', name: 'Nấm mồ trống', n: 1, hold: 2, say: [
       'Berta, mẹ thợ rèn Gorrim. Người lấy mộ có để lại một cây nến. Loại rẻ, nhưng còn mới. Hằng năm có người tới thay.',
     ] },
@@ -304,19 +336,10 @@ export const CHAPTER_STEPS = {
     { do: 'boss', region: 'crypt3', text: 'Giằng lại chiếc đinh từ tay Malgrath', boss: 'boss' },
   ],
   coins: [
-    { do: 'reach', region: 'salt', text: 'Theo vệt nước qua Đồng Muối Trắng', at: 'mid', say: 'Vệt nước chạy thẳng, không lần nào dừng nghỉ. Tới giữa đồng thì hết. Chỗ hết có ánh đồng.' },
-    { do: 'use', region: 'salt', text: 'Xem những đống xu trên muối', prop: 'coinheap', name: 'Đống xu', n: 3, keep: true, ambush: { foes: ['salter'], n: 5 }, say: [
-      'Xu xếp thành chồng, mười đồng một. Kẻ vứt tiền đi thì không xếp thế này.',
-      'Đồng nào cũng có vết khía trên rìa. Đồng nào cũng còn ướt.',
-      'Đống này toàn xu nhỏ, loại nửa giá cho trẻ con. Nó cao hơn hai đống kia.',
-    ] },
+    { do: 'reach', region: 'salt', text: 'Theo vệt nước qua Đồng Muối Trắng', at: 'mid', say: 'Vệt nước hết ở đây. Còn lại vài chồng xu ướt, mười đồng một. Kẻ vứt tiền đi thì không xếp thế này. Quanh đó toàn dấu tay bốc muối.' },
+    { do: 'gather', region: 'salt', text: 'Giành lại xu từ lũ ăn muối', item: { id: 'wetcoin', name: 'Xu Ướt Khía Rìa', color: '#ffcf5a' }, from: 'salter', n: 6 },
     { do: 'slay', region: 'salt', text: 'Hạ kẻ đang bốc trộm xu', name: 'Mercer Bụng Muối', type: 'salter', guards: 5, at: 'far', say: 'Đủ tiền rồi... sao đò vẫn chưa tới?' },
-    { do: 'talk', region: 'salt', text: 'Hỏi ông già dưới chân hải đăng', npc: 'orsel', lines: [
-      O('Đừng hỏi ta ai để xu ở đấy. Ta mù một nửa, không điếc. Đêm nào ta cũng nghe ông ta đếm.'),
-      O('Ông ta từ dưới bến lên, xếp xong một chồng thì đi. Chưa bao giờ ông ta đếm sai.'),
-      O('Về bảo bà khâm liệm nhà ngươi: đò không chạy nữa. Người ta chỉ trả lại tiền khi đã thôi đợi khách.'),
-      O('Còn ta à. Ta giữ đèn. Đèn tắt rồi thì ta vẫn giữ.'),
-    ] },
+    { do: 'talk', region: 'salt', text: 'Hỏi ông già dưới chân hải đăng', npc: 'orsel', lines: COIN_TALK('Đêm trước ngươi có đi ngang mấy nấm mồ mới, phải không? Giày còn dính đất. Thôi, ta không hỏi.'), turn: ['verdict', { bell: { lines: COIN_TALK('Đêm trước gió đưa sang một tiếng chuông nhỏ. Bảy mươi tư tiếng, không thiếu tiếng nào. Ai đánh mà đếm kỹ thế?') } }] },
   ],
   lamp: [
     { do: 'use', region: 'salt', text: 'Tìm thấu kính trong xác thuyền', prop: 'lens', name: 'Thấu kính', n: 3, ambush: { foes: ['salter', 'drowned'], n: 6 }, say: [
@@ -332,10 +355,10 @@ export const CHAPTER_STEPS = {
   ],
   hope: [
     { do: 'reach', region: 'wreck', text: 'Xuống lòng tàu Hi Vọng', at: 'mid', say: 'Võng vẫn mắc thành hàng. Cái nào cũng trĩu xuống, đều đều, như có người vừa trở mình.' },
-    { do: 'use', region: 'wreck', text: 'Nghe người nằm trong khoang', prop: 'bunk', name: 'Chiếc võng trĩu', n: 3, hold: 3, ambush: { foes: ['drowned'], n: 4 }, say: [
-      'Giọng một bà cụ: Tới chưa cháu? Bà nằm mạn bên này, không nhìn thấy đèn.',
-      'Giọng một người đàn ông: Nước vào khoang này trước. Tôi đưa con tôi lên cho người ở boong trên. Tôi quên hỏi tên người ta.',
-      'Giọng một cậu bé: Chú thủy thủ xuống xuồng đi gọi người. Chú dặn cháu đếm tới một nghìn. Cháu lộn mấy lần rồi.',
+    { do: 'use', region: 'wreck', text: 'Đóng ba cửa ngăn nước', prop: 'hatch', name: 'Cửa ngăn nước', n: 3, hold: 1.5, within: 60, lapse: 'Nước đẩy bung cửa rồi. Đóng lại từ đầu, chạy nhanh hơn!', ambush: { foes: ['drowned'], n: 4 }, who: ['Bà Cụ Nằm Mạn', 'Người Cha', 'Cậu Bé Đếm Số'], say: [
+      'Tới chưa cháu? Bà nằm mạn bên này, không nhìn thấy đèn.',
+      'Khoang tôi ngập trước. Tôi đưa con lên boong cho một người. Tôi quên hỏi tên người ta.',
+      'Chú thủy thủ xuống xuồng đi gọi người. Chú dặn cháu đếm tới một nghìn. Cháu lộn mấy lần rồi.',
     ] },
     { do: 'slay', region: 'wreck', text: 'Hạ kẻ ôm sổ hành khách', name: 'Quản Khoang Aldous', type: 'drowned', guards: 5, at: 'mid', say: 'Chưa ai được xuống... Tôi chưa điểm danh xong.' },
     { do: 'use', region: 'wreck', text: 'Đọc sổ hành khách', prop: 'ledger', name: 'Sổ hành khách', n: 1, hold: 3, say: [
@@ -361,27 +384,18 @@ export const CHAPTER_STEPS = {
       'Ngươi quỳ xuống. Ngón tay ngươi tự thắt lấy một cái nút, chặt, gọn, không ai dạy.',
       N('Cậu buộc giống bà liệm người ở chợ ghê. Đi thôi, tớ biết đường ra bến. Cứ nhìn xem họ quay mặt về đâu.'),
     ] },
-    { do: 'escort', region: 'coral', text: 'Dắt Mận xuyên Rừng Người Chờ', npc: 'man', to: 'end', foes: ['siren', 'drowned'], say: [
-      'Cô này đứng đây lâu nhất. Có cá con ở trong tóc cô.', 'Chú này hát dở lắm. Giờ chú vẫn hát.', 'Cậu chết chưa? Chết rồi thì sao cậu lại thở?',
-      'Có ông mười ngón không còn móng nào cho tớ nửa ổ bánh. Ông hỏi tớ có lạnh không. Tớ bảo có. Ông đứng im lâu lắm.', 'Tới rồi. Ơ, đò đâu?',
-    ] },
+    { do: 'escort', region: 'coral', text: 'Dắt Mận xuyên Rừng Người Chờ', npc: 'man', to: 'end', foes: ['siren', 'drowned'], say: MAN_TALK('Cậu tên gì? Không nói à. Có gì đâu mà phải giấu.'), turn: ['verdict', { bell: { say: MAN_TALK('Cậu là người treo cái chuông nhỏ, đúng không? Ở đây cũng nghe. Tớ đếm theo tới hai mươi.') } }] },
   ],
   seat: [
-    { do: 'reach', region: 'ferry', text: 'Xuống Bến Đò Vong', at: 'mid', say: 'Ngươi cúi xuống dòng sông. Đèn không có bóng, đá không có bóng. Ngươi thì có, mờ, nhỏ bằng một đứa trẻ.' },
-    { do: 'use', region: 'ferry', text: 'Đọc tên trên đèn giấy', prop: 'lantern', name: 'Đèn giấy', n: 3, ambush: { foes: ['drowned', 'wraith'], n: 7 }, say: [
-      'Mỗi đèn một số ghế, một cái tên. Ghế một, bà bán củi. Ghế hai, một đứa chưa kịp đặt tên.',
-      'Ghế bảy mươi ba, người quét chuồng ngựa. Từ ghế một tới đây, đèn nào cũng còn cháy.',
+    { do: 'reach', region: 'ferry', text: 'Xuống Bến Đò Vong', at: 'mid', say: 'Ghế nào có khách thì đèn ghế ấy cháy. Ngươi cúi xuống sông. Đèn không có bóng, đá không có bóng. Ngươi thì có, nhỏ bằng một đứa trẻ.' },
+    { do: 'use', region: 'ferry', text: 'Tìm ngọn đèn giấy không cháy', prop: 'lantern', name: 'Đèn giấy', n: 4, right: 2, ambush: { foes: ['wraith', 'drowned'], n: 5 }, say: [
+      'Ghế một, bà bán củi. Đèn còn cháy tức là có khách. Khách không thích ai sờ vào đèn của mình.',
+      'Ghế hai, một đứa chưa kịp đặt tên. Đèn nó nhỏ hơn, nhưng cháy đều. Đừng chạm nữa.',
       'Ghế bảy mươi tư. Đèn tắt, nhưng giấy được thay mới. Tên trên đó là hai tiếng ngắn. Ngươi nhận ra tên mình.',
+      'Ghế bảy mươi ba, người quét chuồng ngựa. Ông nhấc đèn né tay ngươi, rồi chỉ sang ghế bên cạnh.',
     ] },
     { do: 'boss', region: 'ferry', text: 'Gặp Người Lái Đò', boss: 'ferryman' },
-    { do: 'talk', region: 'ferry', text: 'Nghe Người Lái Đò nói', npc: 'ferryman', lines: [
-      F('Thôi. Ta chèo bằng tay này, đừng đánh hỏng nốt tay kia.'),
-      F('Mỗi đầu người ta gõ mạn một tiếng. Trên kia các ngươi nghe thành tiếng chuông. Đêm ấy ta gõ đủ bảy mươi tư.'),
-      F('Ra giữa dòng thì có người gọi, và ngươi đứng dậy. Ta không giữ. Trẻ con nghe gọi về thì phải về.'),
-      F('Nhưng thiếu một người thì đò không chạm được bờ. Đêm nào ta cũng thử. Hôm trước nghe nói ngươi biết ngủ rồi, ta mới đem tiền đi trả họ.'),
-      F('Đồng của ngươi ta chưa trả. Chỗ của ngươi thì là của ngươi. Muốn nhường ai thì nhường, miễn là người ấy còn sống.'),
-      F('Về thu xếp đi. Ta đợi thêm một đêm. Ta đợi giỏi lắm.'),
-    ] },
+    { do: 'talk', region: 'ferry', text: 'Nghe Người Lái Đò nói', npc: 'ferryman', lines: SEAT_TALK('Hai mươi bốn người ngươi lấp, đêm nay họ nằm yên. Trên kia không ai biết. Ở đây thì cả đò biết.'), turn: ['verdict', { bell: { lines: SEAT_TALK('Trên kia có ai treo cái chuông nhỏ. Nửa đêm ta gõ mạn một tiếng, nó đáp lại một tiếng.') } }] },
   ],
   crossing: [
     { do: 'talk', region: 'wild', text: 'Ra cổng thành xem ai gõ', npc: 'malgrath', lines: [
@@ -396,11 +410,15 @@ export const CHAPTER_STEPS = {
       'Bà Berta, mùa thứ mười lăm. Con trai bà vẫn thức khuya.', 'Kéo cổ áo lên con. Giờ con biết lạnh rồi.',
     ] },
     { do: 'moor', region: 'ferry', text: 'Kéo đò vào bến', prop: 'mooring', name: 'Cọc buộc đò', n: 3, waves: 3, foes: ['drowned', 'wraith'], size: 8, calls: [
-      ['Malgrath', 'Nước đang lên. Dây nào chùng thì con chạy tới dây ấy. Đừng đứng một chỗ.'],
-      ['Malgrath', 'Đò nhích rồi. Ta nghe họ gõ mạn, gõ theo nhịp con kéo.'],
-      ['Malgrath', 'Đoạn cuối nặng nhất. Bảy mươi ba người, mà không ai kêu nặng.'],
-    ] },
-    { do: 'reach', region: 'ferry', text: 'Nhìn vào lòng đò', at: 'end', say: 'Bảy mươi ba người ngồi kín, không ai nói gì. Họ nhích vào nhau, dù chỗ trống vẫn đủ rộng.' },
+      ['Malgrath', 'Con giữ kín cho ta nên bến vắng. Ta quen rồi. Dây nào chùng thì con chạy tới dây ấy.'],
+      ['Malgrath', 'Kéo một mình nặng lắm, ta biết. Hai mươi bốn cái hòm, lần nào ta cũng vác một mình.'],
+      ['Malgrath', 'Đoạn cuối. Bảy mươi ba người mà không ai kêu nặng. Con cũng không kêu. Giống ta quá, ta không mừng.'],
+    ], turn: ['verdict', { bell: { crew: true, size: 11, calls: [
+      ['Gorrim', 'Cả phố ra đây rồi! Một dây để bọn ta kéo. Ngươi lo hai dây kia, và đừng để thứ gì cắn bọn ta!'],
+      ['Selvane', 'Bảy mươi ba! Tôi đếm to đấy nhé! Kéo!'],
+      ['Malgrath', 'Họ ra thật à con? Hai mươi lăm năm ta toàn đi lối khuất. Đi lối này sáng quá.'],
+    ] } }] },
+    { do: 'reach', region: 'ferry', text: 'Nhìn vào lòng đò', at: 'end', seen: true, say: 'Bảy mươi ba người ngồi kín, không ai nói gì. Họ nhích vào nhau, dù chỗ trống vẫn đủ rộng.' },
   ],
 };
 

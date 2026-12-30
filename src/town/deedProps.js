@@ -201,6 +201,28 @@ export const DEED_PROPS = {
     },
     move: { at: [0, 0, 0.1], make: filled(0.68), pose: heapUp },
   },
+  hatch: { // cửa ngăn nước của tàu: nắp tròn mở hé, quay tay lái thì sập kín
+    color: 0x7fd8ff, halo: 1.2,
+    make(k) {
+      for (const s of [-1, 1]) k.add(box(0.26, 2.2, 0.3), RUST, [s * 0.95, 1.1, -0.1], [0, 0, 0], 1, true);
+      k.add(box(2.16, 0.26, 0.3), RUST, [0, 2.2, -0.1], [0, 0, 0], 1, true);
+      k.add(box(2.1, 0.16, 0.5), IRON, [0, 0.08, 0], [0, 0, 0], 1, true);
+      k.add(box(1.66, 1.9, 0.06), PIT, [0, 1.1, -0.2]);
+      for (let i = 0; i < 12; i++) k.add(ball(0.045, 7, 5), IRON, [(i % 2 ? 1 : -1) * 0.95, 0.25 + Math.floor(i / 2) * 0.35, 0.07]);
+      for (let i = 0; i < 7; i++) k.add(ball(1, 10, 6), WATER, [Math.sin(i * 2.4) * 0.8, 0.03, 0.55 + hash(i) * 0.7], [0, i, 0], [0.4 + hash(i + 2) * 0.3, 0.03, 0.3]);
+    },
+    move: {
+      at: [-0.82, 1.1, 0.02],
+      make(k) {
+        k.add(box(1.64, 1.86, 0.1), IRON, [0.82, 0, 0], [0, 0, 0], 1, true);
+        for (const y of [-0.7, 0.7]) k.add(box(1.5, 0.12, 0.05), RUST, [0.82, y, 0.07], [0, 0, 0], 1, true);
+        k.add(ring(0.42, 0.05, 24), LIT, [0.82, 0, 0.18]);
+        for (const a of [0, 1.05, 2.1]) k.add(box(0.8, 0.06, 0.05), BRASS, [0.82, 0, 0.16], [0, 0, a], 1, true);
+      },
+      pose(m, k) { m.rotation.y = -1.15 * (1 - k); },
+    },
+    spray: true,
+  },
   footprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, make: steps },
   snowprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, snow: true, make: steps }, // trên một vạt tuyết còn sót
   shavings: { // vụn gỗ thông và một mảnh ván hòm gãy
@@ -479,11 +501,12 @@ class DeedProp extends Relic {
     const tight = this.thing.rope?.(), goal = tight ?? this.thing.fill?.() ?? Number(this.used || Boolean(def.lamp && guarding));
     this.k = this.snap ? goal : this.k + (goal - this.k) * (1 - Math.exp(-dt * 5));
     this.snap = false;
-    this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
+    this.glow(dt, def.lamp && this.thing.fill ? this.k > 0.5 : def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
     this.aura.scale.multiplyScalar(def.wide ?? 0.62); // vật nhỏ: vòng sáng chỉ được viền quanh, không được át hình
     if (def.bare) this.aura.visible = false; // vòng phép trên đất phủ đúng lên dấu
     this.halo.scale.setScalar(def.wide ? 1 : 0.6);
     this.halo.visible &&= !def.bare && !(def.take && this.used) && !this.thing.say && !this.game.ui.hasModal; // vật nằm sát đất, vật để đọc lại, hay đang xem cảnh: có quầng thì hình và chữ chìm mất
+    if (def.spray && this.k < 0.6 && running && Math.hypot(p.x - this.target.x, p.z - this.target.z) < 26 && Math.random() < dt * 40) this.game.particles.emit({ x: this.target.x, y: 0.9, z: this.target.z + 0.3, count: 3, color: 0x9fe4f0, color2: 0x123844, radius: 0.35, spread: 0.45, dir: [0.4, 0.5, 1], speed: 5, gravity: 10, drag: 0.6, size: 0.2, life: 0.7 });
     this.root.visible = !(def.take && this.used && this.k > 0.97);
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);
     def.move?.pose(this.part, this.k, this.time);

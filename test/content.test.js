@@ -6,10 +6,10 @@ import { DEEDS, SETTLERS as GIVERS } from '../src/rpg/deedsData.js';
 import { noMaterials } from '../src/rpg/materials.js';
 import { PAGES, SETS_OF_PAGES } from '../src/rpg/pages.js';
 import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
-import { ACT2, CHAPTER_STEPS, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
+import { ACT2, CHAPTER_STEPS, FAREWELL, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
 import { REGIONS } from '../src/world/regions.js';
 
-const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman scare mooring namedGrave smallGrave'.split(' ');
+const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman hatch scare mooring namedGrave smallGrave'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
 // Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.
@@ -46,6 +46,9 @@ function stepOk(s, where) {
   if (s.npc) assert.ok([undefined, s.region].includes(SETTLERS[s.npc].region), `${where}: ${s.npc} không đứng ở ${s.region}`);
   if (s.names) assert.ok(s.names.length === s.n && s.names.every((n) => n.length < 20), where);
   if (s.do === 'dig') { for (const k in s.say) { assert.ok(k > 0 && k < s.n, where); lineOk(s.say[k][1]); } return; }
+  if (s.who) assert.equal(s.who.length, s.n, where);
+  if (s.within) assert.ok(s.lapse, where);
+  if (s.right != null) assert.ok(s.right < s.n, where);
   if (s.calls) assert.equal(s.calls.length, s.waves, where);
   if (s.turn) { // phần thay theo lựa chọn vẫn phải là một bước đúng hợp đồng, cùng chỗ và cùng kiểu
     const [by, ways] = s.turn, picks = by === 'verdict' ? Object.keys(VERDICTS) : DEEDS.find((d) => d.id === by).steps.find((o) => o.do === 'choose')?.options.map((o) => o.id) ?? ['done'];
@@ -66,6 +69,16 @@ test('bước của mọi chương và mọi việc đúng hợp đồng', () =>
   const shapes = Object.values(CHAPTER_STEPS).map((list) => list.map((s) => s.do + (s.prop ?? '')).join());
   assert.equal(new Set(shapes).size, shapes.length, 'hai chương trùng công thức');
   for (const d of DEEDS) d.steps.forEach((s, i) => stepOk(s, `${d.id}.${i}`));
+});
+
+test('cảnh tiễn: khóa việc phụ và ngả chọn đều có thật, không quá một mạch thoại', () => {
+  assert.ok(FAREWELL.length < 6);
+  for (const [npc, id, ways] of FAREWELL) {
+    const d = DEEDS.find((o) => o.id === id), picks = d.steps.find((s) => s.do === 'choose')?.options.map((o) => o.id) ?? ['done'];
+    assert.equal(d.giver, npc);
+    assert.deepEqual(Object.keys(ways).sort(), [...picks].sort(), id);
+    Object.values(ways).forEach(lineOk);
+  }
 });
 
 test('việc phụ: đủ mười hai, phủ mọi vùng, dẫn vào mọi hầm, ba kiểu bước trở lên', () => {
