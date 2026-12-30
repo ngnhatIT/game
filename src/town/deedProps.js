@@ -572,7 +572,7 @@ class Trace {
   constructor(group, held) {
     const { pts } = held.trace;
     this.held = held;
-    this.u = { uAt: { value: -1 }, uTime: { value: 0 }, uBad: { value: 0 }, uGain: { value: held.job.steps[held.job.at].path ? 1.25 : 2.4 }, uColor: { value: new THREE.Color(held.job.steps[held.job.at].path ? 0xffc46a : 0xffd8e4) } };
+    this.u = { uAt: { value: -1 }, uTime: { value: 0 }, uBad: { value: 0 }, uGain: { value: held.job.steps[held.job.at].path ? 1.25 : 1.5 }, uColor: { value: new THREE.Color(held.job.steps[held.job.at].path ? 0xffc46a : 0xffd8e4) } };
     this.geo = DOT.clone();
     this.geo.setAttribute('aI', new THREE.InstancedBufferAttribute(Float32Array.from(pts, (_, i) => i), 1));
     this.mesh = new THREE.InstancedMesh(this.geo, fxMaterial(this.u, 'attribute float aI; varying vec2 vP; varying float vI; void main(){ vP = position.xz/.75; vI = aI; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.); }',
