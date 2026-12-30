@@ -20,7 +20,7 @@ const VS_TELEGRAPH = /* glsl */`
   void main(){ vP=position.xz*uExt; vec4 w=modelMatrix*vec4(position,1.); vW=w.xz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 
 const FS_TELEGRAPH = /* glsl */`
-  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uMinor; varying vec2 vP, vW;
+  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uMinor, uRim; varying vec2 vP, vW;
   void main(){
     vec2 p=vP; float d, f, unit, r=length(p);
     if (uType < .5) { d=r-uShape.x; f=r/uShape.x; unit=uShape.x; }
@@ -33,17 +33,19 @@ const FS_TELEGRAPH = /* glsl */`
     float aa=fwidth(d)+.001, in1=smoothstep(aa,-aa,d), boss=1.-uMinor;
     float thin=uType < 1.5 ? 9. : uType < 2.5 ? uShape.x : unit, w=min(mix(.045,.065,boss),.08*thin); // vệt mảnh thì viền cũng mảnh, không thì hai viền dính thành thanh đặc
     // Viền hai lớp: nét màu sáng đọc trên nền tối, nét gần đen kẹp ngoài đọc trên tuyết và muối.
-    float line=smoothstep(w+aa,w-aa,abs(d+w)), casing=smoothstep(w*2.6+aa,w*1.3,abs(d+w));
+    float near=uK*uK, worn=mix(.62+.38*smoothstep(.25,.6,fbm(vW*1.7)),1.,max(near,boss)); // viền mòn không đều, sắp nổ thì liền lại
+    float line=smoothstep(w+aa,w-aa,abs(d+w))*worn, casing=smoothstep(w*2.6+aa,w*1.3,abs(d+w));
     // Lòng chỉ có chấm thưa so le; mép quét chạy tới viền đúng lúc bổ xuống, phần đã quét thì chấm rõ hơn.
     vec2 g=vW*1.9, cell=fract(vec2(g.x+.5*floor(g.y),g.y))-.5; float dots=smoothstep(.2,.13,length(cell))*in1;
     float swept=smoothstep(aa/unit,-aa/unit,f-uK), back=max(0.,uK-f)*unit;
     float front=in1*swept*step(uK,.995)*(smoothstep(w*1.6+aa,w*1.6-aa,back)*.75+exp(-back*5.)*.16);
-    float hatch=dots*mix(.24,.55,swept)*(1.+.35*boss)*sqrt(uFill), wash=in1*(.03+.08*swept)*(1.+.5*boss)*uFill;
+    float hatch=dots*mix(.12,.34,swept)*(.7+.6*near)*(1.+.35*boss)*sqrt(uFill), wash=in1*(.07+.16*swept+.12*near)*(1.+.3*boss)*sqrt(uFill); // lòng mờ, đậm nhất chừng một phần ba
     float hit=in1*exp(d*4.)*uFlash*.55; // lúc bổ xuống chỉ mép trong lóe, không ngập cả lòng
-    float ink=max(max(line*(.72+.23*uK),front*mix(sqrt(uFill),1.,boss)),max(max(hatch,wash),hit));
+    if (uRim > .5) front=hatch=wash=hit=0.; else line=casing=0.; // viền vẽ riêng trên chiêu, lòng nằm dưới
+    float ink=max(max(line*mix(.55+.42*near,.78+.2*near,boss),front*mix(sqrt(uFill),1.,boss)),max(max(hatch,wash),hit));
     float A=max(ink,casing*mix(.42,.55,boss));
-    float safe=uType > 2.5 ? step(r,uShape.x)*exp((r-uShape.x)*1.8)*.16*step(2.5,uShape.x)*smoothstep(5.,11.,uShape.y) : 0.; // vành lớn: ruột an toàn viền xanh, chạy vào đó
-    vec3 dark=uColor*.05, lit=uColor*(1.+.35*line*uK+.5*uFlash*line);
+    float safe=uRim > .5 ? 0. : uType > 2.5 ? step(r,uShape.x)*exp((r-uShape.x)*1.8)*.16*step(2.5,uShape.x)*smoothstep(5.,11.,uShape.y) : 0.; // vành lớn: ruột an toàn viền xanh, chạy vào đó
+    vec3 dark=uColor*.05, lit=uColor*(mix(.72,1.,boss)+.6*line*near+.5*uFlash*line);
     gl_FragColor=vec4((mix(dark,lit,ink/max(A,.001))*A+vec3(.12,1.,.62)*safe)*uFade, A*uFade);
   }`;
 
@@ -785,9 +787,12 @@ export class Effects {
 
   // ---- Vùng cảnh báo
   makeTelegraph() {
-    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uMinor: { value: 0 }, uCalm: { value: 1 } }, VS_TELEGRAPH); // báo đòn không bao giờ mờ theo chiêu
+    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uMinor: { value: 0 }, uRim: { value: 0 }, uCalm: { value: 1 } }, VS_TELEGRAPH); // báo đòn không bao giờ mờ theo chiêu
     mesh.position.y = 0.07;
-    mesh.renderOrder = 6; // vẽ sau mọi chiêu của mình
+    // Viền luôn thấy: cùng hình, vẽ sau mọi chiêu của mình.
+    const rim = new THREE.Mesh(FLAT, fxMaterial({ ...u, uRim: { value: 1 } }, VS_TELEGRAPH, FS_TELEGRAPH));
+    rim.renderOrder = 6;
+    mesh.add(rim);
     return { obj: mesh, u, gen: 0, cancelT: -1 };
   }
 
@@ -798,6 +803,7 @@ export class Effects {
     o.cancelT = -1;
     u.uColor.value.set(color);
     u.uMinor.value = minor ? 1 : 0;
+    obj.renderOrder = minor ? 0.5 : 2.5; // lòng vùng: trên dấu đất, dưới chiêu của mình; của boss còn trên cả lớp chiêu sát đất
     let ex, ez, x = shape.x, z = shape.z;
     obj.rotation.y = shape.yaw ?? 0;
     if (shape.type === 'line') {
