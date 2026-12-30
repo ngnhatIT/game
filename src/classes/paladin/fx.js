@@ -1,17 +1,20 @@
-// Hiệu ứng của Thánh Kỵ Sĩ: ấn hào quang, cột sáng, búa, kiếm trời, khiên, cánh, vòm. Chỉ hình ảnh, có pool.
+// Hiệu ứng của Thánh Kỵ Sĩ: hào quang, cột sáng, búa, kiếm trời, khiên, cánh, vòm. Chỉ hình ảnh, có pool.
 import * as THREE from 'three';
 import { Pool } from '../../core/pool.js';
 import { Effects } from '../../fx/effects.js';
 import { fxMaterial } from '../../fx/particles.js';
 import { CALM } from '../../fx/calm.js';
 import { Kit, ball, box, cyl, makeMaterial, mat, ring, tube } from '../../entities/models/kit.js';
+import { KINDS } from './auras.js';
 
 const TAU = Math.PI * 2, GOLD = 0xffa632;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const val = (value) => ({ value });
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 
-const GLYPH = /* glsl */`
+// pow() của số âm là NaN và bloom loang nó thành mảng trắng, nên bình phương thì nhân thẳng.
+const SQ = 'float sq(float x){ return x*x; }';
+const GLYPH = /* glsl */`${SQ}
   float line(float x,float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e,w-e*.2,abs(x)); }
   float glyph(vec2 q, float id){
     vec2 g=q*vec2(3.,4.), i=floor(g), f=fract(g)-.5; float s=0.;
@@ -28,10 +31,10 @@ const FS_SIGIL = /* glsl */`
     float cells=floor(uR*5.), t=a/6.28318*cells+uTime*.22, c=mod(floor(t),cells);
     I+=glyph(vec2((fract(t)-.2)/.6,(r-uR+.68)/.46),c)*.85;
     float b=a-uTime*.14, n=uSign<.5?16.:uSign<1.5?8.:12., w=abs(fract(b/6.28318*n)-.5)*2.;
-    I+=line(r-mix(1.05,uSign<.5?1.95:uSign<1.5?2.3:1.75,pow(w,uSign<.5?1.4:uSign<1.5?3.4:.7)),.03)*.9+line(r-.95,.022)*.8;
+    I+=line(r-mix(1.05,uSign<.5?1.95:uSign<1.5?2.3:1.75,pow(max(w,0.),uSign<.5?1.4:uSign<1.5?3.4:.7)),.03)*.9+line(r-.95,.022)*.8;
     float spoke=line(sin((a+uTime*.05)*2.)*r*.5,.016)*step(2.4,r)*step(r,uR-.78); // bốn nan tạo hình thập tự
     float mist=fbm(vP*4.+vec2(uTime*.12,-uTime*.09));
-    float wave=exp(-pow((r-fract(uTime*.3)*uR)*2.2,2.))*(1.-fract(uTime*.3))*.13;
+    float wave=exp(-sq((r-fract(uTime*.3)*uR)*2.2))*(1.-fract(uTime*.3))*.13;
     float glow=exp(-abs(r-uR+.1)*2.4)*.13+exp(-r*.9)*.1;
     I=(I*(.6+.6*mist)+spoke*.35+wave+glow)*(.88+.12*sin(uTime*2.));
     I*=smoothstep(uR+.02,uR-.03,r);
@@ -41,10 +44,10 @@ const FS_SIGIL = /* glsl */`
 const FS_PULSE = /* glsl */`
   uniform vec3 uColor; uniform float uK, uR; varying vec2 vP; ${GLYPH}
   void main(){
-    float r=length(vP)*uR, a=atan(vP.y,vP.x), e=1.-pow(1.-uK,2.4), f=e*uR, x=r-f, cells=floor(uR*4.);
+    float r=length(vP)*uR, a=atan(vP.y,vP.x), e=1.-pow(max(1.-uK,0.),2.4), f=e*uR, x=r-f, cells=floor(uR*4.);
     float n=fbm(vec2(cos(a),sin(a))*3.+uK), rim=exp(-x*x*22.)*(.6+.8*n), tail=smoothstep(-1.6,0.,x)*step(x,0.)*.3*n;
     float t=a/6.28318*cells; float g=glyph(vec2((fract(t)-.2)/.6,(x+.95)/.7),mod(floor(t),cells));
-    gl_FragColor=vec4(uColor*(rim+tail+g*.9)*pow(1.-uK,1.2)*smoothstep(uR,uR-.1,r), tail*.4*(1.-uK));
+    gl_FragColor=vec4(uColor*(rim+tail+g*.9)*pow(max(1.-uK,0.),1.2)*smoothstep(uR,uR-.1,r), tail*.4*(1.-uK));
   }`;
 
 // Cột sáng: tấm dựng đứng luôn xoay mặt về camera quanh trục dọc. uJag 1 là tia sét.
@@ -65,28 +68,29 @@ const FS_COLUMN = /* glsl */`
     I*=smoothstep(1.,.75,abs(x))*mix(top,1.,uJag*.6)*smoothstep(1.,.9,vUv.y);
     gl_FragColor=vec4((uColor*I+core*core*uColor*uColor*.35)*fade*drop, body*.16*fade*drop*top);
   }`;
-const FS_BURST = /* glsl */`
+const FS_BURST = /* glsl */`${SQ}
   uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vP;
   void main(){
-    float r=length(vP), a=atan(vP.y,vP.x), n=vn(vec2(a*6.+uSeed,uSeed)), e=1.-pow(1.-uK,3.);
+    float r=length(vP), a=atan(vP.y,vP.x), n=vn(vec2(a*6.+uSeed,uSeed)), e=1.-pow(max(1.-uK,0.),3.);
     float ray=smoothstep(.35+n*.6,.1,r/max(e,.01))*pow(abs(cos(a*6.+uSeed)),5.)*.9;
-    float rim=exp(-pow((r-e*.94)*18.,2.)), pool=exp(-r*r*5.);
-    gl_FragColor=vec4(uColor*(ray+rim*.8+pool*.55)*pow(1.-uK,1.4)*smoothstep(1.,.94,r), pool*.25*(1.-uK));
+    float rim=exp(-sq((r-e*.94)*18.)), pool=exp(-r*r*5.);
+    gl_FragColor=vec4(uColor*(ray+rim*.8+pool*.55)*pow(max(1.-uK,0.),1.4)*smoothstep(1.,.94,r), pool*.25*(1.-uK));
   }`;
 
 // Khiên hình diều: k là độ rõ, có thập tự và đường viền.
-const FS_SHIELD = /* glsl */`
-  uniform vec3 uColor; uniform float uK, uTime; varying vec2 vUv;
+const FS_SHIELD = /* glsl */`${SQ}
+  uniform vec3 uColor; uniform float uK, uTime, uBody; varying vec2 vUv;
   float line(float x,float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e,w-e*.2,abs(x)); }
   void main(){
     vec2 p=vec2(abs(vUv.x-.5)*2.,(vUv.y-.5)*2.);
-    float w=p.y>.1?.72+.06*p.y:.725*sqrt(max(0.,1.-pow((.1-p.y)/1.04,2.))), top=.82+.12*p.x*p.x;
+    float w=p.y>.1?.72+.06*p.y:.725*sqrt(max(0.,1.-sq((.1-p.y)/1.04))), top=.82+.12*p.x*p.x;
     float d=max(p.x-w,p.y-top), in1=smoothstep(.015,-.015,d);
-    float rim=exp(-pow((d+.05)*22.,2.)), inner=line(d+.16,.012);
+    float rim=exp(-sq((d+.05)*22.)), inner=line(d+.16,.012);
     float cr=max(line(p.x,.045)*step(-.62,p.y)*step(p.y,.6),line(p.y-.18,.05)*step(p.x,.5));
     float n=fbm(p*3.+vec2(0.,-uTime*1.4));
-    float I=in1*(.14+.22*n)+rim*1.1+inner*.6*in1+cr*.8*in1;
-    gl_FragColor=vec4(uColor*I*uK, in1*.2*uK);
+    float I=in1*(.14+.22*n)*(1.-uBody*.6)+rim*1.1+inner*.6*in1+cr*.9*in1;
+    vec3 field=mix(vec3(.03,.07,.3),uColor*.5,smoothstep(.45,.9,n)*.6+.12*(1.-p.x))*in1*uBody;
+    gl_FragColor=vec4((uColor*I+field)*uK, in1*mix(.2,.8,uBody)*uK);
   }`;
 
 const FS_CRESCENT = /* glsl */`
@@ -99,33 +103,72 @@ const FS_CRESCENT = /* glsl */`
     gl_FragColor=vec4(uColor*I*f, tail*.12*f);
   }`;
 
+// Húc khiên: luồng sáng hình quạt phụt ra trước, từng tia dài ngắn khác nhau, tách khỏi gốc rồi tan ở ngọn.
+const FS_CONE = /* glsl */`
+  uniform vec3 uColor; uniform float uK, uSeed, uArc; varying vec2 vP;
+  void main(){
+    float r=length(vP), a=atan(vP.x,vP.y)/(uArc*.5), m=floor(uArc*3.), t=a*m+uSeed, i=mod(floor(t),2.*m), len=.62+.38*h21(vec2(i,uSeed)), e=1.-(1.-uK)*(1.-uK)*(1.-uK);
+    float w=abs(fract(t)-.5)*2., head=len*mix(.35,1.,e), tail=head*smoothstep(.12,1.,uK)*mix(.92,.45,step(6.,uArc));
+    float y=clamp((r-tail)/max(head-tail,.02),0.,1.), ray=smoothstep(1.,.25,w/max(.02,mix(.95,.12,y)*mix(1.,smoothstep(0.,.4,y),smoothstep(.08,.25,uK))))*step(tail,r)*step(r,head);
+    float in1=max(smoothstep(1.,.86,abs(a)),step(6.,uArc)), n=fbm(vec2(a*5.,r*4.-uK*3.)), sheet=step(tail,r)*smoothstep(head,head*.4,r)*(.3+.6*n)*(1.-step(6.,uArc));
+    float I=(ray*(.55+.5*y)+sheet*.38)*in1*(1.-uK)*smoothstep(.04,.14,r);
+    gl_FragColor=vec4(uColor*I*1.25+vec3(1.,.92,.72)*ray*in1*(1.-uK)*(1.-uK)*.35, I*.5);
+  }`;
+// Nắng tỏa: cánh hoa ánh sáng mở ra (chuông nguyện, bình minh) hoặc cánh quạt gió xoáy (Cường Kiện).
+const FS_RAYS = /* glsl */`
+  uniform vec3 uColor; uniform float uK, uN, uTwist; varying vec2 vP;
+  void main(){
+    float r=length(vP), e=1.-(1.-uK)*(1.-uK)*(1.-uK), a=atan(vP.y,vP.x)+uTwist*(r*3.4-e*3.), w=abs(fract(a/6.28318*uN)-.5)*2.;
+    float len=e*(.6+.4*step(.5,fract(floor(a/6.28318*uN)*.5+.25))), q=clamp(r/max(len,.01),0.,1.), edge=sqrt(max(0.,q*(1.-q)))*1.75, d=w-edge;
+    float pet=smoothstep(.12,-.12,d)*step(r,len), line=smoothstep(.16,.03,abs(d))*step(r,len)*smoothstep(.0,.2,q), n=fbm(vP*6.+uK*2.);
+    float f=(1.-uK)*smoothstep(1.,.95,r);
+    gl_FragColor=vec4(uColor*(pet*(.18+.3*n)+line*.85)*f, pet*.22*f);
+  }`;
+// Nhát chém: lưỡi trăng đặc, mép trắng nóng, sau lưng kéo tơ.
+const FS_CUT = /* glsl */`
+  uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vP;
+  void main(){
+    float r=length(vP), a=atan(vP.x,vP.y), sweep=mix(-1.5,1.35,1.-(1.-uK)*(1.-uK)), lag=sweep-a, on=smoothstep(0.,.12,lag)*smoothstep(1.9,.2,lag);
+    float w=.36*on, d=.93-r, blade=smoothstep(0.,.03,d)*smoothstep(w,w*.3,d), n=vn(vec2(r*34.+uSeed,a*2.5));
+    float hot=smoothstep(.1,.0,abs(d-.02))*on, f=smoothstep(1.,.6,uK);
+    gl_FragColor=vec4((uColor*blade*(.45+.75*n)+vec3(1.,.93,.75)*hot*.85)*f, (blade*.42+hot*.3)*f);
+  }`;
+// Vệt kéo theo vật bay; vUv.x là tuổi, vUv.y ngang vệt.
+const FS_RIBBON = /* glsl */`
+  uniform vec3 uColor; uniform float uFade, uTime; varying vec2 vUv;
+  void main(){
+    float v=abs(vUv.y-.5)*2., a=clamp(1.-vUv.x,0.,1.), n=vn(vec2(vUv.y*11.,vUv.x*3.+uTime*2.)), body=smoothstep(1.,.35,v+(1.-a)*.5)*a, rim=smoothstep(.2,.02,abs(v-.72*a-.1))*a;
+    gl_FragColor=vec4((uColor*(body*(.3+.55*n)+rim*.55)*smoothstep(0.,.07,vUv.x)+vec3(1.,.9,.65)*smoothstep(.4,0.,v)*a*a*a*.35)*uFade, body*.7*smoothstep(0.,.07,vUv.x)*uFade);
+  }`;
+
 // Lông cánh: mỗi lông một dải uv riêng; aRow là lớp lông.
 const VS_WING = /* glsl */`
   attribute vec2 aRow; uniform float uOpen, uTime; varying vec2 vUv; varying vec2 vR;
   void main(){ vUv=uv; vR=aRow; vec3 p=position; float s=sign(p.x);
-    float fold=(1.-uOpen)*1.2+sin(uTime*2.4-abs(p.x)*.7)*.09; float c=cos(fold), q=sin(fold);
-    p=vec3(s*(abs(p.x)*c), p.y+sin(uTime*2.4-abs(p.x))*.05*abs(p.x), p.z-abs(p.x)*q);
+    float fold=.62+(1.-uOpen)*.8+sin(uTime*2.4-abs(p.x)*.7)*.09; float c=cos(fold), q=sin(fold);
+    p=vec3(s*(abs(p.x)*c), p.y+(.5+sin(uTime*2.4-abs(p.x))*.05)*abs(p.x), p.z-abs(p.x)*q-(p.y+.5*abs(p.x))*.5); // giương chữ V và ngả ra sau: nhìn từ trên xuống vẫn thấy cả đôi
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p*mix(.4,1.,uOpen),1.); }`;
-const FS_WING = /* glsl */`
+const FS_WING = /* glsl */`${SQ}
   uniform vec3 uColor; uniform float uTime, uOpen; varying vec2 vUv; varying vec2 vR;
-  void main(){
-    float x=abs(vUv.x-.5)*2., y=vUv.y, w=smoothstep(0.,.12,y)*sqrt(max(0.,1.-pow(y,3.))), d=x-w;
-    float in1=smoothstep(.04,-.06,d), rib=exp(-x*x*120.)*smoothstep(1.,.2,y), barb=.6+.4*sin((y*34.-x*7.));
-    float edge=exp(-pow((d+.09)*13.,2.))*in1, shine=.75+.25*sin(uTime*3.+vR.y*2.-y*4.);
-    float I=in1*(.16+.18*barb*(1.-y*.5))+edge*.75+rib*.5;
-    gl_FragColor=vec4(uColor*mix(1.,.72,vR.x)*I*shine*uOpen, in1*.4*uOpen);
+  void main(){ // lông đặc: gốc ngà, ngọn vàng, viền sáng, rãnh tơ; lớp trong đậm hơn để thấy từng hàng
+    float x=(vUv.x-.5)*2., y=vUv.y, w=smoothstep(-.02,.1,y)*sqrt(max(0.,1.-pow(clamp(y,0.,1.),4.))), d=abs(x)-w;
+    float in1=smoothstep(.05,-.05,d), quill=smoothstep(.1,.03,abs(x))*smoothstep(1.,.5,y), barb=.82+.18*sin(y*46.-abs(x)*9.);
+    float edge=smoothstep(-.3,-.06,d)*in1, shade=mix(.55,1.,smoothstep(-.9,.7,x))*mix(1.,.78,vR.x);
+    vec3 c=mix(vec3(1.,.86,.6),uColor,smoothstep(.15,1.,y))*barb*shade;
+    float glow=.8+.2*sin(uTime*2.6+vR.y*.7-y*3.);
+    gl_FragColor=vec4((c*.62*glow+uColor*edge*.42+vec3(1.,.9,.7)*quill*.22)*in1, in1*.88)*uOpen;
   }`;
 
 // Vòm: viền sáng khi nhìn xiên, vân kính màu nhà thờ chạy theo kinh tuyến.
 const VS_DOME = 'varying vec3 vN; varying vec3 vO; varying vec3 vV; void main(){ vO=position; vec4 m=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-m.xyz); gl_Position=projectionMatrix*m; }';
-const FS_DOME = /* glsl */`
+const FS_DOME = /* glsl */`${SQ}
   uniform vec3 uColor; uniform float uTime, uFade, uRise; varying vec3 vN; varying vec3 vO; varying vec3 vV;
   float line(float x,float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e,w-e*.2,abs(x)); }
   void main(){
-    float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.4), h=vO.y, a=atan(vO.z,vO.x)/6.28318;
+    float f=pow(max(0.,1.-abs(dot(normalize(vN),normalize(vV)))),2.4), h=vO.y, a=atan(vO.z,vO.x)/6.28318;
     float m=abs(fract(a*12.)-.5), arch=line(m-.5*sqrt(max(0.,1.-pow(clamp(h/.82,0.,1.),2.))),.012);
     float band=line(h-.82,.006)+line(h-.06,.006), n=fbm(vec2(a*20.,h*4.-uTime*.5));
-    float up=smoothstep(uRise+.03,uRise-.03,h), front=exp(-pow((h-uRise)*22.,2.))*step(uRise,.99);
+    float up=smoothstep(uRise+.03,uRise-.03,h), front=exp(-sq((h-uRise)*22.))*step(uRise,.99);
     float I=f*.55+arch*.38+band*.38+n*n*.07+front;
     gl_FragColor=vec4(uColor*I*up*uFade, (f*.14+.03)*up*uFade);
   }`;
@@ -172,7 +215,7 @@ function shieldGeo() {
 
 function wingGeo() {
   const pos = [], uv = [], row = [], idx = [];
-  for (const s of [-1, 1]) for (const [r, count, l0, l1, w] of [[0, 9, 2.7, 1.2, 0.3], [0.5, 7, 1.7, 0.8, 0.27], [1, 5, 0.95, 0.5, 0.24]]) {
+  for (const s of [-1, 1]) for (const [r, count, l0, l1, w] of [[0, 11, 3.1, 1.25, 0.42], [0.5, 9, 2.0, 0.85, 0.4], [1, 7, 1.15, 0.55, 0.36]]) {
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1), a = 1.25 - t * 2.15, l = l0 + (l1 - l0) * t, bx = 0.14 + (1 - t) * 0.42, by = (1 - t) * 0.38, dx = Math.cos(a), dy = Math.sin(a), at = pos.length / 3, z = -r * 0.05 - i * 0.004;
       for (const [u, v] of [[0, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [1, 1]]) {
@@ -206,9 +249,17 @@ export class HolyFx {
       return pool;
     };
     this.quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    this.plate = new THREE.PlaneGeometry(1, 1.3);
+    this.plate = new THREE.PlaneGeometry(1, 1.3, 10, 1);
+    const bend = this.plate.attributes.position; // khum như khiên thật: nhìn ngang vẫn thấy bề dày
+    for (let i = 0; i < bend.count; i++) bend.setZ(i, -1.1 * bend.getX(i) ** 2);
     this.geo = { hammer: hammerGeo(), sword: swordGeo(), shield: shieldGeo(), wing: wingGeo(), dome: new THREE.SphereGeometry(1, 40, 16, 0, TAU, 0, Math.PI / 2) };
-    this.sigils = kind(2, this.makeSigil, this.stepSigil);
+    this.auras = {};
+    for (const id in KINDS) this.auras[id] = kind(1, () => this.makeAura(id), this.stepAura);
+    this.rays = kind(3, this.makeRays, this.stepRays);
+    this.cones = kind(2, this.makeCone, this.stepCone);
+    this.cuts = kind(7, this.makeCut, this.stepCut);
+    this.ribbons = kind(6, this.makeRibbon, this.stepRibbon);
+    this.rushes = kind(1, this.makeRush, this.stepRush);
     this.pulses = kind(5, this.makePulse, this.stepPulse);
     this.pillars = kind(14, this.makePillar, this.stepPillar);
     this.flashes = kind(2, this.makeFlash, this.stepFlash);
@@ -254,29 +305,39 @@ export class HolyFx {
     this.particles.emit(p);
   }
 
-  // ---- Ấn hào quang
-  makeSigil() {
-    const { mesh, u } = this.flat(FS_SIGIL, { uFade: val(0), uR: val(7), uSign: val(0) });
+  // ---- Hào quang: mặt đất và vật riêng của từng cái, xem auras.js
+  makeAura(id) {
+    const kind = KINDS[id], obj = new THREE.Group(), { mesh, u } = this.flat(kind.ground, { uFade: val(0), uR: val(7), uAt: { value: new THREE.Vector2() } }), parts = kind.make(this);
     mesh.position.y = 0.055;
-    return { obj: mesh, u };
+    obj.add(mesh, ...Object.values(parts));
+    return { obj, mesh, u, parts, kind, kick: 0 };
   }
 
-  sigil(target, { radius = 7, color = GOLD, kind = 0, valid = null, duration = Infinity } = {}) {
-    const o = this.spawn(this.sigils, duration, { target, valid, r: radius, color });
-    o.u.uColor.value.set(color); o.u.uR.value = radius; o.u.uSign.value = kind;
-    o.obj.position.x = target.x; o.obj.position.z = target.z;
-    this.stepSigil(o, 0);
+  aura(target, id, { radius = 7, color = GOLD, valid = null, duration = Infinity } = {}) {
+    const o = this.spawn(this.auras[id], duration, { target, valid, r: radius, kick: 1 });
+    o.u.uColor.value.set(color); o.u.uR.value = radius;
+    this.lit = o;
+    this.stepAura(o, 0);
   }
 
-  stepSigil(o, dt) {
-    const k = this.life(o, dt, 0.35, 0.3), { target: a } = o;
+  /** Hào quang đang bật giật lên một nhịp: đợt đóng băng, gai phản đòn, chuông cầu nguyện, xác được siêu độ. */
+  flare(k = 1) { if (this.lit?.target) this.lit.kick = Math.max(this.lit.kick, k); }
+
+  stepAura(o, dt) {
+    const k = this.life(o, dt, 0.55, 0.35), { target: a, kind, r } = o, { near = 1, rate, mote } = kind;
     if (k === null) return true;
+    o.kick *= Math.exp(-dt * 4.5);
     o.u.uFade.value = k;
-    o.obj.position.x = a.x; o.obj.position.z = a.z;
-    o.obj.scale.set(o.r * (0.6 + 0.4 * k), 1, o.r * (0.6 + 0.4 * k));
-    for (o.drip += dt * 9; o.drip >= 1; o.drip--) {
-      const t = Math.random() * TAU, d = o.r * (0.35 + 0.63 * Math.random());
-      this.mote(a.x + Math.cos(t) * d, 0.1, a.z + Math.sin(t) * d, o.color, { speed: 0.2, up: 1.3, size: 0.1, life: 1.1 });
+    o.u.uAt.value.set(a.x, a.z);
+    o.mesh.position.x = a.x; o.mesh.position.z = a.z;
+    o.mesh.scale.set(r, 1, r);
+    for (const m of Object.values(o.parts)) if (m.userData.u) m.userData.u.uTime.value = this.uTime.value;
+    kind.step(o.parts, a, k, o.kick, this.uTime.value, r);
+    for (o.drip += dt * rate; o.drip >= 1; o.drip--) {
+      const t = Math.random() * TAU, d = near < 1 ? r * near * Math.random() : r * (0.2 + 0.75 * Math.sqrt(Math.random()));
+      Object.assign(this.p, MOTE, { spread: 1 }, mote);
+      this.p.x = a.x + Math.cos(t) * d; this.p.y = mote.y ?? 0.15; this.p.z = a.z + Math.sin(t) * d;
+      this.particles.emit(this.p);
     }
     return false;
   }
@@ -324,50 +385,193 @@ export class HolyFx {
     return k >= 1;
   }
 
-  // ---- Khiên lóe trước mặt lúc nện
+  // ---- Húc khiên: tấm khiên sáng to bằng người lao tới, hai bóng theo sau, quạt tia bung ra trước
   makeFlash() {
-    const u = { uK: val(0), uTime: this.uTime, uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, obj = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
-    obj.renderOrder = 4;
-    return { obj, u };
+    const obj = new THREE.Group(), us = [];
+    for (let i = 0; i < 3; i++) {
+      const u = { uK: val(0), uTime: this.uTime, uBody: val(i ? 0.5 : 1.3), uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, m = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
+      m.renderOrder = 5 - i * 0.1;
+      us.push(u);
+      obj.add(m);
+    }
+    return { obj, us };
   }
 
-  bash(x, z, yaw, { radius = 2, duration = 0.32 } = {}) {
-    const o = this.spawn(this.flashes, duration, { x, z, r: radius, yaw });
-    o.obj.rotation.set(-0.25, yaw, 0, 'YXZ');
+  bash(x, z, yaw, { radius = 2, duration = 0.55 } = {}) {
+    const o = this.spawn(this.flashes, duration, { r: radius });
+    o.obj.position.set(x, 0, z);
+    o.obj.rotation.y = yaw;
     this.stepFlash(o);
+    this.cone(x - Math.sin(yaw) * 0.9, z - Math.cos(yaw) * 0.9, yaw, { radius: radius * 1.75 });
+    const p = Object.assign(this.p, { x, y: 1, z, count: 22, color: 0xffd070, color2: 0x6a3408, speed: 13, spread: 0.32, up: 0.6, gravity: 5, drag: 3.4, size: 0.15, life: 0.55, radius: 0.5, blend: 'add' });
+    p.dir[0] = Math.sin(yaw); p.dir[1] = 0.12; p.dir[2] = Math.cos(yaw);
+    this.particles.emit(p);
+    this.particles.emit(Object.assign(p, { y: 0.2, count: 9, color: 0x5a5046, color2: 0x1c1a17, speed: 7, spread: 0.45, up: 1.2, gravity: 0.6, drag: 2.6, size: 0.85, life: 0.9, blend: 'normal' }));
+    p.dir[0] = p.dir[2] = 0; p.dir[1] = 1;
   }
 
   stepFlash(o) {
-    const k = clamp01(o.t / o.dur), e = 1 - (1 - k) ** 3;
-    o.obj.position.set(o.x + Math.sin(o.yaw) * e * 0.9, 1.25, o.z + Math.cos(o.yaw) * e * 0.9);
-    o.obj.scale.setScalar(o.r * (0.55 + 0.6 * e));
-    o.u.uK.value = (1 - k) ** 1.4;
+    const k = clamp01(o.t / o.dur);
+    o.obj.children.forEach((m, i) => {
+      const q = clamp01(k * 1.25 - i * 0.12), e = 1 - (1 - q) ** 4;
+      m.position.set(0, 1.35, -0.5 + e * o.r * 0.75);
+      m.rotation.x = -0.32;
+      m.scale.setScalar(o.r * (0.6 + 0.5 * e));
+      o.us[i].uK.value = q > 0 ? (1 - q) ** 1.2 * (i ? 0.45 : 1.15) : 0;
+    });
     return k >= 1;
+  }
+
+  makeCone() {
+    const { mesh, u } = this.flat(FS_CONE, { uK: val(0), uSeed: val(0), uArc: val(2.3) });
+    mesh.position.y = 0.45;
+    mesh.renderOrder = 4;
+    return { obj: mesh, u };
+  }
+
+  cone(x, z, yaw, { radius = 4, arc = 2.3, duration = 0.45, color = GOLD } = {}) {
+    const o = this.spawn(this.cones, duration);
+    o.obj.position.x = x; o.obj.position.z = z;
+    o.obj.rotation.y = yaw;
+    o.obj.scale.set(radius, 1, radius);
+    o.u.uColor.value.set(color); o.u.uArc.value = arc; o.u.uSeed.value = Math.random() * 40; o.u.uK.value = 0;
+  }
+
+  stepCone(o) { return (o.u.uK.value = clamp01(o.t / o.dur)) >= 1; }
+
+  // ---- Nắng tỏa hình hoa, `twist` là gió xoáy
+  makeRays() {
+    const { mesh, u } = this.flat(FS_RAYS, { uK: val(0), uN: val(8), uTwist: val(0) });
+    mesh.position.y = 0.08;
+    return { obj: mesh, u };
+  }
+
+  bloom(x, z, { radius = 6, color = GOLD, petals = 8, twist = 0, duration = 0.7 } = {}) {
+    const o = this.spawn(this.rays, duration);
+    o.obj.position.x = x; o.obj.position.z = z;
+    o.obj.scale.set(radius, 1, radius);
+    o.u.uColor.value.set(color); o.u.uN.value = petals; o.u.uTwist.value = twist; o.u.uK.value = 0;
+  }
+
+  stepRays(o) { return (o.u.uK.value = clamp01(o.t / o.dur)) >= 1; }
+
+  // ---- Nhát chém nghiêng
+  makeCut() {
+    const { mesh, u } = this.flat(FS_CUT, { uK: val(0), uSeed: val(0) }), obj = new THREE.Group();
+    mesh.renderOrder = 4;
+    obj.position.y = 1.15;
+    obj.add(mesh);
+    return { obj, mesh, u };
+  }
+
+  cut(x, z, yaw, { radius = 3, tilt = 0, flip = false, color = GOLD, duration = 0.26 } = {}) {
+    const o = this.spawn(this.cuts, duration);
+    o.obj.position.x = x; o.obj.position.z = z;
+    o.obj.rotation.y = yaw;
+    o.mesh.rotation.z = tilt;
+    o.mesh.scale.set(flip ? -radius : radius, 1, radius);
+    o.u.uColor.value.set(color); o.u.uSeed.value = Math.random() * 40; o.u.uK.value = 0;
+  }
+
+  stepCut(o) { return (o.u.uK.value = clamp01(o.t / o.dur)) >= 1; }
+
+  // ---- Vệt kéo
+  makeRibbon() {
+    const N = 26, g = new THREE.BufferGeometry(), idx = [], uv = [];
+    for (let i = 0; i < N; i++) { uv.push(i / (N - 1), 0, i / (N - 1), 1); if (i < N - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const u = { uTime: this.uTime, uFade: val(0), uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, obj = new THREE.Mesh(g, fxMaterial(u, VS, FS_RIBBON));
+    obj.frustumCulled = false;
+    obj.renderOrder = 3;
+    return { obj, u, N, trace: [] };
+  }
+
+  /** Vệt sáng nằm ngang ở độ cao `y`, theo sau `target` trong `length` giây. */
+  ribbon(target, { width = 1, y = 1, length = 0.35, color = GOLD, valid = null, duration = Infinity, from = null } = {}) {
+    const o = this.spawn(this.ribbons, duration, { target, valid, width, y, length });
+    o.trace.length = 0;
+    if (from) for (let i = 1; i < 9; i++) o.trace.push([target.x + from.x * i / 8, target.z + from.z * i / 8, length * i / 10]); // vệt có sẵn sau lưng: lao ngắn vẫn thấy đà
+    o.u.uColor.value.set(color);
+    this.stepRibbon(o, 0);
+  }
+
+  stepRibbon(o, dt) {
+    const k = this.life(o, dt, 0.06, o.length), { target: a, trace, N } = o;
+    if (k === null) return true;
+    for (const q of trace) q[2] += dt;
+    while (trace.length > 1 && trace[trace.length - 1][2] > o.length) trace.pop();
+    if (!o.out) trace.unshift([a.x, a.z, 0]);
+    o.u.uFade.value = k;
+    const P = o.obj.geometry.attributes.position, n = trace.length;
+    for (let i = 0; i < N; i++) {
+      const f = i / (N - 1) * (n - 1), j = Math.min(n - 1, Math.floor(f)), q = trace[j], w = trace[Math.min(n - 1, j + 1)], t = f - j, x = q[0] + (w[0] - q[0]) * t, z = q[1] + (w[1] - q[1]) * t;
+      const u = trace[Math.max(0, j - 1)], dx = u[0] - w[0], dz = u[1] - w[1], l = Math.hypot(dx, dz) || 1, h = o.width / 2;
+      P.setXYZ(i * 2, x - dz / l * h, o.y, z + dx / l * h);
+      P.setXYZ(i * 2 + 1, x + dz / l * h, o.y, z - dx / l * h);
+    }
+    P.needsUpdate = true;
+    return false;
+  }
+
+  // ---- Xung phong: khiên sáng dựng chắn trước mặt, hai cánh sóng rẽ sang hai bên
+  makeRush() {
+    const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uBody: val(1), uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, plate = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
+    const { mesh, u: cu } = this.flat(FS_CRESCENT, { uK: val(0.4), uSeed: val(3) });
+    plate.position.set(0, 1.35, 1.25); plate.rotation.x = -0.28; plate.scale.setScalar(2.1);
+    plate.renderOrder = 5;
+    mesh.position.set(0, 0.5, 0.9); mesh.scale.set(2.1, 1, 2.3);
+    mesh.renderOrder = 4;
+    cu.uColor.value.set(GOLD);
+    obj.add(mesh, plate);
+    return { obj, u, cu };
+  }
+
+  rush(target, { yaw = 0, valid = null, duration = Infinity } = {}) {
+    const o = this.spawn(this.rushes, duration, { target, valid });
+    o.obj.rotation.y = yaw;
+    this.stepRush(o, 0);
+    const from = { x: -Math.sin(yaw) * 3.2, z: -Math.cos(yaw) * 3.2 };
+    this.ribbon(target, { width: 2.6, y: 0.12, length: 0.6, color: 0xffa838, valid, duration, from });
+    this.ribbon(target, { width: 1.3, y: 1.1, length: 0.4, color: 0xffd48a, valid, duration, from });
+  }
+
+  stepRush(o, dt) {
+    const k = this.life(o, dt, 0.08, 0.1), { target: a } = o;
+    if (k === null) return true;
+    o.obj.position.set(a.x, 0, a.z);
+    o.u.uK.value = k;
+    o.cu.uK.value = 0.1 + 0.6 * k * (0.5 + 0.1 * Math.sin(o.t * 40));
+    return false;
   }
 
   // ---- Vành khiên quanh người: lá chắn của lớp
   makePlates() {
-    const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, m = fxMaterial(u, VS, FS_SHIELD);
+    const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uBody: val(0.75), uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, m = fxMaterial(u, VS, FS_SHIELD);
     for (let i = 0; i < 4; i++) {
       const s = new THREE.Mesh(this.plate, m), a = (i / 4) * TAU;
-      s.position.set(Math.sin(a) * 1.15, 1.05, Math.cos(a) * 1.15);
-      s.rotation.y = a;
-      s.scale.setScalar(0.95);
+      s.position.set(Math.sin(a) * 1.55, 1.2, Math.cos(a) * 1.55);
+      s.rotation.set(-0.16, a, 0, 'YXZ');
+      s.scale.setScalar(1.5);
       s.renderOrder = 4;
       obj.add(s);
     }
     return { obj, u };
   }
 
-  plates(target, { valid = null, duration = Infinity } = {}) { this.stepPlates(this.spawn(this.rings, duration, { target, valid }), 0); }
+  plates(target, { valid = null, duration = Infinity } = {}) { this.stepPlates(this.spawn(this.rings, duration, { target, valid, fell: false }), 0); }
 
   stepPlates(o, dt) {
     const k = this.life(o, dt, 0.25, 0.25), { target: a } = o;
     if (k === null) return true;
-    o.obj.position.set(a.x, 0, a.z);
-    o.obj.rotation.y = o.t * 1.7;
-    o.obj.scale.setScalar(o.out ? 1 + (1 - k) * 0.6 : 0.6 + 0.4 * k);
-    o.u.uK.value = k * 0.75;
+    // Bốn tấm giáng từ trên xuống, dộng đất rồi mới bắt đầu đi vòng.
+    const q = clamp01(o.t / 0.28), drop = o.out ? 0 : (1 - q * q) * 2.6;
+    o.obj.position.set(a.x, drop, a.z);
+    o.obj.rotation.y = Math.max(0, o.t - 0.28) * 1.15 + 0.785;
+    o.obj.scale.setScalar(o.out ? 1 + (1 - k) * 0.7 : 1);
+    o.u.uK.value = k * (0.85 + 0.6 * Math.exp(-Math.max(0, o.t - 0.28) * 5));
+    if (!o.fell && q >= 1) { o.fell = true; this.particles.emit({ x: a.x, y: 0.15, z: a.z, count: 16, color: 0x5a5046, color2: 0x1c1a17, radius: 1.6, speed: 3.4, spread: 0.9, up: 0.8, drag: 2.2, size: 0.7, life: 0.8, blend: 'normal' }); }
     return false;
   }
 
@@ -405,16 +609,23 @@ export class HolyFx {
     return { obj, body };
   }
 
-  hammer(at, { valid = null, duration = Infinity } = {}) { this.stepHammer(this.spawn(this.hammers, duration, { target: at, valid }), 0); }
-  disc(at, { valid = null, duration = Infinity } = {}) { this.stepDisc(this.spawn(this.discs, duration, { target: at, valid }), 0); }
+  hammer(at, { valid = null, duration = Infinity } = {}) {
+    this.stepHammer(this.spawn(this.hammers, duration, { target: at, valid }), 0);
+    this.ribbon(at, { width: 1.9, y: 1.5, length: 0.4, color: 0xffcf86, valid, duration });
+  }
+
+  disc(at, { valid = null, duration = Infinity } = {}) {
+    this.stepDisc(this.spawn(this.discs, duration, { target: at, valid }), 0);
+    this.ribbon(at, { width: 1.1, y: 1, length: 0.25, color: 0xffcf86, valid, duration });
+  }
 
   stepHammer(o, dt) {
     const k = this.life(o, dt, 0.12, 0.18), { target: a, body } = o;
     if (k === null) return true;
-    o.obj.position.set(a.x, 0, a.z);
-    body.rotation.set(Math.PI / 2, 0, -o.t * 17);
-    body.scale.setScalar(Math.max(0.01, k * 1.15));
-    for (o.drip += dt * 55; o.drip >= 1; o.drip--) this.mote(a.x, 1, a.z, GOLD, { size: 0.24, life: 0.5, speed: 0.3 });
+    o.obj.position.set(a.x, 0.5, a.z); // bay ngang vai: đầu búa nhô trên đám quái
+    body.rotation.set(Math.PI / 2 - 0.35, 0, -o.t * 11); // nghiêng về máy quay cho thấy đầu búa
+    body.scale.setScalar(Math.max(0.01, k * 2.3));
+    for (o.drip += dt * 34; o.drip >= 1; o.drip--) this.mote(a.x, 1, a.z, GOLD, { size: 0.16, life: 0.6, speed: 1.4, radius: 0.5 });
     return false;
   }
 
@@ -423,7 +634,7 @@ export class HolyFx {
     if (k === null) return true;
     o.obj.position.set(a.x, 0, a.z);
     body.rotation.set(0.25, o.t * 22, 0);
-    body.scale.setScalar(Math.max(0.01, k * 1.25));
+    body.scale.setScalar(Math.max(0.01, k * 1.7));
     for (o.drip += dt * 80; o.drip >= 1; o.drip--) this.mote(a.x, 1, a.z, GOLD, { size: 0.2, life: 0.4 });
     return false;
   }
@@ -461,8 +672,9 @@ export class HolyFx {
 
   // ---- Đôi cánh Sứ Giả
   makeWings() {
-    const obj = new THREE.Group(), u = { uTime: this.uTime, uOpen: val(0), uColor: { value: new THREE.Color(GOLD) } }, mesh = new THREE.Mesh(this.geo.wing, fxMaterial(u, VS_WING, FS_WING));
+    const obj = new THREE.Group(), u = { uTime: this.uTime, uOpen: val(0), uColor: { value: new THREE.Color(0xffb84a) } }, mesh = new THREE.Mesh(this.geo.wing, fxMaterial(u, VS_WING, FS_WING));
     mesh.position.set(0, 1.62, -0.34);
+    mesh.scale.setScalar(1.12);
     mesh.frustumCulled = false;
     mesh.renderOrder = 4;
     obj.add(mesh);
@@ -479,7 +691,7 @@ export class HolyFx {
     o.obj.rotation.y = a.yaw;
     for (o.drip += dt * 14; o.drip >= 1; o.drip--) {
       const s = Math.random() < 0.5 ? -1 : 1, w = 0.5 + Math.random() * 1.8, c = Math.cos(a.yaw), n = Math.sin(a.yaw);
-      this.mote(a.x + c * s * w - n * 0.4, 1.4 + Math.random(), a.z - n * s * w - c * 0.4, GOLD, { up: -0.4, gravity: 0.6, size: 0.1, life: 0.9 });
+      this.mote(a.x + c * s * w - n * 0.4, 1.4 + Math.random(), a.z - n * s * w - c * 0.4, GOLD, { up: -0.4, gravity: 0.6, size: 0.12, life: 1.3 });
     }
     return false;
   }

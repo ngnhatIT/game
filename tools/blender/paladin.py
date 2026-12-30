@@ -1,19 +1,114 @@
-"""Thánh Kỵ. Thường: giáp tấm bạc viền vàng, áo choàng xanh, kiếm và khiên. Quý: men trắng viền vàng, vai cánh, hào quang sau gáy, chùy và khiên cánh."""
+"""Thánh Kỵ, bốn hình: 0 giáp tấm bạc, kiếm thẳng, khiên diều; 1 tu sĩ thập tự mũ trụ, khăn choàng, chùy cánh, khiên tròn; 2 giáp gô tích đen, sừng, cổ lông thú, kiếm bản rộng, khiên tháp; 3 (Huyền Thoại) men trắng viền vàng, vai cánh, vòng hào quang, búa và khiên cánh."""
 import math
 import os
+import random
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
 from paladin_clips import SHIELD, make_clips
 
-SILVER = material('silver', (0.36, 0.375, 0.41), (0.22, 0.235, 0.275), 0.36, 0.6, bump='hammer', scale=34, strength=0.22, edge=(0.95, 0.95, 0.98), edge_amt=0.8, rough2=0.5)
-GILT = material('gilt', (0.8, 0.5, 0.15), (0.55, 0.3, 0.08), 0.38, 0.65, bump='hammer', scale=50, strength=0.2, edge=(1, 0.84, 0.48), edge_amt=0.8)
-IVORY = material('ivory', (0.5, 0.44, 0.33), (0.35, 0.29, 0.2), 0.9, bump='weave', scale=48, strength=0.35, edge=(0.85, 0.8, 0.68), edge_amt=0.5)
-ROYAL = material('royal', (0.03, 0.085, 0.3), (0.02, 0.05, 0.19), 0.85, bump='weave', scale=45, strength=0.35, edge=(0.16, 0.28, 0.6), edge_amt=0.6)
-ENAMEL = material('enamel', (0.035, 0.1, 0.36), (0.022, 0.06, 0.22), 0.42, 0.3, bump='crack', scale=14, strength=0.25, edge=(0.6, 0.64, 0.75), edge_amt=0.7)
-MAIL = material('mail', (0.13, 0.13, 0.15), (0.07, 0.07, 0.085), 0.6, 0.6, bump='hammer', scale=110, strength=0.8)
-BLADE = material('blade', (0.5, 0.52, 0.57), (0.34, 0.36, 0.42), 0.32, 0.55, bump='crack', scale=22, strength=0.12, edge=(1, 1, 1), edge_amt=0.6, rough2=0.42)
-LIGHT = material('light', (1, 0.8, 0.42), (1, 0.8, 0.42), 0.4, strength=0.0, glow=1.0)
+
+
+def steel(name, lit, deep, rough=0.3, dents=30, edge=(0.6, 0.62, 0.66), dirt=(0.05, 0.04, 0.032), scratch=1.0, metal=1.0, sky=1.0):
+    """Kim loại có đời: vệt trời và đường chân trời in sẵn theo hướng mặt, xước hai chiều, mòn sáng ở gờ, cáu bẩn (không còn là kim loại) ở khe.
+    Màu gốc để thấp vì game nhân 1,7 rồi cộng thêm viền trăng; để cao là cháy trắng như sứ."""
+    m = material(name, lit, deep, rough, metal, bump='hammer', scale=dents, strength=0.16)
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+
+    def node(kind, **ins):
+        n = N.new(kind)
+        for k, v in ins.items():
+            sock = n.inputs[int(k[1:])] if k[0] == 'i' and k[1:].isdigit() else n.inputs[k]
+            if hasattr(v, 'node'):
+                L.new(v, sock)
+            else:
+                sock.default_value = v
+        return n
+
+    def ramp(src, a, b, c=0.0, d=1.0):
+        r = node('ShaderNodeMapRange', Value=src)
+        for k, v in (('From Min', a), ('From Max', b), ('To Min', c), ('To Max', d)):
+            r.inputs[k].default_value = v
+        return r.outputs['Result']
+
+    def calc(op, a, b):
+        n = node('ShaderNodeMath', i0=a, i1=b)
+        n.operation, n.use_clamp = op, True
+        return n.outputs[0]
+
+    def mix(f, a, b, mode='MIX'):
+        n = N.new('ShaderNodeMixRGB')
+        n.blend_type = mode
+        for i, v in enumerate((f, a, b)):
+            L.new(v, n.inputs[i]) if hasattr(v, 'node') else setattr(n.inputs[i], 'default_value', v)
+        return n.outputs[0]
+    tc = N.new('ShaderNodeTexCoord').outputs['Object']
+
+    def noise(scale, stretch=(1, 1, 1), turn=(0, 0, 0), detail=4):
+        mp = node('ShaderNodeMapping', Vector=tc, Scale=stretch, Rotation=turn)
+        n = node('ShaderNodeTexNoise', Vector=mp.outputs['Vector'], Scale=scale, Detail=detail)
+        return n.outputs[0]
+    geo = N.new('ShaderNodeNewGeometry')
+    up = node('ShaderNodeSeparateXYZ', Vector=geo.outputs['Normal']).outputs['Z']
+    wave = calc('ADD', ramp(up, -1, 1), ramp(noise(5), 0.3, 0.7, 0, 0.12))
+    band = N.new('ShaderNodeValToRGB')
+    cr = band.color_ramp
+    stops = [(0.0, 0.42), (0.36, 0.5), (0.5, 0.36), (0.6, 1.0), (0.74, 1.3), (0.88, 0.82), (1.0, 1.12)]
+    while len(cr.elements) < len(stops):
+        cr.elements.new(0.5)
+    for e, (at, k) in zip(cr.elements, stops):
+        k = 1 + (k - 1) * sky
+        e.position, e.color = at, (k * 0.72, k * 0.74, k * 0.78, 1)
+    L.new(wave, band.inputs[0])
+    c = mix(ramp(noise(4.5), 0.35, 0.65), (*lit, 1), (*deep, 1))
+    c = mix(1.0, c, band.outputs[0], 'MULTIPLY')
+    marks = calc('MAXIMUM', ramp(noise(7, (9, 9, 0.6), (0.5, 0.3, 0)), 0.64, 0.69), ramp(noise(6, (0.7, 10, 10), (0.2, -0.5, 0.7)), 0.65, 0.7))
+    marks = calc('MULTIPLY', marks, ramp(noise(3), 0.4, 0.6, 0.15, scratch))
+    c = mix(calc('MULTIPLY', marks, 0.55), c, (*edge, 1))
+    c = mix(calc('MULTIPLY', ramp(geo.outputs['Pointiness'], 0.52, 0.6), 0.85), c, (*edge, 1))
+    ao = N.new('ShaderNodeAmbientOcclusion')
+    ao.inputs['Distance'].default_value = 0.09
+    ao.samples = 8
+    grime = calc('ADD', ramp(ao.outputs['AO'], 0.82, 0.3), ramp(noise(11, detail=8), 0.56, 0.74, 0, 0.4))
+    c = mix(calc('MULTIPLY', grime, 0.9), c, (*dirt, 1))
+    r = calc('ADD', ramp(noise(8, detail=6), 0.3, 0.7, rough * 0.7, rough * 1.5), calc('MULTIPLY', marks, 0.14))
+    r = mix(grime, node('ShaderNodeCombineXYZ', X=r, Y=r, Z=r).outputs[0], (0.85, 0.85, 0.85, 1))
+    lib.PASSES[m.name] = {'color': c, 'rough': r, 'metal': calc('MULTIPLY', ramp(grime, 0, 1, 1, 0.1), metal), 'glow': (0, 0, 0, 1)}
+    return m
+
+
+def soiled(m, lo=0.12, hi=0.62, dirt=(0.05, 0.038, 0.026)):
+    """Vải lấm: bùn bám từ gấu lên, loang lổ, và sống nếp bạc màu hơn lòng nếp."""
+    N, L = m.node_tree.nodes, m.node_tree.links
+    tc = N.new('ShaderNodeTexCoord').outputs['Object']
+    z = N.new('ShaderNodeSeparateXYZ')
+    n = N.new('ShaderNodeTexNoise')
+    n.inputs['Scale'].default_value, n.inputs['Detail'].default_value = 9, 8
+    L.new(tc, z.inputs[0]), L.new(tc, n.inputs['Vector'])
+    add = N.new('ShaderNodeMath')
+    add.operation = 'MULTIPLY_ADD'
+    add.inputs[1].default_value = 0.55
+    L.new(n.outputs[0], add.inputs[0]), L.new(z.outputs['Z'], add.inputs[2])
+    r = N.new('ShaderNodeMapRange')
+    for k, v in (('From Min', hi + 0.27), ('From Max', lo + 0.2), ('To Min', 0), ('To Max', 0.72)):
+        r.inputs[k].default_value = v
+    L.new(add.outputs[0], r.inputs['Value'])
+    x = N.new('ShaderNodeMixRGB')
+    L.new(r.outputs['Result'], x.inputs[0]), L.new(lib.PASSES[m.name]['color'], x.inputs[1])
+    x.inputs[2].default_value = (*dirt, 1)
+    lib.PASSES[m.name]['color'] = x.outputs[0]
+    return m
+
+
+SILVER = steel('silver', (0.25, 0.262, 0.29), (0.15, 0.16, 0.185), 0.3)
+GILT = steel('gilt', (0.5, 0.285, 0.075), (0.3, 0.155, 0.04), 0.32, dents=44, edge=(0.85, 0.6, 0.27), dirt=(0.05, 0.028, 0.014))
+IVORY = soiled(material('ivory', (0.4, 0.34, 0.25), (0.28, 0.23, 0.155), 0.92, bump='weave', scale=48, strength=0.5, edge=(0.62, 0.56, 0.45), edge_amt=0.5))
+ROYAL = soiled(material('royal', (0.03, 0.085, 0.3), (0.018, 0.045, 0.17), 0.88, bump='weave', scale=45, strength=0.5, edge=(0.13, 0.24, 0.52), edge_amt=0.6), 0.02, 0.4)
+ENAMEL = steel('enamel', (0.03, 0.085, 0.3), (0.018, 0.05, 0.19), 0.26, dents=12, edge=(0.42, 0.45, 0.52), metal=0.25, scratch=0.9, sky=0.35)
+MAIL = material('mail', (0.12, 0.12, 0.135), (0.055, 0.055, 0.066), 0.45, 0.9, bump='hammer', scale=110, strength=0.9, edge=(0.3, 0.3, 0.33), edge_amt=0.5)
+BLADE = steel('blade', (0.33, 0.345, 0.38), (0.21, 0.222, 0.255), 0.2, dents=18, edge=(0.8, 0.82, 0.86), scratch=0.8, sky=0.6)
+LIGHT = material('light', (1, 0.72, 0.3), (1, 0.72, 0.3), 0.4, strength=0.0, glow=0.55)
 
 sin, cos, pi = math.sin, math.cos, math.pi
 rad = math.radians
@@ -226,16 +321,21 @@ for k in (1, -1):  # lỗ thở
         helmet.append(tube([hr(a, 1, 0.012), hr(a, 2, 0.004) + V((0, 0, -0.008))], [0.0045, 0.0045], SHADOW, 'head', seg=4, n=1))
 
 
-def crest(u, v):  # mào lông xanh chạy từ trán ra sau gáy
-    t = v
-    f, z, h, w = [(0.13, 1.85, 0.03, 0.012), (0.09, 1.905, 0.055, 0.02), (0.0, 1.925, 0.075, 0.026), (-0.1, 1.9, 0.09, 0.03), (-0.155, 1.82, 0.1, 0.032), (-0.175, 1.71, 0.1, 0.028), (-0.18, 1.6, 0.06, 0.014)][round(t * 6)]
-    n = V((0, [0.9, 0.55, 0.05, -0.5, -0.85, -1, -1][round(t * 6)], [0.45, 0.85, 1, 0.87, 0.5, 0.1, -0.3][round(t * 6)])).normalized()
-    a = u * 2 * pi
-    k = 0.5 + 0.5 * cos(a)
-    return C((sin(a) * w * (0.55 + 0.45 * k), f + n.y * h * k, z + n.z * h * k))
+def crest_at(t, k=1.0, x=0.0):  # mào lông xanh chạy từ trán ra sau gáy
+    R = [(0.13, 1.85, 0.03), (0.09, 1.905, 0.055), (0.0, 1.925, 0.075), (-0.1, 1.9, 0.09), (-0.155, 1.82, 0.1), (-0.175, 1.71, 0.1), (-0.18, 1.6, 0.06)]
+    D = [(0.9, 0.45), (0.55, 0.85), (0.05, 1), (-0.5, 0.87), (-0.85, 0.5), (-1, 0.1), (-1, -0.3)]
+    f, z, h = (lib.lerp_list([r[i] for r in R], t) for i in range(3))
+    n = V((lib.lerp_list([d[0] for d in D], t), lib.lerp_list([d[1] for d in D], t), 0)).normalized()
+    return (x, f + n.x * h * k, z + n.y * h * k)
 
 
-helmet += [grid(8, 6, crest, ROYAL, 'head', closed=True), curve([(0, 0.145, 1.84), (0, 0.075, 1.918), (0, -0.04, 1.93), (0, -0.13, 1.86), (0, -0.155, 1.76)], [0.02, 0.026, 0.028, 0.026, 0.018], GILT, 'head', seg=5, n=8)]
+rng = random.Random(5)
+crest = []
+for i in range(30):
+    t, x = i / 29, rng.uniform(-0.012, 0.012)
+    t2 = min(1, t + rng.uniform(0.05, 0.13))
+    crest.append(curve([crest_at(t, 0.0, x), crest_at((t + t2) / 2, 0.75, x * 1.8), crest_at(t2, rng.uniform(1.15, 1.5), x * 2.6)], [0.017, 0.024, 0.003], ROYAL, 'head', seg=5, n=3))
+helmet += crest + [curve([(0, 0.145, 1.84), (0, 0.075, 1.918), (0, -0.04, 1.93), (0, -0.13, 1.86), (0, -0.155, 1.76)], [0.02, 0.026, 0.028, 0.026, 0.018], GILT, 'head', seg=5, n=8)]
 wing = []
 for i in range(4):  # cánh vàng hai bên mũ
     b, m, t = (0.122, 0.035 - i * 0.012, 1.775 - i * 0.012), (0.165 + i * 0.004, -0.045 - i * 0.02, 1.865 - i * 0.03), (0.165 + i * 0.014, -0.17 - i * 0.03, 2.0 - i * 0.07)
@@ -318,9 +418,9 @@ shield += [tube([sp(0, y, n) for y, n in ((-0.13, 0.07), (-0.1, 0.0), (0.1, 0.0)
 
 # ---------- bậc quý: Giáp Sứ Giả Bình Minh ----------
 # Tấm men trắng viền vàng, vai xòe cánh thật, vòng hào quang sau gáy, áo và áo choàng đỏ thẫm (vải sẫm nên ăn được thuốc nhuộm).
-PEARL = material('pearl', (0.62, 0.59, 0.53), (0.44, 0.41, 0.37), 0.32, 0.3, bump='crack', scale=12, strength=0.12, edge=(1, 0.86, 0.55), edge_amt=0.9, rough2=0.44)
-SUNGOLD = material('sungold', (0.9, 0.58, 0.18), (0.62, 0.34, 0.08), 0.3, 0.72, bump='hammer', scale=46, strength=0.18, edge=(1, 0.9, 0.6), edge_amt=0.85)
-CRIMSON = material('crimson', (0.2, 0.014, 0.022), (0.11, 0.008, 0.014), 0.85, bump='weave', scale=46, strength=0.35, edge=(0.5, 0.08, 0.07), edge_amt=0.6)
+PEARL = steel('pearl', (0.36, 0.335, 0.29), (0.25, 0.228, 0.19), 0.26, dents=14, edge=(0.75, 0.55, 0.28), dirt=(0.09, 0.055, 0.025), metal=0.35, scratch=0.7, sky=0.6)
+SUNGOLD = steel('sungold', (0.6, 0.345, 0.085), (0.37, 0.19, 0.045), 0.26, dents=40, edge=(0.95, 0.72, 0.36), dirt=(0.06, 0.03, 0.012))
+CRIMSON = soiled(material('crimson', (0.2, 0.014, 0.022), (0.11, 0.008, 0.014), 0.87, bump='weave', scale=46, strength=0.5, edge=(0.42, 0.07, 0.06), edge_amt=0.6), 0.0, 0.36)
 
 
 def feather(b, out, up, back, l, r, mat, w, n=5):
@@ -398,9 +498,12 @@ for i in range(9):  # tia vương miện, cao nhất ở trán
     o3 = V((b.x, b.y, 0)).normalized()
     tall = 0.1 + 0.09 * max(0, cos(a)) + (0.03 if i % 2 == 0 else 0)
     helm3.append(tube([b, b + o3 * 0.03 + V((0, 0, tall * 0.55)), b + o3 * 0.035 + V((0, 0, tall))], [0.017, 0.015, 0.002], SUNGOLD, 'head', seg=5, n=3, flat=0.55))
+for a in (0, 45, 90, 135, 180, 225, 270, 315):  # gân vàng chụm lên đỉnh mũ
+    helm3.append(tube([hr(rad(a), j, 0.003) for j in (6, 7, 8, 9)] + [C((0, 0.005, 1.935))], [0.012, 0.011, 0.006], SUNGOLD, 'head', seg=4, n=6))
+helm3.append(tube([C((0, 0.005, 1.92)), C((0, 0.005, 1.96)), C((0, 0.005, 2.03))], [0.03, 0.02, 0.002], SUNGOLD, 'head', seg=6, n=3))
 HC, HR = (0, -0.17, 1.86), 0.25
 ring = lambda a, r, f=0.0: C((sin(a) * r, HC[1] + f, HC[2] + cos(a) * r))
-helm3 += [tube([ring(i / 32 * 2 * pi, HR) for i in range(33)], [0.0125, 0.0125], LIGHT, 'head', seg=6, n=40), tube([ring(i / 32 * 2 * pi, HR + 0.028, -0.006) for i in range(33)], [0.011, 0.011], SUNGOLD, 'head', seg=5, n=40)]
+helm3 += [tube([ring(i / 32 * 2 * pi, HR) for i in range(33)], [0.008, 0.008], LIGHT, 'head', seg=5, n=40), tube([ring(i / 32 * 2 * pi, HR + 0.028, -0.006) for i in range(33)], [0.011, 0.011], SUNGOLD, 'head', seg=5, n=40)]
 for i in range(16):
     a, l = i / 16 * 2 * pi, 0.13 if i % 2 == 0 else 0.07
     if cos(a) > -0.75:  # phần dưới khuất sau lưng nên bỏ
@@ -451,7 +554,7 @@ def edge3(k, n=26):
 
 line3 = lambda pts, r, mat, h=0.01, **kw: tube([sp(x, y, dish3(x, y) + h) for x, y in pts], r, mat, 'hand_L', **kw)
 shield3 = [plate3s(0.99, -0.016, 6, 9, WOOD, flip=True), plate3s(1.0, 0.0, 10, 11, SUNGOLD), plate3s(0.86, 0.013, 10, 11, PEARL),
-           line3(edge3(1.0), [0.021, 0.021], SUNGOLD, 0.0, seg=6, n=52), line3(edge3(0.86), [0.008, 0.008], LIGHT, 0.014, seg=4, n=48)]
+           line3(edge3(1.0), [0.021, 0.021], SUNGOLD, 0.0, seg=6, n=52), line3(edge3(0.86), [0.009, 0.009], SUNGOLD, 0.014, seg=4, n=48)]
 shield3 += [line3([(0, 0.4), (0, 0.2), (0, -0.2), (0, -0.52)], [0.02, 0.026, 0.024, 0.006], SUNGOLD, 0.02, seg=5, n=8), line3([(0, 0.34), (0, 0.1), (0, -0.2), (0, -0.44)], [0.006, 0.012, 0.011, 0.003], LIGHT, 0.043, seg=4, n=8)]
 shield3 += sunburst(lambda x, y, hh: sp(x, y + 0.08, dish3(x, y + 0.08) + 0.03 + hh), 0.2, 'hand_L', n=12, gem=0.36, gmat=SUNGOLD)
 for s in (1, -1):  # đôi cánh đúc xòe từ mặt trời
@@ -462,6 +565,264 @@ for s in (1, -1):  # đôi cánh đúc xòe từ mặt trời
         shield3.append(line3([p0, p1, p2], [0.018, 0.026, 0.002], SUNGOLD, 0.02, seg=5, n=4, flat=0.6))
     shield3.append(tube([sp(s * 0.36, 0.54, 0.0), sp(s * 0.41, 0.64, 0.0), sp(s * 0.42, 0.76, -0.02)], [0.03, 0.022, 0.002], SUNGOLD, 'hand_L', seg=5, n=4))
 shield3 += [tube([sp(0, y, n) for y, n in ((-0.13, 0.07), (-0.1, 0.0), (0.1, 0.0), (0.13, 0.07))], [0.013, 0.014], LEATHER, 'hand_L', seg=5, n=6)]
+
+
+# ---------- mảnh dùng chung cho hai bộ gọn hơn ----------
+def patch(at, x0, x1, y0, y1, h, mat, w, nu=3, nv=3):
+    """Miếng vải may đè lên mặt cong: at(x, y, h) đặt điểm."""
+    p = grid(nu, nv, lambda u, v: at(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, h), mat, 'chest')
+    p.weights = [w(v) if callable(w) else {w: 1.0} for v in p.verts]
+    return p
+
+
+def helm_of(rows, mat, eye, half, snout_pow=6, nh=24):
+    """Mũ kín tròn xoay: rows = (u, ngang, trước, sau, tâm f, mõm); eye = hai hàng của khe mắt, half = số cột mỗi bên."""
+    def at(a, j, g=0.0):
+        z, rx, rf, rb, c, sn = rows[j]
+        k = cos(a)
+        return C((sin(a) * (rx + g), c + k * ((rf if k > 0 else rb) + g) + sn * max(0, k) ** snout_pow, z))
+    side = lambda i: min(i % nh, nh - i % nh)
+
+    def fn(u, v):
+        i, j = round(u * nh) % nh, round(v * (len(rows) - 1))
+        return at(i / nh * 2 * pi, j, -0.018 if j in eye and side(i) <= half else 0.0)
+    g = grid(nh, len(rows) - 1, fn, mat, 'head', closed=True)
+    hole = [j * nh + i for j in (eye[0] - 1, *eye) for i in range(nh) if side(i) <= half and side(i + 1) <= half]
+    return [Part(g.verts, [f for n, f in enumerate(g.faces) if n not in hole], mat, 'head'), Part(g.verts, [g.faces[n] for n in hole], SHADOW, 'head')], at
+
+
+def ring_on(at, j, r, mat, a0=0, a1=360, step=20, g=0.003, seg=4):
+    return tube([at(rad(a), j, g) for a in range(a0, a1 + 1, step)], [r, r], mat, 'head', seg=seg, n=(a1 - a0) // step)
+
+
+def over_limbs(mat, trim, spikes):
+    """Bọc lại ống tay, ống chân, đầu gối của thân chung cho khớp chất thép của bộ."""
+    out = []
+    for bone, t0, t1, rows in (('fore_R', 0.18, 0.97, [0.078, 0.074, 0.061, 0.075]), ('shin_R', 0.06, 0.93, [0.083, 0.092, 0.08, 0.069])):
+        q, qf = cuff(bone, t0, t1, rows, mat, seg=10)
+        out += [q, rim(qf, 0, 0.01, bone, trim, n=10, seg=4), rim(qf, 1, 0.01, bone, trim, n=10, seg=4)]
+    out.append(ball((0.117, 0.064, 0.52), (0.08, 0.066, 0.088), mat, {'thigh_R': 0.5, 'shin_R': 0.5}, seg=8, rings=6))
+    if spikes:
+        out += [spike((0.117, 0.12, 0.5), (0.118, 0.19, 0.6), 0.03, trim, {'thigh_R': 0.5, 'shin_R': 0.5}, seg=4, n=2)]
+        out += [spike((0.47 + i * 0.045, -0.06, 1.2 - i * 0.045), (0.5 + i * 0.045, -0.17, 1.24 - i * 0.045), 0.02, trim, 'fore_R', seg=4, n=2) for i in range(3)]
+    return out
+
+
+# ---------- bộ 1: Tu Sĩ Thập Tự ----------
+# Lưới xích phủ áo vải trắng may chữ thập, khăn choàng có mũ trùm hạ sau gáy, mũ trụ đỉnh phẳng. Vải sẫm ăn thuốc nhuộm.
+HABIT = soiled(material('habit', (0.1, 0.095, 0.09), (0.06, 0.056, 0.052), 0.93, bump='weave', scale=42, strength=0.55, edge=(0.2, 0.19, 0.18), edge_amt=0.6), 0.02, 0.42)
+LINEN = soiled(material('linen', (0.46, 0.42, 0.34), (0.33, 0.29, 0.22), 0.94, bump='weave', scale=44, strength=0.5, edge=(0.66, 0.62, 0.53), edge_amt=0.4), 0.1, 0.62)
+OLDIRON = steel('oldiron', (0.19, 0.18, 0.172), (0.105, 0.096, 0.09), 0.42, dents=20, edge=(0.48, 0.46, 0.44), dirt=(0.075, 0.034, 0.015))
+# Cánh chùy mỏng nên cả mặt bị tính là gờ mòn: hạ màu gờ để không trắng như sứ.
+FLANGE = steel('flange', (0.12, 0.116, 0.115), (0.06, 0.056, 0.054), 0.44, dents=26, edge=(0.17, 0.165, 0.16), dirt=(0.06, 0.03, 0.014))
+BRASS = steel('brass', (0.36, 0.235, 0.085), (0.21, 0.13, 0.045), 0.38, dents=36, edge=(0.66, 0.5, 0.25), dirt=(0.04, 0.035, 0.016))
+
+smock_rows = [(1.0, 0.186, 0.148, 0.138, 0), (1.07, 0.172, 0.136, 0.128, 0), (1.14, 0.17, 0.138, 0.126, 0), (1.24, 0.186, 0.158, 0.134, 0), (1.34, 0.188, 0.158, 0.13, 0), (1.42, 0.17, 0.13, 0.12, 0), (1.49, 0.14, 0.1, 0.11, 0), (1.54, 0.115, 0.1, 0.1, 0)]
+smock, sm = lathe(smock_rows, LINEN, W_BELLY, nu=22, lift=lambda a, v: 0.006 * sin(a * 7) * (1 - v))
+armor1 = [smock]
+for a0, a1 in ((34, 112), (118, 242), (248, 326)):  # tà áo dài ba mảnh
+    armor1 += coat(HABIT, a0, a1, 0.14, 0.05, 0.03, nu=14 if a1 - a0 > 100 else 10, nv=8, folds=11)
+armor1 += coat(LINEN, -29, 29, 0.2, 0.04, 0.038, nu=8, nv=8, folds=5)
+flap = lambda x, y, h: C(coat_point(math.degrees(x / 0.3), 0.62 + y, 0.044 + 0.018 * sin(x / 0.3 * 5) * (0.4 - y) * 2.4 + h))
+armor1 += [patch(flap, -0.03, 0.03, -0.32, 0.2, 0.006, HABIT, tab_w, 2, 6), patch(flap, -0.1, 0.1, 0.0, 0.06, 0.007, HABIT, tab_w, 6, 1)]
+armor1 += belt(LEATHER, BRASS, 0.034) + cape(HABIT, 0.12, 0.09, 1.12, nu=14, nv=10)
+# Khăn choàng hai lớp và mũ trùm gập sau gáy.
+mantle = cowl(HABIT, 0.31, 1.27, 0.04, nu=28)
+collar1, _ = lathe([(1.5, 0.15, 0.13, 0.15, -0.01), (1.555, 0.135, 0.13, 0.15, -0.012), (1.6, 0.118, 0.12, 0.13, 0.0)], HABIT, NK, nu=16)
+hoodie = [curve([(-0.17, -0.02, 1.52), (-0.13, -0.16, 1.55), (0, -0.215, 1.53), (0.13, -0.16, 1.55), (0.17, -0.02, 1.52)], [0.035, 0.066, 0.08, 0.066, 0.035], HABIT, 'chest', seg=8, n=12, flat=0.7),
+          curve([(0, -0.2, 1.5), (0, -0.27, 1.38), (0, -0.28, 1.22)], [0.085, 0.06, 0.006], HABIT, 'chest', seg=7, n=5, flat=0.55)]
+armor1 += [mantle, collar1] + hoodie + [ball((0, 0.158, 1.475), (0.032, 0.016, 0.032), BRASS, 'chest', seg=8, rings=5)]
+for k in (1, -1):  # đĩa sắt che vai
+    c, n = V((0.265 * k, 0.06, 1.42)), V((0.72 * k, 0.45, 0.52)).normalized()
+    e1 = n.cross(V((0, 0, 1))).normalized()
+    e2 = e1.cross(n)
+    disc = grid(14, 3, lambda u, v: C(c + (e1 * cos(u * 2 * pi) + e2 * sin(u * 2 * pi)) * (0.02 + 0.085 * v) + n * (0.045 * (1 - v * v))), OLDIRON, {'clav_R' if k > 0 else 'clav_L': 0.6, 'arm_R' if k > 0 else 'arm_L': 0.4}, closed=True)
+    w1 = {'clav_R' if k > 0 else 'clav_L': 0.6, 'arm_R' if k > 0 else 'arm_L': 0.4}
+    armor1 += [disc, tube([C(c + (e1 * cos(i / 14 * 2 * pi) + e2 * sin(i / 14 * 2 * pi)) * 0.106) for i in range(15)], [0.01, 0.01], BRASS, w1, seg=4, n=14), ball(tuple(c + n * 0.05), (0.022, 0.022, 0.022), BRASS, w1, seg=6, rings=4)]
+# Sách kinh đeo hông, xích và hai dải thư nguyện đóng sáp.
+WH = coat_weights(75, 0.85)
+armor1 += [bevel_box(C((0.27, 0.07, 0.86)), (0.06, 0.15, 0.19), LEATHER, WH, b=0.14), bevel_box(C((0.27, 0.07, 0.86)), (0.045, 0.156, 0.17), LINEN, WH, b=0.05), ball((0.303, 0.07, 0.86), (0.008, 0.028, 0.028), BRASS, WH, seg=6, rings=4),
+           curve([(0.17, 0.09, 1.04), (0.235, 0.1, 1.0), (0.265, 0.09, 0.95)], [0.008, 0.008], BRASS, WH, seg=4, n=4)]
+for i, (x, l) in enumerate(((-0.2, 0.3), (-0.24, 0.22))):
+    ws = coat_weights(-55, 0.8)
+    armor1 += [grid(1, 4, lambda u, v, x=x, l=l: C((x + (u - 0.5) * 0.045 - 0.03 * v, 0.155 - 0.05 * i + 0.012 * sin(v * 5 + i), 1.0 - v * l)), LINEN, ws), ball((x, 0.162 - 0.05 * i, 1.0), (0.02, 0.012, 0.02), CRIMSON, ws, seg=6, rings=4)]
+armor1 += both(over_limbs(OLDIRON, BRASS, False))
+
+helm1, h1 = helm_of([(1.555, 0.116, 0.142, 0.126, 0.014, 0.0), (1.6, 0.119, 0.152, 0.128, 0.016, 0.012), (1.67, 0.125, 0.158, 0.132, 0.018, 0.02), (1.722, 0.128, 0.155, 0.134, 0.018, 0.02), (1.724, 0.128, 0.155, 0.134, 0.018, 0.02), (1.746, 0.128, 0.153, 0.134, 0.018, 0.02),
+                     (1.748, 0.128, 0.153, 0.134, 0.018, 0.02), (1.82, 0.124, 0.143, 0.13, 0.016, 0.008), (1.895, 0.117, 0.13, 0.122, 0.014, 0.0), (1.912, 0.1, 0.112, 0.104, 0.012, 0.0), (1.922, 0.01, 0.01, 0.01, 0.01, 0.0)], OLDIRON, (4, 5), 5, 10)
+helm1 += [ring_on(h1, 8, 0.012, BRASS), ring_on(h1, 0, 0.012, BRASS), ring_on(h1, 3, 0.008, BRASS, -84, 84, 14), ring_on(h1, 6, 0.008, BRASS, -84, 84, 14),
+          tube([h1(0, j, 0.006) for j in (0, 2, 3)], [0.011, 0.017, 0.02], BRASS, 'head', seg=4, n=4), tube([h1(0, j, 0.006) for j in (6, 7, 8)], [0.02, 0.017, 0.012], BRASS, 'head', seg=4, n=3),
+          curve([(0, 0.13, 1.925), (0, 0.0, 1.934), (0, -0.1, 1.925)], [0.013, 0.013], BRASS, 'head', seg=4, n=3), curve([(-0.105, 0.012, 1.925), (0, 0.012, 1.934), (0.105, 0.012, 1.925)], [0.013, 0.013], BRASS, 'head', seg=4, n=3)]
+helm1 += both([tube([h1(rad(x), 4, -0.012) + V((0, 0, 0.012)) for x in (12, 28, 44, 58)], [0.005, 0.0085, 0.0075, 0.003], LIGHT, 'head', seg=5, n=4)])
+for k in (1, -1):
+    for i in range(6):
+        a = rad(k * (18 + i % 3 * 13))
+        helm1.append(ellipsoid(h1(a, 1 if i < 3 else 2, 0.001), (0.008, 0.008, 0.009), SHADOW, 'head', seg=5, rings=3))
+armor1 += helm1
+
+
+def mace():
+    """Chùy sáu cánh: đầu thép nặng, lõi sáng lọt qua khe cánh."""
+    out = [shaft([(0, 0, -0.2), (0, 0, 0.2), (0, 0, 0.62)], [0.019, 0.02, 0.023], OLDIRON, seg=7, n=5), shaft([(0, 0, -0.15), (0, 0, 0.0), (0, 0, 0.14)], [0.025, 0.027, 0.025], LEATHER, seg=7, n=5),
+           ellipsoid(wp((0, 0, -0.22)), (0.036, 0.036, 0.036), BRASS, 'weapon', seg=8, rings=5), ellipsoid(wp((0, 0, 0.16)), (0.04, 0.04, 0.018), BRASS, 'weapon', seg=8, rings=4),
+           shaft([(0, 0, 0.6), (0, 0, 0.75), (0, 0, 0.9)], [0.03, 0.05, 0.03], LIGHT, seg=8, n=5), ellipsoid(wp((0, 0, 0.6)), (0.05, 0.05, 0.026), BRASS, 'weapon', seg=8, rings=4), ellipsoid(wp((0, 0, 0.915)), (0.045, 0.045, 0.022), BRASS, 'weapon', seg=8, rings=4),
+           shaft([(0, 0, 0.92), (0, 0, 0.97), (0, 0, 1.04)], [0.026, 0.02, 0.002], OLDIRON, seg=6, n=2)]
+    pro = [(0.03, 0.58), (0.085, 0.63), (0.125, 0.735), (0.15, 0.765), (0.115, 0.82), (0.07, 0.9), (0.03, 0.915)]
+    for i in range(6):
+        a = i / 6 * 2 * pi
+        d, e = (sin(a), cos(a)), (cos(a), -sin(a))
+        v = [wp((d[0] * r + e[0] * t, d[1] * r + e[1] * t, z)) for t0 in (0.014, -0.014) for r, z in pro for t in (t0 * (1.0 if r < 0.1 else 0.35),)]
+        n = len(pro)
+        out.append(Part(v, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(j, j + n, (j + 1) % n + n, (j + 1) % n) for j in range(n)], FLANGE, 'weapon'))
+    return out
+
+
+def round_shield():
+    """Khiên tròn ván gỗ bịt sắt, thập tự đồng và núm giữa."""
+    R = 0.43
+    dm = lambda x, y: 0.085 - (x * x + y * y) * 0.42
+    at = lambda r, a, h: sp(sin(a) * r, cos(a) * r, dm(sin(a) * r, cos(a) * r) + h)
+    out = []
+    for flip, mat, h in ((False, WOODEN, 0.0), (True, WOOD, -0.02)):
+        for i in range(7):  # ván dọc, khe thật giữa các tấm
+            x0, x1 = -R + i * 2 * R / 7 + 0.004, -R + (i + 1) * 2 * R / 7 - 0.004
+
+            def fn(u, v, x0=x0, x1=x1):
+                x = x0 + (x1 - x0) * (1 - u if flip else u)
+                y = math.sqrt(max(0, R * R * 0.98 - x * x)) * (1 - 2 * v)
+                return sp(x, y, dm(x, y) + h + (0.006 if 0 < u < 1 else 0) * (-1 if flip else 1) + 0.003 * (i % 2))
+            out.append(grid(2, 5, fn, mat, 'hand_L'))
+    out += [tube([at(R, i / 28 * 2 * pi, 0) for i in range(29)], [0.026, 0.026], OLDIRON, 'hand_L', seg=6, n=28), tube([at(R * 0.62, i / 24 * 2 * pi, 0.012) for i in range(25)], [0.01, 0.01], OLDIRON, 'hand_L', seg=4, n=24)]
+    for i in range(4):  # nhánh thập tự loe đầu
+        a = i * pi / 2
+        q = [(0.09, 0.03), (0.26, 0.034), (0.4, 0.085)]
+        v = [sp(sin(a) * r + cos(a) * w * s, cos(a) * r - sin(a) * w * s, dm(sin(a) * r, cos(a) * r) + 0.016) for r, w in q for s in (1, 0, -1)]
+        for j in range(3):
+            v[j * 3 + 1] = v[j * 3 + 1] + SN * 0.012
+        out.append(Part(v, [(j * 3 + k, j * 3 + k + 1, j * 3 + k + 4, j * 3 + k + 3) for j in range(2) for k in range(2)], BRASS, 'hand_L'))
+        out += [ellipsoid(at(R * 0.985, a + pi / 4 + x, 0.012), (0.02, 0.02, 0.02), BRASS, 'hand_L', seg=6, rings=4) for x in (-0.38, 0, 0.38)]
+    prof = [(0.115, 0.012), (0.1, 0.05), (0.06, 0.085), (0.0, 0.1)]
+    boss = grid(14, 3, lambda u, v: at(prof[round(v * 3)][0], u * 2 * pi, prof[round(v * 3)][1]), OLDIRON, 'hand_L', closed=True)
+    out += [boss, tube([at(0.118, i / 14 * 2 * pi, 0.014) for i in range(15)], [0.012, 0.012], BRASS, 'hand_L', seg=4, n=14), ellipsoid(at(0, 0, 0.1), (0.026, 0.026, 0.026), LIGHT, 'hand_L', seg=8, rings=5)]
+    return out + [tube([sp(0, y, n) for y, n in ((-0.13, 0.07), (-0.1, 0.0), (0.1, 0.0), (0.13, 0.07))], [0.013, 0.014], LEATHER, 'hand_L', seg=5, n=6)]
+
+
+WOODEN = material('planks', (0.2, 0.115, 0.06), (0.11, 0.06, 0.032), 0.8, bump='crack', scale=16, strength=0.7, edge=(0.36, 0.24, 0.14), edge_amt=0.7)
+
+
+# ---------- bộ 2: Kỵ Sĩ Gô Tích ----------
+# Thép nhuộm đen gờ sáng, mũ mõm nhọn có đôi sừng và chùm lông đuôi ngựa, vai xếp gai, cổ lông thú, áo choàng rách.
+NIGHT = steel('night', (0.075, 0.078, 0.09), (0.04, 0.042, 0.05), 0.27, dents=16, edge=(0.46, 0.48, 0.53), dirt=(0.05, 0.032, 0.02), scratch=1.0)
+BRONZE = steel('bronze', (0.34, 0.17, 0.065), (0.19, 0.09, 0.032), 0.34, dents=34, edge=(0.68, 0.43, 0.2), dirt=(0.03, 0.036, 0.026))
+SHROUD = soiled(material('shroud', (0.105, 0.098, 0.1), (0.055, 0.05, 0.053), 0.9, bump='weave', scale=38, strength=0.55, edge=(0.2, 0.19, 0.2), edge_amt=0.7), 0.0, 0.34)
+FUR = material('fur', (0.38, 0.34, 0.29), (0.23, 0.2, 0.165), 0.97, bump='crack', scale=60, strength=0.7, edge=(0.6, 0.56, 0.5), edge_amt=0.6)
+
+breast2, b2 = lathe([(1.18, 0.162, 0.128, 0.122, 0), (1.24, 0.188, 0.17, 0.134, 0), (1.32, 0.206, 0.2, 0.142, 0), (1.4, 0.206, 0.186, 0.14, 0), (1.47, 0.18, 0.138, 0.126, 0), (1.53, 0.128, 0.104, 0.104, 0)], NIGHT, 'chest', nu=26, keel=0.05)
+belly2, l2 = lathe([(1.0, 0.18, 0.142, 0.134, 0), (1.045, 0.17, 0.132, 0.124, 0), (1.05, 0.177, 0.14, 0.13, 0), (1.095, 0.162, 0.128, 0.118, 0), (1.1, 0.17, 0.136, 0.125, 0), (1.145, 0.158, 0.128, 0.116, 0), (1.15, 0.166, 0.136, 0.123, 0), (1.21, 0.164, 0.134, 0.12, 0)], NIGHT, W_BELLY, nu=20, keel=0.02)
+neck2, n2 = lathe([(1.48, 0.178, 0.146, 0.142, 0), (1.525, 0.13, 0.12, 0.118, 0), (1.59, 0.118, 0.126, 0.114, 0.01), (1.635, 0.13, 0.16, 0.124, 0.016)], NIGHT, NK, nu=18, keel=0.03)
+armor2 = [breast2, belly2, neck2, rim(b2, 0, 0.014, 'chest', BRONZE, n=26), rim(n2, 0, 0.012, NK, BRONZE, n=18, seg=4), rim(n2, 1, 0.011, NK, BRONZE, n=18, seg=4)]
+on2 = lambda x, y, h: C((x, math.sqrt(max(0.02, 1 - (x / 0.206) ** 2)) * (0.2 - (abs(y) / 0.14) ** 2 * 0.03) + 0.05 * max(0, 1 - (x / 0.206) ** 2) ** 5 + h, 1.335 + y))
+for k in (1, -1):  # sườn giáp gờ tỏa như cánh quạt
+    armor2 += [tube([on2(k * x0, -0.1, 0.004), on2(k * (x0 + x1) / 2, 0.02, 0.005), on2(k * x1, y1, 0.004)], [0.004, 0.0085, 0.003], BRONZE, 'chest', seg=4, n=5) for x0, x1, y1 in ((0.02, 0.05, 0.12), (0.035, 0.1, 0.105), (0.05, 0.145, 0.075))]
+armor2 += [ball((0, 0.262, 1.385), (0.026, 0.018, 0.038), LIGHT, 'chest', seg=8, rings=5)] + [tube([on2(sin(a) * 0.05, 0.05 + cos(a) * 0.068, 0.006) for a in [i / 10 * 2 * pi for i in range(11)]], [0.009, 0.009], BRONZE, 'chest', seg=4, n=10)]
+# Váy giáp bốn tầng phủ quanh hông, hở giữa; dưới là tà áo rách.
+for i in range(4):
+    z0, z1, g = 1.03 - i * 0.075, 0.935 - i * 0.075, 0.034 + i * 0.012
+    for a0, a1 in ((16, 172), (188, 344)):
+        def lame(u, v, z0=z0, z1=z1, g=g, a0=a0, a1=a1):
+            return C(coat_point(a0 + (a1 - a0) * u, z0 + (z1 - z0) * v - 0.014 * sin(u * 6 * pi) ** 2 * v, g + 0.02 * v))
+        wl = lambda u, v, p, a0=a0, a1=a1: coat_weights(a0 + (a1 - a0) * u, min(p.z, 0.97))
+        armor2 += [grid(12, 1, lame, NIGHT, wl), tube([lame(j / 12, 1) for j in range(13)], [0.007, 0.007], BRONZE if i == 3 else NIGHT, lambda u, v, p, a0=a0, a1=a1: coat_weights(a0 + (a1 - a0) * v, 0.9), seg=4, n=12)]
+for a0, a1 in ((20, 174), (186, 340)):
+    armor2 += coat(SHROUD, a0, a1, 0.1, 0.16, 0.028, nu=16, nv=8, folds=10)
+armor2 += coat(SHROUD, -17, 17, 0.26, 0.12, 0.036, nu=6, nv=8, folds=5)
+armor2 += belt(LEATHER, BRONZE, 0.045) + cape(SHROUD, 0.02, 0.2, 1.42, nu=18, nv=11)
+rng = random.Random(11)
+for ring_i, (n, rr, z0) in enumerate(((19, 0.21, 1.5), (15, 0.165, 1.55))):  # cổ lông thú: chùm lệch hướng, dài ngắn khác nhau
+    for i in range(n):
+        a = rad(52 + (i + rng.uniform(-0.35, 0.35)) / (n - 1) * 256)
+        l, tw = rng.uniform(0.12, 0.2), rng.uniform(-0.5, 0.5)
+        b = V((sin(a) * rr, cos(a) * rr * 0.86 - 0.02, z0 + rng.uniform(-0.015, 0.015)))
+        d = V((sin(a + tw), cos(a + tw), rng.uniform(-0.75, 0.1))).normalized()
+        armor2.append(curve([b - d * 0.03, b + d * l * 0.5 + V((0, 0, 0.03)), b + d * l], [0.03, 0.036, 0.003], FUR, 'chest', seg=5, n=3, flat=0.7))
+
+
+def spaulder(k):
+    """Vai gô tích: năm lá xếp, lá trên cùng dựng ba gai cong."""
+    out = []
+    for i in range(5):
+        c, tilt, g = V((0.215 + i * 0.034, -0.012, 1.5 - i * 0.048)), rad(8 + i * 18), k * (1.12 - i * 0.075)
+
+        def dome(u, v, c=c, tilt=tilt, g=g):
+            a, b = u * 2 * pi, 0.1 + v * 1.28
+            x, y, z = sin(b) * cos(a) * 0.118 * g, sin(b) * sin(a) * 0.162 * g, cos(b) * 0.1 * g
+            return C((c.x + x * cos(tilt) + z * sin(tilt), c.y + y, c.z + z * cos(tilt) - x * sin(tilt)))
+        w = {'clav_R': 1.0} if i == 0 else {'clav_R': 0.5, 'arm_R': 0.5} if i < 3 else 'arm_R'
+        out += [grid(12, 4 if i == 0 else 2, dome if i == 0 else lambda u, v, d=dome: d(u, 0.45 + v * 0.55), NIGHT, w, closed=True), rim(dome, 1.0, 0.008, w, BRONZE if i % 2 == 0 else NIGHT, n=14, seg=4)]
+    for f, h, r in ((0.075, 0.17, 0.026), (-0.012, 0.25, 0.032), (-0.1, 0.19, 0.026)):
+        out.append(curve([(0.25, f, 1.575), (0.31 * k ** 0.3, f * 1.25, 1.62 + h * 0.4 * k), (0.315, f * 1.35 - 0.02, 1.61 + h * k)], [r * k, r * 0.75 * k, 0.002], BRONZE, 'clav_R', seg=6, n=5))
+    return out
+
+
+armor2 += spaulder(1.0) + [q.mirrored() for q in spaulder(1.2)] + both(over_limbs(NIGHT, BRONZE, True))
+helm2, h2 = helm_of([(1.565, 0.1, 0.112, 0.108, 0.012, 0.02), (1.605, 0.107, 0.125, 0.114, 0.016, 0.07), (1.655, 0.115, 0.132, 0.121, 0.02, 0.125), (1.705, 0.12, 0.136, 0.129, 0.02, 0.075), (1.707, 0.12, 0.136, 0.129, 0.02, 0.075), (1.736, 0.122, 0.138, 0.132, 0.02, 0.045),
+                     (1.738, 0.13, 0.15, 0.137, 0.02, 0.05), (1.8, 0.128, 0.142, 0.138, 0.017, 0.02), (1.865, 0.108, 0.115, 0.12, 0.012, 0.01), (1.925, 0.068, 0.07, 0.078, 0.006, 0.0), (1.985, 0.004, 0.004, 0.004, -0.01, 0.0)], NIGHT, (4, 5), 5, 5)
+helm2 += [ring_on(h2, 6, 0.011, BRONZE, -100, 100, 10), ring_on(h2, 0, 0.011, BRONZE), tube([h2(0, j, 0.004) for j in (6, 7, 8, 9, 10)] + [h2(pi, j, 0.004) for j in (9, 8, 7)], [0.012, 0.016, 0.012], BRONZE, 'head', seg=5, n=12)]
+helm2 += both([tube([h2(rad(x), 4, -0.008) + V((0, 0, 0.015)) for x in (8, 24, 42, 60)], [0.008, 0.013, 0.012, 0.004], LIGHT, 'head', seg=5, n=5)])
+for k in (1, -1):
+    helm2 += [tube([h2(rad(k * a), 1, 0.004), h2(rad(k * (a + 4)), 2, 0.002)], [0.005, 0.005], SHADOW, 'head', seg=4, n=1) for a in (16, 26, 36, 46)]
+helm2 += both([curve([(0.115, 0.03, 1.8), (0.21, 0.0, 1.85), (0.265, -0.06, 1.97), (0.235, -0.12, 2.12), (0.17, -0.14, 2.22)], [0.036, 0.034, 0.027, 0.016, 0.002], BRONZE, 'head', seg=7, n=9),
+               ball((0.125, 0.028, 1.8), (0.02, 0.046, 0.046), NIGHT, 'head', seg=8, rings=5)])
+for i in range(11):  # chùm lông đuôi ngựa
+    x, l = rng.uniform(-1, 1), rng.uniform(0.8, 1.1)
+    helm2.append(curve([(x * 0.012, -0.03, 1.95), (x * 0.05, -0.13, 2.07 + 0.03 * l), (x * 0.09, -0.27 * l, 2.0), (x * 0.11, -0.36 * l, 1.8), (x * 0.1, -0.36 * l, 1.58 / l ** 0.3)], [0.014, 0.03, 0.036, 0.028, 0.003], SHROUD, 'head', seg=5, n=6))
+armor2 += helm2
+
+
+def cleaver():
+    """Kiếm hành quyết: bản rộng, mũi vát, ba lỗ khoét sáng, chắn tay hình liềm."""
+    rows = [(0.17, 0.062, 0.017), (0.24, 0.088, 0.017), (0.5, 0.093, 0.015), (0.95, 0.112, 0.012), (1.12, 0.118, 0.01)]
+    verts = [wp((x * t, y * w, z)) for z, w, t in rows for x, y in ((0, 1), (1, 0.55), (1, -0.55), (0, -1), (-1, -0.55), (-1, 0.55))]
+    verts += [wp((x * 0.004, y * 0.118 + 0.0, 1.12 + (0.13 if y > 0 else 0.03) * abs(x) + (0.15 if y > 0 else 0.035) * (1 - abs(x)))) for x, y in ((0, 1), (1, 0.55), (1, -0.55), (0, -1), (-1, -0.55), (-1, 0.55))]
+    n = len(rows)
+    out = [Part(verts, [(i * 6 + j, i * 6 + (j + 1) % 6, i * 6 + 6 + (j + 1) % 6, i * 6 + 6 + j) for i in range(n) for j in range(6)] + [tuple(range(n * 6, n * 6 + 6))], BLADE, 'weapon')]
+    for s in (1, -1):
+        out.append(Part([wp((s * (0.0185 - 0.004 * i / 3), y * k, z)) for i, (z, y) in enumerate(((0.26, 0.012), (0.4, 0.022), (0.72, 0.016), (0.9, 0.003))) for k in (1, -1)], [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(3)], NIGHT, 'weapon'))
+        for z, r in ((0.33, 0.012), (0.42, 0.015), (0.52, 0.012)):
+            out.append(ellipsoid(wp((s * 0.017, 0, z)), (0.005, r, r * 1.8), LIGHT, 'weapon', seg=6, rings=4))
+        out += [shaft([(0, s * 0.02, 0.15), (0, s * 0.12, 0.13), (0, s * 0.18, 0.2), (0, s * 0.165, 0.3)], [0.03, 0.03, 0.022, 0.002], BRONZE, seg=6, n=6)]
+    out += [shaft([(0, 0, -0.24), (0, 0, 0.0), (0, 0, 0.15)], [0.02, 0.024, 0.022], LEATHER, seg=7, n=5), ellipsoid(wp((0, 0, -0.27)), (0.032, 0.045, 0.045), BRONZE, 'weapon', seg=8, rings=5), ellipsoid(wp((0, 0, 0.155)), (0.04, 0.05, 0.034), NIGHT, 'weapon', seg=8, rings=5)]
+    return out
+
+
+def tower_shield():
+    """Khiên tháp: tấm cong chữ nhật cao, đỉnh ba chóp, gân giữa dày và đinh gai."""
+    dm = lambda x, y: 0.1 - x * x * 1.5
+    top = lambda x: 0.47 + (0.12 * max(0, 1 - abs(x) / 0.09) if abs(x) < 0.09 else 0.13 * max(0, (abs(x) - 0.17) / 0.12) ** 1.4)
+    bot = lambda x: -0.56 - 0.05 * (1 - abs(x) / 0.29)
+
+    def slab(k, h, nu, nv, mat, flip=False):
+        def fn(u, v):
+            x = (2 * u - 1) * 0.29 * (-1 if flip else 1)
+            return sp(x * k, (top(x) * (1 - v) + bot(x) * v) * k, dm(x * k, 0) + h)
+        return grid(nu, nv, fn, mat, 'hand_L')
+    xs = [-0.29, -0.25, -0.21, -0.17, -0.09, -0.045, 0, 0.045, 0.09, 0.17, 0.21, 0.25, 0.29]
+    loop = [(x, top(x)) for x in xs] + [(0.29, y) for y in (0.3, 0, -0.3)] + [(x, bot(x)) for x in reversed(xs[::2])] + [(-0.29, y) for y in (-0.3, 0, 0.3)] + [(xs[0], top(xs[0]))]
+    pts = [sp(x, y, dm(x, y)) for x, y in loop]
+    frame2 = Part([p + d for p in pts for d in (SN * 0.026, (sp(0, 0, dm(0, 0)) - p).normalized() * 0.036 + SN * 0.018, SN * -0.02)], [(i * 3 + a, i * 3 + b, i * 3 + 3 + b, i * 3 + 3 + a) for i in range(len(pts) - 1) for a, b in ((0, 1), (2, 0))], BRONZE, 'hand_L')
+    out = [slab(0.985, -0.018, 6, 4, WOOD, True), slab(0.99, 0.0, 12, 6, NIGHT), frame2]
+    ln = lambda q, r, mat, **k: tube([sp(x, y, dm(x, y) + 0.012) for x, y in q], r, mat, 'hand_L', **k)
+    out += [ln([(0, 0.52), (0, 0.2), (0, -0.2), (0, -0.56)], [0.022, 0.036, 0.034, 0.014], NIGHT, seg=6, n=6), ln([(0, 0.5), (0, 0.2), (0, -0.2), (0, -0.54)], [0.006, 0.012, 0.012, 0.004], BRONZE, seg=4, n=6)]
+    out[-1] = out[-1].moved(Matrix.Translation(SN * 0.03))
+    for y in (0.3, -0.34):  # nẹp ngang đóng đinh gai
+        out.append(ln([(-0.27, y), (-0.14, y), (0, y), (0.14, y), (0.27, y)], [0.02, 0.022, 0.02], BRONZE, seg=5, n=8, flat=0.8))
+        for x in (-0.22, -0.11, 0.11, 0.22):
+            b = sp(x, y, dm(x, y) + 0.018)
+            out.append(tube([b, b + SN * 0.03, b + SN * 0.065], [0.018, 0.012, 0.001], BLADE, 'hand_L', seg=5, n=2))
+    for s in (1, -1):  # ngọn lửa khắc hai bên gân
+        out += [ln([(s * 0.05, y0), (s * (0.05 + w), y0 + 0.08), (s * (0.045 + w * 0.6), y0 + 0.2)], [0.008, 0.017, 0.002], BRONZE, seg=4, n=5, flat=0.6) for y0, w in ((-0.26, 0.15), (-0.14, 0.12), (-0.02, 0.09))]
+    out += sunburst(lambda x, y, h: sp(x, y + 0.02, dm(x, y) + 0.05 + h), 0.1, 'hand_L', n=8, gem=0.45, gmat=BRONZE)
+    return out + [tube([sp(0, y, n) for y, n in ((-0.13, 0.07), (-0.1, 0.0), (0.1, 0.0), (0.13, 0.07))], [0.013, 0.014], LEATHER, 'hand_L', seg=5, n=6)]
 
 
 def outward(parts):
@@ -483,9 +844,29 @@ def export(path):
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', export_animation_mode='ACTIONS', export_frame_range=False,
         export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
-        export_image_format='JPEG', export_image_quality=80)
+        export_image_format='JPEG', export_image_quality=64)
     lib.pack(path)
 
 
+def bake_all(meshes):
+    """Như kit.finish nhưng nhiều bộ: mỗi bộ chỉ che bóng với thân, không với bộ khác."""
+    objs = {n: new_obj(n, p, arm) for n, p in meshes.items()}
+    for o in objs.values():
+        sharpen(o)
+    tris = {n: sum(len(p.vertices) - 2 for p in o.data.polygons) for n, o in objs.items()}
+    print('TRIS', tris, [tris['body'] + tris[f'armor{i}'] + tris[f'weapon{i}'] for i in range(4)])
+    if SIZE:
+        suited = lambda n: n[-1] if n != 'body' else None
+        hide = {o: [q for m, q in objs.items() if suited(m) and suited(m) != suited(n)] for n, o in objs.items()}
+        for o in objs.values():  # thân bị mọi bộ phủ gần như nhau: lấy bóng của bộ khởi đầu
+            if o is objs['body']:
+                hide[o] = [q for m, q in objs.items() if suited(m) not in (None, '0')]
+        lib.pack_atlas(list(objs.values()), lib.bake(list(objs.values()), SIZE, hide))
+    make_clips(arm)
+    lib.export(OUT)
+    print('XONG', OUT, os.path.getsize(OUT) // 1024, 'KB')
+
+
 lib.export = export
-finish({'body': outward([trousers] + both(leg()) + both(arm_parts())), 'armor0': outward(armor0), 'armor3': outward(armor3), 'weapon0': outward(sword() + shield), 'weapon3': outward(maul() + shield3)}, make_clips)
+bake_all({'body': outward([trousers] + both(leg()) + both(arm_parts())), 'armor0': outward(armor0), 'armor1': outward(armor1), 'armor2': outward(armor2), 'armor3': outward(armor3),
+          'weapon0': outward(sword() + shield), 'weapon1': outward(mace() + round_shield()), 'weapon2': outward(cleaver() + tower_shield()), 'weapon3': outward(maul() + shield3)})

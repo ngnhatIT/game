@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFS } from '../src/entities/defs/index.js';
+import look from '../src/entities/defs/paladin.js';
 import { HITS } from '../src/combat/combo.js';
+import { KINDS } from '../src/classes/paladin/auras.js';
 import { HolyFx } from '../src/classes/paladin/fx.js';
 import { auraOf, auraRadius } from '../src/classes/paladin/skills.js';
 import { hero } from './hero.js';
@@ -17,6 +19,18 @@ const pal = (ranks, spots = [], slots = Object.keys(ranks).slice(0, 6), powers =
   h.cast = (id, wait = 0.7) => { h.p.tree.slots[0] = id; h.p.book[id].cd = 0; h.p.energy = 100; h.p.tryCast(0, true); assert.equal(h.p.act?.skill?.id, id); h.tick(wait); };
   return h;
 };
+
+test('hào quang: tám cái là tám mặt đất và tám vật khác nhau', () => {
+  assert.deepEqual(Object.keys(KINDS).sort(), [...AURAS].sort());
+  for (const part of ['make', 'step', 'ground']) assert.equal(new Set(AURAS.map((id) => KINDS[id][part])).size, 8, part);
+});
+
+test('mỗi bộ trang phục trỏ vào một hình giáp và vũ khí có thật trong GLB', () => {
+  const buf = readFileSync(new URL('../public/models/paladin.glb', import.meta.url)), { nodes } = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12))), names = new Set(nodes.map((n) => n.name));
+  const { suits, blades } = look; // sim.js gỡ hình lớp khỏi DEFS
+  assert.equal(new Set(Object.values(suits)).size, 4);
+  for (const n of Object.values(suits)) assert.ok(blades[n] && names.has(`armor${n}`) && names.has(`weapon${n}`), `hình ${n}`);
+});
 
 test('hào quang: bật cái nào chỉ còn cái đó, bấm lại thì tắt và chỉ số về như cũ', () => {
   const { p, cast } = pal(Object.fromEntries(AURAS.map((id) => [id, 3])));
