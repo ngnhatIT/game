@@ -99,8 +99,12 @@ def arms_fit():
     d = (b - a).normalized()
     fore = curve([(0.385, -0.02, 1.285), (0.48, 0, 1.19), (0.585, 0.01, 1.085)], [0.05, 0.047, 0.033], SKIN, W_ARM, seg=10, n=6)
     upper = curve([(0.148, -0.01, 1.46), (0.272, -0.015, 1.38), (0.395, -0.02, 1.275)], [0.06, 0.054, 0.046], SKIN, W_ARM, seg=12, n=7)
-    sleeve = curve([(0.135, -0.01, 1.466), (0.225, -0.013, 1.412), (0.3, -0.016, 1.352)], [0.068, 0.063, 0.063], MOSS, W_ARM, seg=12, n=6)
-    return both([upper, fore, sleeve]) + hands
+    return both([upper, fore]) + hands
+
+
+def sleeves(mat):
+    """Tay áo thuộc về từng bộ giáp để ăn thuốc nhuộm cùng váy."""
+    return both([curve([(0.135, -0.01, 1.466), (0.225, -0.013, 1.412), (0.3, -0.016, 1.352)], [0.068, 0.063, 0.063], mat, W_ARM, seg=12, n=6)])
 
 
 HC = (0, 0.03, 1.735)  # tâm đầu
@@ -412,7 +416,7 @@ def baldric(mat, buckle, off=0.022):
 
 # ---------- giáp Thường: áo da thợ săn ----------
 def armor_common():
-    out = [outward(grid(24, 12, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), MOSS, W_T, closed=True))]
+    out = [outward(grid(24, 12, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), MOSS, W_T, closed=True))] + sleeves(MOSS)
     # Áo da bó, mép trên cong ngang ngực, có đường nẹp dọc.
     top = lambda a: 1.455 - 0.035 * max(0, math.cos(a)) ** 2 - 0.02 * max(0, -math.cos(a))
     out.append(outward(grid(28, 9, lambda u, v: bust(u * TAU, 1.02 + (top(u * TAU) - 1.02) * v, 0.013), TAN, W_T, closed=True)))
@@ -457,7 +461,7 @@ def fringe(at, count, r, w, mat=None, seed=0.0):
 
 
 def armor_wild():
-    out = [outward(grid(22, 11, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), DRAB, W_T, closed=True))]
+    out = [outward(grid(22, 11, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), DRAB, W_T, closed=True))] + sleeves(DRAB)
     top = lambda a: 1.44 - 0.03 * max(0, math.cos(a)) ** 2
     out.append(outward(grid(26, 8, lambda u, v: bust(u * TAU, 1.02 + (top(u * TAU) - 1.02) * v, 0.014), HIDE, W_T, closed=True)))
     for i in range(5):  # nẹp xương buộc ngang ngực
@@ -492,7 +496,7 @@ def armor_wild():
 
 # ---------- giáp 2: nữ tướng, mũ mào, giáp vảy, một vai lớn, nửa áo choàng ----------
 def armor_war():
-    out = [outward(grid(22, 11, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), WINE, W_T, closed=True))]
+    out = [outward(grid(22, 11, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), WINE, W_T, closed=True))] + sleeves(WINE)
     for i in range(7):  # hàng vảy chồng nhau từ dưới lên
         z0 = 1.07 + i * 0.05
         out.append(outward(grid(40, 1, lambda u, v, z0=z0: bust(u * TAU, z0 + 0.052 - v * (0.05 + 0.022 * abs(math.sin(u * 20 * math.pi / 1.0))), 0.014 + 0.013 * v), DUSK if i % 2 else PLATE, W_T, closed=True)))
@@ -532,7 +536,7 @@ def armor_war():
 
 # ---------- giáp Huyền Thoại: Nữ Thần Săn ----------
 def armor_legend():
-    out = [outward(grid(24, 12, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), EMERALD, W_T, closed=True))]
+    out = [outward(grid(24, 12, lambda u, v: bust(u * TAU, 1.0 + 0.555 * v, 0.004), EMERALD, W_T, closed=True))] + sleeves(EMERALD)
     top = lambda a: 1.462 - 0.03 * max(0, math.cos(a)) ** 2
     out.append(outward(grid(26, 8, lambda u, v: bust(u * TAU, 1.1 + (top(u * TAU) - 1.1) * v, 0.016), AURUM, W_T, closed=True)))
     out.append(tube([bust(i / 32 * TAU, top(i / 32 * TAU), 0.018) for i in range(33)], [0.01, 0.01], BRONZE, W_T, seg=5, n=40))
