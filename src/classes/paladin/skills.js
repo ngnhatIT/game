@@ -395,7 +395,7 @@ function fist(g, p, aim) {
     g.holyFx?.fist(other);
     later(g, p, 0.22, () => skyfall(g, p, other, k, 0.7, other.r));
   });
-  g.holyFx?.fist(at, { valid: winding });
+  g.holyFx?.fist(at, { fall: p.act.windup, valid: winding });
 }
 
 // ---- Ngày Phán Xét
