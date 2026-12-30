@@ -151,7 +151,7 @@ export class SkinnedRig {
       if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
       // Giáp và vũ khí của người chơi có vật liệu riêng để nhuộm và đổi màu sáng; cùng shader nên không phải biên dịch thêm.
       const apart = def.wardrobe && o.name.match(/^(armor|weapon)/)?.[1];
-      o.material = apart ? this.#cloth(apart, this.material, def.glow) : this.material;
+      o.material = apart ? this.#cloth(o.name === 'armorbit_hair' ? 'hair' : apart, this.material, def.glow) : this.material; // tóc không ăn màu nhuộm
       o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // khung bao tính ở tư thế nghỉ, vung tay ra ngoài sẽ bị cắt oan

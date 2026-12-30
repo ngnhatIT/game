@@ -74,21 +74,25 @@ const FS_WALL = /* glsl */`
     float n=fbm(vec2(a*7.,h*2.2-uK*3.)+uSeed), m=vn(vec2(a*30.,h*3.-uK*7.)+uSeed), I=smoothstep(h*.62,h*.62+.34,n*.85+m*.25)*pow(1.-uK,.6)*side;
     gl_FragColor=vec4((vec3(.23,.19,.145)*(.45+m*.8)+uColor*.3*(1.-h)*m)*I*.95,I*.72);
   }`;
-// Bóng ma đầu sói: sáng ở viền, tan thành sợi.
+// Bóng ma đầu sói: lòng sẫm như khói, từng chùm lông viền lửa hổ phách, mắt cháy; tan từ gáy ra mõm.
 const FS_GHOST = /* glsl */`
-  uniform vec3 uColor; uniform sampler2D uMap; uniform float uK, uSeed; varying vec2 vUv; varying vec3 vQ, vN, vV;
+  uniform vec3 uColor; uniform sampler2D uMap, uGlow; uniform float uK, uSeed; varying vec2 vUv; varying vec3 vQ, vN, vV;
   void main(){
-    float rim=pow(max(1.-abs(dot(normalize(vN),vV)),0.),1.6), fur=dot(texture2D(uMap,vUv).rgb,vec3(1.6)), n=fbm(vec2(vQ.x*14.+vQ.y*9.,vQ.z*7.+uK*4.)+uSeed);
-    float m=smoothstep(uK*1.15-.3,uK*1.15+.05,n)*smoothstep(0.,.1,uK); if (m<.04) discard;
-    gl_FragColor=vec4((uColor*(rim*.45+fur*fur*.8)+vec3(.02,.03,.04))*m,.66*m);
+    float rim=pow(max(1.-abs(dot(normalize(vN),vV)),0.),1.8), fur=dot(texture2D(uMap,vUv).rgb,vec3(.9)), n=fbm(vec2(vQ.x*14.+vQ.y*9.,vQ.z*7.+uK*4.)+uSeed), eye=smoothstep(.35,.8,texture2D(uGlow,vUv).r);
+    float gone=smoothstep(.45,1.,uK)*1.25-vQ.z*.5, m=smoothstep(gone-.25,gone,n)*smoothstep(0.,.1,uK); if (m<.04) discard;
+    vec3 c=vec3(.05,.032,.026)+vec3(.55,.42,.32)*fur*fur*(.6+.8*n)+uColor*rim*(.25+1.1*n*n)+vec3(3.2,2.1,.7)*eye;
+    gl_FragColor=vec4(c*m,.93*m);
   }`;
+// Vệt bổ dọc mờ dần khi sát đất, khỏi bị mặt đất xén thẳng một đường.
+const VS_CLEAVE = 'varying vec2 vP; varying float vH; void main(){ vP=position.xz; vH=(modelMatrix*vec4(position,1.)).y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 // Nhát rìu: thân vệt sẫm đè lên nền, mép lưỡi sáng, sợi gió chạy theo cung.
 const FS_CLEAVE = /* glsl */`
-  uniform vec3 uColor, uBody; uniform float uK, uArc, uDir, uSeed; varying vec2 vP;
+  uniform vec3 uColor, uBody; uniform float uK, uArc, uDir, uSeed; varying vec2 vP; varying float vH;
   void main(){
     float r=length(vP), a=atan(vP.x,vP.y)*uDir, s=a/uArc+.5; if (r>1.||s<0.||s>1.) discard;
-    float b=(1.-pow(1.-uK,2.4))*1.35-s, tail=smoothstep(0.,.03,b)*mix(.55,1.,smoothstep(.95,.1,b)), in_=mix(.9,.34,pow(sin(s*3.14159),.7));
-    float v=clamp((r-in_)/(1.-in_),0.,1.), n=vn(vec2(s*5.-uK*2.,r*30.)+uSeed)*.6+vn(vec2(s*9.,r*80.)+uSeed)*.4, body=smoothstep(0.,.7,v)*smoothstep(1.,.975,r)*smoothstep(.2,.75,n+v*.35), edge=exp(-pow((r-.95)*34.,2.))*smoothstep(0.,.1,v);
+    float in_=mix(.92,.36,pow(max(sin(s*3.14159),0.),.8)), v=clamp((r-in_)/(1.-in_),0.,1.), b=(1.-pow(1.-uK,2.4))*1.4-s-(1.-v)*.16; // đầu vệt vát nhọn về phía mũi lưỡi
+    float tail=smoothstep(0.,.07,b)*mix(.4,1.,smoothstep(.95,.1,b))*smoothstep(0.,.22,s)*smoothstep(1.,.86,s)*smoothstep(.03,.85,vH);
+    float n=vn(vec2(s*5.-uK*2.,r*30.)+uSeed)*.6+vn(vec2(s*9.,r*80.)+uSeed)*.4, body=smoothstep(0.,.8,v)*smoothstep(1.,.975,r)*smoothstep(.42,.9,n+v*.35), edge=exp(-pow((r-.95)*34.,2.))*smoothstep(0.,.1,v);
     float f=tail*smoothstep(1.,.6,uK), hot=smoothstep(.55,1.,n+v*.3);
     gl_FragColor=vec4((uBody*body+uColor*(edge*1.3+body*v*(.3+.7*hot)*.85))*f,(body*.72+edge*.2)*f);
   }`;
@@ -114,6 +118,16 @@ const FS_FLAG = /* glsl */`
     gl_FragColor=vec4(c*weave*vL,1.);
   }`;
 
+// Làn gió sau lưỡi rìu: s dọc cung (1 là chỗ lưỡi), v từ trong ra mép. Đầu trắng nóng, đuôi vót nhọn, rã thành từng sợi khói sẫm.
+const FS_WAKE = /* glsl */`
+  uniform vec3 uColor; uniform float uT, uOut, uHeat, uSeed; varying vec2 vUv;
+  void main(){
+    float s=clamp(vUv.x,0.,1.), v=clamp(vUv.y,0.,1.), in_=mix(.86,.12,smoothstep(0.,.95,s)), w=clamp((v-in_)/(1.-in_),0.,1.); if (v<in_) discard;
+    float n=vn(vec2(s*2.6-uT*2.,v*34.+uSeed))*.62+vn(vec2(s*6.-uT*4.,v*90.)+uSeed)*.38, cut=smoothstep(.66-.4*s,.9-.3*s,n+.2*w), nose=smoothstep(1.,.9,s+(1.-w)*.16);
+    float tail=s*s*nose, body=cut*smoothstep(0.,.35,w)*smoothstep(1.,.96,v)*tail, edge=exp(-pow((v-.955)*30.,2.))*s*s*s*nose;
+    vec3 c=mix(vec3(.17,.125,.09),mix(vec3(.62,.55,.48),uColor,uHeat*smoothstep(.35,.9,w)),smoothstep(.3,.95,s));
+    gl_FragColor=vec4((c*body*(.75+.8*n)+mix(vec3(.9,.8,.68),vec3(1.5,1.05,.6),uHeat)*edge)*uOut,(body*.78+edge*.35)*uOut);
+  }`;
 // Vệt thép quay: đuôi mờ dần theo chiều quay, mép ngoài nóng đỏ.
 const FS_BLADE = /* glsl */`
   uniform vec3 uColor; uniform float uT, uSeed, uOut, uArms; varying vec2 vP;
@@ -150,20 +164,22 @@ const FS_EMBER = /* glsl */`
     gl_FragColor=vec4(uColor*I*uOut,.3*smoothstep(1.,.3,r)*uOut);
   }`;
 
-// Đất đang rung: vỉa đá nứt theo ô, mạch lửa phụt sáng từ tâm ra mỗi nhịp.
+// Đất đang rung: khe nứt sâu thấy vách, vai đá nâu gồ lên hai bên, đáy vàng trắng nóng. Tránh hẳn cam đỏ kẻo lẫn vùng báo đòn của quái.
 const FS_QUAKE = /* glsl */`
   uniform vec3 uColor; uniform float uT, uOut, uR, uSeed; varying vec2 vP;
-  vec2 cell(vec2 p){ vec2 i=floor(p), f=fract(p); float a=9., b=9.;
-    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), o=vec2(h21(i+g),h21(i+g+31.7)); float d=length(g+o-f); if(d<a){b=a;a=d;} else b=min(b,d); }
-    return vec2(a,b-a); }
+  // Khoảng cách tới ranh giữa hai ô gần nhất, chia cho khoảng cách hai tâm: hai tâm sát nhau cũng không thành vũng vàng phẳng.
+  float gap(vec2 p){ vec2 i=floor(p), f=fract(p), A=vec2(9.), B=vec2(9.); float a=99., b=99.;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), o=g+vec2(h21(i+g),h21(i+g+31.7))-f; float d=dot(o,o); if(d<a){b=a;B=A;a=d;A=o;} else if(d<b){b=d;B=o;} }
+    return (b-a)/max(length(B-A),.12); }
   void main(){
     float r=length(vP), n=fbm(vP*3.+uSeed); if (r>1.) discard;
-    float beat=fract(uT*2.), wave=exp(-pow((r-beat*1.1)*5.,2.));
-    vec2 q=vP*uR*.62+uSeed+(n-.5)*.7; vec2 c=cell(q);
-    float w=.035+.05*wave, seam=smoothstep(w+.05,w,c.y), hot=smoothstep(w*.7,0.,c.y);
-    float mask=smoothstep(1.,.8,r+(n-.5)*.3)*uOut*smoothstep(0.,.12,uT);
-    vec3 col=uColor*seam*(.16+.9*wave)+vec3(1.,.66,.28)*hot*(.1+.55*wave);
-    gl_FragColor=vec4(col*mask,(seam*.75+.16+.12*h21(floor(q)))*mask);
+    float beat=fract(uT*2.), wave=exp(-pow((r-beat*1.1)*5.,2.)), grit=vn(vP*uR*9.+uSeed);
+    vec2 q=vP*uR*.55+uSeed+(n-.5)*.7+(vn(vP*uR*3.)-.5)*.12;
+    float d=gap(q), e=gap(q+vec2(.075,.075)), w=(.085+.05*wave)*smoothstep(1.02,.55,r)+.02; // e: nhìn xéo xuống đáy khe theo hướng máy quay
+    float open=smoothstep(w+.02,w-.02,d), floor_=open*smoothstep(w+.03,w-.05,e), core=floor_*smoothstep(w*.75,0.,max(d,e*.8)), rim=smoothstep(w+.17,w+.02,d)*(1.-open), lit=clamp(.5+(d-e)*5.,0.,1.);
+    float mask=smoothstep(1.,.86,r+(n-.5)*.22)*uOut*smoothstep(0.,.12,uT);
+    vec3 col=vec3(.045,.028,.018)*open*(1.-floor_)+uColor*floor_*(.5+.8*wave)+vec3(1.5,1.3,.85)*core*(.4+.9*wave)+vec3(.34,.23,.14)*rim*(.35+1.1*lit)*(.6+.7*grit);
+    gl_FragColor=vec4(col*mask,(open*.95+rim*.82+(1.-open)*(1.-rim)*.12)*mask);
   }`;
 
 // Vạt sáng phủ dọc đường rơi và bóng phủ lớn dần dưới đất.
@@ -221,18 +237,24 @@ function stoneMaterial(hot = false) {
   m.customProgramCacheKey = () => `bar-stone-${hot}`;
   return soften(m); // phiến đá to không được che quái và người chơi giữa đám đông
 }
-// Đầu sói cắt từ mũ trùm trong model: các tam giác gắn trọn vào xương đầu của armor1. Mặt hướng +z, tâm ở gốc.
-function wolfGeometry(part, skeleton) {
-  const src = part.geometry, head = skeleton.bones.findIndex((b) => b.name === 'head'), { skinIndex, skinWeight } = src.attributes, own = [];
-  const on = (v) => { for (let c = 0; c < 4; c++) if (skinIndex.getComponent(v, c) === head && skinWeight.getComponent(v, c) > 0.98) return true; return false; };
-  for (let i = 0; i < src.index.count; i += 3) {
-    const f = [0, 1, 2].map((c) => src.index.getX(i + c));
-    if (f.every(on)) own.push(...f);
-  }
-  const g = src.clone().setIndex(own).toNonIndexed().applyMatrix4(part.bindMatrix);
+// Lưới lấy từ model về thành vật rời: vị trí trong GLB nén 16 bit nên phải bung ra số thực trước khi nhân ma trận.
+function loose(part, matrix) {
+  const g = part.geometry.clone(), p = g.attributes.position;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]).flat(), 3));
+  g.applyMatrix4(matrix);
   g.deleteAttribute('skinIndex');
   g.deleteAttribute('skinWeight');
-  return g.center();
+  return g;
+}
+// Đầu sói hay cái sọ cắt từ mảnh trang phục: các tam giác gắn trọn vào xương `name`. Mặt hướng +z, tâm ở gốc.
+function carve(part, skeleton, name) {
+  const at = skeleton.bones.findIndex((b) => b.name === name), { skinIndex, skinWeight } = part.geometry.attributes, { index } = part.geometry, own = [];
+  const on = (v) => { for (let c = 0; c < 4; c++) if (skinIndex.getComponent(v, c) === at && skinWeight.getComponent(v, c) > 0.98) return true; return false; };
+  for (let i = 0; i < index.count; i += 3) {
+    const f = [0, 1, 2].map((c) => index.getX(i + c));
+    if (f.every(on)) own.push(...f);
+  }
+  return loose(part, M.multiplyMatrices(skeleton.bones[at].matrixWorld, skeleton.boneInverses[at])).setIndex(own).toNonIndexed().center();
 }
 // Tấm khiên đồng cong, đinh tán, mặt hướng +z.
 function shieldGeometry() {
@@ -261,9 +283,12 @@ export class BarFx {
       effects.kinds.push(pool);
       return pool;
     };
-    const { parts, skeleton } = createRig('barbarian');
+    const { parts, skeleton, group } = createRig('barbarian');
+    group.updateMatrixWorld(true);
     this.forged = [this.#forge(parts.weapon0, skeleton), this.#forge(parts.weapon3 ?? parts.weapon0, skeleton)];
-    this.howler = { geo: wolfGeometry(parts.armor1, skeleton), map: parts.armor1.material.map };
+    this.howler = { geo: carve(parts.armorbit_wolf, skeleton, 'head'), map: parts.armorbit_wolf.material.map, glow: parts.armorbit_wolf.material.emissiveMap };
+    this.trophy = { geo: carve(parts.armor0, skeleton, 'head'), material: this.forged[0].material.clone() };
+    this.trophy.material.color.multiplyScalar(1.8); // sọ bay giữa đám quái phải trắng hơn cái đang đội
     this.rock = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
     this.rockGeo = rockGeometry();
     this.tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 48, 6, true).translate(0, 0.5, 0);
@@ -290,10 +315,7 @@ export class BarFx {
 
   // Lấy rìu ngay trong model: đưa lưới về hệ của xương vũ khí rồi bỏ phần gắn xương, dời gốc về giữa cán.
   #forge(part, skeleton) {
-    const g = part.geometry.clone(), bone = skeleton.bones.findIndex((b) => b.name === 'weapon');
-    g.applyMatrix4(part.bindMatrix).applyMatrix4(skeleton.boneInverses[bone]).translate(0, -0.35, 0);
-    g.deleteAttribute('skinIndex');
-    g.deleteAttribute('skinWeight');
+    const bone = skeleton.bones.findIndex((b) => b.name === 'weapon'), g = loose(part, skeleton.boneInverses[bone]).translate(0, -0.35, 0);
     const m = part.material;
     return { geo: g, material: new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, emissiveMap: m.emissiveMap, emissive: m.emissive.clone(), emissiveIntensity: 2.4, color: m.color.clone(), side: THREE.DoubleSide }) };
   }
@@ -389,14 +411,13 @@ export class BarFx {
   // ---- Nhát rìu nặng, mặt cung nghiêng tùy đòn
   #makeCleave() {
     const u = { uColor: { value: new THREE.Color() }, uBody: { value: new THREE.Color() }, uK: { value: 0 }, uArc: { value: 2 }, uDir: { value: 1 }, uSeed: { value: 0 } }, obj = new THREE.Group();
-    const blade = this.#flat(u, FS_CLEAVE, 0);
-    blade.renderOrder = 4;
+    const blade = this.#sheet(FLAT, u, FS_CLEAVE, 4, VS_CLEAVE);
     obj.add(blade);
     return { obj, u, blade };
   }
-  /** `tilt` nghiêng quanh hướng đánh: 0 chém ngang, π/2 bổ dọc. `dir` 1 hoặc -1 là chiều vung. */
-  cleave(x, z, yaw, { radius, arc = 2.4, tilt = 0, pitch = 0, y = 1.05, dir = 1, color = 0xffc48a, body = 0x2a1a12, duration = 0.28 }) {
-    const o = this.#spawn(this.cleaves, x, z, duration);
+  /** `tilt` nghiêng quanh hướng đánh: 0 chém ngang, π/2 bổ dọc. `dir` 1 hoặc -1 là chiều vung. `lead`: hiện ngay khi vệt đã quét được chừng ấy phần. */
+  cleave(x, z, yaw, { radius, arc = 2.4, tilt = 0, pitch = 0, y = 1.05, dir = 1, color = 0xffc48a, body = 0x2a1a12, duration = 0.28, lead = 0 }) {
+    const o = this.#spawn(this.cleaves, x, z, duration, { t: duration * lead });
     o.obj.position.y = y;
     o.obj.rotation.set(pitch, yaw, tilt, 'YXZ');
     o.blade.scale.set(radius, 1, radius);
@@ -413,7 +434,7 @@ export class BarFx {
 
   // ---- Hồn sói hú trên đầu
   #makeWolf() {
-    const { geo, map } = this.howler, u = { uColor: { value: new THREE.Color(0xc9c3a8) }, uMap: { value: map }, uK: { value: 0 }, uSeed: { value: 0 } }, obj = new THREE.Group();
+    const { geo, map, glow } = this.howler, u = { uColor: { value: new THREE.Color(0xff9a34) }, uMap: { value: map }, uGlow: { value: glow }, uK: { value: 0 }, uSeed: { value: 0 } }, obj = new THREE.Group();
     const head = this.#sheet(geo, u, FS_GHOST, 4);
     head.material.side = THREE.FrontSide;
     head.material.depthWrite = true; // chỉ hiện lớp vỏ gần mắt nhất, khỏi lộ khối bên trong
@@ -421,17 +442,17 @@ export class BarFx {
     return { obj, u, head };
   }
   wolf(target) {
-    const o = this.#spawn(this.wolves, target.x, target.z, 0.85, { target });
+    const o = this.#spawn(this.wolves, target.x, target.z, 1.05, { target });
     o.obj.rotation.y = target.yaw;
     this.stepWolf(o);
   }
   stepWolf(o) {
     const k = clamp01(o.t / o.dur), out = 1 - (1 - k) ** 3;
     o.u.uK.value = k;
-    o.obj.position.set(o.target.x, 2.6 + out * 1.1, o.target.z);
+    o.obj.position.set(o.target.x, 3.3 + out * 0.8, o.target.z); // hẳn trên đầu người, không dính vào thân
     o.head.position.z = 0.2 + out * 0.8;
     o.head.rotation.x = -0.25 - 0.6 * out; // ngửa cổ dần
-    o.head.scale.setScalar(2.2 + 2.2 * out);
+    o.head.scale.setScalar(2.5 + 1.9 * out);
     return k >= 1;
   }
 
@@ -477,7 +498,7 @@ export class BarFx {
     for (let i = 0; i < n; i++) Object.assign(o.list[i], { y: 0, w: 0, ebb: 0, deep: 0 }, list(i));
     this.stepRocks(o);
   }
-  /** Đá trồi quanh cú nện. `form`: ring vành mỏm nhọn, leap vỉa hất về phía trước, stomp đất gợn thành sóng, rage cột đá nung, gash hai mép rãnh bổ dọc, titan vỏ đất vỡ toác. */
+  /** Đá trồi quanh cú nện. `form`: ring vành mỏm nhọn, leap vỉa hất về phía trước, stomp đất gợn thành sóng, rage cột đá nung, gash hai mép rãnh bổ dọc, rip rãnh xới từ chân ra, quake tảng đất nâu, titan vỏ đất vỡ toác. */
   crater(x, z, { radius, form = 'ring', yaw = 0, hot = false }) {
     const R = Math.random, at = (a, r) => ({ x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a });
     const spikes = (n, near, far, size, tilt, late = 0.05) => this.#pile(x, z, 1.5, n, this.shardGeo, (i) => ({ ...at((i / n) * TAU + R() * 0.4, radius * (near + R() * (far - near))), tilt: tilt + R() * 0.35, h: size * (0.55 + R() * 0.6), at: R() * late }), hot);
@@ -498,6 +519,13 @@ export class BarFx {
       this.#pile(x, z, 1.4, 10, this.plateGeo, (i) => { // hai mép đất bật lên dọc nhát bổ
         const side = i % 2 ? 1 : -1, d = (i >> 1) * 0.75 - 0.8, off = side * (0.62 + R() * 0.2);
         return { x: Math.sin(yaw) * d + Math.cos(yaw) * off, z: Math.cos(yaw) * d - Math.sin(yaw) * off, yaw: yaw + side * (Math.PI / 2 + (R() - 0.5) * 0.5), tilt: -0.75 - R() * 0.35, h: 0.7 + R() * 0.4, w: 0.42 + R() * 0.22, y: 0.1, deep: 1.1, at: (i >> 1) * 0.03 };
+      });
+    } else if (form === 'quake') { // tảng đất nâu đội nghiêng suốt lúc rung
+      this.#pile(x, z, 5, 15, this.plateGeo, (i) => ({ ...at((i / 15) * TAU * 2 + R() * 0.3, radius * (i % 2 ? 0.88 : 0.5) * (0.92 + R() * 0.14)), tilt: -0.35 - R() * 0.4, h: 0.8 + R() * 0.7, w: 0.5 + R() * 0.4, y: 0.08, deep: 1.3, at: (i % 2 ? 0.14 : 0.04) + R() * 0.05 }));
+    } else if (form === 'rip') { // đường rìu xới tung đất từ chân ra trước
+      this.#pile(x, z, 0.95, 12, this.shardGeo, (i) => {
+        const d = 0.9 + (i / 11) * (radius - 0.9), off = (i % 2 ? 1 : -1) * (0.12 + 0.05 * i * R());
+        return { x: Math.sin(yaw) * d + Math.cos(yaw) * off, z: Math.cos(yaw) * d - Math.sin(yaw) * off, yaw: yaw + (i % 2 ? 0.6 : -0.6), tilt: 0.5 + R() * 0.35, h: (0.3 + 0.55 * (i / 11)) * (0.7 + R() * 0.6), w: 0.75, at: i * 0.008 };
       });
     } else if (form === 'titan') {
       this.#pile(x, z, 3, 12, this.plateGeo, (i) => ({ ...at((i / 12) * TAU + R() * 0.25, radius * (i % 2 ? 0.76 : 0.42)), tilt: -(i % 2 ? 0.5 : 0.95) - R() * 0.2, h: 1.5 + R() * 0.8, w: (i % 2 ? 1.25 : 1.45) * (0.8 + R() * 0.45), y: i % 2 ? 0.25 : 0.65, deep: 3, at: (i % 2) * 0.05 }));
@@ -527,18 +555,30 @@ export class BarFx {
     return o.t >= o.dur;
   }
 
-  // ---- Lốc rìu
+  // ---- Lốc rìu: làn gió xoáy dính đúng đầu rìu, vểnh như cánh hoa, đá vụn bị cuốn theo
   #makeWhirl() {
-    const u = { uColor: { value: new THREE.Color(0xff6a1a) }, uT: { value: 0 }, uOut: { value: 1 }, uSeed: { value: 0 }, uArms: { value: 2 } }, obj = new THREE.Group();
-    for (const [y, s, seed] of [[1.25, 1, 0], [0.85, 0.9, 0.37], [0.4, 0.72, 0.7]]) {
-      const m = this.#flat({ ...u, uSeed: { value: seed } }, FS_BLADE, y);
-      m.scale.set(s, 1, s);
-      m.renderOrder = 3;
+    const obj = new THREE.Group(), u = { uColor: { value: new THREE.Color(0xff8a34) }, uT: { value: 0 }, uOut: { value: 1 } };
+    const wake = (span, r0, lift) => { // cung `span` radian, mép ngoài vểnh `lift`
+      const g = new THREE.PlaneGeometry(1, 1, 56, 6), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const s = p.getX(i) + 0.5, v = p.getY(i) + 0.5, a = (1 - s) * span, r = r0 + (1 - r0) * v;
+        p.setXYZ(i, Math.sin(a) * r, lift * v * v + 0.3 * (1 - s) * v, Math.cos(a) * r);
+      }
+      return g;
+    };
+    const wakes = [[3.3, 0.4, 0.16, 1.08, 1, 1.0, 0], [2.3, 0.4, 0.34, 0.9, 0.35, 0.62, 2.6], [1.8, 0.35, 0.6, 0.7, 0, 0.3, 4.4]].map(([span, r0, lift, size, heat, y, turn], i) => {
+      const m = this.#sheet(wake(span, r0, lift), { ...u, uHeat: { value: heat }, uSeed: { value: i * 7.3 } }, FS_WAKE, 3);
+      m.scale.set(size, 1, size);
+      m.position.y = y;
       obj.add(m);
-    }
-    const g = new THREE.CylinderGeometry(1, 0.55, 1.9, 40, 6, true).translate(0, 0.95, 0);
-    obj.add(this.#sheet(g, u, FS_FUNNEL, 2));
-    return { obj, u };
+      return { m, turn };
+    });
+    obj.add(this.#sheet(new THREE.CylinderGeometry(1, 0.55, 1.9, 40, 6, true).translate(0, 0.95, 0), u, FS_FUNNEL, 2));
+    const grit = new THREE.InstancedMesh(this.shardGeo, this.stone, 16);
+    grit.frustumCulled = false;
+    grit.castShadow = true;
+    obj.add(grit);
+    return { obj, u, wakes, grit };
   }
   whirl(target, { radius, valid }) {
     const o = this.#spawn(this.whirls, target.x, target.z, 0, { target, valid });
@@ -546,13 +586,23 @@ export class BarFx {
     this.stepWhirl(o, 0);
   }
   stepWhirl(o, dt) {
-    const { target: a } = o, live = this.#linger(o, dt, 0.22);
+    const { target: a } = o, live = this.#linger(o, dt, 0.22), r = o.obj.scale.x;
     o.obj.position.set(a.x, 0, a.z);
+    a.rig.weaponTip.getWorldPosition(P);
+    const at = Math.atan2(P.x - a.x, P.z - a.z); // đầu làn gió dính đúng đầu rìu
+    for (const { m, turn } of o.wakes) m.rotation.set(0.1 * Math.sin(o.t * 5 + turn), at + turn, 0.1 * Math.cos(o.t * 5 + turn), 'YXZ');
+    const out = o.u.uOut.value;
+    for (let i = 0; i < 16; i++) { // đá xoáy lên theo hình trôn ốc rồi rơi về đất
+      const k = (o.t * (0.7 + (i % 5) * 0.12) + i * 0.37) % 1, ang = at + i * 2.4 - k * 5, d = 0.5 + 0.55 * k, size = (0.09 + (i % 4) * 0.045) * Math.sin(k * Math.PI) * out;
+      E.set(o.t * 9 + i, i, o.t * 7);
+      o.grit.setMatrixAt(i, M.compose(P.set(Math.sin(ang) * d, 0.15 + 1.5 * Math.sin(k * Math.PI) * (0.5 + (i % 3) * 0.3), Math.cos(ang) * d), Q.setFromEuler(E), S.set(size * 1.6 / r, size, size * 1.6 / r)));
+    }
+    o.grit.instanceMatrix.needsUpdate = true;
     if ((o.drip -= dt) <= 0) {
       o.drip = 0.05;
-      const s = o.t * 17, r = o.obj.scale.x * 0.85;
-      this.#emit(a.x + Math.sin(s) * r, 0.2, a.z + Math.cos(s) * r, 3, 0x8a7a68, 0x1c1712, { speed: 2, up: 2.4, gravity: 3, size: 0.42, life: 0.7, blend: 'normal' });
-      this.#emit(a.x + Math.sin(s) * r, 1.1, a.z + Math.cos(s) * r, 2, 0xffc48a, 0xff4a0a, { speed: 5, gravity: 9, size: 0.09, life: 0.4 });
+      const s = Math.sin(at), c = Math.cos(at), edge = r * 0.95;
+      this.#emit(a.x + s * edge, 0.2, a.z + c * edge, 4, 0x8a7a68, 0x1c1712, { speed: 2, up: 2.4, gravity: 3, size: 0.42, life: 0.7, blend: 'normal' });
+      this.#emit(a.x + s * edge, 1.1, a.z + c * edge, 3, 0xffd8a0, 0xff6a1a, { speed: 6, gravity: 9, size: 0.08, life: 0.4 });
     }
     return !live;
   }
@@ -618,13 +668,11 @@ export class BarFx {
 
   // ---- Vật ném vòng cầu tới một con quái
   #makeToss() {
-    const k = new Kit();
-    skull(k, mat(0xd8c8a4, 0, 0.7), mat(0xff8a2a, 0, 0.5, 2), [0, 0, 0], 0.36);
-    const obj = new THREE.Group(), head = this.#solid(k.build(), makeMaterial(0xff8a2a)), axe = this.#solid(this.forged[0].geo, this.forged[0].material);
+    const obj = new THREE.Group(), head = this.#solid(this.trophy.geo, this.trophy.material, 1.75), axe = this.#solid(this.forged[0].geo, this.forged[0].material);
     obj.add(head, axe);
     return { obj, head, axe };
   }
-  toss(from, to, { duration, kind, color = 0xe8d8b0 }) {
+  toss(from, to, { duration, kind, color = 0xff8a2a }) {
     const o = this.#spawn(this.tosses, from.x, from.z, duration, { fx: from.x, fz: from.z, to, color });
     o.head.visible = kind === 'skull';
     o.axe.visible = kind === 'axe';
@@ -633,10 +681,11 @@ export class BarFx {
   stepToss(o, dt) {
     const k = clamp01(o.t / o.dur), x = o.fx + (o.to.x - o.fx) * k, z = o.fz + (o.to.z - o.fz) * k, y = 0.9 + 0.3 * k + 4 * 1.1 * k * (1 - k);
     o.obj.position.set(x, y, z);
-    o.obj.rotation.set(o.t * 17, Math.atan2(o.to.x - o.fx, o.to.z - o.fz), 0, 'YXZ');
+    if (o.axe.visible) o.obj.rotation.set(o.t * 17, Math.atan2(o.to.x - o.fx, o.to.z - o.fz), 0, 'YXZ');
+    else o.obj.rotation.set(-0.55, Math.PI / 4 + Math.sin(o.t * 9) * 0.45, o.t * 9, 'YXZ'); // sọ lăn nghiêng mà mặt vẫn hướng về máy quay, không chìa gáy trơn
     if ((o.drip -= dt) <= 0) {
       o.drip = 0.03;
-      this.#emit(x, y, z, 3, o.color, 0x3a2410, { speed: 0.5, size: 0.2, life: 0.45 });
+      this.#emit(x, y, z, 3, o.color, 0x3a2410, { speed: 0.5, size: 0.12, life: 0.45 });
     }
     return k >= 1;
   }
@@ -644,36 +693,49 @@ export class BarFx {
   // ---- Xích móc
   #makeChain() {
     this.linkGeo ??= new THREE.TorusGeometry(0.1, 0.034, 5, 9).scale(0.8, 1.55, 1);
-    this.iron ??= new THREE.MeshStandardMaterial({ color: 0x8a8078, metalness: 0.75, roughness: 0.42 });
+    this.iron ??= new THREE.MeshStandardMaterial({ color: 0xc8b8a4, metalness: 0.6, roughness: 0.38, emissive: 0x6a2a08, emissiveIntensity: 0.7 });
     const links = new THREE.InstancedMesh(this.linkGeo, this.iron, LINKS), obj = new THREE.Group();
     links.castShadow = true;
     links.frustumCulled = false;
     this.hookGeo ??= [0, 1, 2].map((i) => tube([[0, 0, 0], [0, 0.12, 0.34], [0, 0.42, 0.42], [0, 0.62, 0.12]], [0.07, 0.075, 0.055, 0.004], 6, 12).rotateX(Math.PI / 2).rotateZ((i / 3) * TAU));
     const claw = new THREE.Group();
     for (const g of this.hookGeo) claw.add(this.#solid(g, this.iron));
-    obj.add(links, claw);
-    return { obj, links, claw };
+    const u = { uColor: { value: new THREE.Color(0xffa050) }, uT: { value: 0 }, uOut: { value: 1 } }, streak = this.#flat(u, FS_STREAK, 1.05);
+    obj.add(links, claw, streak);
+    return { obj, links, claw, streak, u };
   }
   chain(from, tip, { valid }) { this.stepChain(this.#spawn(this.chains, 0, 0, 0, { from, tip, valid }), 0); }
-  stepChain(o) {
+  stepChain(o, dt) {
     const { from: a, tip: b } = o;
     if (!o.valid()) return true;
-    const y = a.yaw ?? 0, sx = a.x + Math.sin(y) * 0.6, sz = a.z + Math.cos(y) * 0.6, dx = b.x - sx, dz = b.z - sz, d = Math.max(0.01, Math.hypot(dx, dz)), yaw = Math.atan2(dx, dz), n = Math.min(LINKS, Math.ceil(d / 0.27));
+    const y = a.yaw ?? 0, sx = a.x + Math.sin(y) * 0.6, sz = a.z + Math.cos(y) * 0.6, dx = b.x - sx, dz = b.z - sz, d = Math.max(0.01, Math.hypot(dx, dz)), yaw = Math.atan2(dx, dz), n = Math.min(LINKS, Math.ceil(d / 0.36));
     for (let i = 0; i < LINKS; i++) {
       if (i >= n) { o.links.setMatrixAt(i, ZERO); continue; }
       const s = i / n, wave = Math.sin(s * 9 - o.t * 38) * 0.13 * Math.sin(s * Math.PI);
       E.set(Math.PI / 2, yaw, i % 2 ? Math.PI / 2 : 0, 'YXZ');
-      o.links.setMatrixAt(i, M.compose(P.set(sx + dx * s + Math.cos(yaw) * wave, 1.15 - 0.2 * Math.sin(s * Math.PI) + wave * 0.5, sz + dz * s - Math.sin(yaw) * wave), Q.setFromEuler(E), S.setScalar(1.25)));
+      o.links.setMatrixAt(i, M.compose(P.set(sx + dx * s + Math.cos(yaw) * wave, 1.15 - 0.2 * Math.sin(s * Math.PI) + wave * 0.5, sz + dz * s - Math.sin(yaw) * wave), Q.setFromEuler(E), S.setScalar(1.7)));
     }
     o.links.instanceMatrix.needsUpdate = true;
     o.claw.position.set(b.x, 1.1, b.z);
     o.claw.rotation.set(0, yaw, o.t * 9, 'YXZ');
+    o.claw.scale.setScalar(1.6);
+    o.streak.position.set((sx + b.x) / 2, 1.05, (sz + b.z) / 2); // vệt nóng dọc dây xích, chói nhất ở đầu móc
+    o.streak.rotation.y = yaw;
+    o.streak.scale.set(0.62, 1, d / 2 + 0.3);
+    o.u.uT.value = 0.1 + o.t;
+    o.u.uOut.value = Math.max(0.25, 1.5 - o.t * 5);
+    if ((o.drip -= dt) <= 0) {
+      o.drip = 0.03;
+      const s = Math.random();
+      this.#emit(sx + dx * s, 0.9, sz + dz * s, 2, 0xffd8a0, 0xff6a1a, { speed: 2, gravity: 10, size: 0.08, life: 0.4 });
+      this.#emit(b.x, 0.25, b.z, 2, 0x8a7a68, 0x1c1712, { speed: 1.4, up: 1.4, gravity: 3, size: 0.4, life: 0.6, blend: 'normal' });
+    }
     return false;
   }
 
   // ---- Động đất
   #makeQuake() {
-    const u = { uColor: { value: new THREE.Color(0xff5a14) }, uT: { value: 0 }, uOut: { value: 1 }, uSeed: { value: 0 }, uR: { value: 1 } }, obj = new THREE.Group();
+    const u = { uColor: { value: new THREE.Color(0xffa81e) }, uT: { value: 0 }, uOut: { value: 1 }, uSeed: { value: 0 }, uR: { value: 1 } }, obj = new THREE.Group();
     obj.add(this.#flat(u, FS_QUAKE, 0.055));
     return { obj, u };
   }

@@ -7,8 +7,9 @@ import { clampAim, glint, growth, has, later, numsOf, pct, reach, smite, smiteAr
 export const GOLD = 0xffa632, EMBER = 0x3a1c04;
 const FLAME = 0xff6a1c, ICE = 0x58b4ff, VIOLET = 0xb070ff, GREEN = 0x7fd860, STEEL = 0xc8a878, SKY = 0x6aa0ff;
 // Hào quang tránh hẳn đỏ và hồng: đó là màu vùng báo đòn của quái.
-const HEARTH = 0xff9a24, VALOR = 0xffc646, IVORY = 0xffe2b0;
-const charge = (radius, color = GOLD) => ({ radius, color, color2: EMBER });
+const HEARTH = 0xff9a24, VALOR = 0xffc646, IVORY = 0xffe2b0, LAW = 0xffdc9a;
+// Mặt trời lấy đà là của Thánh Chiến; hai nhánh kia để chính vật của chiêu hiện ra từ khung đầu.
+const charge = (radius, color = GOLD, style) => ({ radius, color, color2: EMBER, style });
 
 const inRing = (g, at, r) => g.enemies().filter((m) => m.alive && !m.invulnerable && dist(m, at) <= r + m.r);
 const nearest = (list, at) => list.reduce((a, m) => (!a || dist(m, at) < dist(a, at) ? m : a), null);
@@ -27,8 +28,8 @@ export function bless(g, h, amount, cap, seconds) {
 }
 
 /** Cột sáng giáng xuống (x, z). */
-export function pillar(g, p, x, z, radius, mult, { color = GOLD, volume = 0.5, ...opts } = {}) {
-  g.holyFx?.pillar(x, z, { radius, color });
+export function pillar(g, p, x, z, radius, mult, { color = GOLD, volume = 0.5, girth, ...opts } = {}) {
+  g.holyFx?.pillar(x, z, { radius, color, girth });
   sparks(g, x, z, 14, color, radius * 0.4);
   g.audio.play('explosion', { x, z, volume });
   smiteArea(g, p, x, z, radius, mult, opts);
@@ -56,7 +57,7 @@ function douse(p) {
 
 function toggle(id) {
   return (g, p) => {
-    windUp(g, p, ['cast', 0.12, 0.2, 'shield'], charge(2.2, AURAS[id].color), () => {
+    const winding = windUp(g, p, ['cast', 0.12, 0.2, 'shield'], charge(2.2, AURAS[id].color, 'none'), () => {
       if (auraOf(p) === id) {
         douse(p);
         g.audio.play('deny', p);
@@ -66,6 +67,7 @@ function toggle(id) {
       g.audio.play('bell', p);
       AURAS[id].dawn?.(g, p);
     });
+    if (auraOf(p) !== id) g.holyFx?.aura(p, id, { radius: auraRadius(p), color: AURAS[id].color, valid: winding });
   };
 }
 
@@ -130,6 +132,7 @@ function bash(g, p) {
     }
     const fx = x + Math.sin(yaw) * 1.7, fz = z + Math.cos(yaw) * 1.7;
     g.holyFx?.bash(fx, fz, yaw, { radius: 2.7 });
+    g.decals?.add(fx, fz, { kind: 'crack', radius: 2.2, color: GOLD, life: 2.4, yaw });
     g.debris?.burst(fx, 0.3, fz, { kind: 'stone', count: 5, speed: 4, up: 3, color: 0x6a5c48 });
     glint(g, fx, 1.2, fz, GOLD, 1.2);
     sparks(g, fx, fz, 16);
@@ -178,6 +181,7 @@ function zeal(g, p) {
       sparks(g, at.x, at.z, 9);
       g.camera.shake(0.07);
       g.audio.play(['slash', 'slash2', 'slash3'][i % 3], { x: p.x, z: p.z, volume: 0.6 });
+      if (i === blows - 1) g.decals?.add(at.x, at.z, { kind: 'crack', radius: 2, color: GOLD, life: 2.2, yaw: p.yaw });
       if (has(p, 'pal_zeal_wave')) lance(g, p, p.x, p.z, p.yaw, { length: 8, width: 2, mult: ZEAL.wave * k });
     });
   });
@@ -364,7 +368,7 @@ function skyfall(g, p, at, k, share, rim = 0) {
   const bolts = up(p, 'pal_fist_more') ? 12 : 8, storm = p.tree.rank('wrath_storm');
   g.holyFx?.pillar(at.x, at.z, { radius: FIST.radius, color: SKY, jag: 1 });
   g.lighting.flash(at.x, 2.5, at.z, SKY, 20, 0.25);
-  g.decals?.add(at.x, at.z, { kind: 'scorch', radius: 1.5, color: SKY, life: 3, yaw: at.x });
+  g.decals?.add(at.x, at.z, { kind: 'crack', radius: 2.4, color: SKY, life: 3, yaw: at.x });
   g.audio.play('explosion', { x: at.x, z: at.z, volume: 0.6 });
   g.camera.shake(0.25);
   let count = 0;
@@ -382,13 +386,16 @@ function skyfall(g, p, at, k, share, rim = 0) {
 function fist(g, p, aim) {
   const { k: base } = numsOf(p, FISTING), k = base * holy(p), spot = clampAim(g, p, aim, FIST.range);
   const prey = nearest(inRing(g, spot, 4), spot), at = prey ?? spot; // hút nhẹ vào kẻ gần con trỏ: sét phải trúng người
-  windUp(g, p, ['cast', 0.22, 0.24, 'bless'], charge(2.2, SKY), () => {
+  const winding = windUp(g, p, ['cast', 0.22, 0.24, 'bless'], charge(2.2, SKY, 'tip'), () => {
     const from = { x: at.x, z: at.z };
     skyfall(g, p, from, k, 1, prey?.r);
     if (!has(p, 'pal_fist_twice')) return;
     const other = nearest(inRing(g, from, 8).filter((m) => m !== prey), from);
-    if (other) later(g, p, 0.22, () => skyfall(g, p, other, k, 0.7, other.r));
+    if (!other) return;
+    g.holyFx?.fist(other);
+    later(g, p, 0.22, () => skyfall(g, p, other, k, 0.7, other.r));
   });
+  g.holyFx?.fist(at, { fall: p.act.windup, valid: winding });
 }
 
 // ---- Ngày Phán Xét
@@ -396,35 +403,40 @@ const JUDGE = { hit: 4, radius: 4, side: 1.4, small: 2.3, range: 13, hunt: 11 };
 
 function judge(g, p, aim) {
   const { k: base } = numsOf(p, JUDGING), k = base * holy(p), at = clampAim(g, p, aim, JUDGE.range), storm = p.tree.rank('wrath_storm');
-  const strike = (x, z, radius, mult, color) => {
+  const strike = (x, z, radius, mult) => {
     for (const m of inRing(g, { x, z }, radius)) {
       if (storm) g.combat.expose(m, 'pal_storm', 0.05 * storm, 4);
       if (up(p, 'pal_judge_mark')) g.combat.expose(m, 'pal_judge', 0.2, 6);
     }
-    pillar(g, p, x, z, radius, mult, { color, launch: 6 });
-    g.decals?.add(x, z, { kind: 'scorch', radius, color, life: 4, yaw: x });
+    pillar(g, p, x, z, radius, mult, { color: LAW, girth: 0.7, launch: 6 });
+    g.decals?.add(x, z, { kind: 'crack', radius: radius * 0.9, color: LAW, life: 4, yaw: x });
     g.camera.shake(radius > 3 ? 0.9 : 0.3);
   };
+  let struck = false;
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.5, 0.5, 'judge'], charge(4.4, FLAME), () => {
-    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 6.5, color: 0x8a4a10, life: 2.4, yaw: p.yaw });
+  const winding = windUp(g, p, ['cast', 0.5, 0.5, 'judge'], charge(4.4, LAW, 'tip'), () => {
+    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 6.5, color: 0x8a7444, life: 2.6, yaw: p.yaw });
     g.audio.play('toll', at);
+    struck = true;
     later(g, p, 0.5, () => {
-      g.lighting.flash(at.x, 3, at.z, GOLD, 50, 0.6);
-      g.effects.shockwave(at.x, at.z, { radius: 7.5, color: GOLD, duration: 0.7 });
+      g.lighting.flash(at.x, 3, at.z, LAW, 50, 0.6);
+      g.effects.shockwave(at.x, at.z, { radius: 7.5, color: LAW, duration: 0.7 });
       g.combat.hitStop(0.06);
       g.postfx.pulse(0.3);
-      strike(at.x, at.z, JUDGE.radius, JUDGE.hit * k, GOLD);
+      strike(at.x, at.z, JUDGE.radius, JUDGE.hit * k);
     });
     const hunt = has(p, 'pal_judge_hunt');
-    for (let i = 0; i < 12; i++) later(g, p, 0.8 + (hunt ? i * 0.12 : Math.floor(i / 4) * 0.25), () => {
-      const a = p.yaw + (i % 4) * (Math.PI / 2), r = 3.4 + Math.floor(i / 4) * 2.6;
-      let x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
-      const list = hunt ? inRing(g, at, JUDGE.hunt) : null;
-      if (list?.length) ({ x, z } = list[i % list.length]);
-      strike(x, z, JUDGE.small, JUDGE.side * k, FLAME);
-    });
+    const spot = (i) => {
+      const a = p.yaw + (i % 4) * (Math.PI / 2), r = 3.4 + Math.floor(i / 4) * 2.6, list = hunt ? inRing(g, at, JUDGE.hunt) : null;
+      return list?.length ? list[i % list.length] : { x: at.x + Math.sin(a) * r, z: at.z + Math.cos(a) * r };
+    };
+    for (let i = 0; i < 12; i++) {
+      const t = 0.8 + (hunt ? i * 0.12 : Math.floor(i / 4) * 0.25);
+      later(g, p, t - 0.18, () => { const { x, z } = spot(i); g.holyFx?.lancet(x, z, { fall: 0.18 }); });
+      later(g, p, t, () => { const { x, z } = spot(i); strike(x, z, JUDGE.small, JUDGE.side * k); });
+    }
   });
+  g.holyFx?.verdict(at, { fall: p.act.windup + 0.5, valid: () => struck || winding() });
 }
 
 // ---- Thánh Thuẫn
@@ -432,7 +444,7 @@ const GUARD = { time: 8, share: 0.16, burst: 3.4, radius: 4.5, back: 0.9, orbit:
 
 function guard(g, p) {
   const { k } = numsOf(p, GUARDING), seconds = GUARD.time + (up(p, 'pal_shield_long') ? 4 : 0);
-  windUp(g, p, ['cast', 0.16, 0.22, 'shield'], charge(2.6), () => {
+  const winding = windUp(g, p, ['cast', 0.16, 0.22, 'shield'], charge(2.6, GOLD, 'none'), () => {
     const amount = p.maxHp * GUARD.share * k;
     p.guardedUntil = g.time + seconds;
     bless(g, p, amount, Math.max(amount, p.shield || 0), seconds);
@@ -442,6 +454,7 @@ function guard(g, p) {
     const { guardedUntil } = p;
     for (let t = 0.5; t <= seconds; t += 0.5) later(g, p, t, () => { if (p.guardedUntil === guardedUntil) smiteArea(g, p, p.x, p.z, 3, GUARD.orbit * k); });
   });
+  g.holyFx?.plates(p, { valid: () => winding() || (p.shield > 0 && g.time < p.shieldUntil) }); // bốn tấm khiên rơi xuống ngay từ lúc giơ tay
 }
 
 function guardBack(g, p, m) {
@@ -456,7 +469,7 @@ const DOME = { time: 6, radius: 5.5, heal: 0.02, beat: 0.45, burst: 3, guard: 0.
 
 function salvation(g, p) {
   const { k } = numsOf(p, SAVING), r = DOME.radius + (up(p, 'pal_salvation_wide') ? 2 : 0);
-  windUp(g, p, ['cast', 0.4, 0.4, 'plant'], charge(4), () => {
+  windUp(g, p, ['cast', 0.4, 0.4, 'plant'], charge(4, GOLD, 'small'), () => {
     const at = has(p, 'pal_salvation_walk') ? p : { x: p.x, z: p.z };
     let beat = 0;
     const flow = g.combat.during(DOME.time, (t) => {

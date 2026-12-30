@@ -40,15 +40,15 @@ const GROUND = {
   pal_thorns: /* glsl */`
     float x1=1.-abs(fbm(vW*.8+2.)*2.-1.), x2=1.-abs(fbm(vW*1.05+11.)*2.-1.); // rễ bò chằng chịt
     float root=max(smoothstep(.87,.95,x1),smoothstep(.9,.97,x2)), lit=max(smoothstep(.955,.99,x1),smoothstep(.965,.995,x2));
-    col=(vec3(.055,.034,.018)*root+uColor*lit*max(0.,.09+.13*sin(uTime*1.6-r*1.3)))*in1; al=root*.78*in1;`,
+    col=(vec3(.1,.062,.03)*root+uColor*lit*max(0.,.24+.16*sin(uTime*1.6-r*1.3)))*in1; al=root*.78*in1;`,
   pal_prayer: /* glsl */`
     float R=r/uR*7.; // hoa kính nhà thờ in xuống đất, xoay rất chậm
     float b=a+uTime*.06, p8=abs(fract(b/6.28318*8.)-.5)*2., p16=abs(fract(b/6.28318*16.+.5)-.5)*2.;
     float pet=1.4+2.1*sqrt(max(0.,1.-p8*p8)), pet2=4.1+1.7*sqrt(max(0.,1.-p16*p16));
     float in8=smoothstep(.06,-.06,R-pet), in16=smoothstep(.06,-.06,R-pet2)*(1.-in8);
     float lead=smoothstep(.1,.03,abs(R-pet))+smoothstep(.1,.03,abs(R-pet2))+smoothstep(.09,.03,abs(R-1.25))+smoothstep(.05,.015,(1.-p8)*R*.4)*in8*step(1.25,R)+smoothstep(.06,.02,(1.-p16)*R*.2)*in16;
-    float n=.55+.6*fbm(vW*2.+uTime*.1), id=floor(b/6.28318*8.+.5), id2=floor(b/6.28318*16.);
-    vec3 g1=mix(vec3(.12,.3,1.),vec3(.45,.75,1.),h21(vec2(id,3.))), g2=mix(vec3(.1,.22,.8),vec3(1.4,1.,.42),step(3.,mod(id2,4.)));
+    float n=.55+.6*fbm(vW*2.+uTime*.1), id=mod(floor(b/6.28318*8.),8.), id2=mod(floor(b/6.28318*16.+.5),16.); // cánh to tâm ở n+.5, cánh nhỏ tâm ở n; cánh vàng nằm giữa hai cánh to nên không bị cắt màu
+    vec3 g1=mix(vec3(.12,.3,1.),vec3(.45,.75,1.),h21(vec2(id,3.))), g2=mix(vec3(.1,.22,.8),vec3(1.4,1.,.42),step(3.,mod(id2+1.,4.)));
     col=(g1*in8*.17+g2*in16*.1)*n*smoothstep(1.,1.3,R)*(.65+.35*fbm(vW*5.))+uColor*min(lead,1.)*.07; al=(in8+in16)*.2+min(lead,1.)*.3;
     col*=in1; al*=in1;`,
   pal_redeem: /* glsl */`
@@ -90,12 +90,13 @@ const FS_SOUL = /* glsl */`
   void main(){ // bóng người trùm khăn chắp tay, tà áo tan thành sương
     float y=vUv.y, x=(vUv.x-.5)*2.; x+=sin(y*6.+uTime*1.8+vS*20.)*.16*(1.-y)*(1.-y);
     float robe=mix(.85,.46,smoothstep(.1,.6,y)), w=y<.62?robe:mix(.46,.12,smoothstep(.62,.76,y)), rag=fbm(vec2(x*4.+vS*9.,y*3.+uTime*.7));
-    float body=smoothstep(w,w-.16,abs(x))*smoothstep(.02,.55,y+(rag-.5)*.55)*step(y,.8);
-    vec2 h=vec2(x*.55,(y-.82)*2.); float hr=length(h*vec2(1.,.85)-vec2(0.,h.y*h.y*.6)), hood=smoothstep(.2,.17,hr), face=smoothstep(.115,.07,length((h+vec2(0.,.04))*vec2(1.1,.85)));
+    float body=smoothstep(w,w-.16,abs(x))*smoothstep(.0,.38,y+(rag-.5)*.5)*step(y,.8);
+    vec2 h=vec2(x*.55,(y-.8)*2.); float hr=length(h*vec2(1.+max(0.,h.y)*3.2,.85)-vec2(0.,.03)), hood=smoothstep(.2,.17,hr), face=smoothstep(.125,.07,length((h+vec2(0.,.04))*vec2(1.2,.75)));
     float hands=smoothstep(.09,.03,length(vec2(x*.55*1.4,(y-.56)*1.1))), fold=.6+.4*sin(x*17.+rag*5.);
     float b=max(body*mix(.35,1.,y)*fold,hood), edge=body*smoothstep(w-.2,w-.04,abs(x))+smoothstep(.13,.18,hr)*hood;
     b*=1.-face*.75;
-    gl_FragColor=vec4((uColor*(b*.34+edge*.4)+vec3(1.,.95,.8)*hands*.55)*vA,(b*.5+face*hood*.35)*vA);
+    float ha=length((h-vec2(0.,.31))*vec2(1.,3.2)), halo=smoothstep(.035,.0,abs(ha-.17)); // vầng thánh nghiêng trên đỉnh khăn
+    gl_FragColor=vec4((uColor*(b*.62+edge*.55)+vec3(1.,.95,.8)*hands*.7+vec3(1.,.8,.4)*halo*.5)*vA,(b*.62+face*hood*.35)*vA);
   }`;
 const FS_PLUME = /* glsl */`
   uniform vec3 uColor; uniform float uTime; varying vec2 vUv; varying float vA, vS;
@@ -128,7 +129,7 @@ function iceGeo() {
   return k.build();
 }
 function thornGeo() {
-  const k = new Kit(), V = mat(0x4a3018, 0.35, 0.5), T = mat(0xd8b070, 0.5, 0.35, 0.3);
+  const k = new Kit(), V = mat(0xa8824c, 0.35, 0.45, 0.22), T = mat(0xffe2a6, 0.4, 0.35, 0.75);
   for (let i = 0; i < 3; i++) { // ba thân gai cong như vuốt, chĩa ra ngoài
     const a = i * 2.1, c = Math.cos(a), s = Math.sin(a), h = 1 - i * 0.22;
     const at = (r, y) => [c * r, y * h, s * r], pts = [at(0.05, -0.05), at(0.3, 0.34), at(0.34, 0.72), at(0.12, 1.05)];
@@ -249,8 +250,8 @@ export const KINDS = {
     make: () => ({ flags: many(bannerGeo(), 4, 0xffc040, 1.6) }),
     step({ flags }, a, k, kick, t) {
       for (let i = 0; i < 4; i++) { // bốn lá cờ đi tuần quanh người, dộng cán xuống theo nhịp trống
-        const g = i / 4 * TAU + t * 0.32 + 0.6, r = 3.3, beat = Math.max(0, 1 - ((t * 1.1 + i * 0.25) % 1) * 5), up = back(clamp01(k * 1.6 - i * 0.15));
-        put(flags, i, a.x + Math.sin(g) * r, -3.4 * (1 - up) + 0.12 * (1 - beat) + kick * 0.4, a.z + Math.cos(g) * r, Math.cos(g) * 0.1, g + Math.PI + 0.25 * Math.sin(t * 2.3 + i), Math.sin(t * 1.7 + i) * 0.05, 1);
+        const g = i / 4 * TAU + t * 0.32 + 0.6, r = 3.3, beat = Math.max(0, 1 - ((t * 1.1 + i * 0.25) % 1) * 5), q = clamp01(k * 1.5 - i * 0.12); // cờ rơi từ trên xuống, cắm phập
+        put(flags, i, a.x + Math.sin(g) * r, 5 * (1 - q * q) + (q < 1 ? 0 : 0.12 * (1 - beat) + kick * 0.4), a.z + Math.cos(g) * r, Math.cos(g) * 0.1, g + Math.PI + 0.25 * Math.sin(t * 2.3 + i), Math.sin(t * 1.7 + i) * 0.05, clamp01(k * 9));
       }
       flags.instanceMatrix.needsUpdate = true;
     },
@@ -336,7 +337,7 @@ export const KINDS = {
     step({ souls }, a, k, kick, t, R) {
       for (let i = 0; i < 13; i++) { // hồn rời mặt đất, vừa xoáy vừa bay lên rồi tan
         const v = 0.2 + 0.09 * rnd(i, 1), c = (t * v + rnd(i, 2)) % 1, life = Math.floor(t * v + rnd(i, 2)), g = rnd(i + life * 17, 3) * TAU + c * 1.3, d = 1.4 + (R - 1.9) * Math.sqrt(rnd(i + life * 13, 4)) * (1 - 0.35 * c), s = 0.85 + 0.4 * rnd(i, 5);
-        souls.set(i, a.x + Math.sin(g) * d, 0.35 + c * c * 3.6 + c * 1.2, a.z + Math.cos(g) * d, k * clamp01(c * 5) * clamp01((1 - c) * 2.6) * (0.95 + kick * 0.5), 1.1 * s, 2 * s, 0.1 * Math.sin(t * 1.5 + i), rnd(i, 6));
+        souls.set(i, a.x + Math.sin(g) * d, 0.9 + c * c * 3.4 + c * 1.2, a.z + Math.cos(g) * d, clamp01(k * 1.6) * clamp01(c * 7) * clamp01((1 - c) * 2.6) * (1 + kick * 0.5), 1.45 * s, 2.6 * s, 0.1 * Math.sin(t * 1.5 + i), rnd(i, 6));
       }
       souls.done();
     },
