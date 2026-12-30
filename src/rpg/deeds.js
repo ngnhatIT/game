@@ -6,10 +6,11 @@ import { toWorld } from '../world/dungeon.js';
 import { nearestFree } from '../world/pathfinding.js';
 import * as data from './deedsData.js';
 import { levelAt, newBand } from './events.js';
-import { grant, needsRoom } from './gifts.js';
+import { grant } from './gifts.js';
 import { lead, prey, waysOf } from './guide.js';
 import { placesOf } from './places.js';
 import { CHAPTERS, nameOf, whereIs } from './story.js';
+import { CRYPTS } from '../world/regions.js';
 import { CHAPTER_STEPS } from './story2.js';
 
 const TAU = Math.PI * 2, GROWN = 5; // từ cấp này thì bầy đông hơn
@@ -105,14 +106,13 @@ export class Deeds {
     this.active.push({ id, tale: false, key: id, def: d, steps: d.steps, at: 0, run: fresh() });
     this.#begin(this.active.at(-1));
     const { guide } = this.game;
-    if (guide && !guide.on) guide.id = id; // việc vừa nhận là việc được dẫn đường
+    if (guide && !guide.on && !this.game.story.chapter) guide.id = id; // truyện còn dở thì V vẫn đi theo truyện, muốn làm việc này trước thì bấm vào nó
     return { ok: true, deed: d };
   }
 
   claim(id) {
     const d = this.def(id), g = this.game;
     if (this.state(id) !== 'ready') return no('Việc này chưa xong');
-    if (needsRoom(d.reward) && !g.player.inventory.bag.includes(null)) return no('Túi đồ đã đầy, hãy bán bớt rồi nói chuyện');
     this.active = this.active.filter((j) => j.id !== id);
     this.closed.push(id);
     this.rev++;
@@ -148,7 +148,6 @@ export class Deeds {
 
   #pick(j, id) {
     const o = this.#now(j).options.find((v) => v.id === id), g = this.game;
-    if (needsRoom(o.reward) && !g.player.inventory.bag.includes(null)) return g.ui.toast('Túi đồ đã đầy, hãy bán bớt rồi nói chuyện', '#ff8a6a');
     this.choice[j.id] = id;
     if (j.id === 'crossing') g.story.fate = id;
     if (o.reward) {
@@ -650,9 +649,8 @@ export class Deeds {
     if (!j) return null;
     const s = this.#now(j), npc = s ? s.npc : d?.giver, home = SETTLERS[d?.giver]?.region ?? 'town';
     // Malgrath của vòng này đã ngã: hầm mới chỉ mở khi bước vào lại từ thành.
-    const region = !s ? home : s.region === 'crypt3' && s.do === 'boss' && g.boss?.alive === false ? 'town' : s.region;
+    const region = !s ? home : s.region === 'crypt3' && s.do === 'boss' && g.boss?.alive === false && CRYPTS.includes(zones.id) ? 'town' : s.region;
     if (zones.id !== region) return lead(g, region, ways);
-    if (s?.region !== region && s) return null;
     const near = (list) => list.reduce((a, b) => (a && dist(a, p) <= dist(b, p) ? a : b), null), to = (kind, at, more) => at && { kind, at, region, ...more };
     const h = this.held?.job === j ? this.held : null, spots = s ? this.spots(j) : [];
     if (h?.ward) return to('wait', h.ward, { text: `Đi cùng ${h.ward.name}` });
@@ -669,12 +667,12 @@ export class Deeds {
     if (s.do === 'reach') return to('camp', spots[0]);
     if (s.do === 'boss') {
       if (g.nail?.live) return to(g.nail.pulling ? 'wait' : 'stage', g.nail.at, { text: 'Đứng yên mà kéo' });
-      const boss = g.bosses?.here, lair = boss ? boss.alive && boss.room : zones.current.map.arena;
+      const boss = g.bosses?.here, lair = (boss?.alive && boss.room) || zones.current.map.arena;
       return lair ? to('boss', { x: toWorld(lair.cx), z: toWorld(lair.cz) }, { lair }) : null;
     }
     if (s.do === 'clear') return to('foe', near(this.#left()));
     const relic = near((g.drops?.active ?? []).filter((o) => o.mat?.quest === `deed:${id}`));
-    return relic ? to('loot', relic) : prey(g, (m) => m.room && (!this.#kind(s) || m.type === this.#kind(s)));
+    return relic ? to('loot', relic) : prey(g, (m) => m.room && (!this.#kind(s) || m.type === this.#kind(s))) ?? to('camp', this.places.marks.mid);
   }
 
   /** Người để bấm F: người trong thành, người đang đứng ngoài bãi, không thì chỉ là chỗ đứng. */

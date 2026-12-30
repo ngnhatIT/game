@@ -54,6 +54,7 @@ export class UI {
     this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.storyBook, this.wardrobe, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
     this.hints = new Hints(game.settings, root);
     this.feats = el('div', 'feats', root);
+    this.later = [];
     this.feats.setAttribute('role', 'status');
     this.gains = el('div', 'gains', root);
     this.overlay = new Overlay(game);
@@ -132,8 +133,11 @@ export class UI {
   }
 
   // Ăn mừng ở mép trên, chừa giữa màn hình cho trận đánh.
+  // Hai tin một lúc, tin sau xếp hàng: trả ba bốn việc liền thì vẫn đọc được từng việc.
   feat(cls, title, sub) {
-    const n = this.pop(this.feats, `feat ${cls}`, 2);
+    if (this.feats.childElementCount >= 2) return void this.later.push([cls, title, sub]);
+    const n = this.pop(this.feats, `feat ${cls}${this.later.length ? ' quick' : ''}`, 2);
+    n.addEventListener('animationend', (e) => e.target === n && this.later.length && this.feat(...this.later.shift()));
     el('b', '', n, title);
     el('span', '', n, sub);
   }
@@ -149,9 +153,10 @@ export class UI {
     if (said) this.game.scenes?.say(said.name, said.text);
   }
 
-  banner(title, sub) {
+  /** `again`: vùng đã quen, chỉ một dòng nhỏ rồi tắt. */
+  banner(title, sub, again = false) {
     this.bannerNode?.remove();
-    const n = (this.bannerNode = el('div', 'banner'));
+    const n = (this.bannerNode = el('div', again ? 'banner again' : 'banner'));
     this.root.prepend(n); // nằm dưới các bảng
     el('div', 'banner-title', n, title);
     if (sub) el('div', 'banner-sub', n, sub);

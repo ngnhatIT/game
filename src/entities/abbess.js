@@ -15,7 +15,7 @@ const PHASES = [
 ];
 
 export const ABBESS = {
-  type: 'abbess', name: 'Nữ Tu Viện Trưởng Isolde', radius: 1.2, tier: 3.4, rank: 3.4, hp: 7900, leash: 25, color: 0x8fd0ff, dying: 4.6,
+  type: 'abbess', name: 'Nữ Tu Viện Trưởng Isolde', radius: 1.2, tier: 3.4, rank: 3.4, hp: 7900, debut: { hp: 3, power: 1.5 }, leash: 25, color: 0x8fd0ff, dying: 4.6,
   phases: [0.68, 0.34], title: 'NỮ TU VIỆN TRƯỞNG ISOLDE', sub: 'Ánh vàng là đường sống', hint: 'Isolde rơi khỏi không trung! Dồn sát thương ngay!',
   aggro: 'Isolde: Quỳ xuống, con ta. Kinh chiều sắp bắt đầu.', fall: 'Chuông tu viện ngừng ngân. Giọt lệ cuối cùng của Isolde không kịp đóng băng.',
 };
