@@ -90,6 +90,8 @@ export class Wayside {
     this.acc = 0;
     const { game: g, told } = this, { player: p, zones } = g;
     this.#arrive();
+    if (this.at !== undefined && this.at !== g.story.at) this.next = g.time + QUIET; // vừa khép một chương thì để yên cho câu chuyện lắng xuống
+    this.at = g.story.at;
     if (g.time < this.next || !this.#calm) return;
     const call = zones.inTown ? this.#board() : this.#roadside();
     if (!call || g.time < (told.get(call.key) ?? 0)) return;
