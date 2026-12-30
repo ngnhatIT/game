@@ -31,7 +31,7 @@ const FS_SIGIL = /* glsl */`
     float cells=floor(uR*5.), t=a/6.28318*cells+uTime*.22, c=mod(floor(t),cells);
     I+=glyph(vec2((fract(t)-.2)/.6,(r-uR+.68)/.46),c)*.85;
     float b=a-uTime*.14, n=uSign<.5?16.:uSign<1.5?8.:12., w=abs(fract(b/6.28318*n)-.5)*2.;
-    I+=line(r-mix(1.05,uSign<.5?1.95:uSign<1.5?2.3:1.75,pow(w,uSign<.5?1.4:uSign<1.5?3.4:.7)),.03)*.9+line(r-.95,.022)*.8;
+    I+=line(r-mix(1.05,uSign<.5?1.95:uSign<1.5?2.3:1.75,pow(max(w,0.),uSign<.5?1.4:uSign<1.5?3.4:.7)),.03)*.9+line(r-.95,.022)*.8;
     float spoke=line(sin((a+uTime*.05)*2.)*r*.5,.016)*step(2.4,r)*step(r,uR-.78); // bốn nan tạo hình thập tự
     float mist=fbm(vP*4.+vec2(uTime*.12,-uTime*.09));
     float wave=exp(-sq((r-fract(uTime*.3)*uR)*2.2))*(1.-fract(uTime*.3))*.13;
@@ -44,10 +44,10 @@ const FS_SIGIL = /* glsl */`
 const FS_PULSE = /* glsl */`
   uniform vec3 uColor; uniform float uK, uR; varying vec2 vP; ${GLYPH}
   void main(){
-    float r=length(vP)*uR, a=atan(vP.y,vP.x), e=1.-pow(1.-uK,2.4), f=e*uR, x=r-f, cells=floor(uR*4.);
+    float r=length(vP)*uR, a=atan(vP.y,vP.x), e=1.-pow(max(1.-uK,0.),2.4), f=e*uR, x=r-f, cells=floor(uR*4.);
     float n=fbm(vec2(cos(a),sin(a))*3.+uK), rim=exp(-x*x*22.)*(.6+.8*n), tail=smoothstep(-1.6,0.,x)*step(x,0.)*.3*n;
     float t=a/6.28318*cells; float g=glyph(vec2((fract(t)-.2)/.6,(x+.95)/.7),mod(floor(t),cells));
-    gl_FragColor=vec4(uColor*(rim+tail+g*.9)*pow(1.-uK,1.2)*smoothstep(uR,uR-.1,r), tail*.4*(1.-uK));
+    gl_FragColor=vec4(uColor*(rim+tail+g*.9)*pow(max(1.-uK,0.),1.2)*smoothstep(uR,uR-.1,r), tail*.4*(1.-uK));
   }`;
 
 // Cột sáng: tấm dựng đứng luôn xoay mặt về camera quanh trục dọc. uJag 1 là tia sét.
@@ -71,10 +71,10 @@ const FS_COLUMN = /* glsl */`
 const FS_BURST = /* glsl */`${SQ}
   uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vP;
   void main(){
-    float r=length(vP), a=atan(vP.y,vP.x), n=vn(vec2(a*6.+uSeed,uSeed)), e=1.-pow(1.-uK,3.);
+    float r=length(vP), a=atan(vP.y,vP.x), n=vn(vec2(a*6.+uSeed,uSeed)), e=1.-pow(max(1.-uK,0.),3.);
     float ray=smoothstep(.35+n*.6,.1,r/max(e,.01))*pow(abs(cos(a*6.+uSeed)),5.)*.9;
     float rim=exp(-sq((r-e*.94)*18.)), pool=exp(-r*r*5.);
-    gl_FragColor=vec4(uColor*(ray+rim*.8+pool*.55)*pow(1.-uK,1.4)*smoothstep(1.,.94,r), pool*.25*(1.-uK));
+    gl_FragColor=vec4(uColor*(ray+rim*.8+pool*.55)*pow(max(1.-uK,0.),1.4)*smoothstep(1.,.94,r), pool*.25*(1.-uK));
   }`;
 
 // Khiên hình diều: k là độ rõ, có thập tự và đường viền.
@@ -107,10 +107,10 @@ const FS_CRESCENT = /* glsl */`
 const FS_CONE = /* glsl */`
   uniform vec3 uColor; uniform float uK, uSeed, uArc; varying vec2 vP;
   void main(){
-    float r=length(vP), a=atan(vP.x,vP.y)/(uArc*.5), t=a*uArc*3.+uSeed, i=floor(t), len=.62+.38*h21(vec2(i,uSeed)), e=1.-(1.-uK)*(1.-uK)*(1.-uK);
+    float r=length(vP), a=atan(vP.x,vP.y)/(uArc*.5), m=floor(uArc*3.), t=a*m+uSeed, i=mod(floor(t),2.*m), len=.62+.38*h21(vec2(i,uSeed)), e=1.-(1.-uK)*(1.-uK)*(1.-uK);
     float w=abs(fract(t)-.5)*2., head=len*mix(.35,1.,e), tail=head*smoothstep(.12,1.,uK)*mix(.92,.45,step(6.,uArc));
-    float y=clamp((r-tail)/max(head-tail,.02),0.,1.), ray=smoothstep(1.,.25,w/max(.08,mix(.95,.12,y)))*step(tail,r)*step(r,head);
-    float in1=max(smoothstep(1.,.86,abs(a)),step(6.,uArc)), n=fbm(vec2(a*5.,r*4.-uK*3.)), sheet=step(tail,r)*smoothstep(head,head*.4,r)*(.3+.6*n);
+    float y=clamp((r-tail)/max(head-tail,.02),0.,1.), ray=smoothstep(1.,.25,w/max(.02,mix(.95,.12,y)*mix(1.,smoothstep(0.,.4,y),smoothstep(.08,.25,uK))))*step(tail,r)*step(r,head);
+    float in1=max(smoothstep(1.,.86,abs(a)),step(6.,uArc)), n=fbm(vec2(a*5.,r*4.-uK*3.)), sheet=step(tail,r)*smoothstep(head,head*.4,r)*(.3+.6*n)*(1.-step(6.,uArc));
     float I=(ray*(.55+.5*y)+sheet*.38)*in1*(1.-uK)*smoothstep(.04,.14,r);
     gl_FragColor=vec4(uColor*I*1.25+vec3(1.,.92,.72)*ray*in1*(1.-uK)*(1.-uK)*.35, I*.5);
   }`;
@@ -138,7 +138,7 @@ const FS_RIBBON = /* glsl */`
   uniform vec3 uColor; uniform float uFade, uTime; varying vec2 vUv;
   void main(){
     float v=abs(vUv.y-.5)*2., a=clamp(1.-vUv.x,0.,1.), n=vn(vec2(vUv.y*11.,vUv.x*3.+uTime*2.)), body=smoothstep(1.,.35,v+(1.-a)*.5)*a, rim=smoothstep(.2,.02,abs(v-.72*a-.1))*a;
-    gl_FragColor=vec4((uColor*(body*(.3+.55*n)+rim*.55)*smoothstep(0.,.07,vUv.x)+vec3(1.,.9,.65)*smoothstep(.4,0.,v)*a*a*a*.35)*uFade, body*.42*smoothstep(0.,.07,vUv.x)*uFade);
+    gl_FragColor=vec4((uColor*(body*(.3+.55*n)+rim*.55)*smoothstep(0.,.07,vUv.x)+vec3(1.,.9,.65)*smoothstep(.4,0.,v)*a*a*a*.35)*uFade, body*.7*smoothstep(0.,.07,vUv.x)*uFade);
   }`;
 
 // Lông cánh: mỗi lông một dải uv riêng; aRow là lớp lông.
@@ -611,7 +611,7 @@ export class HolyFx {
 
   hammer(at, { valid = null, duration = Infinity } = {}) {
     this.stepHammer(this.spawn(this.hammers, duration, { target: at, valid }), 0);
-    this.ribbon(at, { width: 1.5, y: 1, length: 0.34, color: 0xffcf86, valid, duration });
+    this.ribbon(at, { width: 1.9, y: 1.5, length: 0.4, color: 0xffcf86, valid, duration });
   }
 
   disc(at, { valid = null, duration = Infinity } = {}) {
@@ -622,9 +622,9 @@ export class HolyFx {
   stepHammer(o, dt) {
     const k = this.life(o, dt, 0.12, 0.18), { target: a, body } = o;
     if (k === null) return true;
-    o.obj.position.set(a.x, 0, a.z);
+    o.obj.position.set(a.x, 0.5, a.z); // bay ngang vai: đầu búa nhô trên đám quái
     body.rotation.set(Math.PI / 2 - 0.35, 0, -o.t * 11); // nghiêng về máy quay cho thấy đầu búa
-    body.scale.setScalar(Math.max(0.01, k * 2));
+    body.scale.setScalar(Math.max(0.01, k * 2.3));
     for (o.drip += dt * 34; o.drip >= 1; o.drip--) this.mote(a.x, 1, a.z, GOLD, { size: 0.16, life: 0.6, speed: 1.4, radius: 0.5 });
     return false;
   }

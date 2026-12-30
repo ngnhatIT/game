@@ -17,11 +17,12 @@ const GROUND = {
     float vein=smoothstep(.92,.995,cr)*pulse*smoothstep(.35,.7,n), bed=smoothstep(.45,.8,n)*in1;
     col=uColor*vein*.6*in1+vec3(1.,.42,.08)*bed*(.05+.07*pulse); al=in1*(.22+.4*bed); // đất cháy đen, than hồng trong kẽ`,
   pal_might: /* glsl */`
-    float t=(a+3.14159)/6.28318*20., i=floor(t), h=mod(i,2.), w=abs(fract(t)-.5)*2.; // mặt trời khắc nứt xuống đất: tia dài tia ngắn, nhịp trống chạy dọc tia
-    float len=(uR-.4)*mix(.62,.98,h), q=clamp((r-1.1)/(len-1.1),0.,1.), n=fbm(vW*1.8);
-    float ray=smoothstep(1.,.2,(w+(n-.5)*.5)/max(.02,(.62-.2*h)*(1.-q)))*step(1.1,r)*step(r,len);
-    float beat=fract(uTime*1.1), run=smoothstep(.22,0.,abs(q-beat*1.15))*(1.-beat);
-    col=uColor*ray*(.13+.2*n+run*.75)*in1; al=ray*(.22+.2*run)*in1;`,
+    float t=mod(a+uTime*.05,1.570796)-.785398; vec2 q=vec2(r*sin(t),r*cos(t)); // bốn thanh gươm khổng lồ khắc xuống đất, mũi chĩa ra bốn phía
+    float n=fbm(vW*2.2), x=abs(q.x)+(n-.5)*.06, tip=uR*.86, w=.3*min(1.,max(0.,tip-q.y)*.9);
+    float blade=smoothstep(.03,-.03,x-w)*step(2.15,q.y), rim=smoothstep(.07,.0,abs(x-w))*step(2.15,q.y)*step(q.y,tip), fuller=smoothstep(.06,.02,x)*step(2.15,q.y)*step(q.y,tip-1.2);
+    float guard=smoothstep(.04,-.02,max(x-.78,abs(q.y-2.02-x*x*.25)-.1)), grip=smoothstep(.03,-.03,max(x-.09,abs(q.y-1.62)-.34)), knob=smoothstep(.03,-.03,length(vec2(q.x,q.y-1.2))-.16);
+    float beat=fract(uTime*1.1), run=smoothstep(.9,0.,abs(q.y-1.2-beat*(uR+.6)))*(1.-beat*.6), gold=max(max(guard,grip),max(knob,max(rim,fuller*.6)));
+    col=uColor*(gold*(.34+.3*n+run*.6)+blade*(.05+.1*n+run*.4))*in1; al=max(gold,blade)*(.34+.2*run)*in1;`,
   pal_freeze: /* glsl */`
     vec2 c=floor(vW*1.15), f=fract(vW*1.15); float d1=9., d2=9.;
     for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), q=g+vec2(h21(c+g),h21(c+g+7.7))-f; float d=dot(q,q); if(d<d1){d2=d1;d1=d;} else d2=min(d2,d); }

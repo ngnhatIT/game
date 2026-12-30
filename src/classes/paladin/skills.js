@@ -314,7 +314,7 @@ const DAWN = { time: 10, burst: 3, radius: 6, wave: 1.1, length: 9, feast: 5, fa
 function dawn(g, p) {
   const { k } = numsOf(p, DAWNING);
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.5, 0.45, 'judge'], charge(5), () => {
+  windUp(g, p, ['cast', 0.5, 0.45, 'judge'], charge(2), () => {
     const { x, z } = p, form = p.dawn = { until: g.time + DAWN.time, k, feast: up(p, 'pal_dawn_long') ? DAWN.feast : 0, swing: null };
     p.buff('pal_dawn', DAWN.time + DAWN.feast, { name: 'Sứ Giả Bình Minh', color: '#ffd45a', haste: 0.25, pace: 0.15, guard: 0.15 });
     g.holyFx?.wings(p, { valid: () => p.alive && p.dawn === form });
