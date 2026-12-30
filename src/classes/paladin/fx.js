@@ -397,6 +397,7 @@ export class HolyFx {
     const { position: P, aBorn: B } = o.obj.geometry.attributes, i = o.n++ * 2, h = o.width / 2, nx = o.n > 1 ? (o.pz - z) / far * h : 0, nz = o.n > 1 ? (x - o.px) / far * h : 0;
     P.setXYZ(i, x + nx, 0.03, z + nz); P.setXYZ(i + 1, x - nx, 0.03, z - nz);
     B.setX(i, this.uTime.value); B.setX(i + 1, this.uTime.value);
+    if (o.n < FURROW.points) for (const j of [2, 3]) P.setXYZ(i + j, x, 0.03, z); // đỉnh kế chưa ghi còn nằm ở gốc bản đồ hay chỗ cũ, kéo về đây kẻo thành vệt dài
     P.needsUpdate = B.needsUpdate = true;
     o.px = x; o.pz = z;
     return false;

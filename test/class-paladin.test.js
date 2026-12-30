@@ -270,6 +270,8 @@ test('dấu đất: có trần số lượng, tan hết hạn, và không tính 
   const fx = new HolyFx(game, new Scene());
   const rock = { x: 0, z: 0 };
   for (let i = 0; i < 40; i++) { fx.crater(i, 0, { last: 3 }); fx.furrow(rock); rock.x += 1; fx.update(0.016, i * 0.016); }
+  const trail = fx.furrows.active[0], P = trail.obj.geometry.attributes.position; // đầu rãnh không được nối về gốc bản đồ
+  assert.equal(P.getX(trail.n * 2), trail.px);
   assert.ok(fx.craters.active.length <= 14 && fx.craters.active.length > 5);
   assert.ok(fx.furrows.active.length <= 5);
   assert.ok(fx.kinds.every((k) => !fx.marks.includes(k)));
