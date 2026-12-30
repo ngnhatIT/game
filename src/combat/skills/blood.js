@@ -7,6 +7,8 @@ import { BLOOD, BONE, FIRE, ash, clampAim, glint, growth, has, later, numsOf, pc
 const REACH = 14; // tầm ngắm tối đa của chiêu đặt tại con trỏ
 const NO_CORPSE = 'Không có xác nào gần con trỏ';
 const GORE = 0x5a0606;
+// Máu đặc ngả rượu vang cho các chiêu đứng giữa bầy: BLOOD tươi trùng với màu báo đòn của quái.
+const CLOT = 0x6a1026, CLOT_DEEP = 0x1c0309;
 
 const gore = (g, x, z, count, radius, speed) => g.particles.emit({ x, y: 0.6, z, count, color: 0xa00a0a, color2: 0x240202, radius, spread: 1, speed, up: 3, gravity: 15, drag: 0.8, size: 0.2, life: 0.9, blend: 'normal' });
 
@@ -29,9 +31,9 @@ function drain(g, p, aim) {
     .sort((a, b) => dist(a, aim) - dist(b, aim)).slice(0, up(p, 'drain_wide') ? 8 : 5);
   if (!targets.length) return 'Không có mục tiêu trong tầm';
   const { k } = numsOf(p, DRAIN);
-  windUp(g, p, ['cast', 0.26, 0.5, 'drain'], { radius: 3, color: BLOOD, color2: 0x300004 }, () => {
+  windUp(g, p, ['cast', 0.26, 0.5, 'drain'], { radius: 3, color: CLOT, color2: CLOT_DEEP }, () => {
     g.audio.play('drain', p);
-    g.lighting.flash(p.x, 2, p.z, BLOOD, 22, DRAIN_TIME);
+    g.lighting.flash(p.x, 2, p.z, 0xb04a50, 12, DRAIN_TIME);
     const links = targets.filter((m) => m.alive).map((m) => ({ m, to: p, mult: 0.55 * k }));
     const hearts = has(p, 'drain_burst') ? new Set(links.map((l) => l.m)) : null;
     if (has(p, 'drain_chain')) {
@@ -48,7 +50,7 @@ function drain(g, p, aim) {
       }
     }
     for (const { m, to } of links) {
-      g.effects.beam(m, to, { color: BLOOD, duration: DRAIN_TIME, width: 1 });
+      g.bloodFx.vein(m, to, { duration: DRAIN_TIME });
       g.particles.emit({ x: m.x, y: 1.1, z: m.z, count: 12, color: 0x9a0a0a, color2: 0x200202, spread: 1, speed: 4, gravity: 12, size: 0.17, life: 0.6, blend: 'normal' });
     }
     const popDead = () => {
@@ -63,14 +65,15 @@ function drain(g, p, aim) {
           g.combat.heal(p, gained);
           // Trần không được thấp hơn lá chắn đang có, nếu không sẽ gọt mất khiên của Tân Tinh Xương.
           if (spare >= 1 && up(p, 'drain_ward')) ward(g, p, spare, Math.max(p.maxHp * 0.25, p.shield || 0), 6);
-          glint(g, p.x, 1.25, p.z, BLOOD, 1);
+          glint(g, p.x, 1.25, p.z, CLOT, 1);
         }
         popDead();
       });
     }
     later(g, p, DRAIN_TIME, () => {
-      // Dư chấn: máu vừa hút tỏa thành quầng quanh người, dưới chân nạn nhân còn vũng máu.
-      g.effects.shockwave(p.x, p.z, { radius: 2.6, color: BLOOD, duration: 0.5 });
+      // Dư chấn: máu thừa trào khỏi người thành khói đặc, dưới chân nạn nhân còn vũng máu.
+      smoke(g, p.x, p.z, 1, 0x3a1018, 9);
+      gore(g, p.x, p.z, 16, 0.4, 4);
       for (const { m } of links) if (m.alive) g.decals?.add(m.x, m.z, { kind: 'blood', radius: 1.3, color: 0x5a0606, life: 6, yaw: m.yaw });
       if (hearts) for (const m of hearts) heartburst(g, p, m, k);
     });
@@ -82,13 +85,14 @@ function drain(g, p, aim) {
 const BURST_HIT = 2, BURST_RADIUS = 3.5, ROT_RADIUS = 3, SWELL = 0.13, SELF_TOLL = 0.06;
 
 function blast(g, p, { x, z }, radius, mult) {
-  g.bloodFx.corpseBlast(x, z, { radius });
+  g.bloodFx.corpseBlast(x, z, { radius, force: true });
   // Xác phồng lên rồi mới nổ.
   later(g, p, SWELL, () => {
-    g.effects.shockwave(x, z, { radius: radius * 1.1, color: BLOOD, duration: 0.4 });
-    glint(g, x, 0.8, z, BLOOD, 1.8);
+    g.effects.shockwave(x, z, { radius: radius * 1.1, color: CLOT, duration: 0.45 });
+    glint(g, x, 0.9, z, 0xff7a3a, 2.6);
+    g.lighting.flash(x, 1.4, z, 0xff7a4a, 26, 0.25);
     gore(g, x, z, 34, 0.5, 8);
-    g.debris?.burst(x, 0.4, z, { kind: 'bone', count: 6, speed: 5, up: 5, color: 0xcdb79a });
+    g.debris?.burst(x, 0.4, z, { kind: 'bone', count: 9, speed: 5, up: 5, color: 0xcdb79a });
     g.decals?.add(x, z, { kind: 'blood', radius: radius * 0.75, color: GORE, life: 7, yaw: g.rng.next() * 6.28 });
     g.audio.play('corpseBlast', { x, z });
     g.camera.shake(0.26);
@@ -103,7 +107,7 @@ function burst(g, p, aim) {
   if (own && !has(p, 'burst_self')) return NO_CORPSE;
   if (own && p.hp <= toll + 1) return 'Không đủ máu để nặn xác';
   const { k } = numsOf(p, BURST);
-  windUp(g, p, ['attack', 0.14, 0.2, 'attack2'], { radius: 1.8, color: BLOOD, color2: 0x300004 }, () => {
+  windUp(g, p, ['attack', 0.14, 0.2, 'attack2'], { radius: 1.8, color: CLOT, color2: CLOT_DEEP }, () => {
     // Lấy hết xác một lượt: xác mới sinh ra vì nổ không bao giờ nổ theo.
     const bodies = g.corpses.take(at.x, at.z, range, chain ? 5 : 2);
     if (own && !bodies.length && p.hp > toll + 1) {
@@ -184,13 +188,13 @@ const MIST_HIT = 0.4, MIST_RADIUS = 3, MIST_STEP = 0.5, MIST_TIME = 2.5, MIST_CH
 function mist(g, p) {
   const { k } = numsOf(p, MIST), seconds = MIST_TIME + (up(p, 'mist_long') ? 1 : 0);
   // Hồi thế gần như bằng không để đi được ngay.
-  windUp(g, p, ['cast', 0.12, 0.05, 'nova'], { radius: 2.4, color: BLOOD, color2: 0x300004 }, () => {
+  windUp(g, p, ['cast', 0.12, 0.05, 'nova'], { radius: 2.4, color: CLOT, color2: CLOT_DEEP }, () => {
     const until = p.mistUntil = g.time + seconds;
     let charge = 0; // Huyết Bạo: số nhịp có trúng
     const misty = () => p.alive && p.mistUntil === until; // chết hoặc đổi vùng thì mistUntil về 0
     g.bloodFx.mist(p, { radius: MIST_RADIUS, duration: seconds, valid: misty });
-    g.effects.shockwave(p.x, p.z, { radius: 3.4, color: BLOOD, duration: 0.4 });
-    gore(g, p.x, p.z, 30, 0.5, 5);
+    gore(g, p.x, p.z, 44, 0.5, 6);
+    smoke(g, p.x, p.z, 1.4, 0x3a1420, 12);
     g.decals?.add(p.x, p.z, { kind: 'blood', radius: 1.8, color: GORE, life: 6, yaw: p.yaw });
     g.audio.play('mist', p);
     g.camera.shake(0.16);
@@ -210,7 +214,6 @@ function mist(g, p) {
     for (let t = 0; t < seconds; t += MIST_STEP) later(g, p, t, tick);
     later(g, p, seconds, () => {
       if (!misty()) return;
-      g.effects.shockwave(p.x, p.z, { radius: 2.6, color: BLOOD, duration: 0.45 });
       gore(g, p.x, p.z, 18, 0.8, 4);
       smoke(g, p.x, p.z, 1.6, 0x3a1014, 10);
       if (!charge || !has(p, 'mist_burst')) return;
@@ -229,7 +232,7 @@ const SICKLE = { hit: 1.3, length: 11, radius: 1.9, out: 0.45, pace: 20, home: 1
 
 function sickle(g, p, aim) {
   const { k } = numsOf(p, SCYTHE), yaw = yawTo(p, aim); // chốt hướng ngay: `aim` là object sống
-  windUp(g, p, ['attack', 0.2, 0.3, 'attack2'], { radius: 2.4, color: BLOOD, color2: 0x300004 }, () => {
+  windUp(g, p, ['attack', 0.2, 0.3, 'attack2'], { radius: 2.4, color: CLOT, color2: CLOT_DEEP }, () => {
     const from = { x: p.x, z: p.z }, length = reach(g, from.x, from.z, yaw, SICKLE.length), at = { type: 'circle', ...from, radius: SICKLE.radius };
     const hang = has(p, 'sickle_hang') ? SICKLE.hang : 0, turn = SICKLE.out + hang, whole = turn + SICKLE.home;
     const rend = up(p, 'sickle_rend'), sip = up(p, 'sickle_sip'), away = new Set(), back = new Set();
@@ -267,7 +270,7 @@ function sickle(g, p, aim) {
       for (const m of back) if (m.alive && !m.heavy && !m.invulnerable && dist(m, p) > 1.8 + m.r) moveCircle(g.dungeon, m, dx, dz);
       if (d - step > 0.8) return;
       held = true;
-      g.effects.shockwave(p.x, p.z, { radius: 2, color: BLOOD, duration: 0.3 });
+      gore(g, p.x, p.z, 14, 0.4, 4);
     });
     g.bloodFx.sickle(at, { radius: SICKLE.radius, valid: () => flow.on && !held });
   });
@@ -307,11 +310,11 @@ function surge(g, p, { x, z, yaw, ebb = false }, mult, fed, bodies) {
 
 function wave(g, p, aim) {
   const { k } = numsOf(p, WAVE), yaw = yawTo(p, aim); // chốt hướng ngay: `aim` là object sống
-  windUp(g, p, ['cast', 0.42, 0.5, 'meteor'], { radius: 4, color: BLOOD, color2: 0x300004 }, () => {
+  windUp(g, p, ['cast', 0.42, 0.5, 'meteor'], { radius: 4, color: CLOT, color2: CLOT_DEEP }, () => {
     const ebb = has(p, 'wave_ebb'), away = ebb ? reach(g, p.x, p.z, yaw, WAVE_LENGTH) : 0, fed = { count: 0 };
     const from = { x: p.x + Math.sin(yaw) * away, z: p.z + Math.cos(yaw) * away, yaw: ebb ? yaw + Math.PI : yaw, ebb };
     glint(g, p.x, 1.2, p.z, BLOOD, 2.6);
-    g.effects.shockwave(p.x, p.z, { radius: 4, color: BLOOD, duration: 0.5 });
+    g.effects.shockwave(p.x, p.z, { radius: 4, color: CLOT, duration: 0.5 });
     g.lighting.flash(p.x, 2, p.z, BLOOD, 40, 0.8);
     g.postfx.pulse(0.3);
     g.combat.hitStop(0.05);
@@ -395,14 +398,14 @@ const FIEND_TIME = 10, FIEND_BLAST = 3, FIEND_RADIUS = 5, FIEND_SIP = 0.02, FIEN
 function demon(g, p) {
   const { k } = numsOf(p, DEMON);
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.55, 0.5, 'nova'], { radius: 6, color: BLOOD, color2: 0x300004 }, () => {
+  windUp(g, p, ['cast', 0.55, 0.5, 'nova'], { radius: 6, color: CLOT, color2: CLOT_DEEP }, () => {
     const { x, z } = p, form = p.demon = { until: g.time + FIEND_TIME, k, feast: up(p, 'demon_feast') ? FIEND_FEAST : 0 };
     g.bloodFx.fiend(p, { valid: () => p.alive && p.demon === form });
     g.bloodFx.corpseBlast(x, z, { radius: FIEND_RADIUS });
-    g.effects.shockwave(x, z, { radius: 9, color: BLOOD, duration: 0.8 });
+    g.effects.shockwave(x, z, { radius: 9, color: CLOT, duration: 0.8 });
     glint(g, x, 1.6, z, BLOOD, 4);
     g.lighting.flash(x, 3, z, BLOOD, 70, 1.1);
-    g.decals?.add(x, z, { kind: 'rune', radius: 6, color: BLOOD, life: 2.6, yaw: p.yaw });
+    g.decals?.add(x, z, { kind: 'crack', radius: 6, color: 0x8a2010, life: 3.5, yaw: p.yaw });
     g.decals?.add(x, z, { kind: 'blood', radius: 5, color: GORE, life: 9, yaw: x });
     g.postfx.pulse(0.6);
     g.combat.hitStop(0.09);

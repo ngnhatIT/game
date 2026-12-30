@@ -125,3 +125,38 @@ test('lốc 13 giây tắt theo valid() ở giây thứ 8, không chờ hết du
   s.run(0.4);
   assert.equal(s.live(), 0);
 });
+
+test('dấu nguyền trên thân: gia hạn chứ không nhân đôi, rụng khi hết hạn, quái chết hoặc clear()', () => {
+  const s = stage(), { mesh, list } = s.fx.brands.amplify, a = { x: 1, z: 2, r: 0.5, alive: true }, b = { x: 3, z: 0, r: 0.9, alive: true };
+  let on = true;
+  s.fx.brand('amplify', a, () => false);
+  s.fx.brand('amplify', a, () => on); // yểm lại
+  s.fx.brand('amplify', b, () => on);
+  a.x = 5;
+  s.run(0.5);
+  assert.deepEqual([list.length, mesh.count, mesh.visible], [2, 2, true]);
+  near(mesh.instanceMatrix.array[12], 5); // bám theo quái
+  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+  b.alive = false;
+  s.run(0.3);
+  assert.deepEqual(list.map((o) => o.m), [a]);
+  on = false;
+  s.run(0.3);
+  assert.deepEqual([list.length, mesh.visible], [0, false]);
+  s.fx.brand('decrepify', a, () => true);
+  s.run(0.1);
+  s.fx.clear();
+  assert.deepEqual([s.fx.brands.decrepify.list.length, s.fx.brands.decrepify.mesh.visible], [0, false]);
+});
+
+test('Đổi Hồn: hai bóng khác nhau, đổi chỗ cho nhau rồi về pool', () => {
+  const s = stage();
+  s.fx.trade({ x: 0, z: 0 }, { x: 0, z: 8 }, { duration: 0.5 });
+  const [one, two] = s.fx.shades.active, z = (o) => o.bodies.find((b) => b.visible).instanceMatrix.array[14];
+  assert.notEqual(one.bodies.findIndex((b) => b.visible), two.bodies.findIndex((b) => b.visible));
+  near(z(one), 0); near(z(two), 8);
+  s.run(0.55);
+  near(z(one), 8); near(z(two), 0);
+  s.run(0.5);
+  assert.equal(s.live(), 0);
+});
