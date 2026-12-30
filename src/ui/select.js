@@ -236,7 +236,7 @@ class Camp {
     rig.group.position.set(x, 0, z);
     this.scene.add(rig.group);
     const edges = [rig.material, ...(rig.cloths ?? [])].flatMap((m) => m.userData.edge ?? []);
-    return { cls, rig, mark, edges, home: { x, z }, front: { x: x * 0.93, z: z + 1.1 }, pose: POSES[id] ?? null, facing, yaw: facing, lit: 0, hot: false, act: -1, length: (rig.actions?.[rig.clips?.cast]?.getClip().duration ?? 1.1) * 1.15 };
+    return { cls, rig, mark, edges, home: { x, z }, front: { x: Math.max(-2.65, x * 0.93), z: z + 1.1 }, pose: POSES[id] ?? null, facing, yaw: facing, lit: 0, hot: false, act: -1, length: (rig.actions?.[rig.clips?.cast]?.getClip().duration ?? 1.1) * 1.15 };
   }
 
   resize(w, h) {
