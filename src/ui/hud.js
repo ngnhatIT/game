@@ -51,6 +51,7 @@ export class Hud {
     this.treeHint = hint('K', '');
     this.essenceHint = hint('P', '');
     this.featHint = hint('B', '');
+    this.bagHint = hint('I', '');
     this.muteHint = hint('N', 'đang tắt tiếng');
     hint('Esc', 'phím tắt, cài đặt');
 
@@ -68,6 +69,7 @@ export class Hud {
     this.marks = [];
     this.bossHp = el('div', 'boss-hp', track);
     this.bossPhase = el('div', 'boss-phase', this.boss);
+    this.bossRule = el('div', 'boss-rule', this.boss);
 
     this.party = el('div', 'party', root);
     this.frames = [];
@@ -124,6 +126,14 @@ export class Hud {
       el('h3', '', n, `Cấp ${level}`);
       el('p', '', n, `${level >= MAX_LEVEL ? `Đã đạt cấp tối đa. Điểm Tinh Hoa kế tiếp` : 'Kinh nghiệm'}: ${num(xp)} / ${num(xpNext)}`);
     });
+  }
+
+  /** Ô bị từ chối thì giật và đỏ viền: thấy ngay tại chỗ vừa bấm, không cần dòng chữ. */
+  balk(spot) {
+    const { slot } = this.skills[spot] ?? this[spot];
+    slot.classList.remove('balk');
+    void slot.offsetWidth;
+    slot.classList.add('balk');
   }
 
   levelUp() {
@@ -184,6 +194,9 @@ export class Hud {
     flag(this.essenceHint, 'fresh', p.paragon.points > 0);
     put(this.featHint.lastChild, `${g.feats?.ready ?? 0} phần thưởng thử thách`);
     flag(this.featHint, 'fresh', g.feats?.ready > 0);
+    const owed = p.owed?.length ?? 0, full = !p.inventory.bag.includes(null);
+    flag(this.bagHint, 'full', full);
+    if (full) put(this.bagHint.lastChild, owed ? `túi đầy, ${owed} món đang chờ` : 'túi đầy');
     flag(this.muteHint, 'on', Boolean(g.audio?.muted));
 
     const { skills } = p;
@@ -271,6 +284,8 @@ export class Hud {
     }
     this.marks.forEach((n, i) => flag(n, 'past', b.hp / b.maxHp <= phases[i]));
     put(this.bossPhase, b.phase ? `Giai đoạn ${ROMAN[b.phase] ?? b.phase}${phases.length ? ` / ${ROMAN[phases.length + 1]}` : ''}` : '');
+    put(this.bossRule, b.rule ?? '');
+    flag(this.bossRule, 'open', Boolean(b.open));
     flag(this.boss, 'rage', phases.length > 0 && b.phase > phases.length);
   }
 }

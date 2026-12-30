@@ -53,6 +53,9 @@ kbd { font: inherit; color: var(--bone); }
 .skill .sweep { position: absolute; inset: 0; display: none; background: conic-gradient(transparent calc(360deg - var(--cd)), #0a0705d9 0); }
 .skill:is(.busy, .refill) .sweep { display: block; }
 .skill.refill .sweep { opacity: .45; }
+.skill.balk { animation: balk .4s ease-out; }
+@keyframes balk { 0%, 60% { box-shadow: 0 0 0 2px #e0503a, 0 0 .7rem #e0503a; } 20% { transform: translateX(-.22rem); } 40% { transform: translateX(.22rem); } }
+@media (prefers-reduced-motion: reduce) { @keyframes balk { 0%, 60% { box-shadow: 0 0 0 2px #e0503a; } } }
 .pips { position: absolute; left: .25rem; top: .25rem; display: flex; gap: .2rem; }
 .pips i { width: .55rem; height: .55rem; rotate: 45deg; scale: .75; background: #0b0908; box-shadow: 0 0 0 1px #8d8069; }
 .pips i.on { background: #7ff0d0; box-shadow: 0 0 0 1px #050403, 0 0 .4rem #4dffc8; }
@@ -77,9 +80,10 @@ kbd { font: inherit; color: var(--bone); }
 @keyframes levelup { 0% { filter: brightness(3) drop-shadow(0 0 1rem #9fc4e8); } to { filter: none; } }
 
 .hints { position: absolute; bottom: .25rem; left: 50%; transform: translateX(-50%); display: flex; gap: 1.2rem; white-space: nowrap; font-size: .85rem; line-height: 1.1rem; color: #cbbd9c; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 6px #000; }
-.hints > span:not(.on, .fresh, :last-child) { display: none; }
+.hints > span:not(.on, .fresh, .full, :last-child) { display: none; }
 .hints kbd { margin-right: .4rem; padding: 0 .3rem; background: #191512; box-shadow: 0 0 0 1px #5c5244; }
 .hints .on { color: #ffd84a; }
+.hints .full { color: #ff9a7a; }
 
 /* Chuỗi hạ gục: khoảng trống giữa bình máu và thanh chiêu, đối xứng với cột nguyên liệu vừa nhặt. */
 .streak { position: absolute; right: calc(50% + 20rem); bottom: 2.4rem; display: grid; justify-items: end; opacity: 0; transition: opacity .25s; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
@@ -105,6 +109,9 @@ kbd { font: inherit; color: var(--bone); }
 .boss-phase:empty { display: none; }
 .boss-hp { position: absolute; right: .8rem; top: 0; line-height: 1.45rem; font-size: .88rem; font-variant-numeric: tabular-nums; }
 .boss-phase { font-size: .9rem; color: var(--bone-dim); }
+.boss-rule { font-size: 1.2rem; line-height: 1.35; color: #f0d79a; }
+.boss-rule:empty { display: none; }
+.boss-rule.open { color: #6affc8; }
 .boss.rage .boss-phase { color: #ee8a5c; }
 
 .party { position: absolute; left: 1rem; top: 1rem; width: 12rem; display: grid; gap: .5rem; }
@@ -195,7 +202,7 @@ kbd { font: inherit; color: var(--bone); }
 .tip .price { color: #dcb75a; font-size: .85rem; }
 
 /* Sát trên thanh chiêu, nhiều nhất ba dòng: chỗ thấp nhất mà không đè lên trận. */
-.toasts { position: absolute; left: 50%; bottom: 8.2rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .15rem; }
+.toasts { position: absolute; left: 50%; bottom: 8.2rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .15rem; transition: bottom .2s .35s; }
 #ui:has(:is(.tree, .inventory).on) .toasts { z-index: 1; }
 #ui:has(:is(.tree, .inventory).on) .toast { padding: .1rem 1rem; background: #070504e6; }
 #ui:has(.hint.on) .toasts { bottom: 11.2rem; }

@@ -25,7 +25,9 @@ import { keyTable, settingRows } from './settings.js';
 /** Hộp thoại, cài đặt và phím tắt cho màn chọn nhân vật, lúc game chưa dựng nên chưa có bảng nào khác. */
 export const lobby = (game) => Object.assign(Object.create(UI.prototype), { game, root: document.getElementById('ui'), tip: { hide() {} }, chat: { close() {} }, panels: [] });
 
+export const NAG = 60; // giây giữa hai lần nhắc cùng một loại
 export class UI {
+  nags = {};
   constructor(game) {
     this.game = game;
     const root = (this.root = document.getElementById('ui'));
@@ -115,7 +117,15 @@ export class UI {
   dropAt(mx, my) { return this.overlay.dropAt(mx, my); }
 
   /** `slot`: các dòng cùng tên này thay chỗ nhau (tự đi bật rồi dừng chỉ là một dòng), và nhường chỗ trước khi chật. */
-  toast(text, color, slot) { this.pop(this.toasts, 'toast', 3, text, color, slot); }
+  // `kind`: lời nhắc hay lặp (túi đầy, hết bình, chiêu đang hồi). Dấu trên thanh dưới lo phần báo liên tục, chữ chỉ hiện mỗi phút một lần và nhường lời thoại.
+  toast(text, color, slot, kind) {
+    if (kind) {
+      const { time } = this.game;
+      if (time < (this.nags[kind] ?? 0) || this.root.querySelector('.saying.on')) return;
+      this.nags[kind] = time + NAG;
+    }
+    this.pop(this.toasts, 'toast', 3, text, color, slot);
+  }
 
   // Cột riêng ở mép phải: nhặt đồ liên tục không được đẩy mất lời nhắn quan trọng, cũng không che trận.
   gained(text, color) {
