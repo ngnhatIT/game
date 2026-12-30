@@ -8,7 +8,7 @@ import * as data from './deedsData.js';
 import { levelAt, newBand } from './events.js';
 import { grant } from './gifts.js';
 import { lead, prey, waysOf } from './guide.js';
-import { dotted, placesOf } from './places.js';
+import { dotted, PEN, placesOf } from './places.js';
 import { CHAPTERS, nameOf, whereIs } from './story.js';
 import { CRYPTS } from '../world/regions.js';
 import { CHAPTER_STEPS } from './story2.js';
@@ -52,8 +52,8 @@ const GLYPHS = {
 };
 const drawn = (map, at, id) => {
   const size = 1.7, out = [];
-  const put = ([u, v]) => { const a = (u - 1.4) * size, b = (v - 2) * size; return nearestFree(map, at.x + (a - b) * Math.SQRT1_2, at.z - (a + b) * Math.SQRT1_2); };
-  GLYPHS[id].forEach((p, i, list) => { const [u, v] = list[i - 1] ?? p, n = i ? Math.ceil(Math.hypot(p[0] - u, p[1] - v) / 0.65) : 1; for (let k = 1; k <= n; k++) out.push(put([u + ((p[0] - u) * k) / n, v + ((p[1] - v) * k) / n])); });
+  const put = ([u, v]) => { const a = (u - 1.4) * size, b = (v - 2) * size; return nearestFree(map, at.x + PEN + (a - b) * Math.SQRT1_2, at.z + PEN - (a + b) * Math.SQRT1_2); };
+  GLYPHS[id].forEach((p, i, list) => { const [u, v] = list[i - 1] ?? p, n = i ? Math.ceil(Math.hypot(p[0] - u, p[1] - v) / 0.42) : 1; for (let k = 1; k <= n; k++) out.push(put([u + ((p[0] - u) * k) / n, v + ((p[1] - v) * k) / n])); });
   return out;
 };
 const aside = (p, a, b) => { // cách đoạn ab bao xa
@@ -1017,6 +1017,7 @@ export class Deeds {
     }
     if (h) { const foes = this.foes(), raps = foes.filter((m) => m.raider && dist(m, h) < NEAR + 1); return to('foe', near(raps.length ? raps : foes)) ?? to('wait', h, { text: 'Đợi đợt kế' }); }
     if (npc && s?.do !== 'guard') return to('npc', this.target(npc), { npc, tale: true });
+    if (s.items && !j.run.hold && dist(p, near(spots)) < 9) return to('wait', p, { text: 'Đọc bảng rồi chọn chỗ' }); // câu đố thì không chỉ thẳng vào đáp án
     if (s.do === 'use') return j.run.hold ? to('wait', spots[j.run.hold.i], { text: s.beat ? 'Vòng khép thì bấm F' : s.noise && j.run.hold.noise > 0.65 ? 'Bước ra, đợi lặng' : 'Đứng yên ở đây' }) : to('stage', near(spots.filter((_, i) => !j.run.hit.has(i))));
     if (s.do === 'guard') return to('stage', spots[0]);
     if (s.do === 'moor') return to('stage', near(spots));

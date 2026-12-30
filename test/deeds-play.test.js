@@ -306,13 +306,15 @@ test('đổi vùng giữa lúc mang hay đang viết thì buông, quay lại là
 });
 
 test('chữ viết và cụm lửa luôn nằm trên bãi trống: nét nào cũng đứng được, chạy vòng kịp giờ', async () => {
-  for (const seed of [7, 21, 99, 1234]) {
+  for (const seed of [5, 7, 21, 99]) {
     const g = await makeGame({ chapter: 'end', zone: 'coral', seed, deeds: {} });
     g.deeds.accept('teacher');
     const j = job(g);
-    j.at = 1;
-    run(g, 0.1);
-    for (const [k, at] of g.deeds.spots(j).entries()) {
+    g.deeds.choice.teacher = 'silent';
+    for (const i of [1, 4]) for (const k of def('teacher').steps[i].glyphs.keys()) {
+      j.at = i;
+      run(g, 0.1);
+      const at = g.deeds.spots(j)[k];
       g.player.place(at.x, at.z);
       g.deeds.use(j, k);
       const { pts } = g.deeds.held.trace;

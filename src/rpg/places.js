@@ -1,11 +1,12 @@
 import { makeRng } from '../core/rng.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
-import { canStand, findPath, lineClear } from '../world/pathfinding.js';
+import { canStand, findPath, lineClear, nearestFree } from '../world/pathfinding.js';
 import { spotsOf } from './pages.js';
 
 const GAP = 3; // ô, tới mọi thứ bấm F được khác
 const APART = 7; // ô, khách của một bước đứng cách người sẵn có của vùng: chuyện bên này bên kia không nghe thấy
 const TRAIL = 0.7; // dấu chân đi được chừng này đường tới bãi xa nhất
+export const PEN = 3.1; // tâm chữ viết bằng chân nằm chéo xuống phía máy quay chừng này so với tấm bảng
 const hash = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const cache = new WeakMap();
 
@@ -77,7 +78,7 @@ export function placesOf(map, region, jobs, folk) {
     if (step.back != null) { out.steps[`${key}:${i}`] = [...out.steps[`${key}:${step.back}`]].reverse(); return; }
     const host = step.npc && !['escort', 'guard'].includes(step.do) && !step.at && !step.path; // khách đứng ở đầu vùng, hoặc cạnh bãi boss vừa đấu xong
     const n = seats(step), rng = makeRng((seed + hash(`${key}:${i}`)) >>> 0), turn = rng.range(0.1, 0.9);
-    const list = [], yard = step.glyphs ? 4.6 : step.tight ? 6 : 0; // viết chữ hay chạy vòng thì cần bãi trống
+    const list = [], yard = step.glyphs ? 5.6 : step.tight ? 6 : 0; // viết chữ hay chạy vòng thì cần bãi trống
     if (key.endsWith(':stay')) { const m = MARKS[step.at ?? 'start'], yard = map.town ? 4 : 0; list.push(near(m.cx - yard / 2, m.cz + yard, false, true, yard ? 1 : 2)); } // trong thành chật thì túm tụm giữa sân
     else if (!ranked.length) for (let k = 0; k < n; k++) list.push(near(start.cx + rng.range(-7, 7), start.cz + rng.range(-7, 7)));
     else if (step.path) {
@@ -92,6 +93,7 @@ export function placesOf(map, region, jobs, folk) {
       const r = ranked[Math.min(ranked.length - 1, Math.floor(((k + turn) / n) * ranked.length))], loose = step.do === 'use' ? 1 : 0;
       list.push(near(r.cx + loose * rng.range(3 - r.w / 2, r.w / 2 - 3), r.cz + loose * rng.range(3 - r.h / 2, r.h / 2 - 3), false, false, GAP, yard));
     }
+    if (step.glyphs) for (const p of list) Object.assign(p, nearestFree(map, p.x - PEN, p.z - PEN)); // bảng đứng phía trên, chữ viết trên khoảng trống ngay dưới nó
     if (step.do === 'moor' || step.tight) { // các cọc sau quây quanh cọc đầu, chạy thẳng từ cọc nọ sang cọc kia được
       taken.length -= list.length - 1;
       list.length = 1;

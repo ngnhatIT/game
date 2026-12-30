@@ -518,9 +518,9 @@ class DeedProp extends Relic {
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);
     def.move?.pose(this.part, this.k, this.time);
     this.ring.visible = holding || (tight !== undefined && held?.ropes !== undefined);
-    const hold = holding ? job.run.hold : null; // đúng nhịp thì vòng sáng trắng, đất động thì vòng đỏ
-    if (hold && tight === undefined) this.uRing.uColor.value.set(hold.open ? 0xffffff : hold.noise > 0.65 ? 0xff5a3c : def.color);
-    if (hold?.open) this.ring.scale.setScalar(1.12); else this.ring.scale.setScalar(1);
+    const hold = holding ? job.run.hold : null; // đúng nhịp thì vòng vàng rực, đất động thì vòng đỏ
+    if (hold && tight === undefined) this.uRing.uColor.value.set(hold.open ? 0xffc23a : hold.noise > 0.65 ? 0xff5a3c : def.color).multiplyScalar(hold.open ? 2.6 : hold.beat ? 0.6 : 1);
+    this.ring.scale.setScalar(hold?.beat ? 1 + (1 - hold.k) * 0.9 : 1); // vòng rộng khép dần vào vật, vàng lên là lúc bấm
     if (tight !== undefined) this.uRing.uColor.value.set(!holding && tight < 0.35 ? 0xff5a3c : def.color);
     if (this.ring.visible) this.uRing.uK.value = holding ? job.run.hold.k : tight;
     if (this.beam) {
@@ -534,7 +534,7 @@ class DeedProp extends Relic {
 
 // Vật đang mang trên người: đèn lơ lửng bên vai với quầng sáng dưới chân, bao trên lưng, thuyền trượt sau lưng.
 const POOL = new THREE.PlaneGeometry(12, 12).rotateX(-HALF);
-const CARRIED = { lamp: (k) => { k.add(tube([[0, -1.5, -0.1], [0, 0.6, -0.12], [0, 1.02, 0.1], [0, 1.0, 0.4]], [0.045, 0.04, 0.035, 0.03], 6), WOOD); lampShape(k, -0.02, 1.7, 0, 0.42); }, sack: (k) => sackShape(k, 0, 0, 0, 0), boat: (k) => DEED_PROPS.wreckage.make(k) };
+const CARRIED = { lamp: (k) => { k.add(tube([[0, -1.5, -0.1], [0, 0.6, -0.12], [0, 1.02, 0.1], [0, 1.0, 0.4]], [0.045, 0.04, 0.035, 0.03], 6), WOOD); lampShape(k, -0.02, 1.7, 0, 0.42); }, sack: (k) => sackShape(k, 0, 0, 0, 0), boat: (k) => { DEED_PROPS.wreckage.make(k); k.add(tube([[-0.9, 0.5, 0], [-1.7, 0.62, 0], [-2.5, 1.1, 0]], [0.035, 0.035, 0.035], 6), ROPE); } };
 class Burden {
   constructor(game, group, held) {
     Object.assign(this, { game, held, time: 0, k: 1 });
@@ -572,11 +572,11 @@ class Trace {
   constructor(group, held) {
     const { pts } = held.trace;
     this.held = held;
-    this.u = { uAt: { value: -1 }, uTime: { value: 0 }, uBad: { value: 0 }, uColor: { value: new THREE.Color(held.job.steps[held.job.at].path ? 0xffc46a : 0xffd8e4) } };
+    this.u = { uAt: { value: -1 }, uTime: { value: 0 }, uBad: { value: 0 }, uGain: { value: held.job.steps[held.job.at].path ? 1.25 : 2.4 }, uColor: { value: new THREE.Color(held.job.steps[held.job.at].path ? 0xffc46a : 0xffd8e4) } };
     this.geo = DOT.clone();
     this.geo.setAttribute('aI', new THREE.InstancedBufferAttribute(Float32Array.from(pts, (_, i) => i), 1));
     this.mesh = new THREE.InstancedMesh(this.geo, fxMaterial(this.u, 'attribute float aI; varying vec2 vP; varying float vI; void main(){ vP = position.xz/.75; vI = aI; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.); }',
-      'uniform float uAt, uTime, uBad; uniform vec3 uColor; varying vec2 vP; varying float vI; void main(){ float d = vI-uAt, next = smoothstep(1.5, .5, abs(d-1.)), n = fbm(vP*3.+vI*5.7), r = length(vP)+(n-.5)*.35; float core = smoothstep(.3+next*.16, .1, r), rim = next*smoothstep(.12, .0, abs(length(vP)-.55-.2*sin(uTime*5.)*.5)); float p = (d < .5 ? .28 : .75+next*1.1)*core+rim*.8+exp(-r*r*5.)*.18; vec3 c = mix(uColor, vec3(1., .25, .12), uBad); gl_FragColor = vec4(c*p, core*.35); }'), pts.length);
+      'uniform float uAt, uTime, uBad, uGain; uniform vec3 uColor; varying vec2 vP; varying float vI; void main(){ float d = vI-uAt, next = smoothstep(1.5, .5, abs(d-1.)), n = fbm(vP*3.+vI*5.7), r = length(vP)+(n-.5)*.35; float core = smoothstep(.3+next*.16, .1, r), rim = next*smoothstep(.12, .0, abs(length(vP)-.55-.2*sin(uTime*5.)*.5)); float p = (d < .5 ? .28 : .75+next*1.1)*core+rim*.8+exp(-r*r*5.)*.18; vec3 c = mix(uColor, vec3(1., .25, .12), uBad); gl_FragColor = vec4(c*p*uGain, core*.5); }'), pts.length);
     const m = new THREE.Matrix4();
     pts.forEach((p, i) => this.mesh.setMatrixAt(i, m.makeTranslation(p.x, 0.07, p.z)));
     this.mesh.frustumCulled = false;

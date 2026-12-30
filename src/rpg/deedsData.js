@@ -271,7 +271,7 @@ export const DEEDS = [
         { id: 'alive', name: 'Ngăn ấy vẫn trống.', sub: 'Bà còn sống thì còn phải nhớ.', lines: [Ve('Ừ. Tôi cũng sợ bạn sẽ nói thế.'), 'Bà gỡ tấm bảng tên, đeo vào cổ, chữ quay ra ngoài.'], reward: { item: 3 } },
       ] },
       { do: 'use', pick: 'dead', region: 'ossuary', text: 'Treo bảng tên Agna, đừng để ai nghe thấy', prop: 'nameplate', name: 'Ngăn của Agna', verb: 'Treo bảng tên', n: 1, at: 'mid', hold: 7, noise: 2.4, rule: 'Tiếng búa vọng trong hầm. Vòng đỏ thì bước ra, đợi lặng rồi đóng tiếp.', hint: 'Các sơ trở mình rồi. Bước ra, đợi lặng', caught: 'Dưới hầm có tiếng điểm danh. Thiếu một sơ!', ambush: { foes: ['wraith', 'cultist'], n: 5 }, say: [['Ngươi treo tấm bảng tên lại trước ngăn, đặt đoạn dây vào trong.', 'Có tiếng ai đếm lại từ đầu, chậm rãi. Lần này đủ.']] },
-      { do: 'use', pick: 'alive', region: 'abbey', text: 'Kéo chuông nhỏ cùng bà', prop: 'bell', name: 'Chuông nhỏ', verb: 'Kéo dây', n: 1, beat: { n: 7, every: 1.7, sound: 'bell', miss: 'Giật mạnh quá, chuông lạc nhịp. Nắm lỏng thôi, đợi nó kéo mình.' }, rule: 'Đợi vòng khép kín thì bấm F. Đừng giật sớm.', ambush: { foes: ['wraith', 'cultist'], n: 5 },
+      { do: 'use', pick: 'alive', region: 'abbey', text: 'Kéo chuông nhỏ cùng bà', prop: 'bell', name: 'Chuông nhỏ', verb: 'Kéo dây', at: 'end', n: 1, beat: { n: 7, every: 1.7, sound: 'bell', miss: 'Giật mạnh quá, chuông lạc nhịp. Nắm lỏng thôi, đợi nó kéo mình.' }, rule: 'Đợi vòng khép kín thì bấm F. Đừng giật sớm.', ambush: { foes: ['wraith', 'cultist'], n: 5 },
         cues: { 2: Ve('Đêm ấy tôi kéo để không nghe thấy nó. Giờ tôi kéo nó.'), 4: Ve('Nhẹ tay. Nó nhỏ thôi, nó chỉ gọi được mấy người.'), 6: Ve('Agna. Tôi tên là Agna.') }, say: ['Tiếng thứ bảy tan rồi mà bà vẫn nắm dây. Tay bà run, nhưng lần này bà không bịt tai.'] },
     ],
     close: [
@@ -411,7 +411,7 @@ export const DEEDS = [
     ],
     steps: [
       { do: 'gather', region: 'harbor', text: 'Tìm thư của Ines trên Kẻ Chết Đuối', item: { id: 'inesletter', name: 'Thư Của Ines', color: '#f0d8d0' }, from: 'drowned', n: 4 },
-      { do: 'use', region: 'wreck', text: 'Giao thư', prop: 'bunk', name: 'Giường thủy thủ', verb: 'Đặt thư', n: 4, ambush: { foes: ['drowned', 'siren'], n: 5 },
+      { do: 'use', region: 'wreck', text: 'Giao thư', prop: 'bunk', name: 'Giường thủy thủ', verb: 'Đặt thư', n: 4, tight: 5, ambush: { foes: ['drowned', 'siren'], n: 5 },
         slots: ['Giường giấu thìa dưới gối', 'Giường chăn gấp vuông', 'Giường có thẻ tên T. B.', 'Giường treo dây thắt nút'], wrong: 'Ngươi đọc lại phong bì. Không phải người nằm đây.', items: [{ to: 0, clue: '«Gửi bác bếp, trả thìa cho quán đi»' }, { to: 1, clue: '«Gửi anh, người gấp buồm vuông nhất»' }, { to: 2, clue: '«Gửi Tom, viết đủ cả họ»' }], say: [
         'Giường người đầu bếp. Dưới gối có bốn cái thìa ăn trộm.',
         'Giường trống, chăn gấp vuông. Trên vách dán bốn phong bì, mở rất khéo, mép giấy mòn vì đọc nhiều lần.',
