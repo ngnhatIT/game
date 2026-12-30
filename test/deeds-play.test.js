@@ -193,6 +193,16 @@ test('lần theo sáp: bước lệch thì lún rồi bị kéo về giọt gầ
   assert.ok(g.notes.some((n) => /Bùn kéo/.test(n)));
 });
 
+test('tự đi theo giọt sáp: tới sát từng giọt nên hết nét, không đứng chôn chân ở giọt đầu', async () => {
+  const g = await jump('stakes', (s) => s.do === 'trail'), j = job(g);
+  poke(g, g.deeds.spots(j)[0]);
+  const { held } = g.deeds;
+  g.guide.id = 'stakes';
+  g.guide.start();
+  assert.ok(run(g, 60, () => { cull(g); if (!g.guide.on && g.deeds.held === held) g.guide.start(); return g.deeds.held !== held; }), `kẹt ở giọt ${held.trace.at}/${held.trace.pts.length}`);
+  assert.ok(!g.notes.some((n) => /Không đi tiếp được/.test(n)));
+});
+
 test('ba lửa: ngọn thắp sớm quá thì tắt, đủ ba ngọn cùng cháy mới qua', async () => {
   const g = await jump('relief', (s) => s.last), j = job(g), spots = g.deeds.spots(j);
   const light = (i) => { poke(g, spots[i]); run(g, 4, () => { cull(g); return !j.run.hold; }); close(g); };

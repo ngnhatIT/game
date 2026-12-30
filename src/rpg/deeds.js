@@ -1051,7 +1051,7 @@ export class Deeds {
       if (!h || h.down) return to('stage', h?.down ?? spots[j.run.have]);
       return h.out ? to('wait', p, { text: 'Đứng yên mà thắp đèn' }) : to('camp', spots[j.run.have + 1]);
     }
-    if (h?.trace) return to('camp', h.trace.pts[h.trace.at + 1] ?? h.trace.pts.at(-1));
+    if (h?.trace) return to('camp', h.trace.pts[h.trace.at + 1] ?? h.trace.pts.at(-1), { near: 0.8 }); // giọt kế chỉ tính khi đứng sát, xem #trail
     if (s?.do === 'trail') return to('stage', s.path ? spots[j.run.hit.size] : near(spots.filter((_, i) => !j.run.hit.has(i))));
     if (s?.do === 'chase') return j.run.foe?.alive ? to('foe', j.run.foe) : to('camp', spots[j.run.have]);
     if (h?.ward) return to('wait', h.ward, { text: `Đi cùng ${h.ward.name}` });

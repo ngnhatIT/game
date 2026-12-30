@@ -332,7 +332,7 @@ export class Guide {
     this.wait -= dt;
     if (!stop || p.act) return;
     if (stop.home) return this.#portal();
-    if (gapOf(p, stop.at) < REACH && stop.kind !== 'loot') return this.#arrive();
+    if (gapOf(p, stop.at) < (stop.near ?? REACH) && stop.kind !== 'loot') return this.#arrive();
     if (this.wait > 0 || (p.dest && gapOf(this.goal, stop.at) < 1.5)) return;
     p.setDest(stop.at);
     this.dest = p.dest;
