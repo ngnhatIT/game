@@ -10,7 +10,7 @@ import { Settlers } from './settlers.js';
 import { Streets } from './streets.js';
 import { WaypointStone } from './waypoint.js';
 import { REGIONS } from '../world/regions.js';
-import { NPCS, Person, TALKERS, WALKERS, nearestTarget, walkSpots } from './folk.js';
+import { NPCS, Person, TALKERS, WALKERS, pressTarget, walkSpots } from './folk.js';
 
 const REACH = 2.6;
 const TOLL = { n: 3, gap: 1.7 }; // mấy tiếng, cách nhau bao lâu
@@ -99,7 +99,7 @@ export class Town {
   get targets() { return [...this.fixed, ...this.streets.targets, ...this.guests.targets, ...this.props.targets]; }
 
   // `range` nhỏ hơn dùng khi hỏi theo điểm trỏ chuột.
-  interactAt(x, z, range = REACH) { return nearestTarget(this.targets, x, z, range); }
+  interactAt(x, z, range) { return pressTarget(this.game, this.targets, x, z, REACH, range); }
 
   get nearest() {
     const { player, zones } = this.game;

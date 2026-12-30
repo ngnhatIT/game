@@ -3,7 +3,7 @@ import { yawTo } from '../entities/actor.js';
 import { makeMaterial, mat, box, ring, rock } from '../entities/models/kit.js';
 import { toWorld } from '../world/dungeon.js';
 import { REGIONS } from '../world/regions.js';
-import { nearestTarget } from './folk.js';
+import { pressTarget } from './folk.js';
 import { ArenaRing } from './arena.js';
 import { Graves, Moored, Vigil } from './aftermath.js';
 import { DeedProps } from './deedProps.js';
@@ -61,9 +61,9 @@ export class Wild {
 
   get targets() { return [...this.gates, ...this.parts.flatMap((p) => p.targets)]; }
 
-  interactAt(x, z, range = REACH) {
+  interactAt(x, z, range) {
     const e = this.chest && this.game.events.current;
-    return nearestTarget(e?.phase === 'find' ? [...this.targets, e] : this.targets, x, z, range);
+    return pressTarget(this.game, e?.phase === 'find' ? [...this.targets, e] : this.targets, x, z, REACH, range);
   }
 
   update(dt) {

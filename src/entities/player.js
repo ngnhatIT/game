@@ -562,7 +562,7 @@ export class Player extends Actor {
       this.footstep();
       return;
     }
-    if (this.visit && this.dest && g.nearest === this.visit) {
+    if (this.visit && this.dest && (g.nearest === this.visit || g.interactAt?.(this.x, this.z, 2.6) === this.visit)) {
       const { visit } = this;
       this.visit = this.dest = null;
       this.yaw = yawTo(this, visit);

@@ -354,10 +354,6 @@ test('nhận, trả, mở theo chương, quà vĩnh viễn', async () => {
   g.deeds.accept('thu');
   g.deeds.active[0].at = 1;
   assert.equal(g.deeds.mark('orsel'), 'ready');
-  const bag = p.inventory.bag.slice();
-  p.inventory.bag.fill({});
-  assert.equal(g.deeds.claim('thu').ok, false, 'túi đầy thì chưa trả được, thưởng không mất');
-  p.inventory.bag.splice(0, bag.length, ...bag);
   p.refreshStats();
   const { maxHp, maxEnergy } = p, { crit, armor } = p.stats, { points } = p.tree;
   assert.equal(g.deeds.claim('thu').ok, true);
@@ -499,16 +495,12 @@ test('dữ liệu: mọi bước có vùng, chữ ngắn, hình và người có
   for (const d of data.DEEDS) assert.ok(SETTLERS[d.giver] || ['smith', 'merchant', 'seer'].includes(d.giver), `${d.id}: ${d.giver}`);
 });
 
-test('chọn ngả có thưởng đồ khi túi đầy thì chưa tính, không mất thưởng', async () => {
-  const g = await play([{ do: 'choose', region: 'wild', text: 'Chọn', npc: 'malgrath', lines: [], options: [{ id: 'a', name: 'A', reward: { item: 2 } }] }]), { bag } = g.player.inventory, was = bag.slice();
+test('chọn ngả có thưởng đồ khi túi đầy thì vẫn chọn được, món thưởng chờ sẵn', async () => {
+  const g = await play([{ do: 'choose', region: 'wild', text: 'Chọn', npc: 'malgrath', lines: [], options: [{ id: 'a', name: 'A', reward: { item: 2 } }] }]), { bag } = g.player.inventory;
   g.tale.ask = (lines, options, npc, then) => then('a');
   bag.fill({});
   g.deeds.speak('malgrath');
-  assert.deepEqual([at(g), g.deeds.choice.thu], [0, undefined]);
-  assert.ok(g.notes.some((t) => /Túi đồ đã đầy/.test(t)));
-  bag.splice(0, bag.length, ...was);
-  g.deeds.speak('malgrath');
-  assert.equal(g.deeds.state('thu'), 'ready');
+  assert.deepEqual([g.deeds.state('thu'), g.deeds.choice.thu, g.player.owed.length], ['ready', 'a', 1]);
 });
 
 test('nội dung thật: mọi bước có đủ chỗ đứng tới được, khách đứng xa người của vùng, đèn lắp và đèn giữ là một', async () => {

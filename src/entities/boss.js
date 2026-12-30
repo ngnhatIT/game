@@ -12,6 +12,15 @@ const DIRE = { hp: 0.8, power: 0.55, haste: 0.35, call: 6, every: 12 };
 const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
 const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
 
+/** Lần gặp đầu trong truyện: đồ rơi ở vùng Hồi Hai mạnh hơn hẳn vòng đang chơi, không nhân thêm thì boss gục trước khi kịp ra hết đòn. Hạ một lần rồi thì về số thường. */
+export function debut(g, b) {
+  const first = b?.def.debut;
+  if (!first || g.feats?.n[`boss:${b.type}`] > (g.feats?.n[`rift:${b.type}`] ?? 0)) return b;
+  b.maxHp = b.hp = Math.round((b.maxHp * first.hp) / (1 + 0.6 * Math.min(1, menace(g.zones.depth)))); // vòng sâu thì số gốc đã dày sẵn
+  b.power *= first.power;
+  return b;
+}
+
 // Boss đang giao chiến, null nếu không có. Mọi nơi hỏi "có đang đánh boss không" đều đi qua đây.
 export function activeBoss({ boss, bosses }) {
   const b = bosses ? bosses.here : boss;
@@ -250,7 +259,7 @@ export class BossCore extends Actor {
 }
 
 const MALGRATH = {
-  type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, leash: 32, color: 0xff3a10,
+  type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, debut: { hp: 5, power: 1.5 }, leash: 32, color: 0xff3a10,
   phases: [0.5], title: 'MALGRATH', sub: 'Chúa Tể Hài Cốt đã thức giấc', hint: 'Malgrath kiệt sức! Dồn sát thương ngay!',
 };
 
@@ -272,8 +281,15 @@ export class Boss extends BossCore {
     super.reset();
   }
 
+  load(...at) {
+    this.met = false;
+    super.load(...at);
+  }
+
   engage() {
     const g = this.game;
+    if (!this.met && g.feats && !this.onDeath) debut(g, this); // tính lúc vào trận: sổ đếm nạp sau khi dựng boss
+    this.met = true;
     super.engage();
     if (this.onDeath || !g.nail?.on) return;
     this.grip = 'held';

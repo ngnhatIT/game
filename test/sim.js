@@ -15,7 +15,7 @@ import { Captain } from '../src/entities/captain.js';
 import { Colossus } from '../src/entities/colossus.js';
 import { DEFS } from '../src/entities/defs/index.js';
 import { Ferryman } from '../src/entities/ferryman.js';
-import { debut } from '../src/entities/worldBoss.js';
+import { debut } from '../src/entities/boss.js';
 import { Matron } from '../src/entities/matron.js';
 import { CLASSES } from '../src/classes/index.js';
 import { Minions } from '../src/entities/minions.js';

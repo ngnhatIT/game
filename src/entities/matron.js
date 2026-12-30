@@ -14,7 +14,7 @@ const PHASES = [
 ];
 
 export const MATRON = {
-  type: 'matron', name: 'Mẹ Đầm Lầy', radius: 1.25, tier: 1.6, rank: 1.6, hp: 6500, leash: 24, color: 0xd2c81e, dying: 4.2,
+  type: 'matron', name: 'Mẹ Đầm Lầy', radius: 1.25, tier: 1.6, rank: 1.6, hp: 6500, debut: { hp: 2.5, power: 1.35 }, leash: 24, color: 0xd2c81e, dying: 4.2,
   phases: [0.66, 0.33], title: 'MẸ ĐẦM LẦY', sub: 'Đừng đứng yên một chỗ', hint: 'Mẹ Đầm Lầy kiệt sức! Dồn sát thương ngay!',
   aggro: 'Mẹ Đầm Lầy: Lại gần đây... bùn còn ấm lắm.', fall: 'Mẹ Đầm Lầy chìm xuống bùn. Mặt nước lặng trở lại.',
 };

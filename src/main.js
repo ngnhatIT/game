@@ -61,7 +61,8 @@ import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
 import { BERTH } from './rpg/story2.js';
 import { Nail } from './rpg/nail.js';
-import { Guide, nextStop, stopText } from './rpg/guide.js';
+import { Guide, herd, nextStop, stopText } from './rpg/guide.js';
+import { handOver } from './rpg/gifts.js';
 import { Scenes } from './rpg/scenes.js';
 import { Deeds } from './rpg/deeds.js';
 import { BloodAltar } from './town/bloodAltar.js';
@@ -366,7 +367,7 @@ game.actions = {
   quest: {
     accept(npc, i) {
       const r = game.quests.accept(npc, i);
-      if (r.ok && !game.guide.on) game.guide.id = r.quest.id; // việc vừa nhận là việc được dẫn đường
+      if (r.ok && !game.guide.on && !game.story.chapter) game.guide.id = r.quest.id; // truyện còn dở thì V vẫn đi theo truyện
       if (r.ok && r.quest.kind === 'hunt' && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
       return r;
     },
@@ -425,7 +426,7 @@ game.onZone = () => {
     else if (far) rig.visit(far.x - 2.4, far.z - 2.4, sign);
     else rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
   }
-  else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
+  else game.ui.banner(name, game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}` : '', true);
 };
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
 
@@ -473,6 +474,7 @@ function handleGlobalKeys() {
   if (wheel) rig.zoom(wheel);
 }
 
+let choreAt = 0; // vài việc lặt vặt chỉ cần nhịp một giây
 function update(dt) {
   game.time += dt;
   game.enemyList.length = 0;
@@ -518,6 +520,10 @@ function update(dt) {
   game.corpses.update();
   game.projectiles.update(dt);
   if (!game.zones.inTown) game.drops.update(dt);
+  if (game.time < choreAt) return;
+  choreAt = game.time + 1;
+  herd(game);
+  handOver(game);
 }
 
 const FADE = 180;
