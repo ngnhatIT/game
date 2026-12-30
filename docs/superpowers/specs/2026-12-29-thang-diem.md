@@ -27,3 +27,4 @@ Hai trục Nhân vật và Chiêu thức cùng luật "mọi trục từ 8.0" th
 | Lần 2 (38073ab) | 9,1 | 8,6 | 8,5 | 8,2 | 8,0 | chưa đạt vì hai trục đồ họa lớp | 7,8 | 7,7 |
 | Lần 3 (4788392) | 9,2 | 8,8 | 8,8 | 8,5 | 8,5 | năm trục đầu đạt | 8,4 | 8,2 (Thánh Kỵ Sĩ 7,9 và Nữ Chiến Binh 7,8, đang sửa thêm) |
 | Lần 3b (4493862, người chấm khác) | | | | | | sát mốc | 8,0 (Phù Thủy 7,3, Nữ Chiến Binh 7,9) | 8,0 (Man Tộc 7,7, Nữ Chiến Binh 7,7), sát mốc nên sửa thêm vòng bốn |
+| Lần 4 (57b7bbb, người chấm khác nữa) | | | | | | đạt cả bảy trục, còn ô lớp dưới 8 | 8,0 (Phù Thủy 7,7, Nữ Chiến Binh 7,9) | 8,1 (Nữ Chiến Binh 7,7); mũ trùm hỏng dáng khi nhìn ngang, đang sửa |
