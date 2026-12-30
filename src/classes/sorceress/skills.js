@@ -97,8 +97,10 @@ const flash = (g, x, z, color, power, seconds = 0.3) => {
 // ==================== HỎA ====================
 const BOLT = { hit: 1.65, radius: 2.2, speed: 21, length: 15, split: 0.4, fan: 0.6 };
 
-function blaze(g, x, z, radius, volume = 0.6) {
-  g.sorFx?.boom(x, z, { radius });
+// `tongues`: nổ bằng lưỡi lửa phun từ đất thay cho cầu lửa.
+function blaze(g, x, z, radius, volume = 0.6, tongues = null) {
+  if (tongues) g.sorFx?.blast(x, z, { radius, ...tongues });
+  else g.sorFx?.boom(x, z, { radius });
   g.decals?.add(x, z, { kind: 'scorch', radius: radius * 0.75, color: FIRE, life: 4, yaw: x * 7 });
   flash(g, x, z, FIRE, 10 + radius * 5);
   g.audio.play('explosion', { x, z, volume });
@@ -194,7 +196,7 @@ function hydra(g, p, aim) {
         }
       });
       const view = g.sorFx?.hydra(x, z, { heads, duration: HYDRA.time, valid: () => flow.on });
-      blaze(g, x, z, 2.6, 0.5);
+      blaze(g, x, z, 2.6, 0.5, { core: 0, n: 18, hold: 0.45 }); // không có cầu lửa: phải thấy ba cái đầu ngóc lên
     };
     g.audio.play('roar', { x: at.x, z: at.z, volume: 0.45 });
     raise(at, HYDRA.hit * k * (twin ? HYDRA.twin : 1));
@@ -209,7 +211,7 @@ function detonate(g, p, list, mult, radius, keep) {
   const seen = new Set(list);
   list.forEach((m, i) => later(g, p, i * 0.035, () => {
     const { x, z } = m;
-    if (i < 8) blaze(g, x, z, radius, 0.45);
+    if (i < 8) blaze(g, x, z, radius, 0.45, { tall: 1.25 });
     if (m.alive) burn(g, p, m, mult, { launch: 5 });
     if (!keep && m.marks?.burn) m.marks.burn.until = 0;
     each(g, disc(x, z, radius), (o) => burn(g, p, o, mult * IGNITE.splash), seen);
@@ -219,10 +221,10 @@ function detonate(g, p, list, mult, radius, keep) {
 function ignite(g, p, aim) {
   const { k } = numsOf(p, SPARK), at = clampAim(g, p, aim, RANGE), again = up(p, 'sor_ignite_again'), radius = IGNITE.radius * (again ? 1.25 : 1);
   go(g, p, 'sor_ignite', ['cast', 0.24, 0.3, 'cast'], 3.4, () => {
-    g.effects.shockwave(at.x, at.z, { radius: IGNITE.light, color: 0xa03008, duration: 0.35 });
     g.audio.play('charge', { ...at, volume: 0.6 });
     each(g, disc(at.x, at.z, IGNITE.light), (m) => { g.combat.expose(m, 'burn', 0, BURN); });
     const list = g.enemies().filter((m) => m.alive && !m.invulnerable && g.combat.marked(m, 'burn') && dist(m, p) < IGNITE.reach).sort((a, b) => dist(a, at) - dist(b, at)).slice(0, IGNITE.most);
+    for (const m of list) g.sorFx?.ember(p, m, 0.12); // tàn lửa dẫn từ trượng tới từng con rồi mới nổ
     if (up(p, 'sor_ignite_feed')) refund(p, Math.min(28, 4 * list.length));
     const spread = has(p, 'sor_ignite_chain') ? new Set() : null;
     if (spread) for (const m of list) each(g, disc(m.x, m.z, IGNITE.spread), (o) => { if (!list.includes(o)) spread.add(o); });
@@ -245,8 +247,7 @@ function phoenix(g, p, aim) {
       if (now < 0) return;
       if (!landed) {
         landed = true;
-        g.sorFx?.boom(at.x, at.z, { radius: BIRD.radius });
-        g.effects.shockwave(at.x, at.z, { radius: BIRD.radius * 1.5, color: FIRE, duration: 0.6 });
+        g.sorFx?.blast(at.x, at.z, { radius: BIRD.radius, n: 44, core: 0.22, hold: 0.4 });
         g.decals?.add(at.x, at.z, { kind: 'scorch', radius: BIRD.radius, color: FIRE, life: 8, yaw: at.x });
         g.debris?.burst(at.x, 0.4, at.z, { kind: 'stone', count: 14, speed: 7, up: 7, color: 0x54463e });
         g.lighting.flash(at.x, 2.5, at.z, FIRE, 80, 0.7);
@@ -270,7 +271,7 @@ function phoenix(g, p, aim) {
         g.audio.play('bone', { x: nest.x, z: nest.z, volume: 0.2 });
       }
     });
-    g.sorFx?.phoenix(nest, { radius: BIRD.radius, dive: BIRD.dive, duration: whole, valid: () => flow.on });
+    g.sorFx?.phoenix(nest, { from: { x: p.x, z: p.z }, radius: BIRD.radius, dive: BIRD.dive, duration: whole, valid: () => flow.on });
   });
 }
 
@@ -463,6 +464,7 @@ const CHAIN = { hit: 1.45, jumps: 3, fall: 0.8, hop: 6.5, beat: 0.055, fork: 0.6
 function link(g, from, to, opts) {
   g.sorFx?.bolt(from, to, opts);
   g.sorFx?.spark(to.x, to.z, 8);
+  g.sorFx?.linger(to.x, to.z);
 }
 
 function chain(g, p, aim) {
@@ -551,7 +553,6 @@ function field(g, p) {
     later(g, p, pull ? 0.2 : 0.06, () => {
       g.audio.play('lightning', p);
       flash(g, area.x, area.z, VOLT, 40, 0.4);
-      g.effects.shockwave(area.x, area.z, { radius, color: 0x4a2ab0, duration: 0.45 });
       g.camera.shake(0.35);
       let arcs = 0;
       each(g, area, (m) => {
@@ -611,7 +612,7 @@ function leap(g, p, aim) {
       if (home) { g.sorFx?.bolt({ x: p.x, z: p.z }, start, { width: 1.6 }); Object.assign(p, start); }
       p.boltUntil = 0;
       if (p.mistUntil > g.time) p.mistUntil = g.time;
-      g.effects.shockwave(p.x, p.z, { radius: 3, color: 0x4a2ab0, duration: 0.35 });
+      g.sorFx?.field(p, { radius: 2.4, duration: 0.4 });
       g.sorFx?.spark(p.x, p.z, 20);
     };
     const hop = (left) => {
@@ -652,7 +653,7 @@ function tempest(g, p) {
     const mine = p.tempest = { until: g.time + TEMPEST.time, k };
     let beats = 0;
     if (up(p, 'sor_storm_eye')) p.buff('sor_storm', TEMPEST.time, { name: 'Mắt Bão', color: '#b9a2ff', pace: 0.15, guard: 0.15 });
-    g.effects.shockwave(p.x, p.z, { radius: 8, color: 0x4a2ab0, duration: 0.7 });
+    g.sorFx?.sky(p.x, p.z, { radius: 3 });
     g.audio.play('roar', { x: p.x, z: p.z, volume: 0.5 });
     g.audio.play('lightning', p);
     g.lighting.flash(p.x, 4, p.z, VOLT, 70, 0.8);

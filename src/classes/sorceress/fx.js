@@ -63,6 +63,16 @@ const FS_HEAT = /* glsl */`${RAMP}
     float ring=exp(-x*x*700.), wake=smoothstep(-.7,0.,x)*step(x,0.)*n;
     gl_FragColor=vec4(ramp(ring*.8+wake*.7)*(ring+wake*.7)*fade,(wake*.5+ring*.3)*fade);
   }`;
+// Bóng chim lửa lớn dần dưới đất trước khi phượng hoàng đáp.
+const FS_OMEN = /* glsl */`${RAMP}
+  uniform float uT, uTime; varying vec2 vP;
+  void main(){
+    vec2 p=vP/mix(.35,1.,uT); float x=abs(p.x), n=fbm(p*7.+vec2(0.,uTime*1.5));
+    float mid=.2-.5*(x-.45)*(x-.45)*2.4, teeth=.1*abs(fract(x*7.)-.5), wide=.3*smoothstep(1.,.25,x)+.03;
+    float wing=max(abs(p.y-mid)-wide+teeth*step(p.y,mid),x-.97), body=length(p*vec2(1.,.42)+vec2(0.,.05))-.17, tail=max(x-.05-.3*max(-p.y-.3,0.),abs(p.y+.62)-.34);
+    float d=min(min(wing,body),tail)+(n-.5)*.09, a=smoothstep(.04,-.06,d), edge=exp(-d*d*900.);
+    gl_FragColor=vec4(ramp(edge*(.3+.5*n)+a*n*.5)*(edge*.7+a*.4)*uT,(a*.62+edge*.2)*uT);
+  }`;
 // Than hồng dưới chân tường lửa, Hydra: dải hình chữ nhật hoặc cả vòng.
 const FS_COAL = /* glsl */`${RAMP}
   uniform float uT, uOut, uTime, uRing; uniform vec2 uHalf; varying vec2 vP;
@@ -117,7 +127,7 @@ const FS_ICE = /* glsl */`
   }`;
 // Sương giá trên đất: lông vũ băng tỏa từ tâm.
 const FS_FROST = /* glsl */`
-  uniform float uT, uDur, uSeed, uGrow; varying vec2 vP;
+  uniform float uT, uDur, uSeed, uGrow, uThin; varying vec2 vP;
   void main(){
     float r=length(vP), a=atan(vP.y,vP.x); if (r>1.) discard;
     float n=fbm(vP*3.+uSeed), k=uGrow>0.?min(1.,uT/uGrow):1., reach=1.-pow(max(1.-k,0.),1.8);
@@ -126,7 +136,7 @@ const FS_FROST = /* glsl */`
     float body=smoothstep(reach,reach-.22,r+(n-.5)*.35), front=exp(-pow((r-reach*.96)*22.,2.))*(1.-k);
     float fade=smoothstep(uDur,uDur*.55,uT);
     vec3 c=vec3(.05,.13,.22)*(.5+n)+vec3(.2,.44,.62)*fern*.55*smoothstep(1.,.3,r)+vec3(.3,.65,.95)*front*1.3;
-    gl_FragColor=vec4(c*max(body,front)*fade,(body*.55+front*.3)*fade);
+    gl_FragColor=vec4(c*max(body,front)*fade,(body*.55+front*.3)*fade)*(1.-uThin*(1.-.75*fern));
   }`;
 // Tuyết cuốn: các lớp xoáy chồng nhau thành khối, thưa ở giữa.
 const VS_SWIRL = /* glsl */`uniform float uHigh, uBase; varying vec2 vP; varying float vL;
@@ -178,7 +188,7 @@ const FS_VOLT = /* glsl */`
     vec2 q=floor(vP*26.)/26.*.35+vP*.65; float tick=floor(uTime*16.);
     float n=fbm(q*4.5+uSeed+tick*.13), vein=smoothstep(.93,1.,1.-abs(n*2.-1.)), fine=smoothstep(.94,1.,1.-abs(fbm(q*9.-uSeed-tick*.21)*2.-1.));
     float k=1.-exp(-uT*12.), fade=smoothstep(uDur,uDur*.35,uT), body=smoothstep(k,k-.1,r);
-    float x=r-k*.95, ring=exp(-x*x*1100.)*(.5+.8*vn(vP*9.+tick));
+    float x=r-k*.95, ring=exp(-pow(x+(n-.5)*.22,2.)*1500.)*smoothstep(.35,.7,vn(vP*7.+tick))*exp(-uT*5.); // vành đứt đoạn, tắt nhanh: để mạch điện kể chuyện
     float I=(vein*1.1+fine*.5)*smoothstep(1.,.35,r)*body+ring;
     gl_FragColor=vec4(uColor*(I+.05*body)*fade,(body*.34*smoothstep(1.,.5,r)+ring*.2)*fade);
   }`;
@@ -279,7 +289,7 @@ export class SorceressFx {
   constructor(game, scene) {
     Object.assign(this, { game, scene, particles: game.particles, uTime: game.effects.uTime, p: { dir: [0, 1, 0] }, m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), s: new THREE.Vector3() });
     this.geo = { ice: crystalGeometry(), bolt: boltGeometry(), fan: fanGeometry(), mist: layerGeometry(7), ball: new THREE.IcosahedronGeometry(1, 10), orb: new THREE.SphereGeometry(1, 20, 14), serpent: serpentGeometry(), wing: wingGeometry(), bird: birdGeometry() };
-    for (const kind of ['Boom', 'Ball', 'Breath', 'Wall', 'Hydra', 'Bird', 'Torch', 'Case', 'Lance', 'Shard', 'Burst', 'Ring', 'Coat', 'Frost', 'Ridge', 'Orb', 'Hail', 'Snow', 'Bolt', 'Volt', 'Balls', 'Cloud']) {
+    for (const kind of ['Boom', 'Blast', 'Ball', 'Breath', 'Wall', 'Hydra', 'Bird', 'Torch', 'Case', 'Lance', 'Sprout', 'Shard', 'Burst', 'Ring', 'Coat', 'Frost', 'Ridge', 'Orb', 'Hail', 'Snow', 'Bolt', 'Volt', 'Balls', 'Cloud']) {
       const pool = this[`pool${kind}`] = new Pool(() => {
         const o = this[`make${kind}`]();
         Object.assign(o, { t: 0, dur: 1, drip: 0, out: 0 }).obj.visible = false;
@@ -391,6 +401,38 @@ export class SorceressFx {
     o.ball.position.y = o.r * (0.25 + 0.4 * k);
     o.ball.visible = k < 1;
     return o.t > o.dur + 0.3;
+  }
+
+  // Lửa phun từ đất: lõi nổ nhỏ rồi các lưỡi lửa tỏa ra thành sóng, chừa khe cho thấy quái.
+  makeBlast() {
+    const obj = new THREE.Group(), fire = this.flames(44), hu = this.uniforms('uT', 'uSeed'), bu = this.uniforms('uT', 'uSeed'), heat = this.flat(hu, FS_HEAT), ball = this.mesh(this.geo.ball, bu, VS_BOOM, FS_BOOM, 3);
+    ball.material.side = THREE.FrontSide;
+    obj.add(heat, ball, fire.mesh);
+    return { obj, u: fire.u, fire, hu, bu, heat, ball, r: 1, core: 1 };
+  }
+
+  blast(x, z, { radius = 2.4, tall = 1, core = 0.36, n = 20, hold = 0.24 } = {}) {
+    const o = this.spawn(this.poolBlast, x, z, hold + 0.16);
+    Object.assign(o, { r: radius, core });
+    o.bu.uSeed.value = Math.random() * 40;
+    o.heat.scale.setScalar(radius);
+    o.fire.mesh.geometry.instanceCount = n;
+    for (let i = 0; i < n; i++) { // xoắn ốc hoa hướng dương: thưa đều, càng xa mọc càng muộn và càng thấp
+      const k = Math.sqrt((i + 0.4) / n), a = i * 2.4 + rand(-0.2, 0.2), d = radius * 0.92 * k, big = (1.15 - 0.6 * k) * radius ** 0.6 * tall;
+      o.fire.put(i, Math.sin(a) * d, 0, Math.cos(a) * d, big * rand(0.6, 0.85), big * rand(1.2, 1.9), k * 0.16);
+    }
+    this.grain(SPARK_P, x, 0.6, z, Math.round(12 + radius * 8), { speed: radius * 4, up: 5 });
+    if (radius > 1.5) this.grain(SOOT_P, x, 0.6, z, Math.round(radius * 3), { size: radius * 0.24, radius: radius * 0.5, up: 3 });
+    this.stepBlast(o, 0);
+  }
+
+  stepBlast(o, dt) {
+    const out = this.leaving(o, dt, 0.32), k = clamp01(o.t / 0.3);
+    o.u.uT.value = o.t; o.u.uOut.value = out; o.hu.uT.value = o.t; o.bu.uT.value = 0.15 + 0.85 * k;
+    o.ball.visible = k < 1 && o.core > 0;
+    o.ball.scale.setScalar(Math.max(0.001, o.r * o.core * (0.4 + 0.7 * easeOut(k))));
+    o.ball.position.y = o.r * o.core * (0.6 + 0.9 * k);
+    return out >= 1;
   }
 
   // Cầu lửa bay theo `at`; `arc` có thì tự bay từ `from` tới `to`.
@@ -544,13 +586,20 @@ export class SorceressFx {
     for (const c of body.children) { c.frustumCulled = false; c.castShadow = true; }
     for (let i = 0; i < 10; i++) { const s = (i / 9) * 2 - 1; fire.put(i, s * 2.6, -0.1, -0.2 - Math.abs(s) * 0.5, 1, rand(0.9, 1.5)); }
     body.add(fire.mesh);
-    obj.add(body);
-    return { obj, body, wings, u: fire.u, mu: m.userData.u, nest: null, valid: null, r: 5, dive: 1 };
+    const ou = this.uniforms('uT'), omen = this.flat(ou, FS_OMEN);
+    obj.add(body, omen);
+    return { obj, body, omen, ou, wings, u: fire.u, mu: m.userData.u, nest: null, valid: null, r: 5, dive: 1 };
   }
 
-  phoenix(nest, { radius = 5, dive = 0.75, duration = 6, valid = null } = {}) {
+  phoenix(nest, { from = nest, radius = 5, dive = 0.75, duration = 6, valid = null } = {}) {
     const o = this.spawn(this.poolBird, nest.x, nest.z, duration);
     Object.assign(o, { nest, valid, r: radius, dive });
+    o.omen.scale.setScalar(radius);
+    o.fx = from.x - nest.x; o.fz = from.z - nest.z;
+    o.way = Math.hypot(o.fx, o.fz) > 1 ? Math.atan2(-o.fx, -o.fz) : Math.PI / 4;
+    o.omen.rotation.y = o.way + Math.PI;
+    this.grain(FLAME_P, from.x, 2, from.z, 46, { radius: 0.8, speed: 5, up: 3, size: 0.5 });
+    this.grain(SPARK_P, from.x, 2, from.z, 40, { speed: 9 });
     this.stepBird(o, 0);
   }
 
@@ -558,11 +607,13 @@ export class SorceressFx {
     const { obj, body, wings, nest, dive } = o, out = this.leaving(o, dt, 0.45), k = clamp01(o.t / dive), p = body.position;
     obj.position.x = nest.x; obj.position.z = nest.z;
     let flap;
-    if (k < 1) { // chúi từ trên trời xuống, cánh khép
-      const f = 1 - k ** 1.6;
-      p.set(6 * f, 0.8 + 17 * f, -8 * f);
-      body.rotation.set(1.05, Math.atan2(-6, 8), 0, 'YXZ');
-      flap = 0.95;
+    o.omen.visible = k < 1 || o.t < dive + 0.2;
+    o.ou.uT.value = k < 1 ? easeOut(k * 1.3) : 1 - clamp01((o.t - dive) / 0.2);
+    if (k < 1) { // vút lên từ đầu trượng, xòe cánh ở đỉnh rồi khép lại lao xuống: lúc nào cũng nằm trong khung hình
+      const rise = Math.min(1, k / 0.5), fall = Math.max(0, (k - 0.5) / 0.5), go = k < 0.5 ? 0.45 * k / 0.5 : 0.45 + 0.55 * fall ** 1.6;
+      p.set(o.fx * (1 - go), 0.8 + (1 + 2.3 * easeOut(rise)) * (1 - fall ** 2.2), o.fz * (1 - go));
+      body.rotation.set(-0.75 * (1 - rise) + 1.15 * Math.min(1, fall * 2), o.way, 0, 'YXZ');
+      flap = fall > 0 ? -0.5 + 1.2 * easeOut(fall) : -0.5 + 0.9 * Math.cos(rise * Math.PI * 1.5) ** 2;
     } else { // lượn vòng, nghiêng vào trong
       const t = o.t - dive, a = t * 2.1, r = o.r * 0.55 * easeOut(t / 0.7);
       p.set(Math.sin(a) * r, 0.8 + 2.3 * easeOut(t / 0.8) + Math.sin(t * 3) * 0.25 + out * 3, Math.cos(a) * r);
@@ -570,8 +621,8 @@ export class SorceressFx {
       flap = Math.sin(t * 7.5) * 0.5 - 0.12;
     }
     wings[0].rotation.z = -flap; wings[1].rotation.z = flap;
-    body.scale.setScalar(1.25 * (1 - out * 0.3));
-    o.u.uT.value = 1; o.u.uOut.value = out; o.mu.uDissolve.value = out;
+    body.scale.setScalar((1.25 + 0.35 * (1 - clamp01((o.t - dive) / 0.6))) * (0.25 + 0.75 * easeOut(o.t / 0.16)) * (1 - out * 0.3));
+    o.u.uT.value = 1; o.u.uOut.value = k < 1 ? 1 : out; o.mu.uDissolve.value = out;
     if (out >= 1) { o.nest = o.valid = null; return true; }
     const x = nest.x + p.x, z = nest.z + p.z;
     for (let n = this.drops(o, dt, k < 1 ? 220 : 80); n > 0; n--) this.grain(n % 5 ? FLAME_P : SPARK_P, x, p.y, z, 1, { radius: 1.4, up: 0.2, size: n % 5 ? 0.42 : 0.12 });
@@ -640,8 +691,8 @@ export class SorceressFx {
   makeLance() {
     const ice = this.ice(6, 1.1), obj = new THREE.Group();
     ice.mesh.rotation.x = Math.PI / 2;
-    this.put(ice, 0, 0, -0.9, 0, 0.62, 1.9);
-    for (let i = 1; i < 6; i++) { const a = i * 1.257; this.put(ice, i, Math.sin(a) * 0.32, -1.1 - (i % 2) * 0.35, Math.cos(a) * 0.32, 0.24, 0.95, Math.sin(a) * 0.22, Math.cos(a) * 0.22); }
+    this.put(ice, 0, 0, -1.3, 0, 0.95, 2.8);
+    for (let i = 1; i < 6; i++) { const a = i * 1.257; this.put(ice, i, Math.sin(a) * 0.42, -1.7 - (i % 2) * 0.5, Math.cos(a) * 0.42, 0.36, 1.45, Math.sin(a) * 0.26, Math.cos(a) * 0.26); }
     this.sent(ice);
     obj.add(ice.mesh);
     return { obj, ice, at: null, valid: null };
@@ -649,7 +700,7 @@ export class SorceressFx {
 
   spike(at, { valid = null } = {}) {
     const o = this.spawn(this.poolLance, at.x, at.z, 3);
-    Object.assign(o, { at, valid });
+    Object.assign(o, { at, valid, left: 0 });
     o.obj.rotation.y = at.yaw;
     o.ice.u.uT.value = 1;
     this.stepLance(o, 0);
@@ -660,9 +711,25 @@ export class SorceressFx {
     if (o.t >= o.dur || !o.valid()) { o.at = o.valid = null; return true; }
     obj.position.set(at.x, 1.1, at.z);
     obj.children[0].rotation.y = o.t * 9;
+    if ((o.left -= dt) <= 0) { // gai con mọc dọc đường bay
+      o.left = 0.05;
+      this.frost(at.x, at.z, { radius: 0.95, duration: 0.9, grow: 0.08 });
+      this.sprout(at.x, at.z, at.yaw);
+    }
     for (let n = this.drops(o, dt, 80); n > 0; n--) this.grain(n % 3 ? SNOW_P : FOG_P, at.x - Math.sin(at.yaw) * 0.6, 1.1, at.z - Math.cos(at.yaw) * 0.6, 1, { speed: 0.8, up: 0, radius: 0.25, ...(n % 3 ? null : { size: 0.5, life: 0.5 }) });
     return false;
   }
+
+  makeSprout() {
+    const ice = this.ice(5, 1.05);
+    for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1; this.put(ice, i, s * rand(0.2, 0.5), -0.1, i * 0.26 - 0.5, rand(0.22, 0.34), rand(0.45, 0.95), s * 0.5, 0.5, i * 0.015); }
+    this.sent(ice);
+    return { obj: ice.mesh, u: ice.u, ice };
+  }
+
+  sprout(x, z, yaw) { this.spawn(this.poolSprout, x, z, 0.5).obj.rotation.y = yaw; }
+
+  stepSprout(o, dt) { return this.stepBurst(o, dt); }
 
   makeShard() {
     const ice = this.ice(1, 1.15), obj = new THREE.Group();
@@ -734,10 +801,11 @@ export class SorceressFx {
 
   // Giáp băng: phiến tinh thể quay quanh người, sương giá dưới chân.
   makeCoat() {
-    const obj = new THREE.Group(), ice = this.ice(12, 1.05), u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow'), rime = this.flat(u, FS_FROST);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, low = i % 2; this.put(ice, i, Math.sin(a) * (low ? 0.82 : 0.72), low ? 0.35 : 1, Math.cos(a) * (low ? 0.82 : 0.72), low ? 0.3 : 0.24, low ? 0.75 : 0.55, Math.sin(a) * 0.28, Math.cos(a) * 0.28, i * 0.02); }
+    const obj = new THREE.Group(), ice = this.ice(17, 1.3), u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow', 'uThin'), rime = this.flat(u, FS_FROST);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; this.put(ice, i, Math.sin(a) * 0.78, 0.02, Math.cos(a) * 0.78, 0.42, i % 3 ? 0.95 : 1.4, Math.sin(a) * 0.42, Math.cos(a) * 0.42, i * 0.02); } // đài băng dưới chân
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; this.put(ice, 9 + i, Math.sin(a) * 1.02, 1.15 + (i % 2) * 0.45, Math.cos(a) * 1.02, 0.34, 0.85, Math.sin(a) * -0.12, Math.cos(a) * -0.12, 0.12 + i * 0.02); } // khiên lơ lửng ngang thân
     this.sent(ice);
-    rime.scale.setScalar(1.7);
+    rime.scale.setScalar(2);
     u.uDur.value = 1e4;
     obj.add(ice.mesh, rime);
     return { obj, ice, who: null, valid: null };
@@ -752,7 +820,8 @@ export class SorceressFx {
   stepCoat(o, dt) {
     const { who, ice } = o, out = this.leaving(o, dt, 0.12);
     o.obj.position.set(who.x, who.y ?? 0, who.z);
-    ice.mesh.rotation.y = o.t * 1.5;
+    ice.mesh.rotation.y = o.t * 1.1 + 2.4 * (1 - easeOut(o.t / 0.4));
+    ice.mesh.scale.set(1 + 1.6 * (1 - easeOut(o.t / 0.32)), 1, 1 + 1.6 * (1 - easeOut(o.t / 0.32)));
     ice.u.uT.value = o.t; ice.u.uOut.value = out;
     if (out >= 1) { o.who = o.valid = null; return true; }
     for (let n = this.drops(o, dt, 9); n > 0; n--) this.grain(SNOW_P, who.x, rand(0.3, 1.7), who.z, 1, { speed: 0.4, up: 0.1, gravity: 0.6, radius: 0.8, life: 0.9 });
@@ -760,7 +829,7 @@ export class SorceressFx {
   }
 
   makeFrost() {
-    const u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow');
+    const u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow', 'uThin');
     return { obj: this.flat(u, FS_FROST), u };
   }
 
@@ -869,10 +938,11 @@ export class SorceressFx {
 
   // Bão tuyết: mảnh băng rơi chéo liên tục, tuyết cuốn, đất đóng băng.
   makeSnow() {
-    const obj = new THREE.Group(), ice = this.ice(54, 1.05), mist = this.swirl(0x0c2036, 0x6a9cc0, 2.4, 0.2), u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow'), rime = this.flat(u, FS_FROST);
+    const obj = new THREE.Group(), ice = this.ice(54, 1.05), mist = this.swirl(0x0c2036, 0x6a9cc0, 2.4, 0.2), u = this.uniforms('uT', 'uDur', 'uSeed', 'uGrow', 'uThin'), rime = this.flat(u, FS_FROST);
     for (let i = 0; i < 54; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 54); this.put(ice, i, Math.sin(a) * r, 0.1, Math.cos(a) * r, 0.055, 0.17, 0.36, -0.25); }
     this.sent(ice);
     ice.u.uT.value = 1;
+    u.uThin.value = 0.72;
     obj.add(ice.mesh, mist.mesh, rime);
     return { obj, ice, mist, u, at: null, valid: null, r: 6 };
   }
@@ -890,7 +960,7 @@ export class SorceressFx {
     const { at, obj, ice, mist, r } = o, out = this.leaving(o, dt, 0.6), k = clamp01(o.t / 0.5) * (1 - out);
     obj.position.x = at.x; obj.position.z = at.z;
     ice.u.uT.value = 1 + o.t; ice.u.uFall.value = 1; ice.u.uOut.value = Math.max(out, 1 - clamp01(o.t / 0.4));
-    mist.u.uK.value = 0.3 * k;
+    mist.u.uK.value = 0.15 * k;
     o.u.uT.value = o.t; o.u.uDur.value = out > 0 ? o.t * (1 + 0.8 * (1 - out)) : 1e4;
     if (out >= 1) { o.at = o.valid = null; return true; }
     for (let n = out > 0 ? 0 : this.drops(o, dt, 130); n > 0; n--) {
@@ -910,7 +980,9 @@ export class SorceressFx {
   // Hai đầu là actor hoặc điểm; `y1`, `y2` ghi đè độ cao.
   bolt(from, to, { width = 1, duration = 0.24, color = VOLT, y1, y2 } = {}) {
     const o = this.spawn(this.poolBolt, 0, 0, duration);
-    o.u.uFrom.value.set(from.x, y1 ?? 1.25, from.z);
+    const tip = y1 === undefined && from.rig?.weaponTip; // sét rời đầu trượng, không rời bụng
+    if (tip) tip.getWorldPosition(o.u.uFrom.value);
+    else o.u.uFrom.value.set(from.x, y1 ?? 1.25, from.z);
     o.u.uTo.value.set(to.x, y2 ?? 1, to.z);
     o.u.uWide.value = width;
     o.u.uColor.value.set(color);
@@ -921,6 +993,12 @@ export class SorceressFx {
     const k = clamp01(o.t / o.dur);
     o.u.uFade.value = (1 - k * k) * (0.75 + 0.25 * Math.sin(o.t * 90));
     return k >= 1;
+  }
+
+  // Điện còn bò quanh chỗ trúng: vết nứt nhỏ và hai tia nhảy sát đất.
+  linger(x, z, r = 1.2) {
+    this.ground(x, z, r, 0.5);
+    for (let i = 0; i < 2; i++) { const a = Math.random() * TAU, b = a + rand(1.4, 2.6); this.bolt({ x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }, { x: x + Math.sin(b) * r, z: z + Math.cos(b) * r }, { y1: 0.1, y2: 0.1, width: 0.4, duration: rand(0.3, 0.5) }); }
   }
 
   spark(x, z, count = 8) { this.grain(VOLT_P, x, 1, z, count); }
@@ -957,10 +1035,15 @@ export class SorceressFx {
     }
   }
 
-  // Trường điện: mặt đất nứt điện và các tia bò ra từ tâm.
+  // Trường điện: tia bò sát đất ra rìa rồi dựng thành lồng sét, cột nọ phóng sang cột kia.
   field({ x, z }, { radius = 7, duration = 0.7 } = {}) {
     this.ground(x, z, radius, duration);
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + rand(-0.3, 0.3), r = radius * rand(0.7, 0.98); this.bolt({ x, z }, { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }, { y1: 0.9, y2: 0.12, width: 0.75, duration: duration * rand(0.4, 0.7) }); }
+    const n = 9, at = (i, r = radius * 0.94) => ({ x: x + Math.sin((i / n) * TAU) * r, z: z + Math.cos((i / n) * TAU) * r });
+    for (let i = 0; i < n; i++) {
+      this.bolt({ x, z }, at(i + rand(-0.2, 0.2)), { y1: 0.15, y2: 0.1, width: 0.7, duration: duration * rand(0.45, 0.75) });
+      this.bolt(at(i), at(i), { y1: 0, y2: rand(2.2, 3.2), width: 0.75, duration: duration * rand(0.7, 1) });
+      this.bolt(at(i), at(i + 1), { y1: rand(0.8, 2), y2: rand(0.8, 2), width: 0.45, duration: duration * rand(0.5, 1) });
+    }
   }
 
   makeBalls() {
@@ -1013,7 +1096,7 @@ export class SorceressFx {
   stepCloud(o, dt) {
     const { who, sky } = o, out = this.leaving(o, dt, 0.8);
     o.obj.position.x = who.x; o.obj.position.z = who.z;
-    sky.u.uK.value = 0.34 * clamp01(o.t / 0.8) * (1 - out);
+    sky.u.uK.value = 0.26 * clamp01(o.t / 0.8) * (1 - out);
     if (Math.random() < dt * 2.2) o.beat = 1;
     o.beat = Math.max(0, o.beat - dt * 5);
     sky.u.uFlash.value = o.beat;
