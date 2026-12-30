@@ -29,11 +29,12 @@ const VS_FLAME = /* glsl */`
 const FS_FLAME = /* glsl */`${RAMP}
   uniform float uTime; varying vec2 vUv; varying float vS;
   void main(){
-    float y=vUv.y, x=(vUv.x-.5)*2., t=uTime*(1.5+vS*.5)+vS*31.;
+    float y=vUv.y, x=(vUv.x-.5)*2., side=x*x, t=uTime*(1.5+vS*.5)+vS*31.;
     float n=fbm(vec2(x*1.3+vS*9.,y*1.5-t)), m=fbm(vec2(x*3.1-vS*5.,y*3.-t*1.75));
     x+=(n-.5)*1.5*y;
     float f=1.05-abs(x)/mix(.78,.1,pow(y,.75))*.8+(m-.5)*1.5-y*.75;
-    float a=smoothstep(.02,.24,f)*smoothstep(0.,.1,y)*smoothstep(1.,.86,y);
+    // Mặt đất cắt ngang tấm ở y=.06: chân lửa phải tắt hẳn trước chỗ đó và trước hai cạnh bên, không thì lộ hình chữ nhật.
+    float foot=.07+.16*side+(m-.5)*.12, a=smoothstep(.02,.24,f)*smoothstep(foot,foot+.2,y)*smoothstep(1.,.6,side)*smoothstep(1.,.86,y);
     gl_FragColor=vec4(ramp(f*.95)*a*.85,a*.72);
   }`;
 
@@ -103,7 +104,7 @@ const VS_ICE = /* glsl */`
     vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
   }`;
 const FS_ICE = /* glsl */`
-  uniform float uTone; varying vec3 vW, vQ; varying float vS;
+  uniform float uTone, uCalm; varying vec3 vW, vQ; varying float vS;
   void main(){
     vec3 V=normalize(cameraPosition-vW), N=normalize(cross(dFdx(vW),dFdy(vW))); if (dot(N,V)<0.) N=-N;
     vec3 L=normalize(vec3(.42,1.,-.5)); float d=dot(N,L)*.5+.5, rim=pow(1.-max(dot(N,V),0.),2.2), s=pow(max(dot(N,normalize(L+V)),0.),46.);
@@ -111,7 +112,8 @@ const FS_ICE = /* glsl */`
     vec3 c=mix(vec3(.012,.055,.17),vec3(.15,.43,.7),clamp(d*d*.95+(n-.5)*.4,0.,1.));
     c=mix(c,vec3(.42,.72,.88),smoothstep(.45,1.,vQ.y)*.45*d);
     c+=vec3(.12,.36,.62)*rim*.6+vec3(.75,.9,1.)*s*.55+vec3(.3,.55,.72)*crack*.22*d;
-    gl_FragColor=vec4(c*uTone*(.55+.45*smoothstep(-.05,.4,vQ.y)),1.);
+    float a=mix(.3+.5*rim,1.,uCalm); // đông thì ruột băng trong lại, chỉ còn cạnh: thấy được con đứng sau
+    gl_FragColor=vec4(c*uTone*(.55+.45*smoothstep(-.05,.4,vQ.y))*a,a);
   }`;
 // Sương giá trên đất: lông vũ băng tỏa từ tâm.
 const FS_FROST = /* glsl */`
@@ -319,7 +321,7 @@ export class SorceressFx {
   // Cụm `n` tinh thể. `put` đặt từng cái: nghiêng theo (lx, lz), mọc sau `delay` giây.
   ice(n, tone = 1) {
     const u = this.uniforms('uT', 'uOut', 'uFall', 'uTone'), geo = this.geo.ice.clone(), grow = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    u.uTone.value = tone;
+    u.uTone.value = tone; u.uCalm = CALM;
     geo.setAttribute('aGrow', grow);
     const mat3 = fxMaterial(u, VS_ICE, FS_ICE), mesh = new THREE.InstancedMesh(geo, mat3, n);
     mat3.depthWrite = true;

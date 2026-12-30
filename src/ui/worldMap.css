@@ -86,7 +86,7 @@
 .atlas-open svg { width: 1.6rem; height: 1.6rem; }
 .atlas-open kbd { position: absolute; left: -.5rem; bottom: -.4rem; min-width: 1.2rem; font-size: .8rem; line-height: 1.15rem; text-align: center; background: #191512; box-shadow: 0 0 0 1px #5c5244, 0 0 0 2px #050403; }
 .atlas-open:hover { filter: brightness(1.35); }
-.automap.on ~ .atlas-open { right: 1rem; top: 14rem; }
+.automap.on ~ .atlas-open { right: 11.6rem; top: 12.7rem; } /* bên trái số vàng: khỏi đè tên chương ngay dưới */
 
 /* Cửa sổ hẹp: thẻ xuống dưới, tấm da giữ cỡ chữ đọc được và cuộn ngang. */
 @media (max-aspect-ratio: 12/10) {

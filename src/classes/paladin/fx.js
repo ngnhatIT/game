@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Pool } from '../../core/pool.js';
 import { Effects } from '../../fx/effects.js';
 import { fxMaterial } from '../../fx/particles.js';
+import { CALM } from '../../fx/calm.js';
 import { Kit, ball, box, cyl, makeMaterial, mat, ring, tube } from '../../entities/models/kit.js';
 
 const TAU = Math.PI * 2, GOLD = 0xffa632;
@@ -299,7 +300,7 @@ export class HolyFx {
   // ---- Cột sáng và tia sét
   makePillar() {
     const obj = new THREE.Group(), { mesh, u } = this.flat(FS_BURST, { uK: val(0), uSeed: val(0) });
-    const cu = { uK: u.uK, uSeed: u.uSeed, uColor: u.uColor, uJag: val(0), uW: val(2), uH: val(9) }, column = new THREE.Mesh(this.quad, fxMaterial(cu, VS_COLUMN, FS_COLUMN));
+    const cu = { uK: u.uK, uSeed: u.uSeed, uColor: u.uColor, uJag: val(0), uW: val(2), uH: val(9), uCalm: CALM }, column = new THREE.Mesh(this.quad, fxMaterial(cu, VS_COLUMN, FS_COLUMN));
     column.frustumCulled = false;
     column.renderOrder = 4;
     obj.add(mesh, column);
@@ -325,7 +326,7 @@ export class HolyFx {
 
   // ---- Khiên lóe trước mặt lúc nện
   makeFlash() {
-    const u = { uK: val(0), uTime: this.uTime, uColor: { value: new THREE.Color(GOLD) } }, obj = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
+    const u = { uK: val(0), uTime: this.uTime, uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, obj = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
     obj.renderOrder = 4;
     return { obj, u };
   }
@@ -346,7 +347,7 @@ export class HolyFx {
 
   // ---- Vành khiên quanh người: lá chắn của lớp
   makePlates() {
-    const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uColor: { value: new THREE.Color(GOLD) } }, m = fxMaterial(u, VS, FS_SHIELD);
+    const obj = new THREE.Group(), u = { uK: val(0), uTime: this.uTime, uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, m = fxMaterial(u, VS, FS_SHIELD);
     for (let i = 0; i < 4; i++) {
       const s = new THREE.Mesh(this.plate, m), a = (i / 4) * TAU;
       s.position.set(Math.sin(a) * 1.15, 1.05, Math.cos(a) * 1.15);
@@ -485,7 +486,7 @@ export class HolyFx {
 
   // ---- Vòm Cứu Rỗi
   makeDome() {
-    const obj = new THREE.Group(), u = { uTime: this.uTime, uFade: val(0), uRise: val(0), uColor: { value: new THREE.Color(0xffb65a) } }, shell = new THREE.Mesh(this.geo.dome, fxMaterial(u, VS_DOME, FS_DOME));
+    const obj = new THREE.Group(), u = { uTime: this.uTime, uFade: val(0), uRise: val(0), uColor: { value: new THREE.Color(0xffb65a) }, uCalm: CALM }, shell = new THREE.Mesh(this.geo.dome, fxMaterial(u, VS_DOME, FS_DOME));
     const { mesh, u: gu } = this.flat(FS_SIGIL, { uFade: u.uFade, uR: val(5.5), uSign: val(1) });
     gu.uColor.value.set(GOLD);
     shell.renderOrder = 4;

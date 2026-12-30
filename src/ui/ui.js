@@ -1,4 +1,4 @@
-import { el, rewardList, Tooltip } from './dom.js';
+import { crowdedOut, el, rewardList, Tooltip } from './dom.js';
 import { TOLL } from '../rpg/rift.js';
 import { CLASSES, hero } from '../classes/index.js';
 import { ICONS } from './icons.js';
@@ -112,20 +112,21 @@ export class UI {
   damageNumber(x, y, z, amount, kind, target) { this.overlay.number(x, y, z, amount, kind, target); }
   dropAt(mx, my) { return this.overlay.dropAt(mx, my); }
 
-  toast(text, color) {
-    const last = this.toasts.lastChild;
-    if (last?.textContent === text) last.remove(); // bấm dồn thì làm mới dòng cũ, không xếp bốn dòng giống nhau
-    this.pop(this.toasts, 'toast', 4, text, color);
+  /** `slot`: các dòng cùng tên này thay chỗ nhau (tự đi bật rồi dừng chỉ là một dòng), và nhường chỗ trước khi chật. */
+  toast(text, color, slot) { this.pop(this.toasts, 'toast', 3, text, color, slot); }
+
+  // Cột riêng ở mép phải: nhặt đồ liên tục không được đẩy mất lời nhắn quan trọng, cũng không che trận.
+  gained(text, color) {
+    const twin = [...this.gains.children].find((n) => n.said === text), times = (twin?.times ?? 0) + 1, n = this.pop(this.gains, 'gain', 5, text, color);
+    n.times = times;
+    if (times > 1) n.textContent = `${text} ×${times}`;
   }
 
-  // Chồng riêng: nhặt nguyên liệu liên tục không được đẩy mất lời nhắn quan trọng.
-  gained(text, color) { this.pop(this.gains, 'gain', 5, text, color); }
-
-  pop(box, cls, max, text, color) {
-    const n = el('div', cls, box, text);
+  pop(box, cls, max, text, color, slot) {
+    for (const old of crowdedOut([...box.children], text, slot, max)) old.remove();
+    const n = Object.assign(el('div', cls, box, text), { said: text, slot });
     if (color) n.style.color = color;
     n.addEventListener('animationend', (e) => e.target === n && n.remove());
-    if (box.childElementCount > max) box.firstChild.remove();
     return n;
   }
 

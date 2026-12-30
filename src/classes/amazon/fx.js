@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Pool } from '../../core/pool.js';
 import { Effects } from '../../fx/effects.js';
 import { fxMaterial } from '../../fx/particles.js';
+import { CALM } from '../../fx/calm.js';
 import { Kit, box, cyl, makeMaterial, mat } from '../../entities/models/kit.js';
 
 const BOLTS = 96, STREAKS = 192, CORNERS = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]);
@@ -116,7 +117,7 @@ export class HuntFx {
     geo.setIndex([0, 1, 2, 0, 2, 3]);
     const attr = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array((BOLTS + STREAKS) * n), n).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
     this.attrs = [attr('aHead', 3), attr('aTail', 3), attr('aCol', 3), attr('aMisc', 4)];
-    this.ribbon = new THREE.Mesh(geo, fxMaterial({ uTime: this.uTime }, VS_STREAK, FS_STREAK));
+    this.ribbon = new THREE.Mesh(geo, fxMaterial({ uTime: this.uTime, uCalm: CALM }, VS_STREAK, FS_STREAK));
     this.ribbon.frustumCulled = false;
     this.ribbon.renderOrder = 4;
     geo.instanceCount = 1;

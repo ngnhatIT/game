@@ -141,6 +141,7 @@ export class WorldMap {
     opener.title = 'Bản đồ thế giới (O)';
     opener.setAttribute('aria-label', 'Mở bản đồ thế giới');
     opener.addEventListener('click', () => { opener.blur(); this.open(); });
+    root.querySelector('.minimap')?.after(opener); // cùng lớp với bản đồ góc: bảng nào mở ra cũng phủ lên nút
 
     node.addEventListener('mousedown', (e) => e.preventDefault()); // giữ focus trong bản đồ để phím không câm
     node.addEventListener('keydown', (e) => this.#key(e));

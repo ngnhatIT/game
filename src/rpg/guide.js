@@ -191,7 +191,7 @@ export class Guide {
     this.ride();
     this.spell = p.act;
     g.audio.play('ui');
-    g.ui.toast('Tự đi: bấm V hoặc điều khiển để dừng', SOFT);
+    g.ui.toast('Tự đi: bấm V hoặc điều khiển để dừng', SOFT, 'guide');
   }
 
   halt(text = '', color = WARN) {
@@ -199,7 +199,7 @@ export class Guide {
     if (p.dest === this.dest) p.dest = null;
     this.on = this.fighting = false;
     this.dest = null;
-    if (text) this.game.ui.toast(text, color);
+    if (text) this.game.ui.toast(text, color, 'guide');
   }
 
   /** Cảnh vừa bắt đầu: theo dõi cảnh, thôi tự đi và thôi cả động tác mở cổng mà nó đang niệm. */
@@ -271,7 +271,7 @@ export class Guide {
     if (p.dest === this.dest) p.dest = null;
     this.fighting = true;
     this.calm = 0;
-    this.game.ui.toast(text, SOFT);
+    this.game.ui.toast(text, SOFT, 'guide');
   }
 
   // Nhường tay: hết quái, hết lệnh một lát thì đi tiếp.
