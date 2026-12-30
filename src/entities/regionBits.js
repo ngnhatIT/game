@@ -26,7 +26,7 @@ function frond() {
   return g;
 }
 export const BITS = {
-  wild: [['lump', 7, 0.18, 'up', [0.1, 0.17, 0.04], [0.15, 0.2, 0.06]], ['tuft', 5, 0.24, 'up', [0.17, 0.12, 0.06]]],
+  wild: [['lump', 6, 0.2, 'up', [0.1, 0.17, 0.04], [0.15, 0.2, 0.06]], ['tuft', 5, 0.24, 'up', [0.17, 0.12, 0.06]]],
   swamp: [['strand', 11, 0.3, 'any', [0.05, 0.13, 0.03], [0.1, 0.17, 0.04]], ['cap', 5, 0.13, 'up', [0.3, 0.42, 0.12]]],
   ash: [['plate', 8, 0.22, 'up', [0.05, 0.045, 0.05], [0.09, 0.085, 0.09]], ['spike', 4, 0.13, 'up', [2.2, 0.55, 0.08]]],
   abbey: [['lump', 7, 0.13, 'up', [0.72, 0.62, 0.42]], ['strand', 7, 0.2, 'any', [0.6, 0.5, 0.34]], ['spike', 3, 0.12, 'up', [2, 1.15, 0.4]]],
@@ -124,5 +124,8 @@ export function wearRegion({ parts }, type, region) {
     const source = (part.userData.bare ??= part.geometry), rows = BITS[region], key = `${type}:${name}`;
     if (rows && !grown.has(key)) grown.set(key, overgrow(source, name === 'body' ? rows : rows.map(([s, n, ...r]) => [s, Math.ceil(n * 0.5), ...r]), key.length * 977 + type.charCodeAt(0)));
     part.geometry = rows ? grown.get(key) : source;
+    // Mảnh nhỏ không cần bóng riêng: lượt bóng chỉ vẽ thân gốc, bớt được ba lần vẽ lại.
+    part.onBeforeShadow = () => part.geometry.setDrawRange(0, source.index.count);
+    part.onAfterShadow = () => part.geometry.setDrawRange(0, Infinity);
   }
 }
