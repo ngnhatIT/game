@@ -1,18 +1,19 @@
-import { BossCore } from './boss.js';
+import { BossCore, OPEN } from './boss.js';
+import { inShape } from '../combat/shapes.js';
 import { yawTo } from './actor.js';
 import { canStand, moveCircle, nearestFree } from '../world/pathfinding.js';
 
 const TAU = Math.PI * 2, CHAIN = 4;
 const PAPER = 0xffc27a, WATER = 0x8fd8cf, DEEP = 0x0b2f36;
-export const COUNT = { seats: 5, first: 2.5, faster: 0.9, last: 1.7, r: 1.5, damage: 48, stride: 5.6 }; // `stride`: m/s cần để đi từ chỗ trống này sang chỗ trống kế, chậm hơn người chạy
-export const FARE = { coins: 3, r: 1.2, reward: 6 };
+export const COUNT = { seats: 5, first: 2.5, faster: 0.9, last: 1.7, r: 1.5, damage: 0.23, stride: 5.6, reward: 4, mend: 0.07 }; // `damage`: phần máu tối đa mất mỗi nhịp lỡ; // `stride`: m/s cần để đi từ chỗ trống này sang chỗ trống kế, chậm hơn người chạy
+export const FARE = { coins: 3, r: 1.2, reward: 7 };
 export const TIDE = { warn: 1.55, every: 1.45, damage: 42 };
-export const HAUL = { time: 3.4, pull: 3.6, r: 4.4, damage: 46 }; // `pull` chậm bằng nửa người chạy: đi ngược dòng là thoát
+export const HAUL = { time: 3.4, pull: 3.6, r: 4.4, damage: 0.25, reward: 5, mend: 0.2 }; // `pull` chậm bằng nửa người chạy: đi ngược dòng là thoát
 const PHASE2 = { title: 'NƯỚC LÊN', sub: 'Đò kéo dây. Đi ngược dòng!', text: 'Người Lái Đò: Khách đứng xa quá. Để ta kéo đò lại gần.' };
 
 export const FERRYMAN = {
-  type: 'ferryman', name: 'Người Lái Đò', radius: 0.9, tier: 5.5, rank: 5.5, hp: 8400, late: 1, debut: { hp: 3.5, power: 1.8 }, leash: 25, color: 0x7fd6cc, dying: 5.4,
-  phases: [0.5], title: 'NGƯỜI LÁI ĐÒ', sub: 'Ông không giận ai. Ông chỉ đếm', hint: 'Đủ tiền đò! Ông ngừng đếm, dồn sát thương ngay!',
+  type: 'ferryman', name: 'Người Lái Đò', radius: 0.9, tier: 5.5, rank: 5.5, hp: 6600, late: 1, debut: { hp: 3.9, power: 1.8 }, leash: 25, color: 0x7fd6cc, dying: 5.4,
+  phases: [0.5], rules: { 2: 'Ngồi đúng chỗ sáng đèn mỗi tiếng sào. Đò kéo thì chạy ngược dòng!' }, ward: 0.55, title: 'NGƯỜI LÁI ĐÒ', sub: 'Mỗi tiếng sào gõ, phải ngồi đúng chỗ trống sáng đèn', hint: 'Đủ tiền đò! Ông ngừng đếm, dồn sát thương ngay!',
   aggro: 'Người Lái Đò: Còn một chỗ.', fall: 'Người Lái Đò gác sào ngồi xuống. Ngoài sông không còn ai đếm nữa.',
 };
 
@@ -57,7 +58,7 @@ export class Ferryman extends BossCore {
     this.engaged = true;
     this.next = g.time + 3;
     this.callAt = g.time + 12;
-    this.beats = 2; // lượt đếm đầu tới sớm để ai cũng kịp thấy bài học
+    this.beats = CHAIN; // lượt đếm đầu tới ngay để ai cũng kịp thấy bài học
     this.yaw = yawTo(this, g.player);
     for (let i = 0; i < 3; i++) g.combat.after(0.2 + i * 0.75, () => {
       const a = this.yaw + (i - 1) * 0.9, x = this.homeX + Math.sin(a) * 6, z = this.homeZ + Math.cos(a) * 6;
@@ -123,7 +124,7 @@ export class Ferryman extends BossCore {
     this.target = null;
     this.yaw = yawTo(this, t);
     if (this.beats >= CHAIN) {
-      if (this.done) return this.exhaust(2.6);
+      if (this.done) return this.exhaust(1.6);
       this.done = true;
       this.last = this.rite = this.phase === 2 && this.rite === 'count' ? 'haul' : 'count';
     } else {
@@ -141,7 +142,7 @@ export class Ferryman extends BossCore {
     const g = this.game, n = this.phase === 2 ? 5 : 4;
     let total = COUNT.first;
     for (let i = 1, gap = COUNT.first; i < n; i++) total += gap = Math.max(COUNT.last, gap * COUNT.faster);
-    this.tally = { left: n, gap: COUNT.first, from: g.time, at: g.time + COUNT.first, seat: { x: g.player.x, z: g.player.z }, seats: [] };
+    this.tally = { missed: 0, left: n, gap: COUNT.first, from: g.time, at: g.time + COUNT.first, seat: { x: g.player.x, z: g.player.z }, seats: [] };
     this.perform('cast', 0.5, total + 0.2, null, 'count');
     this.seat();
     const turn = g.rng.range(0, TAU);
@@ -149,8 +150,7 @@ export class Ferryman extends BossCore {
       const at = this.spot(turn + (i / FARE.coins) * TAU, this.reach * 0.62);
       this.coins.push({ ...at, taken: false, view: this.fx.coin(at.x, at.z) });
     }
-    if (!this.told) g.ui.toast('Ngồi vào chỗ trống sáng đèn khi sào gõ. Nhặt đủ ba đồng xu thì khỏi phải đếm.', '#ffe0a0');
-    this.told = true;
+    g.ui.toast('Ngồi vào chỗ trống sáng đèn trước mỗi tiếng sào. Đủ ba đồng xu thì khỏi phải đếm.', '#ffe0a0');
   }
 
   // Chỗ đứng được gần nhất trong bãi, cách cột và chậu lửa một quãng.
@@ -188,12 +188,18 @@ export class Ferryman extends BossCore {
     g.camera.shake(0.3);
     this.act = { ...(this.act ?? { state: 'cast', fn: null, fired: true }), clip: 'count', windup: 0.45, time: 0.4, recover: Math.max(0.3, (c.left - 1) * c.gap), fired: true };
     for (const h of g.heroes) if (h.alive && Math.hypot(h.x - c.seat.x, h.z - c.seat.z) > COUNT.r + h.r * 0.4 && Math.hypot(h.x - this.homeX, h.z - this.homeZ) < this.def.leash) {
-      g.combat.hurtHero(h, COUNT.damage * this.power * (h.owner ? 0.5 : 1), this);
+      this.smite(h, COUNT.damage);
+      if (h === g.player) { c.missed++; this.mend(COUNT.mend); }
       this.wet(h, 24);
     }
     g.effects.shockwave(c.seat.x, c.seat.z, { radius: COUNT.r + 0.8, color: PAPER, duration: 0.4 });
     for (const s of c.seats) this.fx.drop(s.view);
-    if (--c.left <= 0) return this.hush();
+    if (--c.left <= 0) {
+      this.hush();
+      if (c.missed) return void g.ui.toast('Lỡ nhịp ngồi: Người Lái Đò hồi máu!', '#ff8a6a');
+      this.act = null; // đủ khách cả chuyến: ông nghỉ sào
+      return this.exhaust(COUNT.reward, OPEN);
+    }
     c.gap = Math.max(COUNT.last, c.gap * COUNT.faster);
     c.at = g.time + c.gap;
     this.seat();
@@ -232,7 +238,7 @@ export class Ferryman extends BossCore {
     g.effects.shockwave(this.x, this.z, { radius: 9, color: PAPER, duration: 0.8 });
     g.combat.hitStop(0.1, true);
     g.ui.toast('Đủ tiền đò! Ông ngừng đếm!', '#6affc8');
-    this.exhaust(FARE.reward, 1.6);
+    this.exhaust(FARE.reward, OPEN);
   }
 
   // Đứng yên ở đây thì có sắp mất máu không: đang đếm mà chưa ngồi vào chỗ trống, hoặc đứng cạnh đò lúc dây sắp hết.
@@ -242,7 +248,7 @@ export class Ferryman extends BossCore {
     return pull && Math.hypot(h.x - this.dock.x, h.z - this.dock.z) < HAUL.r + 3 ? HAUL.damage : 0;
   }
 
-  // Còn dư thời gian trước tiếng gõ thì đi nhặt xu, rồi vẫn kịp về chỗ trống.
+  // Còn dư thời gian trước tiếng gõ thì đi nhặt xu, rồi vẫn kịp về chỗ trống; không kịp nữa thì về ngồi.
   errand(e) {
     const { tally: c, game: g } = this;
     if (!c) return null;
@@ -251,7 +257,7 @@ export class Ferryman extends BossCore {
       const d = Math.hypot(o.x - e.x, o.z - e.z), back = Math.hypot(o.x - c.seat.x, o.z - c.seat.z);
       if (!o.taken && d < near && (d + back) / 6 + 0.35 < c.at - g.time) { best = o; near = d; }
     }
-    return best;
+    return best ?? (Math.hypot(c.seat.x - e.x, c.seat.z - e.z) > COUNT.r * 0.6 ? c.seat : null);
   }
 
   // ---- Nước dâng: nửa bãi này rồi nửa bãi kia. Pha hai thêm một lượt cắt ngang.
@@ -317,7 +323,12 @@ export class Ferryman extends BossCore {
     this.perform('cast', lead, HAUL.time + 0.3, () => {
       this.pull = { until: g.time + HAUL.time, view: this.fx.rope(x, z, HAUL.time) };
       g.audio.play('hull', this.dock);
-      g.combat.strike({ type: 'circle', x, z, radius: HAUL.r }, HAUL.time, HAUL.damage * this.power, this, () => {
+      const pit = { type: 'circle', x, z, radius: HAUL.r };
+      g.combat.strike(pit, HAUL.time, 0, this, () => {
+        const caught = g.heroes.filter((h) => h.alive && inShape(pit, h.x, h.z, h.r * 0.6));
+        for (const h of caught) this.smite(h, HAUL.damage);
+        if (caught.includes(g.player)) this.mend(HAUL.mend);
+        else g.combat.after(0.1, () => { this.act = null; this.exhaust(HAUL.reward, OPEN); }, this);
         g.audio.play('surge', { x, z });
         g.camera.shake(0.7);
         g.effects.shockwave(x, z, { radius: HAUL.r + 1.5, color: WATER, duration: 0.6 });
@@ -329,8 +340,7 @@ export class Ferryman extends BossCore {
         for (let i = -2; i < 3; i++) g.projectiles.fire({ x, z, y: 1, yaw: yaw + i * 0.4 + 0.2, speed: 5.4, color: PAPER, size: 0.44, damage: 15 * this.power, owner: this, life: 4 });
       }, this);
     }, 'haul');
-    if (!this.towed) g.ui.toast('Đò kéo khách lại. Chạy ngược dòng!', '#ffe0a0');
-    this.towed = true;
+    g.ui.toast('Đò kéo khách lại. Chạy ngược dòng!', '#ffe0a0');
   }
 
   tow(dt) {
