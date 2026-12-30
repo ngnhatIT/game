@@ -13,7 +13,7 @@ const PHASES = [
 ];
 
 export const COLOSSUS = {
-  type: 'colossus', name: 'Khổng Lồ Tro', radius: 1.3, tier: 2.2, rank: 2.2, hp: 6400, leash: 26, color: 0xff6a1a, dying: 4.6,
+  type: 'colossus', name: 'Khổng Lồ Tro', radius: 1.3, tier: 2.2, rank: 2.2, hp: 6400, debut: { hp: 3.6, power: 1.5 }, leash: 26, color: 0xff6a1a, dying: 4.6,
   phases: [0.6, 0.25], title: 'KHỔNG LỒ TRO', sub: 'Đứng sau cột than, dụ nó tự lao vỡ giáp', hint: 'Giáp đã vỡ, lõi hở! Dồn sát thương ngay!',
   aggro: 'Khổng Lồ Tro: AI... ĐÁNH THỨC... LÒ NUNG?', fall: 'Khổng Lồ Tro nguội hẳn. Gió cuốn phần còn lại đi.',
 };
