@@ -20,6 +20,12 @@ Hai trục Nhân vật và Chiêu thức cùng luật "mọi trục từ 8.0" th
 
 Ngày 2026-12-30 người dùng nâng mốc lên 9/10. Cột 9 viết trước khi chấm và trước khi sửa. **Đạt mốc mới** khi cả bảy trục đều từ 9,0.
 
+Luật chấm cho mốc 9, chốt trước lần chấm đầu:
+- Mỗi vòng cuối có ít nhất hai người chấm mới cho mỗi trục, lấy điểm thấp hơn. Ghi lại mọi lần chấm, kể cả lần xấu.
+- Tiêu chí nào người chấm không quan sát được thì không được tính là đạt 9.
+- Tối đa ba vòng sửa rồi chấm. Trục nào chững lại thì báo đúng con số, không nới giới hạn tam giác, dung lượng hay test.
+- Cột 9 do người làm viết sau khi đã biết danh sách lỗi của lần 5, và từ đây không sửa nữa.
+
 ## Kết quả chấm
 | Bản | Cốt truyện | Bản đồ | Nhiệm vụ | Hình ảnh | Cuốn hút | Chung | Nhân vật | Chiêu thức |
 |---|---|---|---|---|---|---|---|---|
