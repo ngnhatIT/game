@@ -334,7 +334,7 @@ game.actions = {
     if (game.scenes.bars(target) || game.deeds.bars(target)) return;
     if (target.kind === 'portal') actions.enterDungeon();
     else if (target.kind === 'exit') actions.travel(game.zones.outside, 'back');
-    else if (target.to) actions.travel(target.to, 'gate');
+    else if (target.to) actions.travel(target.to, target.arrive ?? 'gate');
     else if (target.use) target.use();
     else if (target.kind === 'chest') game.events.open();
     else if (!game.ui.tale.talk(target.id)) game.ui.shop.open(target.id);
