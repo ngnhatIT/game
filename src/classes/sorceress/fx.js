@@ -236,7 +236,8 @@ const VS_PUFF = /* glsl */`
 const FS_PUFF = /* glsl */`
   uniform float uTime, uK, uFlash; uniform vec3 uColor; varying vec2 vUv; varying float vS, vTop;
   void main(){
-    vec2 p=(vUv-.5)*2.; float r=length(p), n=fbm(p*1.7+vS*40.+uTime*.1), m=fbm(p*4.1-vS*23.-uTime*.16);
+    vec2 p=(vUv-.5)*2.; float r=length(p); if (r>.98||vTop<.01) discard; // mây phủ nhiều lớp nửa trên màn hình: bỏ sớm điểm trống, chỉ một lần fbm
+    float n=fbm(p*1.7+vS*40.+uTime*.1), m=vn(p*5.-vS*23.-uTime*.2)*.65+n*.35;
     float body=smoothstep(1.,.35,r+(n-.5)*1.1+(m-.5)*.35)*smoothstep(1.,.85,r), lit=clamp(n*.9+m*.6-.35+p.y*.4,0.,1.);
     float inner=uFlash*smoothstep(.45,.75,m)*smoothstep(.25,.6,fract(vS*7.+floor(uTime*9.)*.37));
     vec3 c=mix(vec3(.012,.012,.022),vec3(.5,.52,.68),lit*lit*1.5)+uColor*inner*.8;
@@ -1180,9 +1181,9 @@ export class SorceressFx {
 
   // Mây dông: các cụm mây lơ lửng trên đầu, sương tối sát rìa tầm sét, mưa xiên; giữa các tia chính là tia phụ chỉ để nhìn.
   makeCloud() {
-    const obj = new THREE.Group(), sky = this.swirl(0x07060f, 0x3a2f66, 1.5, 0.5), n = 16;
+    const obj = new THREE.Group(), sky = this.swirl(0x07060f, 0x3a2f66, 1.5, 0.5), n = 12;
     const u = Object.assign(this.uniforms('uK', 'uFlash'), { uColor: { value: new THREE.Color(VOLT) } }), puffs = this.flames(n, u, VS_PUFF, FS_PUFF);
-    for (let i = 0; i < n; i++) { const low = i % 2; puffs.put(i, (i / n) * 2.8 - 1.4, low ? rand(0.7, 0.82) : rand(0.88, 1.05), Math.random(), rand(0.7, 1), low ? rand(0.42, 0.6) : rand(0.55, 0.8)); }
+    for (let i = 0; i < n; i++) { const low = i % 2; puffs.put(i, (i / n) * 2.8 - 1.4, low ? rand(0.7, 0.82) : rand(0.88, 1.05), Math.random(), rand(0.85, 1.15), low ? rand(0.42, 0.6) : rand(0.55, 0.8)); }
     puffs.mesh.material.depthTest = false;
     puffs.mesh.renderOrder = 6;
     obj.add(sky.mesh, puffs.mesh);
@@ -1197,7 +1198,7 @@ export class SorceressFx {
   }
 
   stepCloud(o, dt) {
-    const { who, sky, pu, r } = o, out = this.leaving(o, dt, 0.8), k = clamp01(o.t / 0.5) * (1 - out);
+    const { who, sky, pu, r } = o, out = this.leaving(o, dt, 0.8), k = clamp01(o.t / 0.12) * (1 - out);
     o.obj.position.x = who.x; o.obj.position.z = who.z;
     sky.u.uK.value = 0.1 * k; pu.uK.value = 0.95 * k;
     if (Math.random() < dt * 4) o.beat = 1;
