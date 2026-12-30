@@ -146,7 +146,7 @@ const VS_WING = /* glsl */`
   attribute vec2 aRow; uniform float uOpen, uTime; varying vec2 vUv; varying vec2 vR;
   void main(){ vUv=uv; vR=aRow; vec3 p=position; float s=sign(p.x);
     float fold=.62+(1.-uOpen)*.8+sin(uTime*2.4-abs(p.x)*.7)*.09; float c=cos(fold), q=sin(fold);
-    p=vec3(s*(abs(p.x)*c), p.y+sin(uTime*2.4-abs(p.x))*.05*abs(p.x), p.z-abs(p.x)*q-p.y*.5);
+    p=vec3(s*(abs(p.x)*c), p.y+(.5+sin(uTime*2.4-abs(p.x))*.05)*abs(p.x), p.z-abs(p.x)*q-(p.y+.5*abs(p.x))*.5); // giương chữ V và ngả ra sau: nhìn từ trên xuống vẫn thấy cả đôi
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p*mix(.4,1.,uOpen),1.); }`;
 const FS_WING = /* glsl */`${SQ}
   uniform vec3 uColor; uniform float uTime, uOpen; varying vec2 vUv; varying vec2 vR;
@@ -389,7 +389,7 @@ export class HolyFx {
   makeFlash() {
     const obj = new THREE.Group(), us = [];
     for (let i = 0; i < 3; i++) {
-      const u = { uK: val(0), uTime: this.uTime, uBody: val(i ? 0 : 1), uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, m = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
+      const u = { uK: val(0), uTime: this.uTime, uBody: val(i ? 0.5 : 1.3), uColor: { value: new THREE.Color(GOLD) }, uCalm: CALM }, m = new THREE.Mesh(this.plate, fxMaterial(u, VS, FS_SHIELD));
       m.renderOrder = 5 - i * 0.1;
       us.push(u);
       obj.add(m);
@@ -397,7 +397,7 @@ export class HolyFx {
     return { obj, us };
   }
 
-  bash(x, z, yaw, { radius = 2, duration = 0.42 } = {}) {
+  bash(x, z, yaw, { radius = 2, duration = 0.55 } = {}) {
     const o = this.spawn(this.flashes, duration, { r: radius });
     o.obj.position.set(x, 0, z);
     o.obj.rotation.y = yaw;
@@ -417,7 +417,7 @@ export class HolyFx {
       m.position.set(0, 1.35, -0.5 + e * o.r * 0.75);
       m.rotation.x = -0.32;
       m.scale.setScalar(o.r * (0.6 + 0.5 * e));
-      o.us[i].uK.value = q > 0 ? (1 - q) ** 1.2 * (i ? 0.4 : 1) : 0;
+      o.us[i].uK.value = q > 0 ? (1 - q) ** 1.2 * (i ? 0.45 : 1.15) : 0;
     });
     return k >= 1;
   }

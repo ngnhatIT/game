@@ -129,7 +129,7 @@ function bash(g, p) {
       if (m.alive) g.combat.hold(m, SMITE.stun + (up(p, 'pal_smite_long') ? 0.6 : 0));
     }
     const fx = x + Math.sin(yaw) * 1.7, fz = z + Math.cos(yaw) * 1.7;
-    g.holyFx?.bash(fx, fz, yaw, { radius: 2.4 });
+    g.holyFx?.bash(fx, fz, yaw, { radius: 2.7 });
     g.debris?.burst(fx, 0.3, fz, { kind: 'stone', count: 5, speed: 4, up: 3, color: 0x6a5c48 });
     glint(g, fx, 1.2, fz, GOLD, 1.2);
     sparks(g, fx, fz, 16);
