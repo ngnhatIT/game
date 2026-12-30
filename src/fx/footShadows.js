@@ -9,13 +9,13 @@ const RIM = new THREE.Color(0xffe9c4);
 function heroRing(uOn, behind) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthFunc: behind ? THREE.GreaterDepth : THREE.LessEqualDepth,
-    uniforms: { uOn, uK: { value: behind ? 0.3 : 1 } },
+    uniforms: { uOn, uK: { value: behind ? 0.1 : 0.85 } },
     vertexShader: `varying vec2 vP; void main() {
       vP = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * w;
       w.xyz += normalize(cameraPosition - w.xyz) * 0.16; vec4 near = projectionMatrix * viewMatrix * w; gl_Position.z = near.z / near.w * gl_Position.w; }`,
     fragmentShader: `uniform float uOn, uK; varying vec2 vP; void main() {
       float r = length(vP), e = fwidth(r), a = atan(vP.x, vP.y);
-      float line = smoothstep(.045 + e, .045 - e, abs(r - .8)), rim = smoothstep(.13 + e, .13 - e, abs(r - .8));
+      float line = smoothstep(.028 + e, .028 - e, abs(r - .8)), rim = smoothstep(.09 + e, .09 - e, abs(r - .8));
       float tip = smoothstep(.98, .92, r + abs(a) * 1.1) * step(.8, r); // mũi nhọn chỉ hướng nhìn
       float on = max(line, tip);
       gl_FragColor = vec4(mix(vec3(.01), vec3(1., .9, .7) * 1.25, on), max(on, rim * .6) * uOn * uK); }`,

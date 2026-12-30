@@ -59,7 +59,7 @@ export class Chat {
       if (who === 'Bạn') this.system(`Nhặt được ${nameOf(data.item)}.`, RARITIES[data.item?.rarity ?? 3].color);
       return; // đồ của bạn đồng hành không phải chuyện để khoe
     }
-    if (type === 'bossAggro') this.system(data.text ?? 'Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#d98a72');
+    if (type === 'bossAggro' && !data.text) this.system('Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#d98a72'); // boss vùng tự cất tiếng (voices.js), in thêm ở đây là lặp câu
     if (type === 'bossPhase') this.system(data.text ?? 'Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#d98a72');
     if (type === 'bossDead') this.system(data.text ?? 'Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');
     if (type.startsWith('boss') && data.text) return; // boss vùng đánh một mình, không có đồng đội bàn ra tán vào
