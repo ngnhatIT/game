@@ -3,20 +3,22 @@
 Người chấm là agent mới, không được xem thiết kế, danh sách thay đổi hay lịch sử git; chỉ có thang này, game đang chạy và trình điều khiển trình duyệt.
 Mỗi trục 0 tới 10, mỗi điểm phải kèm ảnh chụp hoặc bước đã làm. So với ARPG thương mại cùng thể loại (Diablo 2, Titan Quest, Grim Dawn), có tính đây là game chạy trên trình duyệt. Điểm 10 là ngang hàng những game đó ở trục ấy.
 
-| Trục | 4 | 6 | 8 |
-|---|---|---|---|
-| Cốt truyện | Có lời kể rời rạc | Truyện có đầu cuối, mỗi chương chủ yếu là "hạ X rồi về" | Truyện có nhiều hồi, đa số chương có biến cố diễn ngay ngoài bãi, nhân vật có động cơ, lựa chọn làm thế giới đổi thấy được |
-| Bản đồ | Vài vùng na ná nhau | Nhiều vùng khác màu nhưng nối thành một đường thẳng, ít nơi để rẽ | Có nhánh rẽ, hầm phụ ở phần lớn các vùng, vùng nào cũng có vật mốc riêng, có bản đồ thế giới để thấy mình đang ở đâu và còn gì chưa tới |
-| Nhiệm vụ | Chỉ đếm quái | Có vài loại việc sinh tự động, thưởng vàng đồ | Có việc phụ viết tay gắn với địa điểm, nhiều bước, người giao có chuyện riêng, thưởng vĩnh viễn hoặc độc nhất, có lựa chọn |
-| Hình ảnh | Khối thô, đơn sắc | Có ánh sáng và chất liệu, nhưng cảnh lặp hoặc khó đọc trong giao tranh | Mỗi vùng nhận ra ngay từ ảnh không chữ, ánh sáng có chủ ý, vật mốc đáng nhìn, giao tranh vẫn đọc được, chạy mượt |
-| Nhân vật | Hình khối thô, các lớp na ná nhau | Nhận ra lớp, nhưng chất liệu phẳng, chi tiết giả bằng khối nhọn, động tác cứng | Năm lớp nhận ra từ bóng đen, da vải thép xương phân biệt được, lại gần vẫn có chi tiết đáng nhìn, động tác có đà và sức nặng, đổi trang bị thấy đổi hình |
-| Chiêu thức | Vòng tròn đổi màu | Mỗi chiêu một hiệu ứng nhưng nhiều chiêu na ná, thiếu lực hoặc che mất trận | Mỗi lớp một ngôn ngữ hình riêng, chiêu có lấy đà, bung và dư âm, chiêu lớn trông lớn, trúng đòn thấy lực, trận đông vẫn đọc được |
-| Cuốn hút | Không rõ làm gì tiếp | Biết việc kế tiếp, nhưng nhịp đều đều | 20 phút đầu có móc câu, bất ngờ và phần thưởng dồn dập; lúc nào cũng thấy một thứ kế tiếp muốn tới |
+| Trục | 4 | 6 | 8 | 9 |
+|---|---|---|---|---|
+| Cốt truyện | Có lời kể rời rạc | Truyện có đầu cuối, mỗi chương chủ yếu là "hạ X rồi về" | Truyện có nhiều hồi, đa số chương có biến cố diễn ngay ngoài bãi, nhân vật có động cơ, lựa chọn làm thế giới đổi thấy được | Mọi chương có biến cố chơi được chứ không chỉ đọc, nhân vật chính phụ đổi khác theo diễn biến, lựa chọn sớm quay lại có hậu quả về sau, kết truyện trả lời các câu hỏi đã gieo |
+| Bản đồ | Vài vùng na ná nhau | Nhiều vùng khác màu nhưng nối thành một đường thẳng, ít nơi để rẽ | Có nhánh rẽ, hầm phụ ở phần lớn các vùng, vùng nào cũng có vật mốc riêng, có bản đồ thế giới để thấy mình đang ở đâu và còn gì chưa tới | Mỗi vùng có cách đi và mối nguy riêng, đi lệch đường luôn gặp thứ đáng công, có lối tắt và bí mật nối các vùng, không vùng hay hầm nào thiếu điểm nhớ |
+| Nhiệm vụ | Chỉ đếm quái | Có vài loại việc sinh tự động, thưởng vàng đồ | Có việc phụ viết tay gắn với địa điểm, nhiều bước, người giao có chuyện riêng, thưởng vĩnh viễn hoặc độc nhất, có lựa chọn | Các việc phụ khác nhau về việc phải làm chứ không chỉ khác lời, lựa chọn đổi cả cách chơi lẫn kết quả, không khuôn nào lặp quá hai lần |
+| Hình ảnh | Khối thô, đơn sắc | Có ánh sáng và chất liệu, nhưng cảnh lặp hoặc khó đọc trong giao tranh | Mỗi vùng nhận ra ngay từ ảnh không chữ, ánh sáng có chủ ý, vật mốc đáng nhìn, giao tranh vẫn đọc được, chạy mượt | Ảnh chụp bất kỳ đều có bố cục và chiều sâu, không còn mảng phẳng hay cạnh thô khi nhìn ở cự ly chơi, thời tiết và ánh sáng kể chuyện, trận đông vẫn rõ |
+| Nhân vật | Hình khối thô, các lớp na ná nhau | Nhận ra lớp, nhưng chất liệu phẳng, chi tiết giả bằng khối nhọn, động tác cứng | Năm lớp nhận ra từ bóng đen, da vải thép xương phân biệt được, lại gần vẫn có chi tiết đáng nhìn, động tác có đà và sức nặng, đổi trang bị thấy đổi hình | Mọi bộ đồ đứng vững ở cả bốn hướng, không lỗ hổng hay mảng trơn, động tác mỗi lớp là một tay nghề riêng, lại gần vẫn thấy chất liệu thật |
+| Chiêu thức | Vòng tròn đổi màu | Mỗi chiêu một hiệu ứng nhưng nhiều chiêu na ná, thiếu lực hoặc che mất trận | Mỗi lớp một ngôn ngữ hình riêng, chiêu có lấy đà, bung và dư âm, chiêu lớn trông lớn, trúng đòn thấy lực, trận đông vẫn đọc được | Không chiêu nào phẳng như hình dán, chiêu nhỏ lẫn chiêu lớn đều đọc được giữa 20 quái, mỗi chiêu nhận ra từ một khung hình, dư âm để lại trên cảnh và trên quái |
+| Cuốn hút | Không rõ làm gì tiếp | Biết việc kế tiếp, nhưng nhịp đều đều | 20 phút đầu có móc câu, bất ngờ và phần thưởng dồn dập; lúc nào cũng thấy một thứ kế tiếp muốn tới | Suốt nhiều giờ vẫn có điều mới, mỗi 5 phút có một bất ngờ hay phần thưởng đáng nhớ, trùm đòi cách đánh riêng, xây nhân vật có hướng đi khác hẳn nhau |
 
 **Đạt** khi CẢ BẢY trục đều từ 8.0 trở lên. Không lấy trung bình để che một trục yếu.
 Bản gốc cũng được chấm bằng đúng thang này trước khi sửa, để biết thang có quá dễ không.
 
 Hai trục Nhân vật và Chiêu thức cùng luật "mọi trục từ 8.0" thêm ngày 2026-12-30 theo yêu cầu người dùng, trước khi bắt đầu nâng đồ họa lớp.
+
+Ngày 2026-12-30 người dùng nâng mốc lên 9/10. Cột 9 viết trước khi chấm và trước khi sửa. **Đạt mốc mới** khi cả bảy trục đều từ 9,0.
 
 ## Kết quả chấm
 | Bản | Cốt truyện | Bản đồ | Nhiệm vụ | Hình ảnh | Cuốn hút | Chung | Nhân vật | Chiêu thức |
