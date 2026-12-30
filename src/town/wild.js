@@ -10,6 +10,7 @@ import { DeedProps } from './deedProps.js';
 import { ForkSign } from './forkSign.js';
 import { Heart } from './heart.js';
 import { Keepsakes } from './keepsakes.js';
+import { Nooks } from './nooks.js';
 import { Portal, build, solid } from './portal.js';
 import { Settlers } from './settlers.js';
 import { Shrines } from './shrines.js';
@@ -38,6 +39,7 @@ export class Wild {
     if (map.region === 'crypt3') this.parts.push(new Heart(game, record));
     if (map.arena) this.parts.push(new ArenaRing(game, record));
     if (map.wild) this.parts.push(new Signposts(game, record));
+    if (map.wild) this.parts.push(new Nooks(game, record));
     if (map.wild) this.#cursedChest(group);
   }
 
