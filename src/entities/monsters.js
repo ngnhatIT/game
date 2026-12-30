@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, ConeGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
+import { BoxGeometry, Color, ConeGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshStandardMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { CELL, GRID } from '../core/config.js';
@@ -28,8 +28,7 @@ export const AFFIXES = {
   rage: { name: 'Cuồng Nộ', color: 0xff3a00, geo: new DodecahedronGeometry(0.15) },
 };
 for (const a of Object.values(AFFIXES)) {
-  a.mat = new MeshBasicMaterial({ color: a.color });
-  a.mat.color.multiplyScalar(2); // vượt ngưỡng bloom để ấn tự sáng
+  a.mat = new MeshStandardMaterial({ color: a.color, emissive: a.color, emissiveIntensity: 0.3, roughness: 0.35, flatShading: true }); // khối có mặt sáng mặt tối, dưới ngưỡng lóa để không át chiêu
 }
 
 const TAU = Math.PI * 2, GOLDEN = 2.39996;
@@ -242,13 +241,14 @@ class Monster extends Actor {
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);
-    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark != null ? 0.7 : this.def.vivid ? 0.25 : 0.5);
+    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark != null ? 0.7 : this.def.vivid ? 0.25 : 0.5, this.elite);
     if (this.elite && !this.aura) {
       this.aura = this.game.effects.createAura(0xffffff, 1.6);
       group.add(this.aura);
     }
     while (this.sigils.length < this.affixes.length) {
       const m = new Mesh();
+      m.scale.setScalar(0.62);
       this.sigils.push(m);
       group.add(m);
     }

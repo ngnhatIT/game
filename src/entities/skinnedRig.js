@@ -5,7 +5,8 @@ import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
 import { DYES, OUTFITS } from '../loot/outfits.js';
-import { HERO, MARK } from '../fx/calm.js';
+import { CHIEF, HERO, HUSH, MARK, PACK } from '../fx/calm.js';
+import { SCARS, SCAR_GLSL, scarFade } from '../fx/scars.js';
 
 const models = {}, loader = new GLTFLoader();
 
@@ -63,7 +64,7 @@ const LIGHTS = /* glsl */`
 
 function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: new THREE.Vector3() }) {
   const m = source.clone();
-  m.userData = { edge: { value: new THREE.Color(0) }, mark: { value: 1 } }; // màu viền thân, đen là không có; `mark`: alpha ghi vào ảnh cảnh
+  m.userData = { edge: { value: new THREE.Color(0) }, mark: { value: 1 }, scar: { value: new THREE.Vector4() }, size: { value: 1 } }; // màu viền thân, đen là không có; `mark`: alpha ghi vào ảnh cảnh
   m.side = THREE.DoubleSide;
   m.color.setScalar(SKIN);
   m.onBeforeCompile = (shader) => {
@@ -74,8 +75,15 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
     shader.uniforms.uEdge = m.userData.edge;
     shader.uniforms.uMark = m.userData.mark;
     shader.uniforms.uHero = HERO;
+    shader.uniforms.uHush = HUSH;
+    shader.uniforms.uPack = PACK;
+    shader.uniforms.uScar = m.userData.scar;
+    shader.uniforms.uSize = m.userData.size;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSize; varying vec3 vScar;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvScar = position * uSize;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;')
+      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark, uHush, uPack;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;\n' + SCAR_GLSL)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         // Quái đứng trước người chơi thì thủng lỗ chỗ như tường; chỉ địch mới có alpha lớn, bạn đường và dân thành không thủng.
         vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz, away = -vViewPosition - hv, toEye = -normalize(hv);
@@ -87,17 +95,22 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
         diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không
-        ${SURFACE}`)
+        ${SURFACE}
+        vec3 scarGlow = uScar.y > 0.0 ? scar(diffuseColor.rgb, roughnessFactor, metalnessFactor, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) : vec3(0.0);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHTS}`)
-      .replace('#include <opaque_fragment>', `float rim = pow(graze, 2.5);
+      .replace('#include <opaque_fragment>', `float rim = pow(graze, 2.5), plain = uMark > 1.5 && uMark < ${(MARK * 1.5).toFixed(1)} ? 1.0 - 0.58 * uPack : 1.0; // đông thì quái thường bớt vầng sáng, nhường mắt cho mình và tinh anh
+        outgoingLight -= totalEmissiveRadiance * (1.0 - plain);
+        totalEmissiveRadiance *= plain;
+        rim *= plain;
         outgoingLight += (diffuseColor.rgb * (0.62 - 0.4 * peak) + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)
-        outgoingLight += uEdge * (rim + 0.03 + 0.25 * min(shadeOf, 0.2)); // phớt cả thân: vân sẫm không chìm thành khối đen
+        outgoingLight += uEdge * plain * (rim + 0.03 + 0.25 * min(shadeOf, 0.2)); // phớt cả thân: vân sẫm không chìm thành khối đen
         vec3 lit = outgoingLight - totalEmissiveRadiance;
         float hot = max(max(lit.r, lit.g), lit.b);
         if (hot > 0.75) outgoingLight -= lit * (1.0 - (0.75 + 0.45 * (1.0 - exp((0.75 - hot) / 0.45))) / hot); // chỗ bóng nhất vẫn dưới ngưỡng lóa, chỉ lõi phát sáng mới được cháy
         // Chớp theo chất ở từng điểm: thịt vải đỏ sẫm, xương ngà, thép trắng ấm; sáng ở phía ăn đòn nên vẫn thấy khối.
         vec3 spark = mix(mix(vec3(0.62, 0.05, 0.035), vec3(0.95, 0.86, 0.66), smoothstep(0.3, 0.5, peak) * (1.0 - smoothstep(0.4, 0.62, warm))), vec3(1.25, 1.1, 0.85), metalnessFactor);
         outgoingLight = mix(outgoingLight, spark, uFlash * (0.16 + 0.74 * max(0.0, -dot(normal, (viewMatrix * vec4(uBlow, 0.0)).xyz))));
+        outgoingLight = (outgoingLight + scarGlow) * (1.0 + uHush * (uMark < 0.0 ? 1.0 : smoothstep(0.02, 0.2, uFlash))); // mình và con vừa trúng đòn không bị dịu theo nền
         #include <opaque_fragment>
         #ifdef OPAQUE
         gl_FragColor.a = hole > 0.0 ? 1.0 : uMark; // không trộn nên alpha rảnh: postfx đọc lại để biết chỗ nào có quái dưới lớp chiêu
@@ -151,6 +164,11 @@ export class SkinnedRig {
       if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
       // Giáp và vũ khí của người chơi có vật liệu riêng để nhuộm và đổi màu sáng; cùng shader nên không phải biên dịch thêm.
       const apart = def.wardrobe && o.name.match(/^(armor|weapon)/)?.[1];
+      if (o.name === 'body' || !this.sized) { // cỡ thân để vân của dấu chiêu to nhỏ như nhau ở mọi loài
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const { min, max } = o.geometry.boundingBox;
+        this.sized = this.material.userData.size.value = 2 / Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+      }
       o.material = apart ? this.#cloth(o.name === 'armorbit_hair' ? 'hair' : apart, this.material, def.glow) : this.material; // tóc không ăn màu nhuộm
       o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
@@ -296,6 +314,12 @@ export class SkinnedRig {
 
     if (this.def.ghost) this.material.opacity += (this.fadeTo - this.material.opacity) * Math.min(1, dt * 9);
     this.uFlash.value = this.uFlash.value > 0.01 ? this.uFlash.value * Math.exp(-dt * 15) : 0;
+    if (this.scarLeft > 0) {
+      this.scarLeft -= dt;
+      const v = this.material.userData.scar.value;
+      v.y = this.scarLeft > 0 ? Math.min(1, scarFade(this.scarLife - this.scarLeft, this.scarLife)) : 0;
+      v.z = this.time;
+    }
     if (this.warmth > 0) {
       this.warmth = Math.max(0, this.warmth - dt * 3);
       this.material.userData.edge.value.copy(HEAT).multiplyScalar(this.warmth * 0.9);
@@ -354,6 +378,18 @@ export class SkinnedRig {
     for (const s of this.spines) s.bent = false;
   }
 
+  /** Dấu chiêu để lại trên thân, `kind` trong SCARS. Trúng lại cùng hệ thì đậm lại; vết máu không đè lên dấu của phép. */
+  scar(kind) {
+    const def = SCARS[kind], v = this.material.userData.scar.value;
+    if (!def) return;
+    const live = this.scarLeft > 0, same = live && v.x === def.id;
+    if (kind === 'blood' && live && !same && this.scarLeft > this.scarLife * 0.3) return;
+    this.scarLife = def.life;
+    this.scarLeft = same ? def.life - 0.1 : def.life;
+    if (same) return;
+    v.set(def.id, 0, this.time, Math.random() * 9);
+  }
+
   /** Người nóng lên, 0 tới 1: da và gân ánh lửa, tự nguội trong chừng 0,3 giây. Lấy đà của Man Tộc dùng mỗi khung. */
   heat(k) { this.warmth = Math.max(this.warmth ?? 0, k); }
 
@@ -382,10 +418,10 @@ export class SkinnedRig {
   dye(hex) { this.material.color.set(hex ?? 0xffffff).multiplyScalar((this.def.shade ?? SKIN) * (hex == null ? 1 : 1.6)); }
 
   // Viền sáng quanh thân: tinh anh mang màu dấu ấn, đứng trong tối vẫn nhận ra. Chỉ quái có viền này nên ghi dấu luôn cho postfx.
-  setEdge(hex, k = 1) {
+  setEdge(hex, k = 1, chief = false) {
     const { edge, mark } = this.material.userData;
     edge.value.set(hex).multiplyScalar(k);
-    mark.value = hex ? MARK : 1;
+    mark.value = hex ? MARK * (chief ? CHIEF : 1) : 1;
   }
 
   reset() {
@@ -396,7 +432,8 @@ export class SkinnedRig {
     this.uFlash.value = 0;
     this.cloth.fresh = true;
     Object.assign(this.jolt, { at: 0, speed: 0, slide: 0, age: 9, dead: false });
-    this.warmth = 0;
+    this.warmth = this.scarLeft = 0;
+    this.material.userData.scar.value.y = 0;
     this.root.position.set(0, 0, 0);
     if (this.bent) for (const s of this.spines) s.o.quaternion.copy(s.q);
     this.straighten();

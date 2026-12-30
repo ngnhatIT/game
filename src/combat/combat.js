@@ -1,5 +1,6 @@
 import { mitigate, rollDamage } from './stats.js';
 import { inShape } from './shapes.js';
+import { scarOf } from '../fx/scars.js';
 
 // Trần cho cảm giác va chạm: quỹ dừng hình đầy dần theo thời gian thật, đánh đông mấy cũng không quá 14% thời gian đứng hình.
 const FREEZE_MAX = 0.16, FREEZE_REFILL = 0.14;
@@ -150,7 +151,9 @@ export class Combat {
     return total;
   }
 
-  hitEnemy(m, source, mult, { knock = 0, color = 0x9b1010, slow = 0 } = {}) {
+  // `mark`: hệ của dấu để lại trên thân (tên trong fx/scars.js, false là không để). Bỏ trống thì đoán theo `color`, không đoán được thì máu; Thánh Kỵ mặc định nứt vàng.
+  hitEnemy(m, source, mult, { knock = 0, color, slow = 0, mark = scarOf(color) ?? (source.cls?.id === 'paladin' ? 'holy' : 'blood') } = {}) {
+    color ??= 0x9b1010;
     const g = this.game;
     if (!m.alive || m.invulnerable) return 0;
     const isPlayer = source === g.player, credit = isPlayer || source.owner === g.player; // công của lính tính cho chủ
@@ -166,6 +169,8 @@ export class Combat {
 
     const dx = m.x - source.x, dz = m.z - source.z, l = Math.hypot(dx, dz) || 1;
     m.rig.flash(roll.crit ? 0.5 : 0.28, dx / l, dz / l);
+    if (mark) m.rig.scar?.(mark);
+    if (isPlayer && mult >= 0.5) g.postfx?.hush?.(); // nhịp cháy, nhịp độc nhỏ thì thôi
     this.chip(m, dx / l, dz / l, roll.crit ? 12 : 5);
     if (knock && !m.heavy) m.shove?.((dx / l) * knock, (dz / l) * knock);
     g.particles.emit({

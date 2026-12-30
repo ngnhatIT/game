@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { CROWD, MARK } from './calm.js';
+import { CROWD, HUSH, MARK, PACK, fadeHush, hush } from './calm.js';
+import { calm } from '../ui/settings.js';
 import { lookOf } from './looks.js';
 import { MOON_DIR } from '../world/lighting.js';
 import { GROUND } from '../world/textures.js';
@@ -71,7 +72,7 @@ void main() {
 }`;
 
 const GRADE = /* glsl */`
-uniform sampler2D tScene, tBloom, tAo, tGlare; uniform float uTime, uHurt, uPulse, uAspect, uAo, uBloom, uSharp, uCrowd; uniform vec2 uTexel; uniform vec3 uShadow, uLight; uniform vec4 uTone; varying vec2 vUv;
+uniform sampler2D tScene, tBloom, tAo, tGlare; uniform float uTime, uHurt, uPulse, uAspect, uAo, uBloom, uSharp, uCrowd, uHush, uPack; uniform vec2 uTexel; uniform vec3 uShadow, uLight; uniform vec4 uTone; varying vec2 vUv;
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 // Phần thân quái còn lộ qua các lớp chiêu: quái ghi alpha rất lớn, nền là 1, chiêu phủ dày thì nhỏ dần.
 float seen(vec2 o) { return (texture2D(tScene, vUv + o).a - 1.0) / ${(MARK - 1).toFixed(1)}; }
@@ -93,6 +94,7 @@ void main() {
     float open = texture2D(tAo, vUv).r;
     c *= mix(1.0, open, uAo * (1.0 - smoothstep(0.35, 1.3, max(c.r, max(c.g, c.b)))));
   }
+  c *= 1.0 - uHush * (1.0 - smoothstep(0.6, 1.4, max(c.r, max(c.g, c.b)))); // đòn vừa trúng: nền dịu xuống, chỗ tự sáng giữ nguyên
   // Nhiều chiêu chồng một chỗ thì hạ phơi sáng riêng chỗ đó, quầng cũng bớt: vẫn thấy ai đang đứng trong lửa.
   vec3 glare = texture2D(tGlare, vUv).rgb;
   float heat = 1.0 / (1.0 + 1.1 * max(max(glare.r, max(glare.g, glare.b)) - 0.12, 0.0));
@@ -117,7 +119,8 @@ void main() {
     float near = smoothstep(0.02, 0.06, most), here = raw / max(most, 0.02), rim = here * smoothstep(0.7, 0.0, least / max(most, 0.02));
     float veil = 1.0 - smoothstep(0.35, 0.95, most);
     c *= 1.0 - uCrowd * near * ((0.45 + 0.35 * veil) * (1.0 - here) + 0.35 * veil * here * (1.0 - rim));
-    c += uCrowd * near * rim * (0.05 + 0.25 * veil) * vec3(0.95, 0.97, 1.0);
+    c += uCrowd * near * rim * (0.05 + 0.25 * veil) * mix(1.0, smoothstep(1.1, 1.7, most), uPack) * // quá đông thì chỉ tinh anh (alpha lớn hơn) còn viền sáng
+      vec3(0.95, 0.97, 1.0);
     // Người chơi ghi alpha âm: một đường viền ngà quanh thân, liền cả qua phần bị quái che.
     vec2 k = w * 1.5;
     float self = hero(vec2(0.0)), edge = max(max(hero(vec2(k.x, 0.0)), hero(vec2(-k.x, 0.0))), max(hero(vec2(0.0, k.y)), hero(vec2(0.0, -k.y))));
@@ -162,7 +165,7 @@ export class PostFX {
       uShadow: { value: new THREE.Vector3() }, uLight: { value: new THREE.Vector3() }, uTone: { value: new THREE.Vector4() },
       tGlare: { value: this.mips[LEVELS - 1].texture }, uSharp: { value: 0 }, uTexel: { value: new THREE.Vector2() },
       tScene: { value: this.sceneRT.texture }, tBloom: { value: this.mips[0].texture },
-      uTime: { value: 0 }, uHurt: { value: 0 }, uPulse: { value: 0 }, uAspect: { value: 1 }, uCrowd: CROWD,
+      uTime: { value: 0 }, uHurt: { value: 0 }, uPulse: { value: 0 }, uAspect: { value: 1 }, uCrowd: CROWD, uHush: HUSH, uPack: PACK,
     });
     this.quad = new FullScreenQuad(this.down);
     this.hurt = 0;
@@ -280,6 +283,9 @@ export class PostFX {
 
   pulse(amount) { this.grade.uniforms.uPulse.value = Math.max(this.grade.uniforms.uPulse.value, amount); }
 
+  /** Đòn của người chơi vừa trúng: nền dịu một nhịp ngắn. Máy đặt giảm chuyển động thì thôi. */
+  hush() { if (!calm()) hush(); }
+
   #adapt() {
     // Đo đồng hồ thật: dt của game có thể bị chậm lại khi hit-stop.
     const now = performance.now(), ms = now - this.last;
@@ -346,6 +352,7 @@ export class PostFX {
     u.uHurt.value += (this.hurt - u.uHurt.value) * Math.min(1, dt * 5);
     u.uPulse.value *= Math.exp(-dt * 7);
     this.#tint(1 - Math.exp(-dt * 3));
+    fadeHush(dt);
 
     renderer.setRenderTarget(this.sceneRT);
     renderer.render(this.scene, this.camera);

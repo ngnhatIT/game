@@ -1,3 +1,4 @@
+import { scarOf } from '../fx/scars.js';
 import { Pool } from '../core/pool.js';
 import { cellAt, toCell } from '../world/dungeon.js';
 import { createProjectileVisual } from '../fx/visuals.js';
@@ -59,7 +60,7 @@ export class Projectiles {
       const targets = p.source ? g.enemies() : g.heroes;
       for (const t of targets) {
         if (!t.alive || Math.hypot(t.x - p.x, t.z - p.z) > t.r + p.size * 0.6) continue;
-        if (p.source) { if (g.combat.hitEnemy(t, p.source, p.mult, p.hit)) p.onHit?.(t); }
+        if (p.source) { if (g.combat.hitEnemy(t, p.source, p.mult, { mark: scarOf(p.hit?.color ?? p.color) ?? undefined, ...p.hit })) p.onHit?.(t); }
         else if (t.invulnerable) { t.graze?.(); continue; }
         else g.combat.hurtHero(t, p.damage, p.owner);
         this.burst(p);
