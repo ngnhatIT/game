@@ -224,6 +224,12 @@ function ignite(g, p, aim) {
     g.audio.play('charge', { ...at, volume: 0.6 });
     each(g, disc(at.x, at.z, IGNITE.light), (m) => { g.combat.expose(m, 'burn', 0, BURN); });
     const list = g.enemies().filter((m) => m.alive && !m.invulnerable && g.combat.marked(m, 'burn') && dist(m, p) < IGNITE.reach).sort((a, b) => dist(a, at) - dist(b, at)).slice(0, IGNITE.most);
+    if (!list.length) { // không có gì để cháy: tàn lửa vẫn xì lên rồi tắt
+      g.sorFx?.ember(p, at, 0.12);
+      g.sorFx?.fizzle(p.x, p.z, 2.5); // quanh chân: con trỏ có thể nằm ngoài khung hình
+      g.decals?.add(p.x, p.z, { kind: 'scorch', radius: 1.8, color: 0xff7a1c, life: 1.6, yaw: p.yaw });
+      later(g, p, 0.12, () => { g.sorFx?.fizzle(at.x, at.z); g.audio.play('dash', { ...at, volume: 0.4 }); });
+    }
     for (const m of list) g.sorFx?.ember(p, m, 0.12); // tàn lửa dẫn từ trượng tới từng con rồi mới nổ
     if (up(p, 'sor_ignite_feed')) refund(p, Math.min(28, 4 * list.length));
     const spread = has(p, 'sor_ignite_chain') ? new Set() : null;
@@ -462,9 +468,9 @@ const NO_FOE = 'Không có mục tiêu trong tầm';
 const CHAIN = { hit: 1.45, jumps: 3, fall: 0.8, hop: 6.5, beat: 0.055, fork: 0.65, loop: 0.4 };
 
 function link(g, from, to, opts) {
-  g.sorFx?.bolt(from, to, opts);
+  g.sorFx?.bolt(from, to, { duration: 0.75, arch: 0.7, fork: 0.3, y2: 1.5, ...(from.rig ? null : { y1: 1.5 }), ...opts }); // vồng qua đầu quái và sáng tới khi cả chuỗi nảy xong
   g.sorFx?.spark(to.x, to.z, 8);
-  g.sorFx?.linger(to.x, to.z);
+  g.sorFx?.linger(to.x, to.z, 0.9);
 }
 
 function chain(g, p, aim) {
@@ -483,7 +489,7 @@ function chain(g, p, aim) {
         if (!to?.alive) to = nearestTo(g, from, CHAIN.hop, seen);
         if (!to) return;
         seen.add(to);
-        link(g, from === p ? p : { x: from.x, z: from.z }, { x: to.x, z: to.z }, { width: 1 });
+        link(g, from === p ? p : { x: from.x, z: from.z }, { x: to.x, z: to.z }, { width: 1.25 });
         zap(g, p, to, mult);
         flash(g, to.x, to.z, VOLT, 18, 0.2);
         from = to;
@@ -612,8 +618,7 @@ function leap(g, p, aim) {
       if (home) { g.sorFx?.bolt({ x: p.x, z: p.z }, start, { width: 1.6 }); Object.assign(p, start); }
       p.boltUntil = 0;
       if (p.mistUntil > g.time) p.mistUntil = g.time;
-      g.sorFx?.field(p, { radius: 2.4, duration: 0.4 });
-      g.sorFx?.spark(p.x, p.z, 20);
+      g.sorFx?.arrive(p);
     };
     const hop = (left) => {
       if (!to?.alive) to = nearestTo(g, p, LEAP.hop, seen);
@@ -624,7 +629,8 @@ function leap(g, p, aim) {
       if (canStand(g.dungeon, spot.x, spot.z, p.r) && findPath(g.dungeon, p.x, p.z, spot.x, spot.z, p.r).length) Object.assign(p, spot);
       p.path.length = 0;
       p.yaw = yawTo(from, to);
-      g.sorFx?.bolt(from, { x: to.x, z: to.z }, { width: 2, duration: 0.3 });
+      g.sorFx?.dart(from, { x: p.x, z: p.z }, left === jumps);
+      g.sorFx?.bolt({ x: p.x, z: p.z }, { x: to.x, z: to.z }, { width: 0.8, duration: 0.3 });
       g.sorFx?.spark(to.x, to.z, 14);
       flash(g, to.x, to.z, VOLT, 32, 0.25);
       g.audio.play('lightning', { x: to.x, z: to.z, volume: 0.7 });

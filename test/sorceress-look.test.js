@@ -16,6 +16,14 @@ test('Phù Thủy: bộ trang phục nào cũng có áo, trượng và mũi trư
   }
 });
 
+test('Phù Thủy: mười bộ, bộ nào cũng có mũ áo và đầu trượng của riêng nó', () => {
+  const ids = Object.keys(OUTFITS), owner = (x) => ids.filter((id) => def.bits[id].includes(x));
+  for (const id of ids) {
+    assert.ok(def.bits[id].some((x) => owner(x).length === 1), `${id} không có mảnh riêng`);
+    for (const slot of ['armor', 'weapon']) assert.ok(gltf.nodes.some((o) => o.name === `${slot}bit_${id}`), `${id} thiếu ${slot}bit_${id}`);
+  }
+});
+
 test('Phù Thủy: động tác mà đòn thường và chiêu gọi tên đều có trong model', () => {
   const have = new Set(gltf.animations.map((a) => a.name));
   const skills = readFileSync(new URL('../src/classes/sorceress/skills.js', import.meta.url), 'utf8');

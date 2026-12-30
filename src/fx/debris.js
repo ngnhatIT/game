@@ -37,6 +37,11 @@ const SHAPES = [
     k.add(box(0.13, 0.07, 0.09), BONE, [0, -0.07, 0.075], [0.15, 0, 0], 1, true);
     for (const s of [-1, 1]) k.add(ball(0.035, 6, 5), DARK, [s * 0.048, 0.005, 0.098]);
     k.add(rock(0.017), DARK, [0, -0.035, 0.12]);
+    // Khớp sọ và lỗ vỡ: nhìn từ gáy vẫn ra sọ, không thành quả cầu trơn.
+    const on = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch) * 0.114, 0.02 + Math.sin(pitch) * 0.12, -0.02 + Math.cos(yaw) * Math.cos(pitch) * 0.142]; // điểm trên mặt hộp sọ
+    k.add(tube([on(0, 1), on(0.4, 1.35), on(3.4, 1.3), on(2.95, 0.95), on(3.3, 0.6), on(3.1, 0.2)], [0.005, 0.01, 0.01, 0.01, 0.01, 0.005], 4, 14), DARK);
+    for (const s of [-1, 1]) k.add(tube([on(3.14, 0.62), on(3.14 - s * 0.5, 0.45), on(3.14 - s * 0.8, 0.12), on(3.14 - s * 1.2, -0.1)], [0.01, 0.009, 0.009, 0.004], 4, 8), DARK);
+    k.add(rock(0.045), DARK, on(2.2, 0.75), [0, 0.4, 0], [1, 0.8, 1.2], true);
     for (let i = -2; i <= 2; i++) k.add(box(0.017, 0.028, 0.012), i % 2 ? BONE : mat(0xcbb98e, 0, 0.5), [i * 0.022, -0.105, 0.118]);
     return k;
   } },
