@@ -4,7 +4,7 @@ export default {
   id: 'paladin', name: 'Thánh Kỵ Sĩ', rig: 'paladin', role: 'Khiên và hào quang',
   blurb: 'Đức tin là một tấm khiên. Khi khiên vỡ thì còn cây búa.',
   base: { damage: 22, armor: 60, crit: 0.1, critDamage: 1.8, maxHp: 290 },
-  speed: 7.2, reach: 2.6, hits: HITS, gleam: 0xffb648, dash: [0xffc870, 0x4a3208, 0x9a7a2a],
+  speed: 7.2, reach: 2.6, hits: HITS.map((h, i) => (i ? h : { ...h, sound: 'shield', bash: true })), gleam: 0xffb648, dash: [0xffc870, 0x4a3208, 0x9a7a2a],
   free: 'pal_smite', peak: 'Đại Thánh Kỵ Sĩ',
   branches: { zeal: 'Thánh Chiến', wrath: 'Hào Quang Phạt', ward: 'Hào Quang Hộ' },
   colors: { zeal: '#ffd45a', wrath: '#ff8f5a', ward: '#9fc4ff' },

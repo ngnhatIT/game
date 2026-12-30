@@ -392,7 +392,7 @@ export class Player extends Actor {
       if (this.cls.strike) return this.cls.strike(g, this, blow); // lớp đánh xa hoặc có đòn riêng tự lo cả năng lượng hồi lại
       const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
       if (hit) this.energy = Math.min(this.maxEnergy, this.energy + (heavy ? 11 : 7));
-      g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: this.gleam, duration: 0.24 });
+      if (!blow.bash) g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: this.gleam, duration: 0.24 });
       if (!heavy) return;
       // Nhịp bổ xuống: đất nứt ngay mũi hái.
       const x = this.x + Math.sin(this.yaw) * 1.9, z = this.z + Math.cos(this.yaw) * 1.9;
