@@ -27,9 +27,21 @@ test('hào quang: tám cái là tám mặt đất và tám vật khác nhau', ()
 
 test('mỗi bộ trang phục trỏ vào một hình giáp và vũ khí có thật trong GLB', () => {
   const buf = readFileSync(new URL('../public/models/paladin.glb', import.meta.url)), { nodes } = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12))), names = new Set(nodes.map((n) => n.name));
-  const { suits, blades } = look; // sim.js gỡ hình lớp khỏi DEFS
+  const { suits, blades, bits } = look; // sim.js gỡ hình lớp khỏi DEFS
   assert.equal(new Set(Object.values(suits)).size, 4);
   for (const n of Object.values(suits)) assert.ok(blades[n] && names.has(`armor${n}`) && names.has(`weapon${n}`), `hình ${n}`);
+  // Mười bộ là mười dáng: hai bộ chung khung thì phải khác mảnh rời, và mảnh nào cũng có thật.
+  const shapes = Object.keys(suits).map((id) => `${suits[id]}:${bits[id] ?? ''}`);
+  assert.equal(new Set(shapes).size, shapes.length);
+  for (const x of Object.values(bits).flat()) assert.ok(names.has(`armorbit_${x}`) && names.has(`weaponbit_${x}`), `mảnh ${x}`);
+});
+
+test('hào quang hiện từ lúc lấy đà rồi nhận lại chính vật đó, không dựng cái thứ hai', () => {
+  const p = {}, other = {}, early = { target: p, out: 0 }, pool = { active: [{ target: other, out: 0 }, early] };
+  assert.equal(HolyFx.prototype.adopt(pool, p, { r: 9 }), early);
+  assert.equal(early.r, 9);
+  early.out = 0.1; // đang tắt thì phải dựng cái mới
+  assert.ok(!HolyFx.prototype.adopt(pool, p, { r: 5 }));
 });
 
 test('hào quang: bật cái nào chỉ còn cái đó, bấm lại thì tắt và chỉ số về như cũ', () => {
