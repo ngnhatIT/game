@@ -188,11 +188,11 @@ const FS_CHARGE = /* glsl */`
       float w=.13*(1.-r/l)*step(r,l), e=.02; float gap=smoothstep(w+e,w-e,d)*smoothstep(.0,.03,w)*smoothstep(.04,.17,r);
       float lip=smoothstep(w+.07,w,d)*smoothstep(.0,.06,w)*(1.-gap), d2=rays(vP*1.7+.3,11.,2.2,8.,id), fine=smoothstep(.045,.0,d2)*smoothstep(l*.8,.1,r);
       float dust=fbm(vP*4.-uTime*.5+uSeed)*smoothstep(grow,.1,r);
-      float hot=gap*smoothstep(.09,.0,d)*smoothstep(l*.85,.0,r);
-      c=vec3(.95,.26,.05)*hot*(.5+1.1*uK)+vec3(.2,.16,.125)*dust*.25; dark=max(max(gap*.95,max(lip*.55,fine*.5)),dust*.3);
+      float hot=gap*smoothstep(.06,.0,d)*smoothstep(l*.6,.0,r)*smoothstep(.35,.65,fbm(vP*8.+uSeed));
+      c=vec3(.95,.26,.05)*hot*(.2+.7*uK)+vec3(.3,.25,.2)*(dust*.4+lip*smoothstep(-.2,.6,vP.y/max(r,.05))*.35); dark=max(max(gap*.95,max(lip*.55,fine*.5)),dust*.3);
     } else if (uStyle < 2.5) { // Phù Thủy: nguyên tố bò trên đất. Lửa liếm, băng kết nhánh, sét phóng
       float fire=step(uColor.b,uColor.r)*step(uColor.b*1.4,uColor.r), volt=(1.-fire)*step(uColor.g,uColor.r*1.9);
-      if (fire > .5) { float n=fbm(vec2(a*2.2,r*5.-uTime*2.4)+uSeed), t=smoothstep(.45,.75,n+.28*(1.-r))*smoothstep(.15+.75*uK,.0,r-.12); c=uColor*t*.8+uColor*vec3(.3,1.3,.6)*t*t*.35; dark=t*.35; }
+      if (fire > .5) { float n=fbm(vec2(a*2.2,r*5.-uTime*2.4)+uSeed), m=fbm(vP*7.+vec2(uSeed,-uTime*1.5)), on=smoothstep(.2+.75*uK,.05,r), lick=smoothstep(.09,.0,abs(n-.5+.16*r))*on, vein=smoothstep(.05,.0,abs(m-.5))*on; c=uColor*(lick*.8+vein*.5)+vec3(1.,.72,.25)*lick*lick*.45; dark=on*smoothstep(.3,.6,n+.2)*.55; }
       else if (volt > .5) { float t=floor(uTime*22.), d=rays(vP+vec2(vn(vec2(t,r*9.)),vn(vec2(r*8.,t)))*.12-.06,5.,1.6,7.,id); float on=step(.35,h21(vec2(id,t)))*smoothstep(.3+.7*uK,.1,r); c=uColor*exp(-d*13.)*.7*on+vec3(.8,.75,1.)*exp(-d*70.)*on; }
       else { float d=rays(vP,6.,.25,3.,id), l=.3+.7*uK, vein=smoothstep(.05,.0,d)*step(r,l);
         float tw=abs(fract(r*7.-d*1.6/uR*7.)-.5), twig=smoothstep(.13,.05,tw)*smoothstep(.34*(1.-r/l),.0,d-.02)*step(r,l)*step(d,.42*(1.-r/l));
@@ -247,7 +247,7 @@ const FS_MOTE = /* glsl */`
       c=vec3(.075,.062,.055)*(.45+.6*step(.1,q.y+.5*q.x)+.7*step(.45,q.y-.3*q.x))+vec3(.9,.22,.03)*smoothstep(-.1,-.9,q.y)*uK*.4; gl_FragColor=vec4(c*a,a)*vL*uFade;
     } else if (uStyle < 2.5) {
       float fire=step(uColor.b*1.4,uColor.r), volt=(1.-fire)*step(uColor.g,uColor.r*1.9);
-      if (fire > .5) { float w=.7*(1.-smoothstep(-.7,1.,q.y))*smoothstep(-1.,-.6,q.y); a=smoothstep(w,w*.2,abs(q.x+sin(q.y*4.-uTime*14.+vI)*.2*(q.y+1.)*.5)); c=mix(uColor,vec3(1.,.8,.35),a*.45*smoothstep(.4,-.8,q.y)); gl_FragColor=vec4(c*a,a*.25)*vL*uFade; }
+      if (fire > .5) { float w=.7*(1.-smoothstep(-.7,1.,q.y))*smoothstep(-1.,-.6,q.y); a=smoothstep(w,w*.2,abs(q.x+sin(q.y*4.-uTime*14.+vI)*.2*(q.y+1.)*.5)); c=mix(uColor*vec3(.85,.55,.5),vec3(1.,.82,.38),a*a*smoothstep(.7,-.7,q.y)); gl_FragColor=vec4(c*a,a*.25)*vL*uFade; }
       else if (volt > .5) { float t=floor(uTime*24.), z=(vn(vec2(q.y*3.5+vI*5.,t))-.5)*1.1; float d=abs(q.x-z); a=smoothstep(1.,.6,abs(q.y)); gl_FragColor=vec4((uColor*exp(-d*5.)*.8+vec3(.85,.8,1.)*exp(-d*26.))*a,0.)*vL*uFade; }
       else { float d=abs(q.x)*1.25+abs(q.y+.15*step(0.,-q.y)); a=smoothstep(1.,.93,d); c=mix(uColor*.45,vec3(.8,.94,1.),.15+.55*step(0.,q.x)*smoothstep(-.6,.6,q.y)+.3*smoothstep(.8,.95,d)); gl_FragColor=vec4(c*a,a*.75)*vL*uFade; }
     } else if (uStyle < 3.5) {
