@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
+import { REGIONS } from '../world/regions.js';
 
 // Dấu vùng trên mình quái thường: rêu, vỏ than, nhũ băng, muối, hà... mọc thẳng từ da, gộp luôn vào lưới thân nên không thêm lần vẽ nào.
 // Mỗi dòng: [hình, số cụm, cỡ (m), chỗ mọc, các màu]. Kênh màu vượt 1 là phần tự sáng. Chỗ mọc: up vai và lưng, any khắp thân, low từ gối trở xuống.
@@ -107,17 +108,17 @@ export function overgrow(source, rows, seed) {
   return out;
 }
 
-const grown = new Map(); // `loại:mảnh:vùng` -> lưới, dùng chung cho cả bầy
-let home; // vùng của các lưới đang giữ
+const kept = new Map(); // ngăn vùng -> {region, grown}: mỗi ngăn chỉ dựng một vùng một lúc, nên lưới sống đúng bằng bầy quái của ngăn đó
 
 /** Khoác dấu vùng cho một con vừa sinh ra. Rig dựng bằng code không có lưới xương thì thôi. */
 export function wearRegion({ parts }, type, region) {
   if (!parts?.body?.isSkinnedMesh || !COMMON.has(type)) return;
-  if (region !== home) {
-    for (const g of grown.values()) g.dispose(); // con còn trong kho sẽ đổi lưới lúc được gọi lại
-    grown.clear();
-    home = region;
+  const slot = REGIONS[region]?.slot;
+  if (kept.get(slot)?.region !== region) {
+    for (const g of kept.get(slot)?.grown.values() ?? []) g.dispose();
+    kept.set(slot, { region, grown: new Map() });
   }
+  const { grown } = kept.get(slot);
   for (const name of ['body', 'armor0']) {
     const part = parts[name];
     if (!part) continue;

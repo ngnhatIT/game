@@ -7,18 +7,18 @@ import { SHAPE, flat } from './props.js';
 import { tone } from './townProps.js';
 import { ceiling, landmarkSite } from './wildProps.js';
 
-// Lối lát dẫn từ miệng cổng về vật mốc, mỗi vùng một kiểu. Mặt trên không quá 0,05 m như ván rải sẵn, để vùng báo đòn không bị che.
+// Lối lát dẫn từ miệng cổng về vật mốc, mỗi vùng một kiểu. Mặt trên không quá 0,04 m như ván rải sẵn, để vùng báo đòn không bị che.
 // Mỗi hàm đặt một hàng: x ngang lối, z dọc lối, `k` là số thứ tự hàng.
 const HEX = flat(new THREE.CylinderGeometry(1, 1, 1, 6));
-const slab = (b, x, z, w, l, color, yaw = 0, top = 0.035) => b.add(SHAPE.box, [x, top - 0.05, z], [w, 0.1, l], color, [0, yaw, 0], false);
+const slab = (b, x, z, w, l, color, yaw = 0, top = 0.025) => b.add(SHAPE.box, [x, top - 0.05, z], [w, 0.1, l], color, [0, yaw, 0], false);
 const planks = (color, w) => ({ step: 0.36, row: (b, r) => slab(b, r.range(-0.15, 0.15), 0, r.range(w - 0.5, w), 0.31, tone(color, r.range(0.55, 1)), r.range(-0.05, 0.05)) });
 export const TRAILS = {
   wild: { step: 0.98, row(b, r) { let x = -1.35; while (x < 1.1) { const w = r.range(0.65, 1.15); if (r.chance(0.86)) slab(b, x + w / 2, r.range(-0.06, 0.06), w - 0.08, r.range(0.78, 0.92), tone([0.62, 0.66, 0.66], r.range(0.65, 1.1)), r.range(-0.05, 0.05)); x += w; } } },
   swamp: planks([0.36, 0.33, 0.2], 2.6),
   ash: { step: 0.88, row(b, r, k) { for (const i of [-1, 0, 1]) { const x = i * 1.02 + (k % 2 ? 0.51 : 0); if (r.chance(0.3)) b.add(HEX, [x, -0.03, 0], [0.62, 0.08, 0.62], [3.4, 0.75, 0.1], null, false); if (r.chance(0.86)) b.add(HEX, [x, -0.02, 0], [0.53, 0.11, 0.53], tone([0.3, 0.27, 0.27], r.range(0.7, 1.25)), null, false); } } },
-  abbey: { step: 1.02, row(b, r, k) { for (const i of [-1, 0, 1]) if (r.chance(0.9)) { slab(b, i * 1.02, 0, 0.97, 0.97, tone((i + k) % 2 ? [0.5, 0.42, 0.34] : [1.05, 0.92, 0.7], r.range(0.8, 1.05))); if (!i && k % 2) slab(b, 0, 0, 0.5, 0.5, [0.12, 0.26, 0.55], Math.PI / 4, 0.042); } } },
+  abbey: { step: 1.02, row(b, r, k) { for (const i of [-1, 0, 1]) if (r.chance(0.9)) { slab(b, i * 1.02, 0, 0.97, 0.97, tone((i + k) % 2 ? [0.5, 0.42, 0.34] : [1.05, 0.92, 0.7], r.range(0.8, 1.05))); if (!i && k % 2) slab(b, 0, 0, 0.5, 0.5, [0.12, 0.26, 0.55], Math.PI / 4, 0.03); } } },
   frost: { step: 0.95, row(b, r) { for (const i of [-1, 0, 1]) if (r.chance(0.82)) b.add(HEX, [i * 0.95 + r.range(-0.12, 0.12), -0.015, r.range(-0.12, 0.12)], [r.range(0.42, 0.6), 0.1, r.range(0.42, 0.6)], tone([0.1, 0.42, 0.78], r.range(0.7, 1.3)), [0, r.range(0, 6), 0], false); } },
-  salt: { step: 0.75, row(b, r, k) { slab(b, 0, 0, r.range(1.9, 2.2), 0.26, tone([0.4, 0.3, 0.24], r.range(0.6, 1)), r.range(-0.05, 0.05), 0.03); if (k % 9 !== 6) for (const i of [-0.72, 0.72]) slab(b, i, 0, 0.09, 0.78, [0.34, 0.26, 0.24], 0, 0.05); } },
+  salt: { step: 0.75, row(b, r, k) { slab(b, 0, 0, r.range(1.9, 2.2), 0.26, tone([0.4, 0.3, 0.24], r.range(0.6, 1)), r.range(-0.05, 0.05), 0.02); if (k % 9 !== 6) for (const i of [-0.72, 0.72]) slab(b, i, 0, 0.09, 0.78, [0.34, 0.26, 0.24], 0, 0.03); } },
   harbor: planks([0.62, 0.45, 0.28], 2.9),
   mill: { step: 0.5, row(b, r) { for (const i of [-0.75, 0.75]) slab(b, i + r.range(-0.04, 0.04), 0, 0.3, 0.52, tone([0.2, 0.14, 0.08], r.range(0.8, 1.1)), 0, 0.012); for (let n = 0; n < 9; n++) slab(b, r.range(-1.4, 1.4), r.range(-0.3, 0.3), 0.05, r.range(0.4, 0.9), tone([1.15, 0.8, 0.28], r.range(0.6, 1.1)), r.range(-0.7, 0.7), 0.02 + n * 0.002); } },
   coral: { step: 0.8, row(b, r) { for (const i of [-0.95, 0, 0.95]) if (r.chance(0.85)) { const s = r.range(0.32, 0.5), x = i + r.range(-0.15, 0.15), c = r.pick([[0.95, 0.5, 0.55], [0.75, 0.6, 0.95], [0.4, 0.75, 0.85]]); b.add(SHAPE.cyl, [x, -0.02, 0], [s, 0.1, s * 0.85], tone(c, r.range(0.6, 0.95)), null, false).add(SHAPE.cyl, [x, -0.015, 0.06], [s * 0.5, 0.1, s * 0.42], tone(c, 1.4), null, false); } } },

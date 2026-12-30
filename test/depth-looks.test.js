@@ -32,7 +32,7 @@ test('lối vào: vùng ngoài trời nào cũng có cọc dẫn đường trên
     assert.ok(ENTRANCES[id], id);
     const b = new Builder(), rng = makeRng(3);
     for (let k = 0; k < 40; k++) TRAILS[id].row(b.at(0, 0, 0), rng, k);
-    assert.ok(b.p.length && Math.max(...b.p.filter((_, i) => i % 3 === 1)) < 0.055, `${id}: lối lát phải thấp hơn vùng báo đòn`);
+    assert.ok(b.p.length && Math.max(...b.p.filter((_, i) => i % 3 === 1)) < 0.045, `${id}: lối lát phải thấp hơn vùng báo đòn`);
     for (const seed of SEEDS) { const d = generateWild(seed, { ...REGIONS[id], region: id }), g = guides(d); assert.ok(g.length >= 5, `${id}/${seed}: ${g.length}`); for (const p of g) assert.equal(cellAt(d, toCell(p.x), toCell(p.z)), 1, id); }
   }
   const looks = Object.values(VEILS).map((v) => JSON.stringify(v));

@@ -144,7 +144,7 @@ function topOf(name) {
 /** Dựng phần chiều sâu; gọi trước khi gom đạo cụ. */
 export function deepen(scene, d, chunkAt, wallHeight, uniforms) {
   const id = d.region, hall = HALLS[id], clamp = (v) => Math.min(d.size - 1, Math.max(0, v)), at = (x, z) => chunkAt(clamp(toCell(x)), clamp(toCell(z))).trim;
-  const wash = hall.wash ?? [1, 1, 1], dim = (k) => wash.map((v) => v * k), walls = models(id, 'wall'), slim = models(id, 'pillar').filter((n) => prop(n).geometry.index.count < 7500), tall = slim.length ? slim : ['hall_crypt1_pillar0', 'hall_crypt1_pillar1'].filter(prop); // đồ nền không đáng một trụ 7000 tam giác, thiếu mẫu nhẹ thì mượn trụ đá của hầm mộ
+  const wash = hall.wash ?? [1, 1, 1], dim = (k) => wash.map((v) => v * k), walls = models(id, 'wall'), slim = models(id, 'pillar').filter((n) => prop(n).geometry.index.count / 3 < 4500), tall = slim.length ? slim : ['hall_crypt1_pillar0', 'hall_crypt1_pillar1'].filter(prop); // đồ nền không đáng một trụ 7000 tam giác, thiếu mẫu nhẹ thì mượn trụ đá của hầm mộ
   if (walls.length && tall.length) {
     const back = new Builder(), list = tiers(d, wallHeight), has = new Set(list.map((t) => `${t.cx},${t.cz},${t.nx}`));
     for (const t of list) {

@@ -29,6 +29,9 @@ test('dấu vùng: đổi vùng thì đổi lưới, quái bản địa và rig 
   const mesh = new THREE.SkinnedMesh(body()), rig = { parts: { body: mesh } }, bare = mesh.geometry;
   wearRegion(rig, 'ghoul', 'frost');
   const ice = mesh.geometry;
+  wearRegion({ parts: { body: new THREE.SkinnedMesh(bare) } }, 'ghoul', 'crypt1');
+  wearRegion(rig, 'ghoul', 'frost');
+  assert.equal(mesh.geometry, ice, 'xuống hầm rồi quay lên: vùng còn dựng sẵn giữ nguyên lưới, không rò');
   wearRegion(rig, 'ghoul', 'ash');
   assert.ok(ice !== bare && mesh.geometry !== ice && mesh.userData.bare === bare);
   wearRegion({ parts: { body: new THREE.Mesh() } }, 'ghoul', 'ash');
