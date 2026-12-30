@@ -52,3 +52,15 @@ test('ngã xuống đất thì vải trải trên mặt đất', () => {
   const { low } = play(rig(), 120, (t, chest, hips) => { hips.rotation.x = Math.min(1.5, t * 4); hips.position.y = Math.max(0.2, 0.96 - t * 3); });
   assert.ok(low > 0, `vải lún xuống ${low.toFixed(2)}`);
 });
+
+test('xác nằm ngửa thì vạt áo nằm yên', () => {
+  const r = rig(), last = new THREE.Vector3();
+  play(r, 180, (t, chest, hips) => { hips.rotation.x = -Math.min(1.5, t * 4); hips.position.y = Math.max(0.2, 0.96 - t * 3); });
+  let most = 0;
+  for (let f = 0; f < 60; f++) {
+    last.copy(r.cloth.chains[1].tip[2]);
+    play(r, 1, () => {});
+    most = Math.max(most, last.distanceTo(r.cloth.chains[1].tip[2]));
+  }
+  assert.ok(most < 0.01, `vạt còn trườn ${most.toFixed(3)} mỗi khung`);
+});

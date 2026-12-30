@@ -103,10 +103,12 @@ export class Cloth {
       this.reach(tip, c.len[j]);
       for (const [from, to, r] of this.body) this.pushOut(tip, from, to, r);
       if (c.sag) tip.addScaledVector(back, Math.max(0, c.out[j] * c.len[j] * back.length() - dir.subVectors(tip, head).dot(back))); // vạt không lọt vào trong tà áo
+      const lies = c.sag && tip.y < FLOOR;
       if (tip.y < FLOOR) tip.y = FLOOR;
       const low = Math.max(-1, Math.min(0.99, (FLOOR - head.y) / c.len[j])); // dốc hơn mức này là chui xuống đất
       this.bend(tip, c.turn[j], low, Math.max(low, c.lift[j]), c.len[j]);
       if (c.sag) prev.add(tip).sub(shove); // lưng hất hay khớp giữ thì vạt dừng theo, không nảy ngược thành đà tung lên
+      if (lies) prev.lerp(tip, 0.7); // ma sát: vạt áo của xác nằm yên, không trườn qua lại
       align.setFromUnitVectors(axis, dir);
       worldQ.premultiply(align);
       c.bones[j].quaternion.copy(parentQ.invert()).multiply(worldQ);
