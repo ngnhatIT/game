@@ -242,7 +242,7 @@ class Monster extends Actor {
     TONE.set(hue);
     if (this.def.vivid) TONE.lerp(WHITE, 0.65); // áo dầu, muối, san hô là dấu nhận ra: sắc vùng chỉ phớt qua
     if (mark != null) {
-      TONE.lerp(MARK.set(mark), 0.42);
+      TONE.lerp(MARK.set(mark), 0.1); // chỉ phớt: màu dấu ấn nằm ở viền và vài mảng (skinnedRig), thân giữ chất gốc
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);

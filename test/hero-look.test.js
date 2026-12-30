@@ -1,10 +1,11 @@
 // Phần nhìn dùng chung của nhân vật: vải không dựng thành ván, trúng đòn đúng hướng, lấy đà đúng lớp.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Object3D, Quaternion, Scene, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Object3D, Quaternion, Scene, Vector3 } from 'three';
 import { Cloth } from '../src/entities/cloth.js';
 import { SkinnedRig } from '../src/entities/skinnedRig.js';
 import { Combat } from '../src/combat/combat.js';
+import { byPiece, takes } from '../src/entities/dyeMask.js';
 import { Effects } from '../src/fx/effects.js';
 
 const bone = (name, parent, x, y, z) => { const o = new Object3D(); o.name = name; o.position.set(x, y, z); parent.add(o); return o; };
@@ -81,4 +82,17 @@ test('vùng báo đòn: quái thường vẽ nhẹ và chia nhau lòng khi chồ
   fx.thinTells();
   assert.deepEqual(fx.tells.active.map((o) => o.u.uMinor.value), [1, 1, 1, 0, 1]);
   assert.deepEqual(fx.tells.active.map((o) => o.u.uFill.value), [0.2, 0.2, 0.2, 5 ** -0.7, 0.2]);
+});
+
+test('nhuộm: ăn theo cả mảnh vải; xương, thép, da thuộc, chỗ phát sáng thì không; vải sáng xếp hạng riêng', () => {
+  // Hai tam giác liền nhau có độ nhám chênh nhiều vẫn là một tấm vải; tam giác rời bên cạnh là xương.
+  const g = new BufferGeometry(), n = 4, px = (f) => Uint8ClampedArray.from({ length: n * n * 4 }, (_, i) => f(Math.floor(i / 4) % n)[i % 4]);
+  g.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 5, 0, 0, 6, 0, 0, 5, 1, 0]), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array([0.1, 0.4, 0.8].flatMap((u) => [u, 0, u, 0, u, 0])), 2));
+  g.setIndex([...Array(9).keys()]);
+  const of = byPiece(g, px((x) => (x < 2 ? [30, 40, 110, 255] : [150, 130, 100, 255])), px((x) => [255, [235, 165, 0, 130][x], 0, 255]), px(() => [0, 0, 0, 255]), n, takes);
+  assert.deepEqual([0, 1, 4, 5, 6, 8].map(of), [1, 1, 1, 1, 0, 0]);
+  const cloth = takes(0.02, 0.05, 0.17, 0.77, 0, 0), ivory = takes(0.19, 0.165, 0.12, 0.8, 0, 0);
+  assert.deepEqual([cloth, ivory, takes(0.07, 0.04, 0.02, 0.65, 0, 0), takes(0.2, 0.2, 0.2, 0.8, 0.45, 0), takes(0.02, 0.05, 0.17, 0.77, 0, 0.5)], [1, 0.5, 0, 0, 0]);
+  assert.deepEqual([takes(0.005, 0.02, 0.13, 0.4, 0, 0), takes(0.25, 0.5, 0.63, 0.15, 0, 0)], [1, 0]); // men khiên ăn, băng thì không
 });

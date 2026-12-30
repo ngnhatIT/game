@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Cloth } from './cloth.js';
+import { markDye } from './dyeMask.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
 import { DYES, OUTFITS } from '../loot/outfits.js';
@@ -34,7 +35,7 @@ export function loadOutfit(id) {
 
 export const hasModel = (type) => type in DEFS;
 
-const NO_DYE = { value: new THREE.Vector4(0, 0, 0, 0) }; // xyz màu nhuộm, w độ ăn màu
+const NO_DYE = { value: new THREE.Vector4(0, 0, 0, 0) }; // xyz màu nhuộm; w: 0 không nhuộm, 0,5 sắc của bộ đồ (chỉ vải sẫm), 1 thuốc nhuộm (cả vải sáng)
 // Vân gốc sáng tối đa tới đây rồi cong lại: xương, sứ, thép trắng giữ được khối dưới đèn mạnh. Kim loại được sáng hơn vì chỉ hắt lại đèn.
 const SURFACE = /* glsl */`
   metalnessFactor = smoothstep(0.18, 0.62, metalnessFactor); // vân nướng để thép ở mức nửa kim loại, trông như sứ
@@ -49,6 +50,35 @@ const SURFACE = /* glsl */`
     roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor * (0.62 + 0.6 * grime), 0.16, 1.0), metalnessFactor); // chỗ bóng chỗ xỉn
     diffuseColor.rgb *= mix(1.0, 0.72 + 0.28 * grime, metalnessFactor);
   #endif`;
+// Vân nhỏ theo chỗ trên thân lúc đứng nghỉ: sợi dệt, thớ da, xước thép. Chỉ hiện khi máy quay gần; ở cỡ chơi thường nhỏ hơn một điểm ảnh nên bỏ qua hẳn.
+const DETAIL = /* glsl */`
+  vec3 restX = dFdx(vScar), restY = dFdy(vScar);
+  float close = smoothstep(0.0085, 0.0035, max(length(restX), length(restY))) * (1.0 - bit), pore = 0.0;
+  if (close > 0.0) {
+    vec3 side = abs(cross(restX, restY)), q = vScar;
+    vec2 cut = side.z > max(side.x, side.y) ? q.xy : side.x > side.y ? q.zy : q.xz;
+    float speck = sNoise(q * 46.0);
+    if (metalnessFactor > 0.5) {
+      float line = sNoise(vec3(cut.x * 9.0 + cut.y * 5.0, cut.y * 150.0 - cut.x * 60.0, 3.0)), nick = smoothstep(0.78, 0.9, line) * smoothstep(0.35, 0.6, sNoise(q * 11.0));
+      pore = -0.5 * nick;
+      roughnessFactor = clamp(roughnessFactor + close * (0.16 * (speck - 0.5) + 0.2 * nick), 0.12, 1.0);
+      diffuseColor.rgb *= 1.0 + close * (0.45 * nick - 0.14 * smoothstep(0.55, 0.8, speck));
+    } else if (weave > 0.4) {
+      vec2 yarn = cut * 330.0 + 1.6 * (speck - 0.5);
+      pore = 0.5 * sin(yarn.x) * sin(yarn.y) + 0.35 * (speck - 0.5);
+      diffuseColor.rgb *= 1.0 + close * (0.24 * pore + 0.1 * (speck - 0.5));
+    } else {
+      float grain = sNoise(q * vec3(120.0, 88.0, 120.0));
+      pore = 0.4 * (grain - 0.5) * (1.0 - 0.6 * flesh);
+      diffuseColor.rgb *= 1.0 + close * (0.2 - 0.11 * flesh) * (grain - 0.5);
+      roughnessFactor = clamp(roughnessFactor + close * 0.22 * (grain - 0.5), 0.12, 1.0);
+    }
+    pore *= close;
+  }`;
+const BUMP = /* glsl */`
+  vec3 posX = dFdx(vViewPosition), posY = dFdy(vViewPosition), acrossX = cross(posY, normal), acrossY = cross(normal, posX);
+  float facing = dot(posX, acrossX);
+  normal = normalize((abs(facing) + 1e-10) * normal - sign(facing) * 0.0022 * (dFdx(pore) * acrossX + dFdy(pore) * acrossY));`;
 const LIGHTS = /* glsl */`
   // Gờ lồi bắt sáng: độ cong của lưới theo điểm ảnh, thép sáng viền mảnh, thứ khác thì không.
   vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), n0 = normalize(vNormal);
@@ -62,7 +92,7 @@ const LIGHTS = /* glsl */`
   reflectedLight.indirectDiffuse += diffuseColor.rgb * flesh * vec3(0.16, 0.035, 0.012);
   reflectedLight.indirectDiffuse *= 1.0 + weave * 1.4 * graze * graze;`;
 
-function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: new THREE.Vector3() }) {
+function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: new THREE.Vector3() }, person = false) {
   const m = source.clone();
   m.userData = { edge: { value: new THREE.Color(0) }, mark: { value: 1 }, scar: { value: new THREE.Vector4() }, size: { value: 1 } }; // màu viền thân, đen là không có; `mark`: alpha ghi vào ảnh cảnh
   m.side = THREE.DoubleSide;
@@ -72,6 +102,7 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
     shader.uniforms.uRim = { value: rim };
     shader.uniforms.uDye = uDye;
     shader.uniforms.uBlow = uBlow;
+    shader.uniforms.uPerson = { value: person ? 1 : 0 };
     shader.uniforms.uEdge = m.userData.edge;
     shader.uniforms.uMark = m.userData.mark;
     shader.uniforms.uHero = HERO;
@@ -81,10 +112,10 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
     shader.uniforms.uSize = m.userData.size;
     // Mảnh mọc theo vùng (regionBits.js): màu riêng từng đỉnh, phần vượt 1 tự sáng. Lưới không có `aBit` đọc ra 0 nên giữ nguyên.
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aBit; varying vec3 vBit;\nuniform float uSize; varying vec3 vScar;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBit = aBit;\nvScar = position * uSize;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aBit; varying vec3 vBit;\nattribute float aDye; varying float vDye;\nuniform float uSize; varying vec3 vScar;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBit = aBit;\nvDye = aDye;\nvScar = position * uSize;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBit;\nuniform float uFlash, uRim, uMark, uHush, uPack;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;\n' + SCAR_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBit; varying float vDye;\nuniform float uFlash, uRim, uMark, uHush, uPack, uPerson;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;\n' + SCAR_GLSL)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         // Quái đứng trước người chơi thì thủng lỗ chỗ như tường; chỉ địch mới có alpha lớn, bạn đường và dân thành không thủng.
         vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz, away = -vViewPosition - hv, toEye = -normalize(hv);
@@ -97,9 +128,11 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
         float bit = step(0.003, vBit.r + vBit.g + vBit.b);
         diffuseColor.rgb = mix(diffuseColor.rgb, min(vBit, vec3(1.0)), bit); metalnessFactor *= 1.0 - bit; roughnessFactor = mix(roughnessFactor, 0.62, bit);
         float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-        diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * min(shadeOf, 0.42) * 2.6, step(0.01, uDye.w) * step(1.2 - uDye.w, vDye) * (1.0 - smoothstep(0.12, 0.4, metalnessFactor))); // mặt nạ theo từng mảnh (dyeMask.js), chỉ chừa thêm chỉ kim loại
         ${SURFACE}
+        ${DETAIL}
         vec3 scarGlow = uScar.y > 0.0 ? scar(diffuseColor.rgb, roughnessFactor, metalnessFactor, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) : vec3(0.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, max(vBit - 1.0, vec3(0.0)) * 1.6, step(0.003, vBit.r + vBit.g + vBit.b));')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHTS}`)
       .replace('#include <opaque_fragment>', `float rim = pow(graze, 2.5), plain = uMark > 1.5 && uMark < ${(MARK * 1.5).toFixed(1)} ? 1.0 - 0.58 * uPack : 1.0; // đông thì quái thường bớt vầng sáng, nhường mắt cho mình và tinh anh
@@ -107,13 +140,19 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
         totalEmissiveRadiance *= plain;
         rim *= plain;
         outgoingLight += (diffuseColor.rgb * (0.62 - 0.4 * peak) + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)
-        outgoingLight += uEdge * plain * (rim + 0.03 + 0.25 * min(shadeOf, 0.2)); // phớt cả thân: vân sẫm không chìm thành khối đen
+        // Quái thường phớt cả thân cho vân sẫm khỏi chìm; tinh anh chỉ viền và vài mảng loang, chừa chất gốc của da, xương, vải.
+        float worn = uMark > ${(MARK * 1.5).toFixed(1)} ? 0.5 * rim + 0.2 * smoothstep(0.56, 0.7, sNoise(vScar * 3.4 + 7.0)) * (0.3 + graze) : 0.03 + 0.25 * min(shadeOf, 0.2);
+        outgoingLight += uEdge * plain * (rim + worn);
         vec3 lit = outgoingLight - totalEmissiveRadiance;
         float hot = max(max(lit.r, lit.g), lit.b);
         if (hot > 0.75) outgoingLight -= lit * (1.0 - (0.75 + 0.45 * (1.0 - exp((0.75 - hot) / 0.45))) / hot); // chỗ bóng nhất vẫn dưới ngưỡng lóa, chỉ lõi phát sáng mới được cháy
         // Chớp theo chất ở từng điểm: thịt vải đỏ sẫm, xương ngà, thép trắng ấm; sáng ở phía ăn đòn nên vẫn thấy khối.
         vec3 spark = mix(mix(vec3(0.62, 0.05, 0.035), vec3(0.95, 0.86, 0.66), smoothstep(0.3, 0.5, peak) * (1.0 - smoothstep(0.4, 0.62, warm))), vec3(1.25, 1.1, 0.85), metalnessFactor);
-        outgoingLight = mix(outgoingLight, spark, uFlash * (0.16 + 0.74 * max(0.0, -dot(normal, (viewMatrix * vec4(uBlow, 0.0)).xyz))));
+        float struck = max(0.0, -dot(normal, (viewMatrix * vec4(uBlow, 0.0)).xyz));
+        if (uPerson > 0.5) { // năm lớp trúng đòn: viền đỏ quanh thân, chất chỉ lóe ở phía ăn đòn, thân giữ nguyên màu
+          outgoingLight = mix(outgoingLight, spark, uFlash * 0.6 * smoothstep(0.55, 1.0, struck) * (1.0 - graze));
+          outgoingLight = mix(outgoingLight, vec3(1.35, 0.05, 0.035), min(1.0, uFlash * 1.5) * smoothstep(0.6, 0.92, graze) * (0.55 + 0.45 * struck));
+        } else outgoingLight = mix(outgoingLight, spark, uFlash * (0.16 + 0.74 * struck));
         outgoingLight = (outgoingLight + scarGlow) * (1.0 + uHush * (uMark < 0.0 ? 1.0 : smoothstep(0.02, 0.2, uFlash))); // mình và con vừa trúng đòn không bị dịu theo nền
         #include <opaque_fragment>
         #ifdef OPAQUE
@@ -159,11 +198,12 @@ export class SkinnedRig {
     this.uFlash = { value: 0 };
     this.uBlow = { value: new THREE.Vector3() }; // hướng đòn đẩy đi, hệ thế giới
     this.uDye = { value: new THREE.Vector4(0, 0, 0, 0) };
+    this.uTrim = { value: new THREE.Vector4(0, 0, 0, 0) }; // vải trên vũ khí và mặt khiên: chỉ ăn thuốc nhuộm, không theo sắc của bộ
     this.cloths = [];
     this.parts = {};
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      this.material ??= makeMaterial(o.material, this.uFlash, def.shade && 0.25, NO_DYE, this.uBlow);
+      this.material ??= makeMaterial(o.material, this.uFlash, def.shade && 0.25, NO_DYE, this.uBlow, def.wardrobe);
       if (def.ghost) this.material.transparent = true; // bật một lần: đổi lúc chạy là biên dịch lại shader
       if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
       // Giáp và vũ khí của người chơi có vật liệu riêng để nhuộm và đổi màu sáng; cùng shader nên không phải biên dịch thêm.
@@ -215,7 +255,7 @@ export class SkinnedRig {
   }
 
   #cloth(slot, source, glow) {
-    const m = makeMaterial(source, this.uFlash, 1, slot === 'armor' ? this.uDye : NO_DYE, this.uBlow);
+    const m = makeMaterial(source, this.uFlash, 1, { armor: this.uDye, weapon: this.uTrim }[slot] ?? NO_DYE, this.uBlow, true);
     m.color.setScalar(SKIN);
     m.userData.glow = new THREE.Color(glow);
     m.emissive.copy(m.userData.glow);
@@ -272,7 +312,9 @@ export class SkinnedRig {
     if (this.uDye) {
       // Lớp không có lưới riêng cho từng bộ thì mặc giáp quý nhuộm theo màu bộ đó.
       const tone = dye ? DYES[dye].color : this.def.outfits ? null : OUTFITS[armor]?.tone;
-      this.uDye.value.set(...(tone ? new THREE.Color(tone).toArray() : [0, 0, 0]), tone ? 1 : 0);
+      this.uDye.value.set(...(tone ? new THREE.Color(tone).toArray() : [0, 0, 0]), tone ? (dye ? 1 : 0.5) : 0);
+      if (dye) this.uTrim.value.copy(this.uDye.value); else this.uTrim.value.set(0, 0, 0, 0);
+      if (tone) for (const name in this.parts) if (this.parts[name].visible && /^(armor|weapon)/.test(name)) markDye(this.parts[name].geometry, this.parts[name].material);
       this.glowColor.set(OUTFITS[this.def.outfits ? worn.armor : armor]?.glow ?? this.def.glow); // mắt sọ sáng cùng màu trang phục
       if (!this.tinted) this.material.emissive.copy(this.glowColor);
     }
