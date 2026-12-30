@@ -34,7 +34,34 @@ export function loadOutfit(id) {
 export const hasModel = (type) => type in DEFS;
 
 const NO_DYE = { value: new THREE.Vector4(0, 0, 0, 0) }; // xyz màu nhuộm, w độ ăn màu
-function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
+// Vân gốc sáng tối đa tới đây rồi cong lại: xương, sứ, thép trắng giữ được khối dưới đèn mạnh. Kim loại được sáng hơn vì chỉ hắt lại đèn.
+const SURFACE = /* glsl */`
+  metalnessFactor = smoothstep(0.18, 0.62, metalnessFactor); // vân nướng để thép ở mức nửa kim loại, trông như sứ
+  float peak = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), roof = mix(0.62, 0.86, metalnessFactor), knee = roof * 0.55;
+  if (peak > knee) diffuseColor.rgb *= (knee + (roof - knee) * (1.0 - exp(-(peak - knee) / (roof - knee)))) / peak;
+  float warm = (diffuseColor.r - diffuseColor.b) / max(peak, 0.02);
+  float weave = (1.0 - metalnessFactor) * smoothstep(0.68, 0.86, roughnessFactor);
+  float flesh = (1.0 - metalnessFactor) * (1.0 - weave) * smoothstep(0.35, 0.6, warm) * smoothstep(0.1, 0.3, peak);
+  #ifdef USE_MAP
+    vec2 wear = vMapUv * 90.0;
+    float grime = 0.5 + 0.25 * (sin(wear.x + 2.1 * sin(wear.y * 0.7)) + sin(wear.y * 1.3 + 1.7 * sin(wear.x * 0.9)));
+    roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor * (0.62 + 0.6 * grime), 0.16, 1.0), metalnessFactor); // chỗ bóng chỗ xỉn
+    diffuseColor.rgb *= mix(1.0, 0.72 + 0.28 * grime, metalnessFactor);
+  #endif`;
+const LIGHTS = /* glsl */`
+  // Gờ lồi bắt sáng: độ cong của lưới theo điểm ảnh, thép sáng viền mảnh, thứ khác thì không.
+  vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), n0 = normalize(vNormal);
+  float curve = -(dot(dFdx(n0), px) + dot(dFdy(n0), py)) / max(dot(px, px) + dot(py, py), 1e-7);
+  float ridge = smoothstep(9.0, 34.0, curve) * metalnessFactor;
+  reflectedLight.indirectSpecular *= 1.0 + 1.1 * metalnessFactor;
+  reflectedLight.directSpecular *= mix(1.0 - 0.75 * weave, 1.0 + 0.9 * ridge, metalnessFactor);
+  reflectedLight.indirectSpecular *= (1.0 - 0.7 * weave) * (1.0 + 1.6 * ridge);
+  // Da ánh đỏ ở chỗ chuyển tối, vải có lông tơ sáng nhẹ ở mép.
+  float graze = 1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * flesh * vec3(0.16, 0.035, 0.012);
+  reflectedLight.indirectDiffuse *= 1.0 + weave * 1.4 * graze * graze;`;
+
+function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: new THREE.Vector3() }) {
   const m = source.clone();
   m.userData = { edge: { value: new THREE.Color(0) }, mark: { value: 1 } }; // màu viền thân, đen là không có; `mark`: alpha ghi vào ảnh cảnh
   m.side = THREE.DoubleSide;
@@ -43,17 +70,25 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE) {
     shader.uniforms.uFlash = uFlash;
     shader.uniforms.uRim = { value: rim };
     shader.uniforms.uDye = uDye;
+    shader.uniforms.uBlow = uBlow;
     shader.uniforms.uEdge = m.userData.edge;
     shader.uniforms.uMark = m.userData.mark;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge;\nuniform vec4 uDye;')
+      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge, uBlow;\nuniform vec4 uDye;')
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-        diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không`)
-      .replace('#include <opaque_fragment>', `float rim = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
-        outgoingLight += (diffuseColor.rgb * 0.6 + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không
+        ${SURFACE}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHTS}`)
+      .replace('#include <opaque_fragment>', `float rim = pow(graze, 2.5);
+        outgoingLight += (diffuseColor.rgb * (0.62 - 0.4 * peak) + 0.03) * vec3(0.75, 0.95, 1.3) * rim * uRim * (0.7 + 2.6 * max(dot(normal, (viewMatrix * vec4(0.35, 0.83, -0.43, 0.0)).xyz), 0.0)); // viền trăng tách nhân vật khỏi nền tối, sáng hơn ở phía có trăng (MOON_DIR)
         outgoingLight += uEdge * (rim + 0.03 + 0.25 * min(shadeOf, 0.2)); // phớt cả thân: vân sẫm không chìm thành khối đen
-        outgoingLight = mix(outgoingLight, vec3(0.85, 0.1, 0.07), uFlash * 0.6); // chừa lại hình khối, không thành tượng nhựa đỏ lẫn vào vùng báo đòn
+        vec3 lit = outgoingLight - totalEmissiveRadiance;
+        float hot = max(max(lit.r, lit.g), lit.b);
+        if (hot > 0.75) outgoingLight -= lit * (1.0 - (0.75 + 0.45 * (1.0 - exp((0.75 - hot) / 0.45))) / hot); // chỗ bóng nhất vẫn dưới ngưỡng lóa, chỉ lõi phát sáng mới được cháy
+        // Chớp theo chất ở từng điểm: thịt vải đỏ sẫm, xương ngà, thép trắng ấm; sáng ở phía ăn đòn nên vẫn thấy khối.
+        vec3 spark = mix(mix(vec3(0.62, 0.05, 0.035), vec3(0.95, 0.86, 0.66), smoothstep(0.3, 0.5, peak) * (1.0 - smoothstep(0.4, 0.62, warm))), vec3(1.25, 1.1, 0.85), metalnessFactor);
+        outgoingLight = mix(outgoingLight, spark, uFlash * (0.16 + 0.74 * max(0.0, -dot(normal, (viewMatrix * vec4(uBlow, 0.0)).xyz))));
         #include <opaque_fragment>
         #ifdef OPAQUE
         gl_FragColor.a = uMark; // không trộn nên alpha rảnh: postfx đọc lại để biết chỗ nào có quái dưới lớp chiêu
@@ -78,22 +113,30 @@ export function haloTexture() {
   return halo;
 }
 
+// Chất của thân: Combat chọn mảnh văng theo đây, chưa ghi là thịt.
+const MATTER = { knight: 'steel', paladin: 'steel', necromancer: 'bone', revenant: 'steel', captain: 'steel', colossus: 'steel', golem: 'bone', skeleton: 'bone', skelmage: 'bone', archer: 'bone', boss: 'bone', shard: 'ice', salter: 'ice' };
+// Đòn làm thân giật: lò xo hơi non, mạnh nhất sau chừng 0,05 giây rồi về trong 0,25 giây. Phần gập chia cho từng xương.
+const JOLT = { spring: 420, damp: 24, kick: 21, bones: [['spine', 0.55], ['chest', 0.6], ['head', -0.5]] };
+const HEAT = new THREE.Color(0xff4a12);
+const UP = new THREE.Vector3(0, 1, 0), hinge = new THREE.Vector3(), swing = new THREE.Quaternion(), above = new THREE.Quaternion();
 const SKIN = 1.7; // nâng sáng vân bề mặt cho hợp ánh đèn hầm
 export class SkinnedRig {
   constructor(type) {
     const def = (this.def = DEFS[type]), { scene, animations } = models[type];
     this.height = def.height;
     this.group = new THREE.Group();
-    const root = clone(scene);
+    this.matter = MATTER[type] ?? 'flesh';
+    const root = (this.root = clone(scene));
     root.scale.setScalar(def.scale);
     this.group.add(root);
     this.uFlash = { value: 0 };
+    this.uBlow = { value: new THREE.Vector3() }; // hướng đòn đẩy đi, hệ thế giới
     this.uDye = { value: new THREE.Vector4(0, 0, 0, 0) };
     this.cloths = [];
     this.parts = {};
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      this.material ??= makeMaterial(o.material, this.uFlash, def.shade && 0.25);
+      this.material ??= makeMaterial(o.material, this.uFlash, def.shade && 0.25, NO_DYE, this.uBlow);
       if (def.ghost) this.material.transparent = true; // bật một lần: đổi lúc chạy là biên dịch lại shader
       if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
       // Giáp và vũ khí của người chơi có vật liệu riêng để nhuộm và đổi màu sáng; cùng shader nên không phải biên dịch thêm.
@@ -116,6 +159,8 @@ export class SkinnedRig {
       root.getObjectByName(def.ring.bone).add(this.ring);
     }
 
+    this.jolt = { x: 0, z: 0, at: 0, speed: 0, age: 9, slide: 0, soft: Math.min(1, 2.2 / def.height) ** 2 }; // to thì ì
+    this.spines = JOLT.bones.map(([n, share]) => ({ o: root.getObjectByName(n), q: new THREE.Quaternion(), share })).filter((s) => s.o);
     this.mixer = new THREE.AnimationMixer(root);
     this.actions = {};
     for (const clip of animations) {
@@ -138,7 +183,7 @@ export class SkinnedRig {
   }
 
   #cloth(slot, source, glow) {
-    const m = makeMaterial(source, this.uFlash, 1, slot === 'armor' ? this.uDye : NO_DYE);
+    const m = makeMaterial(source, this.uFlash, 1, slot === 'armor' ? this.uDye : NO_DYE, this.uBlow);
     m.color.setScalar(SKIN);
     m.userData.glow = new THREE.Color(glow);
     m.emissive.copy(m.userData.glow);
@@ -222,20 +267,73 @@ export class SkinnedRig {
     }
     if (sum < 1) a.weight += 1 - sum;
     for (const k in this.actions) this.actions[k].setEffectiveWeight(this.actions[k].weight);
+    for (const s of this.spines) if (s.bent) s.o.quaternion.copy(s.q); // mixer bỏ qua xương có giá trị không đổi, không trả lại là gập dồn
     this.mixer.update(0);
+    this.sway(dt, anim.state === 'dead');
     this.group.updateMatrixWorld(true);
     this.cloth.update(dt, this.group);
 
     if (this.def.ghost) this.material.opacity += (this.fadeTo - this.material.opacity) * Math.min(1, dt * 9);
-    this.uFlash.value = this.uFlash.value > 0.01 ? this.uFlash.value * Math.exp(-dt * 11) : 0;
+    this.uFlash.value = this.uFlash.value > 0.01 ? this.uFlash.value * Math.exp(-dt * 15) : 0;
+    if (this.warmth > 0) {
+      this.warmth = Math.max(0, this.warmth - dt * 3);
+      this.material.userData.edge.value.copy(HEAT).multiplyScalar(this.warmth * 0.9);
+    }
     this.material.emissiveIntensity = this.glow * (2.4 + 0.6 * Math.sin(this.time * 2.6));
     for (const m of this.cloths) m.emissiveIntensity = this.material.emissiveIntensity;
   }
 
-  flash(amount = 1) {
-    this.uFlash.value = Math.max(this.uFlash.value, amount);
+  /** Trúng đòn. `dx`, `dz`: hướng đòn đẩy đi trong thế giới, dài bao nhiêu cũng được; bỏ trống là bị đẩy lùi. Chỉ là hình, không đổi chỗ đứng. */
+  flash(amount = 1, dx = 0, dz = 0) {
+    this.uFlash.value = Math.max(this.uFlash.value, Math.min(1, amount * 2.2));
     this.hurt = 0;
+    const j = this.jolt, yaw = this.group.rotation.y, l = Math.hypot(dx, dz);
+    if (l < 1e-4) { dx = -Math.sin(yaw); dz = -Math.cos(yaw); } else { dx /= l; dz /= l; }
+    this.uBlow.value.set(dx, 0, dz);
+    j.x = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    j.z = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    j.at *= 0.5; // đòn dồn dập thì giật lại từ nửa chừng
+    j.speed = JOLT.kick * j.soft * (0.55 + amount);
+    j.age = 0;
   }
+
+  // Thân gập theo đòn; đòn cuối thì trượt đi một đoạn rồi mới nằm yên.
+  sway(dt, dead) {
+    const j = this.jolt, { root } = this;
+    j.age += dt;
+    if (dead && !j.dead && j.age < 0.2) j.slide = 3.4 * j.soft;
+    j.dead = dead;
+    if (!j.speed && !j.at && !j.slide) return void (this.bent && this.straighten());
+    for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
+      const step = Math.min(left, 1 / 120);
+      j.speed -= (j.at * JOLT.spring + j.speed * JOLT.damp) * step;
+      j.at += j.speed * step;
+    }
+    if (Math.abs(j.at) + Math.abs(j.speed) < 2e-3) j.at = j.speed = 0;
+    root.position.x += j.x * j.slide * dt;
+    root.position.z += j.z * j.slide * dt;
+    j.slide = j.slide > 0.02 ? j.slide * Math.exp(-dt * 7) : 0;
+    hinge.set(j.z, 0, -j.x);
+    root.quaternion.setFromAxisAngle(hinge, j.at * 0.3);
+    hinge.applyAxisAngle(UP, this.group.rotation.y);
+    for (const s of this.spines) {
+      s.q.copy(s.o.quaternion);
+      s.bent = true;
+      s.o.parent.getWorldQuaternion(above);
+      swing.setFromAxisAngle(hinge, j.at * s.share);
+      s.o.quaternion.premultiply(above).premultiply(swing).premultiply(above.invert());
+    }
+    this.bent = true;
+  }
+
+  straighten() {
+    this.bent = false;
+    this.root.quaternion.identity();
+    for (const s of this.spines) s.bent = false;
+  }
+
+  /** Người nóng lên, 0 tới 1: da và gân ánh lửa, tự nguội trong chừng 0,3 giây. Lấy đà của Man Tộc dùng mỗi khung. */
+  heat(k) { this.warmth = Math.max(this.warmth ?? 0, k); }
 
   setGlow(k = 1) { this.glow = k; }
 
@@ -275,6 +373,11 @@ export class SkinnedRig {
     this.hurt = 1;
     this.uFlash.value = 0;
     this.cloth.fresh = true;
+    Object.assign(this.jolt, { at: 0, speed: 0, slide: 0, age: 9, dead: false });
+    this.warmth = 0;
+    this.root.position.set(0, 0, 0);
+    if (this.bent) for (const s of this.spines) s.o.quaternion.copy(s.q);
+    this.straighten();
     this.material.opacity = this.fadeTo = 1;
     this.setGlow();
     this.setTint(null);
