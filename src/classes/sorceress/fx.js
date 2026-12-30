@@ -80,7 +80,7 @@ const FS_COAL = /* glsl */`${RAMP}
     vec2 p=vP*uHalf; float r=length(p), n=fbm(p*1.4+3.), vein=1.-abs(fbm(p*2.1+vec2(0.,uTime*.12))*2.-1.);
     vec2 q=abs(p)-uHalf+.7; float d=uRing>.5?r-uHalf.x+.6:length(max(q,0.))+min(max(q.x,q.y),0.);
     float body=smoothstep(.5,-.35,d+(n-.5)*1.1)*smoothstep(0.,.3,uT)*(1.-uOut);
-    float rim=uRing>.5?exp(-pow((r-uHalf.x+.75)*1.6,2.)):1., hot=smoothstep(.8,1.,vein)*(.7+.3*sin(uTime*5.+n*20.));
+    float rim=uRing>.5?exp(-pow(abs(r-uHalf.x+.75)*1.6,2.)):1., hot=smoothstep(.8,1.,vein)*(.7+.3*sin(uTime*5.+n*20.));
     gl_FragColor=vec4((ramp(hot*.8+n*.18)*(hot*.8+.1))*body*mix(.7,1.,rim),body*.72);
   }`;
 
@@ -133,7 +133,7 @@ const FS_FROST = /* glsl */`
     float n=fbm(vP*3.+uSeed), k=uGrow>0.?min(1.,uT/uGrow):1., reach=1.-pow(max(1.-k,0.),1.8);
     float arm=abs(fract(a*9./6.2832+n*.45)-.5)*2., barb=abs(fract(r*11.-arm*2.6+n*1.2)-.5)*2.;
     float fern=smoothstep(.86,1.,1.-arm*.9)+smoothstep(.72,1.,barb)*smoothstep(.95,.25,arm)*.6;
-    float body=smoothstep(reach,reach-.22,r+(n-.5)*.35), front=exp(-pow((r-reach*.96)*22.,2.))*(1.-k);
+    float body=smoothstep(reach,reach-.22,r+(n-.5)*.35), front=exp(-pow(abs(r-reach*.96)*22.,2.))*(1.-k);
     float fade=smoothstep(uDur,uDur*.55,uT);
     vec3 c=vec3(.05,.13,.22)*(.5+n)+vec3(.2,.44,.62)*fern*.55*smoothstep(1.,.3,r)+vec3(.3,.65,.95)*front*1.3;
     gl_FragColor=vec4(c*max(body,front)*fade,(body*.55+front*.3)*fade)*(1.-uThin*(1.-.75*fern));
@@ -188,7 +188,7 @@ const FS_VOLT = /* glsl */`
     vec2 q=floor(vP*26.)/26.*.35+vP*.65; float tick=floor(uTime*16.);
     float n=fbm(q*4.5+uSeed+tick*.13), vein=smoothstep(.93,1.,1.-abs(n*2.-1.)), fine=smoothstep(.94,1.,1.-abs(fbm(q*9.-uSeed-tick*.21)*2.-1.));
     float k=1.-exp(-uT*12.), fade=smoothstep(uDur,uDur*.35,uT), body=smoothstep(k,k-.1,r);
-    float x=r-k*.95, ring=exp(-pow(x+(n-.5)*.22,2.)*1500.)*smoothstep(.35,.7,vn(vP*7.+tick))*exp(-uT*5.); // vành đứt đoạn, tắt nhanh: để mạch điện kể chuyện
+    float x=r-k*.95+(n-.5)*.22, ring=exp(-x*x*1500.)*smoothstep(.35,.7,vn(vP*7.+tick))*exp(-uT*5.); // vành đứt đoạn, tắt nhanh: để mạch điện kể chuyện
     float I=(vein*1.1+fine*.5)*smoothstep(1.,.35,r)*body+ring;
     gl_FragColor=vec4(uColor*(I+.05*body)*fade,(body*.34*smoothstep(1.,.5,r)+ring*.2)*fade);
   }`;
