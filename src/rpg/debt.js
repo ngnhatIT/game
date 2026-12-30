@@ -8,8 +8,8 @@ export const GRAVEYARD = { seed: 366, look: 'frost', tier: REGIONS.frost.tier, s
 export const PLOTS = 24;
 
 const TAU = Math.PI * 2;
-// Vành khép tới cách cụm huyệt xa nhất còn trống `wide`; chần chừ thì mỗi giây lấn thêm `creep`, không quá `late`. Tới huyệt cuối thì từ `last` về `end`, mỗi xẻng một đoạn.
-const RIM = { wide: 11, late: 12, creep: 0.4, speed: 5, last: 13, end: 3.4, every: 0.5, burn: 0.07 };
+// Vành khép tới cách cụm huyệt xa nhất còn trống `wide`; chần chừ thì mỗi giây lấn thêm `creep`, không quá `late`. `grace`: giây đầu vành đứng yên cho người mới tới nhìn quanh. Tới huyệt cuối thì từ `last` về `end`, mỗi xẻng một đoạn.
+const RIM = { grace: 6, wide: 11, late: 9, creep: 0.4, speed: 5, last: 13, end: 3.4, every: 0.5, burn: 0.07 };
 const WAKE = 11, SQUAT = 4, GUESTS = ['ghoul', 'wraith', 'ghoul', 'skeleton']; // kẻ nằm nhờ trồi lên khi tới gần; mỗi cụm chừng này
 const DIG = { every: 3, foes: 2 }; // cứ mấy xẻng thì thêm mấy con
 const HOME = 4; // giây từ xẻng cuối tới lúc vết nứt trả người chơi về thành
@@ -37,7 +37,7 @@ export class Debt {
 
   #arrive(j) {
     const { deeds, player: p, ui } = this.game, { steps } = deeds.places, [at] = steps['tale:debt:1'];
-    Object.assign(this, { map: this.game.dungeon, at, spots: steps['tale:debt:0'], r: dist(p, at) + 8, since: 0, seen: j.run.hit.size, dug: j.run.have, bands: new Map(), burnAt: 0, out: 0 });
+    Object.assign(this, { map: this.game.dungeon, at, spots: steps['tale:debt:0'], r: dist(p, at) + 8, since: 0, still: RIM.grace, seen: j.run.hit.size, dug: j.run.have, bands: new Map(), burnAt: 0, out: 0 });
     ui.banner('NGHĨA ĐỊA VALDRAK', 'Mùa đông năm ấy. Vành tím khép dần, đừng để nó vượt qua mình.');
   }
 
@@ -58,7 +58,7 @@ export class Debt {
     if (this.map !== g.dungeon) { if (!j) return; this.#arrive(j); }
     const s = j?.steps[j.at] ?? null;
     this.since += dt;
-    this.r = Math.max(this.goal(j), this.r - RIM.speed * dt);
+    if ((this.still -= dt) <= 0) this.r = Math.max(this.goal(j), this.r - RIM.speed * dt);
     if (!s) return this.#leave(dt);
     if (s.do === 'use') this.#names(j, s); else this.#digs(j, s);
     if (!p.alive || dist(p, this.at) <= this.r || g.time < this.burnAt) return;

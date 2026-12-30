@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GRAVEYARD, PLOTS } from '../src/rpg/debt.js';
+import { findPath } from '../src/world/pathfinding.js';
 import { nextStop } from '../src/rpg/guide.js';
 import { CHAPTER_STEPS } from '../src/rpg/story2.js';
 import { plotsAround } from '../src/town/hollow.js';
-import { alive, gap, makeGame, perish, press, props, run, wire } from './cr-001-world.js';
+import { alive, gap, makeGame, perish, press, props, run, slay, wire } from './cr-001-world.js';
 
 const deeds = { deeds: [], chapters: CHAPTER_STEPS };
 const into = (g) => { run(g, 0.1); assert.ok(g.debt.enter()); assert.equal(g.zones.id, 'rift'); run(g, 0.2); };
@@ -37,6 +38,31 @@ test('Món Nợ: chạm vết nứt là vào thẳng, gọi năm tên, tự tay 
   assert.equal(g.story.phase, 'close');
   assert.ok(g.story.asks, 'về gặp Morwen thì vẫn hỏi phán quyết');
   assert.ok(!g.debt.enter(), 'xong rồi thì vết nứt lại mở bảng Khe Nứt');
+});
+
+test('Món Nợ: đi bộ thật, đứng nhìn ba giây rồi đánh sáu giây ở mỗi cụm thì vành không đuổi kịp', async () => {
+  const g = await makeGame({ chapter: 'debt', level: 20, deeds }), { player: p } = g, FIGHT = 6;
+  into(g);
+  run(g, 3);
+  let here = '', until = 0, risen = 0;
+  const done = run(g, 200, () => {
+    const j = g.deeds.tale, s = j.steps[j.at], key = `${j.at}:${j.run.hit.size}`;
+    if (!s) return true;
+    const i = s.do === 'dig' ? 0 : g.debt.spots.findIndex((_, k) => !j.run.hit.has(k)), to = g.deeds.spots(j)[i];
+    if (!to) return false;
+    if (gap(p, to) > 2.2) { p.dest = findPath(g.dungeon, p.x, p.z, to.x, to.z, 0.6).find((q) => gap(q, p) > 0.8) ?? to; return false; }
+    p.dest = null;
+    if (here !== key) { here = key; until = g.time + FIGHT; }
+    if (g.time < until) return false;
+    const foes = alive(g);
+    assert.ok(foes.every((m) => !m.elite), 'kẻ nằm nhờ không có tinh anh');
+    risen = Math.max(risen, foes.length);
+    for (const m of foes) slay(g, m);
+    if (!j.run.hold && !p.act) g.deeds.use(j, i);
+    return false;
+  });
+  assert.ok(done && risen >= 4, `xong ${done}, trồi lên ${risen}`);
+  assert.equal(g.hurts.filter((h) => !h.foe).length, 0, 'người đi đều chân không được bị vành đốt');
 });
 
 test('Món Nợ: đứng ngoài vành thì mất máu, trong vành thì không', async () => {
