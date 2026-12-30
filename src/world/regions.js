@@ -12,6 +12,7 @@ import wild from './themes/wild.js';
 // `late`: số lối ở cuối `links` được mở thêm sau này, đặt sau cùng để địa hình cũ của vùng giữ nguyên.
 // `lair`: bãi đấu của boss vùng, bán kính tính bằng đơn vị world.
 // `side`: hầm phụ. Dọn xong thì im tới vòng sau, có chủ hầm ở phòng cuối. `act`: hồi của truyện, thiếu là hồi một.
+// `ring`: phòng xếp thành vòng quanh hầm, có kho khuất và một đường ray hay dải thảm chạy theo nửa vòng.
 const outdoor = (name, sub, tier, theme, links, lair) => ({ name, sub, gen: 'wild', slot: 'wild', size: 72, tier, theme, links, waypoint: true, lair });
 const side = (name, sub, tier, from, more) => ({ name, sub, gen: 'dungeon', slot: 'wild', size: 48, tier, links: [from], rooms: 6, waypoint: false, respawn: Infinity, side: true, ...more });
 const crypt = (n, size, tier, links, more) => ({ name: `Hầm Mộ Malgrath, tầng ${n}`, gen: 'dungeon', slot: 'dungeon', size, tier, links, waypoint: false, ...more });
@@ -28,15 +29,18 @@ export const REGIONS = {
   den: { name: 'Hang Quỷ Đói', sub: 'Diệt sạch lũ quỷ bên trong', gen: 'dungeon', slot: 'wild', size: 40, tier: 1.4, links: ['wild'], rooms: 5, waypoint: false, respawn: Infinity, side: true },
   frost: { ...outdoor('Đèo Băng Khóc', 'Gió mang tiếng ai khóc. Trên mặt băng, bạn chạy nhanh hơn và lướt xa hơn.', 3.4, frost, ['abbey', 'icehall', 'salt'], { boss: 'abbess', name: 'Nhà Nguyện Băng Khóc', radius: 13 }), late: 2 },
   sunken: side('Nhà Thờ Chìm', 'Nước ngang gối. Có người vẫn ngồi đủ các hàng ghế.', 1.9, 'swamp', { links: ['swamp', 'ossuary'] }), // thông sang Hầm Cốt: đường tắt vòng qua Tro Tàn
-  foundry: side('Xưởng Đúc Bỏ Hoang', 'Khuôn còn nóng, thợ thì không còn ai.', 2.5, 'ash'),
+  foundry: side('Xưởng Đúc Bỏ Hoang', 'Khuôn còn nóng, thợ thì không còn ai.', 2.5, 'ash', { links: ['ash', 'icehall'] }), // hầm lò thông sang hang gió: đường tắt vòng qua Tu Viện
   ossuary: side('Hầm Cốt Nữ Tu', 'Xương xếp theo vần. Có một ngăn để trống.', 3.1, 'abbey', { links: ['abbey', 'sunken'] }),
-  icehall: side('Hang Gió Khóc', 'Gió lùa qua đâu là chỗ ấy có tiếng người.', 3.7, 'frost'),
-  salt: { ...outdoor('Đồng Muối Trắng', 'Biển đã rút đi hai mươi lăm năm. Muối thì ở lại.', 4, salt, ['frost', 'harbor']), act: 2 },
+  icehall: side('Hang Gió Khóc', 'Gió lùa qua đâu là chỗ ấy có tiếng người.', 3.7, 'frost', { links: ['frost', 'foundry'] }),
+  salt: { ...outdoor('Đồng Muối Trắng', 'Biển đã rút đi hai mươi lăm năm. Muối thì ở lại.', 4, salt, ['frost', 'harbor', 'mine']), late: 1, act: 2 },
   harbor: { ...outdoor('Cảng Chuông Chìm', 'Chuông dưới nước vẫn đánh giờ. Tàu dưới nước vẫn đợi giờ.', 4.5, harbor, ['salt', 'coral', 'wreck'], { boss: 'captain', name: 'Cầu Tàu Số Chín', radius: 13 }), late: 1, act: 2 },
-  coral: { ...outdoor('Rừng Người Chờ', 'San hô mọc thành hàng, hàng nào cũng quay mặt ra bến.', 5, coral, ['harbor', 'ferry']), act: 2 },
+  coral: { ...outdoor('Rừng Người Chờ', 'San hô mọc thành hàng, hàng nào cũng quay mặt ra bến.', 5, coral, ['harbor', 'ferry', 'bridal']), late: 1, act: 2 },
   wreck: side('Xác Tàu Hi Vọng', 'Ba trăm mười hai hành khách. Chưa ai xuống tàu.', 4.8, 'harbor', { act: 2 }),
   ferry: side('Bến Đò Vong', 'Con đò đậu giữa dòng, còn trống đúng một chỗ.', 5.5, 'coral', { size: 56, rooms: 7, act: 2, lair: { boss: 'ferryman', name: 'Giữa Dòng', radius: 13 } }),
   mill: outdoor('Đồi Cối Xay', 'Lúa không ai gặt. Cối vẫn quay, không ai biết nó đang xay gì.', 1.6, mill, ['wild', 'ash']), // đường thứ hai từ Hoang Dã tới Tro Tàn
+  // Hai hầm thông nhau: đường tắt từ Đồng Muối sang Rừng Người Chờ, không qua Cảng.
+  mine: side('Mỏ Muối Số Bốn', 'Goòng vẫn chạy đúng ca. Người đẩy goòng thì không.', 4.3, 'salt', { links: ['salt', 'bridal'], size: 52, ring: true, act: 2 }),
+  bridal: side('Nhà May Khăn Cưới', 'Khăn may xong đã lâu. Chưa cô dâu nào tới lấy.', 5.2, 'coral', { links: ['coral', 'mine'], size: 52, ring: true, act: 2 }),
   // Luôn đứng cuối: hạt giống của vùng khác tính theo thứ tự trong bảng. Bản đồ thật do zones.openRift định mỗi lượt.
   rift: { name: 'Khe Nứt Hư Vô', sub: 'Lấp đầy hư không trước khi vết nứt khép lại', gen: 'dungeon', slot: 'wild', size: 56, tier: 1, links: ['town'], rooms: 8, waypoint: false, respawn: 30 },
 };

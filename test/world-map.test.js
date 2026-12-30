@@ -68,6 +68,11 @@ test('sương: kế bên thì loãng, xa thì kín, Hồi Hai đóng tới khi k
   assert.deepEqual([thrown.coral, thrown.harbor, thrown.salt], ['seen', 'near', 'far']);
 });
 
+test('đường ngầm: chỉ hiện khi đã xuống một trong hai hầm nó nối, còn lại không vẽ đường nổi', () => {
+  const lines = (...ids) => decodeURIComponent(fogArt(new Set(['town', ...ids]), new Set())).split('stroke-dasharray="9 8"').length - 1;
+  assert.deepEqual([lines(), lines('mine'), lines('mine', 'bridal'), lines('icehall'), lines('sunken', 'foundry', 'bridal')], [0, 1, 1, 1, 3]);
+});
+
 test('thẻ vùng: đủ độ khó, quái, boss, hầm phụ, mảnh thư; nơi trong sương không lộ tên', () => {
   const g = makeGame({ at: 'swamp', been: ['wild', 'swamp'], story: { pages: ['births2'] }, feats: { n: { 'boss:matron': 1 } } });
   g.deeds = { defs: [{ id: 'x', name: 'Việc thử', region: 'swamp' }, { id: 'y', name: 'Việc khác', region: 'swamp' }], state: (id) => (id === 'x' ? 'offer' : 'locked'), active: [] };

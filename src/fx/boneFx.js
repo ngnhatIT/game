@@ -6,7 +6,7 @@ import { fxMaterial } from './particles.js';
 import { CALM, soften } from './calm.js';
 import { createComet } from './visuals.js';
 import { skinMaterial, wingBones, wingSkin } from './wings.js';
-import { Kit, makeMaterial, mat, ball, box, tube } from '../entities/models/kit.js';
+import { Kit, blade, makeMaterial, mat, ball, box, robe, tube } from '../entities/models/kit.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -24,7 +24,7 @@ const FS_PATH = /* glsl */`
     float s=vP.y+uLen*.5, age=uT-s/uLen*uFly, d=abs(vP.x)-uHalf;
     float n=fbm(vec2(vP.x*2.6,s*.9)+uSeed), n2=fbm(vec2(vP.x*5.,s*2.2-uT*4.)+uSeed);
     float on=smoothstep(0.,.02,age)*smoothstep(0.,.5,s)*smoothstep(uLen+.04,uLen-.04,s), cool=exp(-max(age,0.)*5.);
-    float inside=smoothstep(.03,-.03,d), edge=exp(-pow((d+.05)*16.,2.))*(.55+.7*n2);
+    float inside=smoothstep(.03,-.03,d), edge=exp(-pow(abs((d+.05)*16.),2.))*(.55+.7*n2);
     float gouge=smoothstep(.3,.0,abs(vP.x+(n-.5)*.7)), ember=smoothstep(.55,.85,n2)*gouge;
     float fade=smoothstep(uFly+.5,uFly+.05,uT);
     float I=edge*(.2+.75*cool)+inside*(.03+.2*n2*n2)*cool+ember*(.3+1.2*cool);
@@ -40,7 +40,7 @@ const FS_CRACK = /* glsl */`
     float reach=smoothstep(uOpen+.02,uOpen-.25,r+(n-.5)*.4*(1.-uRim)), in1=smoothstep(1.02,.98,r);
     float crack=smoothstep(.9,.99,cr)*reach*in1*mix(1.,smoothstep(.35,.95,r),uRim);
     float pit=(1.-uRim)*smoothstep(.42,.12,r+(n-.5)*.35)*uOpen;
-    float line=exp(-pow((r-.985)*46.,2.))+.55*exp(-pow((r-.9)*60.,2.))*step(.3,fract(a*24./6.28318+uTime*.12));
+    float line=exp(-pow(abs((r-.985)*46.),2.))+.55*exp(-pow(abs((r-.9)*60.),2.))*step(.3,fract(a*24./6.28318+uTime*.12));
     float rim=uRim*(line*1.2+exp(-abs(r-.97)*11.)*.28)*smoothstep(0.,.4,uOpen);
     float beat=.8+.2*sin(uTime*9.);
     float dark=mix(smoothstep(1.,.2,r+(n-.5)*.5)*.88, smoothstep(.2,1.,r)*in1*.42, uRim)*uOpen;
@@ -53,7 +53,7 @@ const FS_VORTEX = /* glsl */`
     float r=length(vP), a=atan(vP.y,vP.x), b=a+uTime*2.6-log(max(r,.05))*2.4;
     float n=fbm(vec2(cos(b),sin(b))*2.2+r*2.5), arm=smoothstep(.48,.8,n);
     float in1=smoothstep(1.01,.985,r), body=smoothstep(.18,.85,r);
-    float edge=exp(-pow((r-.985)*44.,2.))*(.75+.6*n)+exp(-abs(r-.97)*12.)*.25;
+    float edge=exp(-pow(abs((r-.985)*44.),2.))*(.75+.6*n)+exp(-abs(r-.97)*12.)*.25;
     gl_FragColor=vec4(uColor*(edge*.8+arm*body*in1*.2)*uFade, in1*body*(.25+.4*n)*uFade);
   }`;
 
@@ -74,8 +74,8 @@ const FS_ABYSS = /* glsl */`
     float r=length(vP)/max(uOpen,.01), a=atan(vP.y,vP.x), b=a+uTime*1.4+log(max(r,.04))*3.2;
     float n=fbm(vec2(cos(b),sin(b))*2.4+r*2.2+uTime*.15), n2=fbm(vec2(cos(b*1.),sin(b))*5.+vec2(0.,log(max(r,.04))*3.+uTime*1.6));
     float in1=smoothstep(1.01,.985,r), arm=smoothstep(.5,.78,n)*smoothstep(.12,.4,r), streak=smoothstep(.58,.8,n2)*smoothstep(1.,.5,r)*smoothstep(.1,.25,r);
-    float hole=smoothstep(.3,.12,r+(n-.5)*.16), rim=exp(-pow((r-.2-(n-.5)*.08)*17.,2.));
-    float edge=exp(-pow((r-.985)*52.,2.))*(.7+.7*n)+exp(-abs(r-.97)*14.)*.2;
+    float hole=smoothstep(.3,.12,r+(n-.5)*.16), rim=exp(-pow(abs((r-.2-(n-.5)*.08)*17.),2.));
+    float edge=exp(-pow(abs((r-.985)*52.),2.))*(.7+.7*n)+exp(-abs(r-.97)*14.)*.2;
     vec3 c=uColor*(edge*.8+arm*.2+streak*.4+rim*.8)*(1.-hole);
     gl_FragColor=vec4(c*uFade*step(r,1.05), in1*(.45+.3*n+hole)*uFade);
   }`;
@@ -109,13 +109,56 @@ const FS_CURSE = /* glsl */`
     I+=line(r-mix(.1,.34,pow(u,2.4)),.006)*.9;
     float veins=smoothstep(.9,1.,1.-abs(fbm(vP*4.-uTime*.2+uSeed)*2.-1.))*smoothstep(.95,.3,r);
     float draw=smoothstep(0.,.12,uK*4.4-fract(a/6.28318+.5)-.02); // ấn tự vẽ vòng quanh trong một phần tư đầu
-    float front=exp(-pow((r-min(uK*5.,1.))*15.,2.))*smoothstep(.34,.12,uK);
+    float front=exp(-pow(abs((r-min(uK*5.,1.))*15.),2.))*smoothstep(.34,.12,uK);
     float melt=smoothstep(.55,1.,uK)*1.25, keep=smoothstep(melt-.12,melt+.02,n+.12), burn=keep*smoothstep(melt+.16,melt,n+.12)*step(.001,melt);
     // Biên tầm hiện ngay từ đầu và tan sau cùng.
     float rim=(line(r-.985,.012)*1.5+exp(-abs(r-.975)*13.)*.32)*smoothstep(0.,.05,uK)*smoothstep(1.,.82,uK);
     float in1=smoothstep(1.005,.985,r), beat=.85+.15*sin(uTime*7.);
     float ink=(I*(.75+.5*n)+veins*.5+burn*.7+.1*n)*draw*keep*in1;
     gl_FragColor=vec4(uColor*(ink*1.35+rim+front*in1*.9)*beat, in1*(.16+.4*smoothstep(1.,.3,r)*draw)*keep*smoothstep(1.,.85,uK));
+  }`;
+
+// Nguyền Khuếch Đại: con mắt tím mở ra giữa đất, răng cưa ở biên chĩa vào trong. y dương là phía máy quay.
+const FS_HEX = /* glsl */`
+  uniform vec3 uColor; uniform float uK, uTime, uSeed; varying vec2 vP;
+  void main(){
+    float r=length(vP), a=atan(vP.y,vP.x), n=fbm(vP*4.+uSeed), n2=fbm(vP*9.-uTime*.3);
+    float open=smoothstep(0.,.12,uK)*(1.-smoothstep(.72,.94,uK)), gone=smoothstep(1.,.86,uK);
+    float d=.5*open*max(1.-vP.x*vP.x/.62,0.)-abs(vP.y), eye=smoothstep(0.,.02,d); // d > 0: trong mắt
+    vec2 q=vP-vec2(.07*sin(uTime*2.3),0.); float ir=length(q), ia=atan(q.y,q.x);
+    float iris=smoothstep(.36,.34,ir)*eye, fib=.35+.65*vn(vec2(cos(ia),sin(ia))*(7.+ir*9.)+uSeed);
+    float slit=smoothstep(.0,.03,.085*max(1.-q.y*q.y*9.,0.)-abs(q.x))*eye;
+    float veins=smoothstep(.86,.99,1.-abs(n*2.-1.))*eye*(1.-iris);
+    float lid=exp(-abs(d)*34.)*open;
+    // Mi mắt là gai, toả ra từ mí.
+    float u=abs(fract(a*18./6.28318)-.5)*2., lash=step(d,0.)*step(.001,open)*smoothstep(0.,.12,1.-max(-d,0.)/(.17+.09*n)-u)*smoothstep(.97,.8,r);
+    float v=abs(fract(a*26./6.28318+uTime*.02)-.5)*2., on=smoothstep(0.,.05,uK)*gone;
+    float tooth=smoothstep(0.,.02,r-.87-.11*v)*smoothstep(1.,.99,r)*on, rim=smoothstep(.972,.982,r)*smoothstep(1.,.992,r)*on;
+    float glare=iris*(1.-slit)*(fib*.95+.5*smoothstep(.27,.34,ir)+.35*smoothstep(.16,.08,ir));
+    vec3 c=uColor*(glare*.8+lid*.6+lash*.3+veins*.25+tooth*(.16+.22*n2)+rim*.75);
+    float dark=eye*.86*(1.-iris*.4)+lash*.55+tooth*.6+smoothstep(1.,.2,r)*.22*on;
+    gl_FragColor=vec4(c,clamp(dark,0.,.94))*smoothstep(1.,.93,uK);
+  }`;
+
+// Nguyền Suy Kiệt: mặt đất khô nứt thành mảng, sinh khí xanh rỉ theo khe về tâm, rễ héo quắp lại.
+const FS_WITHER = /* glsl */`
+  uniform vec3 uColor; uniform float uK, uTime, uSeed; varying vec2 vP;
+  void main(){
+    float r=length(vP); if (r>1.02) discard; float n=fbm(vP*3.+uSeed), n2=fbm(vP*11.+uSeed);
+    vec2 q=vP*6.+uSeed+(n-.5)*1.1, i=floor(q), f=fract(q); float d1=9., d2=9., id=0.;
+    for (float x=-1.;x<2.;x++) for (float y=-1.;y<2.;y++) {
+      vec2 g=vec2(x,y); float e=length(g+vec2(h21(i+g),h21(i+g+37.))-f);
+      if (e<d1) { d2=d1; d1=e; id=h21(i+g+11.); } else if (e<d2) d2=e; }
+    float gap=d2-d1, grow=1.-exp(-uK*9.), reach=grow*1.1, body=smoothstep(reach,reach-.1,r+(n-.5)*.2)*smoothstep(1.,.975,r+(n2-.5)*.05);
+    float wide=.05+.13*smoothstep(1.,.1,r), crack=smoothstep(wide,wide*.25,gap);
+    float drain=.35+.65*smoothstep(.2,1.,sin(r*13.+uTime*6.+n*5.)*.5+.5); // nhịp sáng chạy vào tâm
+    float a=atan(vP.y,vP.x)+(n-.5)*1.6, root=smoothstep(.16+.2*(1.-r),.0,abs(fract(a*9./6.28318)-.5)*2.*r*1.6)*smoothstep(.96,.5,r+n*.2);
+    float melt=smoothstep(.62,1.,uK), keep=smoothstep(melt*1.2-.15,melt*1.2,n2*.6+id*.4+.05);
+    vec3 mud=mix(vec3(.022,.02,.01),vec3(.085,.077,.042),id*.6+n2*.5)*(.55+.9*smoothstep(0.,.35,gap));
+    mud=mix(mud,vec3(.02,.016,.009),root*.85);
+    float rim=smoothstep(.965,.98,r)*smoothstep(1.,.99,r)*smoothstep(0.,.05,uK);
+    vec3 c=mud*(1.-crack)+uColor*crack*drain*(1.-melt)*mix(1.,.16,smoothstep(.15,.85,r))+uColor*rim*.45;
+    gl_FragColor=vec4(c,.93)*max(body*keep,rim*smoothstep(1.,.8,uK));
   }`;
 
 // Cột hồn của Đổi Hồn: sợi hồn cuộn ngược lên và thắt dần vào tâm.
@@ -341,6 +384,57 @@ function throneGeo() {
   return k.build();
 }
 
+// Dấu trên thân quái. Bán kính 1 là sát hông quái, gốc ở chân; đinh cắm quanh ngực, gông đè ngang vai.
+const HEX_NAIL = mat(0x5a3a86, 0.3, 0.4), HEX_LIT = mat(0x7a3cff, 0, 0.4, 0.95), YOKE = mat(0x59563a, 0, 0.9), YOKE_DARK = mat(0x2c2b1e, 0.2, 0.8), ROT_LIT = mat(0x4a5a14, 0, 0.6, 0.85);
+function nailGeo() {
+  const k = new Kit();
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + 0.3, c = Math.cos(a), s = Math.sin(a), y = 1.12 + 0.12 * (i % 2);
+    k.add(tube([[c * 1.5, y + 0.55, s * 1.5], [c * 0.95, y + 0.25, s * 0.95], [c * 0.4, y - 0.08, s * 0.4]], [0.12, 0.1, 0.015], 5, 5), HEX_NAIL);
+    k.add(ball(0.17, 7, 5), HEX_LIT, [c * 1.54, y + 0.57, s * 1.54]);
+  }
+  return k.build();
+}
+function yokeGeo() {
+  const k = new Kit();
+  k.add(box(3, 0.34, 0.42), YOKE, [0, 1.5, 0], [0, 0, 0.06], 1, true);
+  for (const s of [-1, 1]) {
+    k.add(box(0.2, 0.46, 0.54), YOKE_DARK, [s * 0.95, 1.5 + s * 0.05, 0], [0, 0, 0.06], 1, true);
+    k.add(box(0.1, 0.1, 0.46), ROT_LIT, [s * 0.5, 1.51, 0]);
+    for (let i = 0; i < 5; i++) k.add(box(i % 2 ? 0.08 : 0.2, 0.26, i % 2 ? 0.2 : 0.08), YOKE_DARK, [s * 1.38, 1.22 - i * 0.21, 0]);
+    k.add(ball(0.3, 7, 5), YOKE, [s * 1.38, 0.18, 0], [0, 0, 0], 1, true);
+  }
+  return k.build();
+}
+const BRANDS = 48; // shortcut: mỗi lời nguyền vẽ tối đa 48 dấu, bầy quái đông hơn thế trong một vòng thì tăng số này
+
+// Hai bóng hồn của Đổi Hồn: một người trùm áo vác hái, một bộ xương cầm gươm. Mặt nhìn về +Z.
+const SHADE = mat(0x0e2c24, 0, 0.8, 0.3), SHADE_LIT = mat(0x2a9a74, 0, 0.5, 0.78);
+function hoodedGeo() {
+  const k = new Kit();
+  k.add(robe([[1.5, 0.16, 0.13], [1.2, 0.2, 0.16], [0.8, 0.26, 0.24], [0.1, 0.42, 0.44]], { seg: 24, rows: 7, folds: 6, tatter: 0.25 }), SHADE);
+  k.add(ball(0.2, 12, 9), SHADE, [0, 1.72, -0.03], [-0.3, 0, 0], [0.95, 1.15, 1.2]);
+  k.add(ball(0.12, 8, 6), SHADE_LIT, [0, 1.7, 0.13], [0, 0, 0], [0.9, 1.1, 0.7]);
+  for (const s of [-1, 1]) k.add(tube([[s * 0.17, 1.46, 0], [s * 0.42, 1.2, 0.1], [s * 0.4, 1.1, 0.42]], [0.1, 0.09, 0.05], 6), SHADE);
+  k.add(tube([[-0.42, 0.2, 0.42], [-0.4, 2.3, 0.3]], [0.03, 0.03], 5, 2), SHADE);
+  k.add(blade([[0.0, 2.3], [0.5, 2.5], [1.1, 1.9]], [[0.0, 2.12], [0.5, 2.26], [1.1, 1.88]], 0.04, 10), SHADE_LIT, [-0.4, 0, 0.3]);
+  return k.build();
+}
+function bonyGeo(skull) {
+  const k = new Kit();
+  k.add(skull, SHADE_LIT, [0, 1.72, 0.02], [0, 0, 0], 0.62);
+  k.add(tube([[0, 0.9, 0], [0, 1.25, -0.05], [0, 1.6, 0]], [0.05, 0.045, 0.04], 5), SHADE);
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) k.add(tube([[0, 1.5 - i * 0.12, -0.08], [s * (0.21 - i * 0.02), 1.46 - i * 0.12, 0.03], [s * 0.05, 1.4 - i * 0.12, 0.17]], [0.028, 0.03, 0.02], 5), i % 2 ? SHADE : SHADE_LIT);
+  k.add(box(0.3, 0.12, 0.16), SHADE, [0, 0.9, 0]);
+  for (const s of [-1, 1]) {
+    k.add(tube([[s * 0.2, 1.5, 0], [s * 0.38, 1.22, 0], [s * 0.34, 1.05, 0.3]], [0.05, 0.035, 0.04], 5), SHADE);
+    k.add(tube([[s * 0.11, 0.9, 0], [s * 0.15, 0.5, 0.1 * s], [s * 0.15, 0.03, -0.12 * s]], [0.055, 0.04, 0.045], 5), SHADE);
+  }
+  k.add(tube([[-0.34, 1.05, 0.3], [-0.36, 1.5, 0.75], [-0.38, 1.85, 1.1]], [0.035, 0.05, 0.004], 4), SHADE_LIT);
+  return k.build();
+}
+const GHOSTS = 3; // bóng dẫn đầu và hai bóng sót lại phía sau
+
 // Cọc máu: ba ngạnh xoắn quanh một mũi, gốc nằm ở mặt đất.
 const CLOT = mat(0x8a1014, 0, 0.32), GLOW_CLOT = mat(0x2a0406, 0, 0.4, 0.9);
 function stakeGeo() {
@@ -391,6 +485,10 @@ export class BoneFx {
     this.cyclones = kind(1, this.makeCyclone, this.stepCyclone);
     this.graves = kind(12, this.makeGrave, this.stepGrave);
     this.curses = kind(3, this.makeCurse, this.stepCurse);
+    this.hexes = kind(1, () => this.makeCurse(FS_HEX), this.stepCurse);
+    this.withers = kind(1, () => this.makeCurse(FS_WITHER), this.stepCurse);
+    this.shades = kind(2, this.makeShade, this.stepShade);
+    this.brands = { amplify: this.makeBrand(nailGeo(), 0x8a3cff), decrepify: this.makeBrand(yokeGeo(), 0x9acc20) };
     this.wyrms = kind(2, this.makeWyrm, this.stepWyrm); // Lượn Về: con sau hiện khi con trước còn đang tan
     this.gates = kind(1, this.makeGate, this.stepGate);
     this.thrones = kind(1, this.makeThrone, this.stepThrone);
@@ -400,10 +498,14 @@ export class BoneFx {
 
   // Dùng chung vòng đời pool của Effects: cùng dạng `kinds`, `uTime`.
   spawn(pool, duration) { return Effects.prototype.spawn.call(this, pool, duration); }
-  update(dt, time) { Effects.prototype.update.call(this, dt, time); }
+  update(dt, time) {
+    Effects.prototype.update.call(this, dt, time);
+    for (const b of Object.values(this.brands)) this.stepBrand(b, dt);
+  }
   clear() {
     for (const pool of this.kinds) for (const o of pool.active) o.target = o.to = o.valid = null;
     Effects.prototype.clear.call(this);
+    for (const { mesh, list } of Object.values(this.brands)) { list.length = 0; mesh.visible = false; }
   }
 
   flat(fs, extra) {
@@ -970,21 +1072,43 @@ export class BoneFx {
   }
 
   // ---- Ấn nguyền: biên hiện ngay, chữ tự vẽ rồi rã
-  makeCurse() {
-    const { mesh, u } = this.flat(FS_CURSE, { uK: val(0), uSeed: val(0) });
+  makeCurse(fs = FS_CURSE) {
+    const { mesh, u } = this.flat(fs, { uK: val(0), uSeed: val(0) });
     u.uExt.value.setScalar(MARGIN);
     mesh.position.y = 0.06;
     return { obj: mesh, u, r: 1, color: 0, drip: 0 };
   }
 
   curse(x, z, { radius = 5, color = 0x9a3aff, duration = 1.2 } = {}) {
-    const o = this.spawn(this.curses, duration);
+    this.engrave(this.curses, x, z, radius, color, duration);
+  }
+
+  /** Hai lời nguyền của Tử Linh Sư, mỗi lời một hình trên đất. */
+  hex(x, z, { radius = 5, duration = 1.3 } = {}) {
+    const o = this.engrave(this.hexes, x, z, radius, 0x8a34f0, duration);
+    o.obj.rotation.y = Math.PI / 4; // mắt nằm ngang trong khung hình
+    const p = Object.assign(this.p, WISP);
+    p.x = x; p.y = 0.3; p.z = z; p.count = 26; p.color = 0x8a34f0; p.color2 = 0x1a0830; p.speed = radius; p.drag = 2; p.radius = 0.6;
+    this.particles.emit(p);
+  }
+
+  wither(x, z, { radius = 5, duration = 1.4 } = {}) {
+    this.engrave(this.withers, x, z, radius, 0x86a32e, duration);
+    const p = Object.assign(this.p, DUST);
+    p.x = x; p.z = z; p.count = 26; p.color = 0x5c5a30; p.speed = 1.2; p.radius = radius * 0.75;
+    this.particles.emit(p);
+    p.count = 1;
+  }
+
+  engrave(pool, x, z, radius, color, duration) {
+    const o = this.spawn(pool, duration);
     o.obj.position.x = x; o.obj.position.z = z;
     o.obj.scale.set(radius * MARGIN, 1, radius * MARGIN);
     Object.assign(o, { r: radius, color, drip: 0 });
     o.u.uColor.value.set(color);
     o.u.uSeed.value = Math.random() * 50;
     this.stepCurse(o, 0);
+    return o;
   }
 
   stepCurse(o, dt) {
@@ -999,5 +1123,91 @@ export class BoneFx {
       }
     }
     return k >= 1;
+  }
+
+  // ---- Dấu nguyền trên thân: đinh từ trên cắm xuống, gông từ trên đè xuống, rụng khi hết hạn hoặc quái chết
+  makeBrand(geo, color) {
+    const m = soften(makeMaterial(color)), mesh = this.swarm(geo, BRANDS, m);
+    m.userData.u.uTime = this.uTime;
+    m.userData.u.uGlow.value = 1;
+    m.userData.u.uTint.value = 0.7;
+    mesh.visible = false;
+    this.scene.add(mesh);
+    return { mesh, list: [], at: new THREE.Object3D() };
+  }
+
+  /** Quái `m` mang dấu `kind` tới khi `valid()` thôi đúng; yểm lại thì dấu cũ được gia hạn. */
+  brand(kind, m, valid) {
+    const { list } = this.brands[kind], old = list.find((o) => o.m === m);
+    if (old) Object.assign(old, { valid, out: 0 });
+    else if (list.length < BRANDS) list.push({ m, valid, t: -0.12 * Math.random(), out: 0 });
+  }
+
+  stepBrand({ mesh, list, at }, dt) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const o = list[i];
+      o.t += dt;
+      if (o.out > 0 || !o.m.alive || !o.valid()) o.out += dt;
+      if (o.out >= 0.22) list.splice(i, 1);
+    }
+    mesh.visible = list.length > 0;
+    mesh.count = list.length;
+    if (!mesh.visible) return;
+    list.forEach(({ m, t, out }, i) => {
+      const fall = clamp01(t / 0.16), tall = (m.rig?.height ?? 1.9) / 1.9, wide = Math.max(0.3, (m.r ?? 0.5) * 0.72) * (1 - out / 0.22);
+      at.position.set(m.x, (m.y ?? 0) + (1 - fall * fall) * 2.4, m.z);
+      at.rotation.y = m.yaw ?? 0;
+      at.scale.set(wide, tall * 0.92 * (1 + 0.12 * Math.sin(clamp01(t / 0.3) * Math.PI)), wide).multiplyScalar(t < 0 ? 0.001 : 1);
+      at.updateMatrix();
+      mesh.setMatrixAt(i, at.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---- Bóng hồn của Đổi Hồn: hai kẻ lướt qua nhau, mỗi kẻ vòng một phía
+  makeShade() {
+    const obj = new THREE.Group(), m = soften(makeMaterial(SOUL)), mu = m.userData.u;
+    mu.uTime = this.uTime;
+    mu.uTint.value = 0.6;
+    this.shadeGeos ??= [hoodedGeo(), bonyGeo(this.skullGeo)];
+    const bodies = this.shadeGeos.map((geo) => this.swarm(geo, GHOSTS, m));
+    obj.add(...bodies);
+    return { obj, bodies, mu, at: new THREE.Object3D(), fx: 0, fz: 0, tx: 0, tz: 0, drip: 0 };
+  }
+
+  /** `a` là chỗ người vừa rời đi, `b` là chỗ người vừa tới. */
+  trade(a, b, { duration = 0.5 } = {}) {
+    [[a, b], [b, a]].forEach(([from, to], i) => {
+      const o = this.spawn(this.shades, duration);
+      Object.assign(o, { fx: from.x, fz: from.z, tx: to.x, tz: to.z, drip: 0 });
+      o.bodies.forEach((mesh, j) => { mesh.visible = i === j; });
+      this.stepShade(o, 0);
+    });
+  }
+
+  stepShade(o, dt) {
+    const { at, mu } = o, body = o.bodies.find((b) => b.visible), dx = o.tx - o.fx, dz = o.tz - o.fz, l = Math.hypot(dx, dz) || 1, wide = Math.min(2.2, 1 + l * 0.16);
+    const put = (k) => { // cả hai cùng lệch sang phải mình nên đi ngang qua nhau chứ không đâm vào nhau
+      const e = k * k * (3 - 2 * k), w = Math.sin(e * Math.PI) * wide;
+      at.position.set(o.fx + dx * e - (dz / l) * w, 0.1 + Math.sin(e * Math.PI) * 0.35, o.fz + dz * e + (dx / l) * w);
+    };
+    const out = clamp01((o.t - o.dur) / 0.22);
+    for (let i = 0; i < GHOSTS; i++) {
+      put(clamp01(o.t / o.dur - i * 0.13));
+      at.rotation.set(0.3 * (1 - out), Math.atan2(dx, dz), 0, 'YXZ');
+      at.scale.setScalar(1.3 * (1 - i * 0.16));
+      at.updateMatrix();
+      body.setMatrixAt(i, at.matrix);
+    }
+    body.instanceMatrix.needsUpdate = true;
+    mu.uDissolve.value = out;
+    mu.uGlow.value = 1 - out;
+    if (!out) for (o.drip += dt * 70; o.drip >= 1; o.drip--) {
+      const p = Object.assign(this.p, Math.random() < 0.4 ? SMOKE : WISP);
+      put(clamp01(o.t / o.dur - Math.random() * 0.3));
+      p.x = at.position.x; p.y = 0.3 + Math.random() * 1.5; p.z = at.position.z;
+      this.particles.emit(p);
+    }
+    return out >= 1;
   }
 }

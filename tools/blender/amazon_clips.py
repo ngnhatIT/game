@@ -1,9 +1,11 @@
-"""Động tác của Nữ Chiến Binh: cung ở tay phải, tay trái kéo dây hoặc cầm lao. Tên rời dây, lao rời tay ở t = 0.45."""
+"""Động tác của Nữ Chiến Binh: cung ở tay phải, tay trái kéo dây; đâm và ném thì cất cung ra sau lưng, rút lao bằng tay phải. Tên rời dây, lao rời tay ở t = 0.45."""
 import math
+from mathutils import Matrix
 from skeleton import C, DEFAULT, V, Solver, sample, track
 
-# draw: 0 dây nghỉ, 1 dây theo tay trái; ar: có tên trên dây; lan: có lao trong tay trái, chỉ theo ld.
-STAND = {**DEFAULT, 'draw': 0.0, 'ar': 0.0, 'lan': 0.0, 'ld': (0, 1, 0),
+# draw: 0 dây nghỉ, 1 dây theo tay trái; ar: có tên trên dây; vib: dây và cánh cung rung sau khi buông.
+# lan: lao trong tay phải, chỉ theo dir (0 là đeo lưng); bk: cung ở sau lưng.
+STAND = {**DEFAULT, 'draw': 0.0, 'ar': 0.0, 'vib': 0.0, 'lan': 0.0, 'bk': 0.0,
          'hips': (0.02, 0, 0.93), 'hrot': (0, -16, 2), 'spine': (1, -6, -2), 'head': (2, 6, 0),
          'w': (0.4, 0.2, 1.08), 'dir': (0.06, 0.34, 0.92), 'edge': (0.35, 1, 0), 'er': (1, -0.5, -0.5),
          'lh': (-0.33, 0.1, 0.96), 'lpalm': (0.25, 1, -0.1), 'el': (-1, -0.7, -0.3),
@@ -16,20 +18,31 @@ TAU = math.tau
 class HunterSolver(Solver):
     def solve(self, P):
         G = super().solve(P)
+        body = G['chest'] @ self.rest['chest'].inverted()
+        turn, palm, spear = body.to_3x3(), G['weapon'].translation.copy(), G['weapon'].to_3x3() @ V((0, 1, 0))
+
+        def lay(name, axis, d, at):
+            self.place(G, name, C(axis).rotation_difference(d).to_matrix() @ self.rest[name].to_3x3(), at)
+        if P['bk'] > 0.5:
+            d, e = turn @ C((-0.5, 0, 0.87)), turn @ C((0, 1, 0))
+            self.place(G, 'weapon', Matrix((d.cross(e), d, e)).transposed(), body @ C((0.02, -0.36, 1.27)))
+        lay('lance', (0, 1, 0), spear if P['lan'] > 0.5 else turn @ C((0.56, -0.06, 0.83)), palm if P['lan'] > 0.5 else body @ C((0.03, -0.3, 1.2)))
         m = self.attach(G, 'nock')
         rest = m.translation.copy()
         hand = G['hand_L'] @ V((0, 0.075, 0))
-        at = rest.lerp(hand, P['draw'])
+        shake = P['vib'] * math.sin(P['vib'] * 45)
+        at = rest.lerp(hand, P['draw']) + G['weapon'].to_3x3() @ V((0, 0, 0.035 * shake))
+        # Kéo dây tới đâu cánh cung cong tới đó, buông ra thì bật quá đà rồi rung.
+        pull = math.radians(21 * min(1, (at - rest).length / 0.6) * P['draw'] - 6 * shake)
+        side = G['weapon'].to_3x3() @ V((1, 0, 0))
+        for n, k in (('bend_U', -1), ('bend_D', 1)):
+            self.place(G, n, Matrix.Rotation(k * pull, 3, side) @ self.attach(G, n).to_3x3())
         self.place(G, 'nock', m.to_3x3(), at)
         fwd = (G['weapon'].to_3x3() @ self.rest['weapon'].to_3x3().inverted() @ C((0, 1, 0))).normalized()
         aim = (rest + fwd * 0.18 - at).normalized()  # tên luôn gác qua tay cầm cung
         self.place(G, 'arrow', fwd.rotation_difference(aim).to_matrix() @ m.to_3x3(), at)
         if P['ar'] < 0.5:  # chưa lắp thì nằm trong ống tên sau vai
-            body = (G['chest'] @ self.rest['chest'].inverted())
-            down = (body.to_3x3() @ C((0.313, -0.095, -0.945))).normalized()
-            self.place(G, 'arrow', C((0, 1, 0)).rotation_difference(down).to_matrix() @ self.rest['arrow'].to_3x3(), body @ C((-0.285, -0.195, 1.83)))
-        d = C(P['ld']).normalized()
-        self.place(G, 'lance', C((0, 1, 0)).rotation_difference(d).to_matrix() @ self.rest['lance'].to_3x3(), hand if P['lan'] > 0.5 else V((0, 0, -4)))
+            lay('arrow', (0, 1, 0), (turn @ C((0.313, -0.095, -0.945))).normalized(), body @ C((-0.285, -0.195, 1.83)))
         return G
 
     def key(self, G, frame):
@@ -79,8 +92,8 @@ def run(t):
             'lh': (-0.3 + 0.05 * c, 0.1 + 0.24 * c, 1.08 + 0.08 * c), 'lpalm': (0.3, 0.6, 0.6), 'el': (-0.7, -1, -0.2)}
 
 
-AIM = {'hips': (0, 0.0, 0.88), 'hrot': (0, -52, 0), 'spine': (-2, -30, 0), 'head': (3, 0, -5), 'w': (0.05, 0.74, 1.46), 'dir': (-0.16, 0.0, 1), 'edge': (0, 1, 0),
-       'fr': (0.12, 0.26, 0.1), 'fl': (-0.16, -0.26, 0.1), 'fry': 6, 'fly': -58, 'er': (1, -0.2, -0.3)}
+AIM = {'hips': (0, -0.05, 0.86), 'hrot': (-3, -52, 0), 'spine': (-7, -30, 0), 'head': (3, 0, -5), 'w': (0.05, 0.74, 1.46), 'dir': (-0.16, 0.0, 1), 'edge': (0, 1, 0),
+       'fr': (0.13, 0.32, 0.1), 'fl': (-0.17, -0.34, 0.1), 'fry': 6, 'fly': -58, 'er': (1, -0.2, -0.3)}
 CHEEK = {'lh': (-0.01, 0.03, 1.48), 'el': (-0.4, -1, 0.3), 'lpalm': (0.2, 0.2, -1)}
 
 
@@ -92,10 +105,11 @@ def shot(full, aim={}, cheek={}, after={}, hold=0.34):
         (0.09, 'io', {'draw': 0.0, 'w': (0.22, 0.46, 1.2), 'dir': (-0.12, 0.1, 1), 'edge': (0.1, 1, 0), 'lh': (0.1, 0.3, 1.18), 'lpalm': (0.2, 0.2, -1)}),
         (0.11, 'lin', {'ar': 1.0, 'draw': 1.0}),
         (hold, 'out', {**a, **c}),
-        (0.449, 'lin', {'lh': plus(c['lh'], (-0.01, -0.03 * full, 0.005)), 'spine': plus(a['spine'], (-2 * full, -2, 0))}),
-        (0.45, 'lin', {'draw': 0.0, 'ar': 0.0}),
-        (0.54, 'out', {'lh': (-0.2 - 0.12 * full, -0.24, 1.44), 'w': plus(a['w'], (0.01, 0.02, -0.05 * full)), 'dir': (-0.28, 0.28 * full, 1), 'spine': plus(a['spine'], (5 * full, 4, 0)), **after}),
-        (0.68, 'lin', {}),
+        (0.449, 'lin', {'lh': plus(c['lh'], (-0.01, -0.05 * full, 0.005)), 'hips': plus(a['hips'], (0, -0.03 * full, -0.01)), 'spine': plus(a['spine'], (-2 * full, -2, 0))}),
+        (0.45, 'lin', {'draw': 0.0, 'ar': 0.0, 'vib': 1.0}),
+        # Buông: người đổ theo tên, tay kéo văng ra sau, cung ngả tới trước trong lòng bàn tay.
+        (0.56, 'out', {'vib': 0.55, 'hips': plus(a['hips'], (0, 0.1 * full, -0.02)), 'lh': (-0.26 - 0.14 * full, -0.28, 1.42), 'w': plus(a['w'], (0.01, 0.03, -0.06 * full)), 'dir': (-0.28, 0.42 * full, 1), 'spine': plus(a['spine'], (11 * full, 5, 0)), **after}),
+        (0.72, 'lin', {'vib': 0.0}),
         (1, 'io', REST))
 
 
@@ -113,31 +127,45 @@ volley = shot(1.0, {'hips': (0, -0.04, 0.86), 'spine': (-20, -28, 0), 'head': (-
 _st = [G0, (0.09, 'io', {'w': (0.2, 0.46, 1.1), 'dir': (-0.12, 0.1, 1), 'edge': (0.1, 1, 0), 'lh': (0.08, 0.3, 1.1), 'lpalm': (0.2, 0.2, -1)}), (0.11, 'lin', {'ar': 1.0, 'draw': 1.0})]
 _low = {**AIM, 'hips': (0, -0.04, 0.6), 'w': (0.05, 0.74, 1.2), 'fr': (0.13, 0.36, 0.1), 'fl': (-0.14, -0.34, 0.14), 'flp': -60, 'fly': -20, 'kl': (-0.3, 1, -0.4)}
 for i, t0 in enumerate((0.3, 0.5, 0.7)):
-    _st += [(t0, 'out', {**_low, 'lh': (-0.02, 0.02, 1.2), 'el': (-0.5, -1, 0.2), 'draw': 1.0, 'ar': 1.0}), (t0 + 0.149, 'lin', {'lh': (-0.03, -0.02, 1.2)}), (t0 + 0.15, 'lin', {'draw': 0.0, 'ar': 0.0}), (t0 + 0.17, 'out', {'lh': (-0.12, -0.12, 1.2)})]
-strafe = keys(*_st, (1, 'io', REST))
+    _st += [(t0, 'out', {**_low, 'lh': (-0.02, 0.02, 1.2), 'el': (-0.5, -1, 0.2), 'draw': 1.0, 'ar': 1.0, 'vib': 0.0}), (t0 + 0.149, 'lin', {'lh': (-0.03, -0.02, 1.2)}), (t0 + 0.15, 'lin', {'draw': 0.0, 'ar': 0.0, 'vib': 1.0}), (t0 + 0.17, 'out', {'lh': (-0.16, -0.16, 1.2), 'vib': 0.3})]
+strafe = keys(*_st, (0.9, 'lin', {'vib': 0.0}), (1, 'io', REST))
 
-# Phóng lao tay trái: vặn người, bước chân phải, quật cả vai.
+# Rút lao: tay phải vòng ra sau vai cất cung, cầm lao kéo lên.
+_reach = {'w': (0.24, -0.14, 1.6), 'dir': (0.2, 0.75, 0.6), 'edge': (0, -0.6, 0.8), 'er': (1, 0.2, 0.1)}
+# Cất lao, lấy lại cung.
+_swap = [(0.84, 'io', {**_reach, 'hips': (0.02, 0.02, 0.9), 'hrot': STAND['hrot'], 'spine': STAND['spine'], 'free': 1.0, 'lh': (-0.32, 0.12, 1.05)}), (0.85, 'lin', {'lan': 0.0, 'bk': 0.0}), (1, 'io', REST)]
+
+# Phóng lao: vặn người lấy đà, tay trái chỉ đích, chân trái bước tới, quật cả vai.
 throw = keys(
     G0,
-    (0.1, 'io', {'lh': (-0.3, -0.12, 1.4), 'lpalm': (0, 1, 0), 'ld': (0.05, 1, 0.1)}),
-    (0.11, 'lin', {'lan': 1.0}),
-    (0.31, 'out', {'hips': (0, -0.12, 0.86), 'hrot': (-6, -46, 0), 'spine': (-12, -34, -8), 'head': (0, 0, 0), 'lh': (-0.2, -0.4, 1.7), 'lpalm': (0.05, 1, 0.12), 'ld': (0.05, 1, 0.16), 'el': (-0.8, -0.8, 0.4),
-                   'w': (0.26, 0.5, 1.3), 'dir': (0.5, 0.2, 0.85), 'fr': (0.13, 0.3, 0.16), 'frp': 14, 'fl': (-0.15, -0.3, 0.1), 'fly': -50}),
-    (0.449, 'in', {'hips': (0, 0.14, 0.82), 'hrot': (10, 20, 0), 'spine': (14, 26, 6), 'lh': (-0.16, 0.66, 1.62), 'ld': (0.02, 1, -0.04), 'lpalm': (0, 1, -0.1), 'el': (-1, -0.1, 0.4), 'w': (0.46, 0.04, 1.1), 'dir': (0.3, 0.4, 0.86),
-                   'fr': (0.13, 0.36, 0.1), 'frp': 0, 'fl': (-0.14, -0.36, 0.14), 'flp': -34}),
+    (0.1, 'io', {**_reach, 'spine': (-4, 14, 0)}),
+    (0.11, 'lin', {'lan': 1.0, 'bk': 1.0}),
+    (0.31, 'out', {'hips': (0, -0.14, 0.86), 'hrot': (-6, 40, 0), 'spine': (-14, 30, 8), 'head': (0, 0, 0), 'w': (0.24, -0.34, 1.72), 'dir': (-0.05, 1, 0.12), 'er': (0.9, -0.5, 0.2),
+                   'lh': (-0.2, 0.56, 1.5), 'lpalm': (0.2, 0.3, -1), 'el': (-1, -0.2, -0.4), 'fr': (0.15, -0.36, 0.1), 'fry': 50, 'fl': (-0.13, 0.2, 0.18), 'flp': 14, 'fly': -4}),
+    (0.449, 'in', {'hips': (0, 0.16, 0.81), 'hrot': (10, -22, 0), 'spine': (15, -28, -6), 'w': (0.12, 0.62, 1.62), 'dir': (-0.02, 1, -0.06), 'er': (1, -0.1, 0.4), 'lh': (-0.34, -0.12, 1.16), 'el': (-1, -0.7, 0),
+                   'fl': (-0.13, 0.42, 0.1), 'flp': 0, 'fr': (0.14, -0.36, 0.15), 'frp': -36, 'fry': 20}),
     (0.45, 'lin', {'lan': 0.0}),
-    (0.58, 'out', {'spine': (24, 34, 8), 'lh': (0.16, 0.52, 1.0), 'lpalm': (0.4, 0.4, -0.8)}),
+    (0.58, 'out', {'spine': (26, -34, -8), 'w': (-0.12, 0.5, 1.02), 'dir': (-0.3, 0.9, -0.3)}),
     (0.68, 'lin', {}),
-    (1, 'io', REST))
+    *_swap)
 
-# Liên hoàn đâm lao: ba nhát giật, nhát nào cũng duỗi hết tay.
-_fd = [G0, (0.06, 'io', {'lh': (-0.32, 0.05, 1.2), 'lpalm': (0, 1, 0)}), (0.07, 'lin', {'lan': 1.0}),
-       (0.18, 'out', {'hips': (0, -0.04, 0.84), 'hrot': (2, -34, 0), 'spine': (4, -24, 0), 'head': (4, 0, 0), 'lh': (-0.26, -0.12, 1.26), 'el': (-1, -0.8, 0.2), 'w': (0.42, 0.24, 1.2), 'dir': (0.5, 0.3, 0.8), 'fr': (0.15, 0.0, 0.1), 'fl': (-0.12, 0.2, 0.1), 'fly': -10})]
-for i, (t0, x, z) in enumerate(((0.3, 0.06, 1.3), (0.45, -0.12, 1.06), (0.6, 0.0, 1.42))):
-    _fd += [(t0, 'in', {'hips': (0, 0.14, 0.8), 'hrot': (8, 24, 0), 'spine': (8, 18, 0), 'lh': (x, 0.7, z), 'ld': (0, 1, (z - 1.25) * 0.4), 'fl': (-0.12, 0.42, 0.1), 'fr': (0.15, -0.3, 0.12), 'frp': -24})]
-    if i < 2:
-        _fd += [(t0 + 0.075, 'out', {'hips': (0, 0.04, 0.82), 'hrot': (4, -20, 0), 'spine': (4, -16, 0), 'lh': (-0.26, 0.0, 1.26)})]
-fend = keys(*_fd, (0.74, 'out', {}), (0.9, 'io', {'lh': (-0.32, 0.1, 1.08), 'hips': (0.02, 0.04, 0.9), 'hrot': STAND['hrot'], 'spine': STAND['spine']}), (0.91, 'lin', {'lan': 0.0}), (1, 'io', REST))
+# Đâm liên hoàn hai tay: thấp gối, mỗi nhát thu về hông rồi bung cả người.
+_coil = {'hips': (0, -0.1, 0.8), 'hrot': (4, 44, 0), 'spine': (4, 22, 0), 'head': (4, 0, 0), 'w': (0.24, -0.26, 1.16), 'dir': (-0.12, 1, 0.06), 'edge': (0, 0, 1), 'er': (1, -0.8, 0.1), 'free': 0.0, 'grip': 0.5, 'el': (-1, -0.2, -0.6),
+         'fl': (-0.13, 0.24, 0.1), 'fly': -4, 'fr': (0.16, -0.34, 0.1), 'fry': 56}
+
+
+def stab(x, z, tilt):
+    return {'hips': (0, 0.2, 0.74), 'hrot': (10, -8, 0), 'spine': (12, -12, 0), 'w': (x, 0.44, z), 'dir': (-x * 0.5, 1, tilt), 'grip': 0.24, 'er': (1, -0.3, 0.2), 'fl': (-0.13, 0.52, 0.1), 'fr': (0.16, -0.36, 0.16), 'frp': -40}
+
+
+_draw = [G0, (0.1, 'io', _reach), (0.11, 'lin', {'lan': 1.0, 'bk': 1.0}), (0.3, 'out', _coil)]
+_fd = list(_draw)
+for t0, x, z, tilt in ((0.44, 0.1, 1.24, -0.02), (0.57, 0.02, 1.08, 0.14), (0.7, 0.12, 1.4, -0.12)):
+    _fd += [(t0, 'in', stab(x, z, tilt)), (t0 + 0.03, 'lin', {})] + ([(t0 + 0.08, 'out', {**_coil, 'w': (0.22, -0.12, 1.2), 'hips': (0, 0.0, 0.78), 'fr': (0.16, -0.4, 0.12)})] if t0 < 0.7 else [])
+fend = keys(*_fd, *_swap)
+# Một nhát xốc dài: lấy đà sâu, nhoài hết người rồi giữ.
+lunge = keys(*_draw, (0.36, 'out', {'hips': (0, -0.18, 0.76), 'spine': (0, 30, 0), 'w': (0.26, -0.36, 1.12)}), (0.45, 'in', {**stab(0.06, 1.18, 0.0), 'hips': (0, 0.28, 0.68), 'fl': (-0.13, 0.62, 0.1), 'fr': (0.16, -0.3, 0.17), 'frp': -46, 'spine': (16, -16, 0)}),
+             (0.52, 'out', {'w': (0.06, 0.5, 1.16)}), (0.68, 'lin', {}), *_swap)
 
 # Gọi: đưa cung chéo ra sau, tay trái vút cao rồi quật xuống ra lệnh.
 cast = keys(
@@ -175,7 +203,7 @@ revive = keys(
 
 CLIPS = {
     'idle': (90, idle), 'run': (18, run), 'attack1': (22, attack1), 'attack2': (22, attack2), 'attack3': (30, attack3), 'shoot': (26, shoot), 'volley': (28, volley), 'strafe': (36, strafe),
-    'throw': (26, throw), 'fend': (30, fend), 'cast': (28, cast), 'dash': (14, dash), 'hurt': (12, hurt), 'dead': (42, keys(*_fall)), 'revive': (40, revive),
+    'throw': (26, throw), 'fend': (30, fend), 'lunge': (28, lunge), 'cast': (28, cast), 'dash': (14, dash), 'hurt': (12, hurt), 'dead': (42, keys(*_fall)), 'revive': (40, revive),
 }
 
 

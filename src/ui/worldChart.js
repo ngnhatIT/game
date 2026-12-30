@@ -31,6 +31,8 @@ export const PLACES = {
   coral: { x: 400, y: 200, r: 80, h: 96 },
   ferry: { x: 190, y: 196, r: 78, h: 96 },
   mill: { x: 396, y: 552, r: 52, h: 84, s: 0.9 },
+  mine: { x: 1080, y: 132, r: 46, h: 64, s: 0.9, name: 'Mỏ Số Bốn' },
+  bridal: { x: 290, y: 98, r: 46, h: 58, s: 0.9, side: true },
 };
 /** Khung chữ của nhãn trên hải đồ, để test canh không nhãn nào đè nhau. Chữ 19 đơn vị, bề ngang ước từ số chữ. */
 export function labelBox(id) {
@@ -157,6 +159,15 @@ const PICTURES = {
     many(5, (i) => { const x = -30 + i * 16, y = -17 - Math.sin((i / 4) * 3) * 3; return [ink(`M${x} ${y}V${y - 15}`, 1.5), ball(x, y - 18, 8, '#ffc46a', 'opacity=".35"'), solid(`M${x - 3} ${y - 22}h6v7h-6Z`, '#ffdf9a', 1.1)]; }),
     // con đò, người chống sào, một chỗ trống
     solid('M-30 -4C-22 7 20 7 32 -6L22 -3H-20Z', '#a07a50', 1.7), at(14, -3, 0.62, solid('M-9 0C-11 -20 -9 -36 -3 -42C-7 -52 7 -54 6 -43C12 -36 12 -18 10 0Z', '#2b211a', 2)), ink('M27 -56L16 12', 2), ink('M-18 -4V-11H-6V-4M-18 -11V-18', 1.6), ink('M-60 0h18M36 4h20M-40 8h14M10 11h22', 1, '#7e8b96')],
+  // giá trục trên miệng mỏ, đường ray chạy ra, goòng đầy muối
+  mine: () => [wash(0, -14, 52, 26, '#e3b9ab', 0.95), solid('M-48 3C-46 -14 -36 -24 -22 -26C-10 -34 8 -34 18 -26C34 -24 46 -12 48 3Z', '#ecd6ca', 1.7), hatch(24, -22, 40, -6, 5, -4, 9),
+    solid('M-16 3V-10C-16 -22 12 -22 12 -10V3Z', '#8a6440', 1.5), fill('M-11 3V-9C-11 -17 7 -17 7 -9V3Z', '#1c130d'),
+    ink('M-22 -25L-6 -60M18 -25L2 -60M-17 -36H13M-13 -46H9M-22 -25L9 -46M18 -25L-13 -46', 2), `<circle cx="-2" cy="-61" r="8.5" fill="#caa46a" stroke="${INK}" stroke-width="1.8"/>`, ink('M-10.5 -61H6.5M-2 -69.5V-52.5M-8 -67L4 -55M-8 -55L4 -67', 0.9), ink('M-2 -53V-22', 1),
+    ink('M-6 3L-20 12M2 3L-8 13M-7 5H1M-11 8H-3M-16 11H-7', 1.3), at(28, 6, 1, ball(-7, 0, 3), ball(7, 0, 3), solid('M-13 -4L-11 -15H11L13 -4Z', '#7a5a3e', 1.5), solid('M-10 -15C-8 -23 -2 -20 0 -24C4 -20 9 -22 10 -15Z', '#f7ebe2', 1.1)), ball(-20, -8, 2.4, '#ffd06a'), ink('M-20 -10V-15H-15', 1.1)],
+  // căn nhà vỏ sò, khăn dài phủ từ mái ra tận bến, kim chỉ dựng bên cửa
+  bridal: () => [wash(0, -14, 52, 28, '#a85a68', 0.6), solid('M-34 2V-26C-34 -50 -14 -56 0 -58C14 -56 34 -50 34 -26V2Z', '#cdb2a6', 1.8), ink('M0 -58V-34M0 -58C-10 -50 -14 -42 -15 -33M0 -58C10 -50 14 -42 15 -33M0 -58C-20 -50 -27 -40 -28 -30M0 -58C20 -50 27 -40 28 -30', 1), ink('M-35 -29C-28 -35 -22 -34 -15 -31C-8 -36 8 -36 15 -31C22 -34 28 -35 35 -29', 1.6),
+    fill('M-9 2V-14C-9 -26 9 -26 9 -14V2Z', '#1c130d'), solid('M-3 -8C-10 -12 -8 -22 0 -23C8 -22 10 -12 3 -8C6 -2 20 4 34 8C16 12 -16 12 -30 8C-16 4 -6 -2 -3 -8Z', '#f3ece2', 1.3), ink('M-1 -7C-4 0 -12 5 -20 8M1 -7C4 0 12 5 22 8M0 -6V10', 0.8), ball(-22, -14, 3, '#ffd9a0'), ball(22, -14, 3, '#ffd9a0'),
+    ink('M44 4L38 -40', 2.4), ink('M44 4L38 -40', 0.8, '#efe0bd'), ink('M38.5 -36C30 -46 46 -52 40 -44C34 -34 52 -30 45 -18C42 -12 50 -8 47 0', 1.4, '#a3283c'), ink('M-34 -26L-43 -36L-41 -46M-43 -36L-50 -39M-36 -14L-46 -20M34 -28L41 -34', 2.4, '#a8505e'), ink('M-40 7q4 -3 8 0M-28 11q4 -3 8 0', 1)],
 };
 
 const COAST = [[70, 335], [160, 300], [262, 316], [372, 288], [470, 304], [560, 282], [655, 298], [745, 274], [900, 268], [1000, 300], [1066, 356], [1040, 418], [1072, 476], [1016, 536], [1024, 606], [972, 664], [990, 742], [936, 802], [946, 872], [760, 884], [520, 876], [300, 888], [110, 872], [92, 800], [58, 724], [84, 640], [52, 560], [80, 480], [56, 400]];
@@ -169,6 +180,12 @@ export function routes() {
 }
 const mid = (id) => { const p = PLACES[id]; return [p.x, p.y - p.h * 0.28]; };
 const TUNNEL = 'M172 712C250 706 330 730 420 726C500 722 532 690 534 620C536 556 548 512 604 505C640 500 640 462 660 444'; // đường ngầm Nhà Thờ Chìm sang Hầm Cốt, luồn dưới các vùng
+/** Mọi đường ngầm: hai đầu và nét vẽ. */
+const TUNNELS = [
+  ['sunken', 'ossuary', TUNNEL],
+  ['foundry', 'icehall', 'M121 436C118 494 190 512 300 506C400 500 470 498 560 500C690 504 780 508 870 498C940 490 968 482 985 474'], // ống gió lò đúc, vòng dưới Tu Viện
+  ['mine', 'bridal', 'M1054 92C1040 52 960 42 860 44C740 46 620 40 520 42C430 44 372 44 322 60'], // lối đào của bà thợ may, men mép biển phía bắc
+];
 const dug = ([a, b]) => REGIONS[a].side && REGIONS[b].side && REGIONS[a].links[0] !== b && REGIONS[b].links[0] !== a;
 function road([a, b]) {
   const [x0, y0] = mid(a), [x1, y1] = mid(b), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), k = a.startsWith('crypt') || b.startsWith('crypt') ? 0 : l * 0.09 * (x0 < x1 ? 1 : -1);
@@ -263,7 +280,7 @@ export function fogArt(seen, near) {
 <filter id="xoay" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .008" numOctaves="4" seed="8"/><feColorMatrix values="0 0 0 0 .06 0 0 0 0 .035 0 0 0 0 .02 3.2 0 0 0 -1.5"/></filter>
 <mask id="lo"><g filter="url(#mo)"><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="#fff"/>${[...near].map((id) => hole(id, '#7a7a7a', 0.95)).join('')}${clear}${[...seen].map((id) => hole(id, '#000', 1)).join('')}<ellipse cx="1120" cy="690" rx="120" ry="330" fill="#000"/><ellipse cx="1070" cy="826" rx="190" ry="90" fill="#000"/></g></mask>`;
   // Đường ngầm là bí mật: chỉ hiện khi đã xuống một trong hai hầm. Đi hết mọi nơi thì sương tan hẳn.
-  const tunnel = seen.has('sunken') || seen.has('ossuary') ? [ink(TUNNEL, 1.6, '#4a2412', 'stroke-dasharray="9 8"'), `<path d="${TUNNEL}" fill="none" stroke="#4a2412" stroke-width="7" stroke-dasharray="1.6 15.4" stroke-dashoffset="4"/>`].join('') : '';
+  const tunnel = TUNNELS.filter(([a, b]) => seen.has(a) || seen.has(b)).map(([, , d]) => [ink(d, 1.6, '#4a2412', 'stroke-dasharray="9 8"'), `<path d="${d}" fill="none" stroke="#4a2412" stroke-width="7" stroke-dasharray="1.6 15.4" stroke-dashoffset="4"/>`]).flat().join('');
   if (Object.keys(PLACES).every((id) => seen.has(id))) return url(doc(tunnel, defs));
   return url(doc(`${tunnel}<g mask="url(#lo)"><rect x="27" y="27" width="${W - 54}" height="${H - 54}" fill="#3a281a" opacity=".965"/><g><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#may)" opacity=".5"/><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#xoay)" opacity=".7"/></g></g>`, defs));
 }

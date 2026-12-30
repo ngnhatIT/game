@@ -1,3 +1,4 @@
+import { Mesh } from 'three';
 import { yawTo } from '../entities/actor.js';
 import { itemPower } from '../loot/items.js';
 import { matDrop } from '../loot/drops.js';
@@ -5,6 +6,7 @@ import { rollGem } from '../loot/gems.js';
 import { canStand, findPath, nearestFree } from '../world/pathfinding.js';
 import { CELL } from '../core/config.js';
 import { toWorld } from '../world/dungeon.js';
+import { prop } from '../world/propModels.js';
 import { Hoard } from '../town/hoard.js';
 import { levelAt, newBand } from './events.js';
 
@@ -27,6 +29,8 @@ export const WARDENS = {
   ossuary: { type: 'cultist', might: 0.7, name: 'Mẹ Aldith', title: 'Người Xếp Xương', affixes: ['bond', 'burst'], guards: ['archer', 'archer', 'archer', 'archer'], trick: 'bones', every: 7, line: 'Bà đếm lại từ đầu mỗi khi có tiếng chân.' },
   icehall: { type: 'revenant', name: 'Torvald', title: 'Người Đi Sau Cùng', affixes: ['swift'], guards: ['shard', 'shard', 'shard', 'shard', 'shard'], trick: 'gale', every: 9, line: 'Đoàn đi qua đủ cả. Ông vẫn đứng ngoái lại.' },
   wreck: { type: 'siren', name: 'Bà Khách Khoang Ba', title: 'Người Giữ Chỗ', affixes: ['bond', 'burst'], guards: ['drowned', 'salter', 'salter', 'salter', 'salter'], trick: 'swell', every: 8, line: 'Chỗ này có người rồi. Chỗ nào cũng có người rồi.' },
+  mine: { type: 'knight', name: 'Cai Bertil', title: 'Người Đẩy Chuyến Thứ Năm', affixes: ['iron'], guards: ['salter', 'salter', 'salter', 'hound', 'hound'], trick: 'haul', every: 8, line: 'Chuồng trục chở bốn người. Ông vẫn gọi người thứ năm.' },
+  bridal: { type: 'wraith', name: 'Bà Maren', title: 'Thợ May Khăn Cưới', affixes: ['bond'], guards: ['cultist', 'cultist', 'siren', 'ghoul', 'ghoul'], trick: 'stitch', every: 7, line: 'Bà ngậm kim giữa răng, hỏi cô dâu cưới ngày nào.' },
 };
 
 /** Kẻ có tên ngoài trời, mỗi vùng hai. Hồi một đứng ở bãi riêng (`camp`: bãi xa thứ mấy, 0 gần nhất, 1 xa nhất); Hồi Hai đi lang từ bãi này sang bãi khác. */
@@ -76,6 +80,25 @@ const boom = (g, at, color, n = 14) => {
   g.audio.play('slam', { x: at.x, z: at.z, volume: 0.45 });
 };
 const along = (g, s, color) => { for (let d = 1; d < s.length; d += 1.6) g.particles.emit({ x: s.x + Math.sin(s.yaw) * d, y: 0.15, z: s.z + Math.cos(s.yaw) * d, count: 5, color, color2: 0x181420, radius: s.width * 0.4, spread: 0.3, dir: [0, 1, 0], speed: 3.5, gravity: 7, size: 0.2, life: 0.6 }); };
+// Goòng chạy tay không người đẩy: chỉ là hình, đòn nằm ở vạch đỏ. `until` để goòng tự biến mất khi trận bị bỏ dở.
+let cart = null;
+function roll(g, m, s, due) {
+  const model = prop('hall_mine_sarcophagus0');
+  if (!model) return;
+  g.combat.after(due - 0.32, () => {
+    cart ??= new Mesh(model.geometry, model.material);
+    m.rig.group.parent.add(cart);
+    cart.rotation.y = s.yaw + TAU / 4;
+    g.audio.play('chain', { x: s.x, z: s.z, volume: 0.6 });
+    g.combat.during(0.64, (k) => { // ngắn hơn khoảng cách hai chuyến, vì cả ba chuyến dùng chung một goòng
+      const d = k * s.length, x = s.x + Math.sin(s.yaw) * d, z = s.z + Math.cos(s.yaw) * d;
+      cart.visible = k < 1;
+      cart.until = g.time + 0.1;
+      cart.position.set(x, Math.abs(Math.sin(k * 26)) * 0.06, z);
+      g.particles.emit({ x, y: 0.12, z, count: 2, color: 0xffc070, color2: 0x5a2010, radius: 0.5, spread: 0.6, speed: 3, up: 1.5, gravity: 9, size: 0.1, life: 0.35 });
+    });
+  }, m);
+}
 const TRICKS = {
   // Gõ ba tiếng: trái, phải, rồi thẳng mặt.
   knock(g, m, t) {
@@ -197,6 +220,29 @@ const TRICKS = {
     for (const turn of [1, 2]) g.combat.after(turn * 0.8, () => blow(turn), m); // vạch nhịp sau chỉ hiện khi nhịp trước sắp bổ xuống
     return 2.6;
   },
+  // Ba chuyến goòng cắt ngang chỗ người đứng, chuyến sau chạy ngược chuyến trước.
+  haul(g, m, t) {
+    const yaw = yawTo(m, t) + TAU / 4, dx = Math.sin(yaw), dz = Math.cos(yaw), side = g.rng.chance(0.5) ? 3 : -3;
+    [0, side, -side].forEach((off, i) => {
+      const x = t.x - dz * off, z = t.z + dx * off, flip = i % 2 ? -1 : 1;
+      const reach = (k) => { let d = 0; while (d < 9 && canStand(g.dungeon, x + dx * k * (d + 1), z + dz * k * (d + 1), 0.4)) d++; return d; };
+      const from = reach(-flip), s = { type: 'line', x: x - dx * flip * from, z: z - dz * flip * from, yaw: yaw + (flip < 0 ? TAU / 2 : 0), length: from + reach(flip), width: 2 }, due = 1.1 + i * 0.65;
+      if (s.length < 3) return;
+      g.combat.strike(s, due, m.damage * 0.8, m, () => { along(g, s, 0xffd8cc); g.camera.shake(0.12); g.audio.play('slam', { x, z, volume: 0.6 }); }, i > 0);
+      roll(g, m, s, due);
+    });
+    return 1.5;
+  },
+  // Mũi khâu: sợi chỉ đỏ đâm chéo qua lại, mũi sau nối đúng đuôi mũi trước, đi xuyên qua chỗ người đứng.
+  stitch(g, m, t) {
+    const yaw = yawTo(m, t), side = g.rng.chance(0.5) ? 2.6 : -2.6, dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const hole = (i) => { const d = 0.6 + i * 2.3, w = i % 2 ? side : -side; return { x: m.x + dx * d + dz * w, z: m.z + dz * d - dx * w }; };
+    for (let i = 0; i < 6; i++) {
+      const a = hole(i), b = hole(i + 1), s = { type: 'line', x: a.x, z: a.z, yaw: yawTo(a, b), length: Math.hypot(b.x - a.x, b.z - a.z), width: 1.25 };
+      g.combat.strike(s, 0.9 + i * 0.2, m.damage * 0.7, m, () => { along(g, s, 0xe03a50); g.effects.beam(a, b, { color: 0xff2a4a, color2: 0x4a0410, duration: 0.5, width: 0.4 }); g.audio.play('shoot', { x: b.x, z: b.z, volume: 0.4 }); }, i > 0);
+    }
+    return 1.2;
+  },
   // Pháo hiệu quét quạt: năm vạch nối nhau từ trái sang phải.
   sweep(g, m, t) {
     const yaw = yawTo(m, t), side = g.rng.chance(0.5) ? 1 : -1;
@@ -229,7 +275,10 @@ export class Wardens {
   settle(record) {
     this.foes = record.monsters?.active.filter((m) => m.alive && m.warden) ?? [];
     this.bands = this.bands.filter((b) => b.boss.alive && b.boss.warden); // bầy của ô cảnh khác vẫn giữ, chỉ đứng yên
-    if (record.memo.hoard && !record.memo.looted) this.#leave(record);
+    if (record.memo.hoard && !record.memo.looted) {
+      record.memo.hoard = this.#clear(record.memo.hoard, record.map); // rương để lại từ trước khi phòng cuối có thêm cổng
+      this.#leave(record);
+    }
     if (!record.monsters || record.map.region !== record.id) return;
     const def = WARDENS[record.id];
     if (def && !record.memo.warden && !this.foes.length) this.#guard(record, record.map.end, def, BIG);
@@ -304,7 +353,7 @@ export class Wardens {
     for (let i = side ? 7 : 4; i > 0; i--) drops.spawn(m.x, m.z, Math.round(rng.range(14, 26) * m.level), null);
     if (side) {
       g.feats?.bump(`warden:${id}`);
-      memo.hoard = this.#clear(m);
+      memo.hoard = this.#clear(m, zones.current.map);
       this.#leave(zones.current);
     }
     g.audio.play('legendary', m);
@@ -312,8 +361,7 @@ export class Wardens {
   }
 
   // Gục ngay trên cổng thì rương dạt ra, không thì bấm F mở rương lại thành qua cổng.
-  #clear({ x, z }) {
-    const { dungeon: map } = this.game;
+  #clear({ x, z }, map) {
     for (const e of map.exits) {
       const ex = toWorld(e.x), ez = toWorld(e.z);
       if (Math.hypot(x - ex, z - ez) >= 3) continue;
@@ -347,6 +395,7 @@ export class Wardens {
 
   update(dt) {
     const g = this.game, now = g.time;
+    if (cart?.visible && now > cart.until) cart.visible = false;
     for (const m of this.foes) {
       const { warden: def, target: t } = m;
       if (!def || !m.alive || !m.awake || !t?.alive) continue;

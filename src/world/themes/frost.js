@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, IRON, SHAPE, WOOD, flat } from '../props.js';
 import { OAK, ROPE, SPIRE, sheet, sub, tone } from '../townProps.js';
-import { baked, grass, limb, meadow } from '../wildProps.js';
+import { baked, grass, limb, meadow, pose } from '../wildProps.js';
 import { MOON_DIR } from '../lighting.js';
 import { toWorld } from '../dungeon.js';
 
@@ -129,6 +129,12 @@ function nun(b, rng, extra, flame) {
   bank(b, rng, 1.35, 1.3, 0.26);
 }
 const weeper = (b, rng, extra) => nun(b, rng, extra, false), vigil = (b, rng, extra) => nun(b, rng, extra, true);
+
+/** Vật mốc: người đàn bà băng chìm tới vai trong hồ nước mắt của mình, hai tay hứng lệ, các nữ tu của Isolde quỳ quanh. */
+function lament(b, rng, extra) {
+  if (b.prop('frost_weeper', [0, 0, 0.7], 0, 0.88)) return; // nhích ra trước và thu lại cho trán lọt khung hình khi đứng ở đường mòn
+  pose(b, extra, [0, 0, 0], [0, -0.785, 0], 2.3, () => weeper(b, rng, extra)); // tượng đã tự quay về camera
+}
 
 /** Vương miện băng: vành tinh thể khổng lồ, lòng nứt sáng. */
 function crown(b, rng, extra) {
@@ -361,6 +367,7 @@ export default {
   sea: [[0.03, 0.05, 0.09], [0.13, 0.2, 0.29]],
   shaft: [0.32, 0.8, 0.72],
   mood: { fog: 0x1b2a42, density: 0.0085, sky: 0xaecbf5, ground: 0x51618a, ambient: 1.1, moon: 0xd4e4ff, moonPower: 2.7, lamp: 70 },
+  landmark: { r: 4.4, high: 4, road: true, draw: lament, lights: [[0, 1.2, 3.6, 0.28, { color: 0x6fd8ff, flame: false, halo: false }], [-2.05, 1.05, 3.8, 0.22, { color: 0x6fd8ff, flame: false }], [2.3, 1.0, 3.9, 0.22, { color: 0x6fd8ff, flame: false }]] },
   props: {
     pine: { top: 6.2, slim: true }, iceSpire: { top: 3.3, slim: true }, prayer: { w: 2, top: 2.8, slim: true },
     windfall: { w: 2, top: 1.3 }, boulder: { top: 1.3 }, floe: { w: 2, top: 1.1 }, weeper: { top: 2.5 }, soldier: { top: 2.5 }, sled: { w: 2, top: 1.3 }, cairn: { top: 1.8 },

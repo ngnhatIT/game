@@ -317,6 +317,9 @@ export function landmarkSite(d) {
   if (!l) return null;
   if (SITES.has(d)) return SITES.get(d);
   const { r, high } = l, h = Math.SQRT1_2, walk = (x, z) => cellAt(d, toCell(x), toCell(z)) > 0, near = Math.ceil((r + 2) / CELL);
+  // `road`: ưu tiên chỗ mà người đi trên đường mòn thấy trọn trong khung hình. `trailAt` bão hòa ở vài đơn vị nên không so được chỗ xa.
+  const road = [], seen = (x, z) => road.filter((p) => { const u = x - p.x, v = z - p.z, ahead = -(u + v) * h; return Math.abs(u - v) * h < 12 && ahead > 0 && ahead < 10; }).length;
+  if (l.road) for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) if (cellAt(d, x, z) === 1 && d.trailAt(toWorld(x), toWorld(z)) < 1.5) road.push({ x: toWorld(x), z: toWorld(z) });
   let best = null;
   for (let cz = -2; cz < d.size; cz++) for (let cx = -2; cx < d.size; cx++) {
     if (cellAt(d, cx, cz)) continue;
@@ -331,7 +334,7 @@ export function landmarkSite(d) {
     if (!clear) continue;
     const fx = x + (r + 3) * front[0], fz = z + (r + 3) * front[1];
     const camp = Math.min(...d.rooms.slice(1).map((c) => Math.hypot(Math.max(c.x * CELL - fx, 0, fx - (c.x + c.w) * CELL), Math.max(c.z * CELL - fz, 0, fz - (c.z + c.h) * CELL))));
-    const score = d.trailAt(fx, fz) + camp * 0.3 + (d.theme.shelf && front[0] === front[1] ? 8 : 0);
+    const score = d.trailAt(fx, fz) + camp * 0.3 + (d.theme.shelf && front[0] === front[1] ? 8 : 0) - Math.min(seen(x, z), 24);
     if (!best || score < best.score) best = { x, z, r, high, score };
   }
   SITES.set(d, best);
