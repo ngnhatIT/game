@@ -5,7 +5,7 @@ const AIR = 0.99, REST = 0.93; // phần tốc độ còn lại mỗi bước: s
 const FLOOR = 0.04;
 const Y = new THREE.Vector3(0, 1, 0);
 const ONE = new THREE.Vector3(1, 1, 1);
-const head = new THREE.Vector3(), goal = new THREE.Vector3(), dir = new THREE.Vector3(), hang = new THREE.Vector3(), shove = new THREE.Vector3(), axis = new THREE.Vector3();
+const head = new THREE.Vector3(), goal = new THREE.Vector3(), dir = new THREE.Vector3(), hang = new THREE.Vector3(), shove = new THREE.Vector3(), back = new THREE.Vector3(), axis = new THREE.Vector3();
 const vel = new THREE.Vector3(), near = new THREE.Vector3(), drag = new THREE.Vector3();
 const a = new THREE.Vector3(), b = new THREE.Vector3();
 const parentQ = new THREE.Quaternion(), worldQ = new THREE.Quaternion(), align = new THREE.Quaternion(), scale = new THREE.Vector3();
@@ -40,6 +40,9 @@ export class Cloth {
           rest: bones.map((o) => ({ p: o.position.clone(), q: o.quaternion.clone() })),
           len: bones.map((o, j) => (bones[j + 1] ?? o).position.length() * k),
           tip: three(), prev: three(), aim: three(),
+          // Dáng nghỉ: phía sau lưng nhìn từ ngực, và mỗi đoạn chĩa ra sau bao nhiêu phần chiều dài.
+          back: sag && new THREE.Vector3(0, 0, -1).applyQuaternion(root.getWorldQuaternion(align)).applyQuaternion(bones[0].parent.getWorldQuaternion(worldQ).invert()),
+          out: sag && bones.map((o) => -dir.copy(Y).applyQuaternion(o.getWorldQuaternion(worldQ)).applyQuaternion(root.getWorldQuaternion(align).invert()).z),
         });
         if (i) this.pairs.push([first + i - 1, first + i, [0, 0, 0]]);
       }
@@ -67,6 +70,7 @@ export class Cloth {
 
   solve(c, steps) {
     M.copy(c.parent.matrixWorld);
+    if (c.sag) { back.copy(c.back).transformDirection(M); back.y = 0; }
     for (let j = 0; j < 3; j++) {
       M.decompose(head, parentQ, scale);
       local.compose(c.rest[j].p, c.rest[j].q, ONE);
@@ -98,6 +102,7 @@ export class Cloth {
       shove.copy(tip);
       this.reach(tip, c.len[j]);
       for (const [from, to, r] of this.body) this.pushOut(tip, from, to, r);
+      if (c.sag) tip.addScaledVector(back, Math.max(0, c.out[j] * c.len[j] * back.length() - dir.subVectors(tip, head).dot(back))); // vạt không lọt vào trong tà áo
       if (tip.y < FLOOR) tip.y = FLOOR;
       const low = Math.max(-1, Math.min(0.99, (FLOOR - head.y) / c.len[j])); // dốc hơn mức này là chui xuống đất
       this.bend(tip, c.turn[j], low, Math.max(low, c.lift[j]), c.len[j]);

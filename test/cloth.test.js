@@ -45,7 +45,7 @@ test('áo choàng luôn rủ dốc xuống dù ngực gập hay giật mạnh', 
 });
 
 test('đứng yên thì áo choàng nằm sau lưng', () => {
-  assert.ok(play(rig(), 120, () => {}).back < 0);
+  assert.ok(play(rig(), 120, () => {}).back < -0.2);
 });
 
 test('ngã xuống đất thì vải trải trên mặt đất', () => {
