@@ -14,7 +14,7 @@ const M = new THREE.Matrix4(), local = new THREE.Matrix4();
 // độ dốc cao nhất từng đoạn được hất lên: càng về gấu càng phải rủ, nên tung mạnh thì thành vòm chứ không dựng như ván.
 const KINDS = [
   { name: 'coat', count: 6, stiff: [0.09, 0.03, 0.02], bend: [0.9, 0.5, 0.5], lift: [0.35, 0.15, 0], ring: true },
-  { name: 'cape', count: 3, stiff: [0.03, 0.012, 0.008], bend: [1.2, 0.7, 0.7], lift: [0.3, -0.1, -0.45] },
+  { name: 'cape', count: 3, stiff: [0.03, 0.012, 0.008], bend: [1.2, 0.7, 0.7], lift: [0.05, -0.2, -0.5] },
 ];
 
 // Trục Z của xương trong hệ thế giới, chỉ lấy một thành phần ngang.
