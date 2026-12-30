@@ -12,6 +12,18 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const refund = (p, amount) => { p.energy = Math.min(p.maxEnergy, p.energy + amount); };
 const draw = (radius, color = LEAF, color2 = 0x1c3a08) => ({ radius, color, color2 });
 
+// Ba kiểu lấy đà: nhóm tên gió giữ vòng lá chung của lớp; nhóm lao quấn điện quanh cán; nhóm săn siết vòng ngắm vào chân.
+function lanceUp(g, p, act, release, color = VOLT, deep = 0xa04c08) {
+  const winding = windUp(g, p, act, { style: 'none' }, release);
+  g.huntFx?.coil(p, winding, { color, deep });
+  return winding;
+}
+function huntUp(g, p, act, color, release, radius) {
+  const winding = windUp(g, p, act, { style: 'none' }, release);
+  g.huntFx?.scent(p, winding, { color, radius });
+  return winding;
+}
+
 // Quái gần `at` nhất trong tầm mà chưa có trong `seen`.
 function nearest(g, at, range, seen = null) {
   let best = null, bestD = range;
@@ -109,17 +121,19 @@ const FEW = 4, GOLD = [0xffcc66, 0x8a4208], WIND_HUE = [0xb4e07a, 0x245a34];
 const pop = (g, m, yaw, [color, deep], size, y = 1.15) => g.huntFx?.burst(m.x, y, m.z, yaw, { color, deep, size });
 
 // ---- Mũi Tên Phép
-// Mũi tên gió khổng lồ bám theo tên thật `b`; tên dừng thì nó xuyên thêm một đoạn, ghim lại rồi tan.
-function gale(g, b, long) {
-  let past = 0, last = 0;
-  g.huntFx?.solid('gale', { yaw: b.yaw, size: [long * 0.95, long * 0.95, long], color: WIND_HUE[0], deep: WIND_HUE[1], duration: 1.4, melt: 1, hot: 0.55, move: (o) => {
+// Khối bám theo tên thật `b`; tên dừng thì nó xuyên thêm một đoạn, ghim lại rồi tan. `bank`: nghiêng cánh theo khúc lượn thay vì xoáy; `drift`: quãng xuyên thêm.
+function gale(g, b, long, { shape = 'gale', hue = WIND_HUE, wide = 0.95, hot = 1.15, hold = 0.28, drift = 0.9, bank = false } = {}) {
+  let past = 0, last = 0, yaw = b.yaw, roll = 0;
+  g.huntFx?.solid(shape, { yaw, size: [long * wide, long * wide, long], color: hue[0], deep: hue[1], duration: 4, melt: 1, hot, pad: 0.035, clear: 0.9, move: (o) => {
     const dt = o.t - last; last = o.t;
     if (!b.flow.on) past += dt;
-    const far = 0.55 + 0.9 * (1 - Math.exp(-past * 16));
+    const far = 0.55 + drift * (1 - Math.exp(-past * 16));
+    if (dt > 0) roll += (Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(yaw - b.yaw), Math.cos(yaw - b.yaw)) / dt * 0.12)) - roll) * Math.min(1, dt * 14);
+    yaw = b.yaw;
     o.obj.position.set(b.x + Math.sin(b.yaw) * far, 1.3, b.z + Math.cos(b.yaw) * far);
-    o.obj.rotation.set(0, b.yaw, past ? Math.sin(past * 60) * 0.12 * Math.exp(-past * 9) : o.t * 9);
-    o.u.uGone.value = clamp01((past - 0.28) / 0.4);
-    return past > 0.68;
+    o.obj.rotation.set(0, b.yaw, past ? Math.sin(past * 60) * 0.12 * Math.exp(-past * 9) : bank ? roll : o.t * 9);
+    o.u.uGone.value = clamp01((past - hold) / 0.4);
+    return past > hold + 0.4;
   } });
 }
 
@@ -148,7 +162,7 @@ function shot(g, p) {
       if (next) gale(g, loose(g, p, { x: m.x, z: m.z, yaw: yawTo(m, next), range: SHOT.range + 2, width: 0.5, mult: SHOT.mult * SHOT.hop * k, fair: (o) => !seen.has(o), look: arrow(LEAF, { size: 1.8, wake: 1 }), onHit: struck }), 2);
     };
     twang(g, p);
-    gale(g, loose(g, p, { width: 0.45, mult: SHOT.mult * k, opts: { knock: 0.3 }, look: arrow(LEAF, { len: 6, size: 2.3 }), onHit: struck }), 3);
+    gale(g, loose(g, p, { width: 0.45, mult: SHOT.mult * k, opts: { knock: 0.3 }, look: arrow(LEAF, { len: 6, size: 2.3 }), onHit: struck }), 3.2, { drift: 1.6 });
     g.huntFx?.furrow(p.x + Math.sin(p.yaw), p.z + Math.cos(p.yaw), p.yaw, 3.2, 0.75, { color: 0x8fd04a, duration: 1.8 });
     muzzle(g, p, LEAF, 0.9);
   });
@@ -234,6 +248,7 @@ function shatter(g, p, m) {
 }
 
 // ---- Tên Dẫn Lối
+const SWIFT = [0xe2dc62, 0x46500a];
 const SEEK = { mult: 0.95, hunts: 5, more: 10, range: 13, pair: 0.65, taste: 0.2 };
 
 function guided(g, p, aim) {
@@ -244,11 +259,16 @@ function guided(g, p, aim) {
     for (const side of pair ? [-0.45, 0.45] : [0]) {
       let prey = nearest(g, aim, SEEK.range) ?? nearest(g, p, SEEK.range + 3), rest = 0, keen = 0;
       const paths = [[], []];
-      loose(g, p, {
+      let shed = 0;
+      const swift = loose(g, p, {
         yaw: p.yaw + side, speed: 23, range: 60, width: 0.45, mult: SEEK.mult * k * (pair ? SEEK.pair : 1), pierce: (has(p, 'ama_guided_hunt') ? SEEK.more : SEEK.hunts) - 1,
-        again: true, stay: 0, fair: (m) => m === prey, look: arrow(0xf0ff8a, { len: 1.4, size: 2.2, wake: 1 }),
+        again: true, stay: 0, fair: (m) => m === prey, look: arrow(0xf0ff8a, { len: 2.4, size: 1.1 }),
         steer(b, dt) {
-          for (const i of [0, 1]) g.huntFx?.silk(paths[i], b.x, 1.08 + i * 0.26, b.z, 0xb4ac48, 0.2 - i * 0.07, 1.9); // đường lượn treo lại giữa không trung
+          for (const i of [0, 1]) g.huntFx?.silk(paths[i], b.x, 1.08 + i * 0.26, b.z, 0xb4ac48, 0.13 - i * 0.04, 1.9); // đường lượn treo lại giữa không trung
+          if ((shed -= dt) <= 0) { // bóng én rơi lại sau đuôi, nhỏ dần; đông khối thì nhường chỗ cho cú trúng
+            shed = 0.075;
+            if (g.huntFx?.solids.active.length < 20) g.huntFx.solid('swift', { x: b.x, y: 1.25, z: b.z, yaw: b.yaw, size: 0.85, color: SWIFT[0], deep: SWIFT[1], hot: 0.2, duration: 0.45, melt: 0.1, move: (o, k) => { o.obj.scale.setScalar(0.85 - 0.45 * k); } });
+          }
           if ((rest -= dt) > 0) return;
           if (!prey?.alive || prey.invulnerable) { prey = nearest(g, b, SEEK.range); keen = 0; }
           if (!prey) return b.stop();
@@ -259,7 +279,8 @@ function guided(g, p, aim) {
         },
         onEnd: (b) => { const m = [...b.hit].pop(); if (b.gone < 59 && m?.alive) g.huntFx?.stick(m, b.yaw, { color: 0xf0ff8a, size: 1.7, life: 2 }); else g.huntFx?.plant(b.x, b.z, b.yaw, { color: 0xf0ff8a, size: 1.7 }); },
         onHit(m, b) {
-          land(g, m, b, 0xf0ff8a, 1.15);
+          land(g, m, b, 0xf0ff8a, 0.8);
+          pop(g, m, b.yaw, SWIFT, 1.15);
           g.huntFx?.hoop(m.x, 1.2, m.z, b.yaw, { color: 0xf0ff8a, radius: 1.1, drift: 0.8 });
           if (taste) b.power += SEEK.mult * k * SEEK.taste;
           prey = nearest(g, m, SEEK.range, new Set([m])) ?? m;
@@ -267,6 +288,7 @@ function guided(g, p, aim) {
           keen = 0;
         },
       });
+      gale(g, swift, 2.1, { shape: 'swift', hue: SWIFT, wide: 0.95, hot: 0.6, bank: true });
     }
   });
 }
@@ -298,12 +320,12 @@ function strafe(g, p) {
       fanOut(t);
       for (; shots < n && t >= shots / n; shots++) {
         const list = around(g, p, STRAFE.range, 6).filter((m) => lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.1)), m = list.find((o) => o !== last) ?? list[0];
-        const yaw = m ? yawTo(p, m) : p.yaw + (g.rng.next() - 0.5) * 0.3;
+        const yaw = m ? yawTo(p, m) : p.yaw + (g.rng.next() - 0.5) * 0.3, nth = shots;
         last = m;
         spare[shots].on = false;
         if (!free) p.yaw = yaw;
         twang(g, p, 0.55);
-        loose(g, p, { yaw: yaw + (g.rng.next() - 0.5) * 0.05, y: 1.25, speed: 40, range: STRAFE.range + 1, width: 0.4, mult: STRAFE.mult * k, stay: 3, look: arrow(LEAF, { len: 7, size: 2, wake: 0.8 }), onHit: (o, b) => land(g, o, b, LEAF, 0.75) });
+        gale(g, loose(g, p, { yaw: yaw + (g.rng.next() - 0.5) * 0.05, y: 1.25, speed: 40, range: STRAFE.range + 1, width: 0.4, mult: STRAFE.mult * k, stay: 3, look: arrow(LEAF, { len: 7, size: 2, wake: 0.8 }), onHit: (o, b) => { land(g, o, b, LEAF, 0.75); if (nth % 2) pop(g, o, b.yaw, WIND_HUE, 1.2); } }), 2.1, { wide: 1.15, hold: 0.14, drift: 3 });
         if (shots % 2 === 0) muzzle(g, p, LEAF, 1.25);
         // Luồng xé gió xuyên quá đích: quái áp sát thì đường tên thật quá ngắn để thấy.
         const sx = Math.sin(yaw), cz = Math.cos(yaw);
@@ -372,7 +394,7 @@ const FEND = { mult: 1.2, length: 4, width: 2.2, lunge: 4, bolt: 2, far: 9, gap:
 
 function fend(g, p, aim) {
   const { k } = numsOf(p, STAB), n = up(p, 'ama_fend_more') ? 5 : 3, jump = up(p, 'ama_fend_lunge') ? Math.min(FEND.lunge, dist(p, aim) - 1.4) : 0;
-  windUp(g, p, ['cast', 0.15, 0.12 + n * FEND.gap, 'fend'], draw(1.4, VOLT, 0x3a2404), () => {
+  lanceUp(g, p, ['cast', 0.15, 0.12 + n * FEND.gap, 'fend'], () => {
     const { yaw, act } = p, sin = Math.sin(yaw), cos = Math.cos(yaw);
     if (jump > 0) {
       let gone = 0;
@@ -422,16 +444,17 @@ function taint(g, p, { x, z, yaw, length }, half, seconds, k) {
 
 function venom(g, p) {
   const { k } = numsOf(p, POISON);
-  windUp(g, p, ['cast', 0.24, 0.26, 'throw'], draw(1.8, TOXIN, 0x14240a), () => {
+  lanceUp(g, p, ['cast', 0.24, 0.26, 'throw'], () => {
     const { x, z, yaw } = p;
     g.audio.play('launch', p);
-    loose(g, p, {
+    const spear = loose(g, p, {
       speed: 27, range: VENOM.range, width: 0.7, mult: VENOM.mult * k, pierce: 99, opts: { knock: 0.2, color: 0x9ad82a }, look: { kind: 'lance', color: TOXIN, len: 4 },
       onHit: (m) => g.combat.expose(m, 'venom', 0, 1.6),
       onEnd: (b) => { g.huntFx?.plant(b.x, b.z, b.yaw, { kind: 'lance', color: TOXIN, size: 1.2, life: VENOM.time - 0.4, steep: 0.6 }); g.audio.play('corpseBlast', { x: b.x, z: b.z, volume: 0.3 }); chips(g, b.x, b.z, TOXIN, 18); },
     });
+    gale(g, spear, 3, { shape: 'lance', hue: [0xb4ea3a, 0x2c4a0a], wide: 1.5, hot: 1 });
     taint(g, p, { x, z, yaw, length: Math.max(1, reach(g, x, z, yaw, VENOM.range)) }, VENOM.half, VENOM.time + (up(p, 'ama_venom_long') ? 2 : 0), k);
-  });
+  }, TOXIN, 0x2c4a0a);
 }
 
 function plague(g, p, m) {
@@ -445,7 +468,7 @@ const CHARGE = { stab: 1.5, mult: 0.75, bolts: 5, more: 8, range: 9, numb: 0.5, 
 
 function charged(g, p) {
   const { k } = numsOf(p, CHARGED), numb = up(p, 'ama_charged_numb');
-  const winding = windUp(g, p, ['cast', 0.2, 0.26, 'lunge'], draw(1.8, VOLT, 0x3a2404), () => {
+  const winding = lanceUp(g, p, ['cast', 0.2, 0.26, 'lunge'], () => {
     const { x, z, yaw } = p, sin = Math.sin(yaw), cos = Math.cos(yaw), n = up(p, 'ama_charged_more') ? CHARGE.more : CHARGE.bolts;
     let forks = has(p, 'ama_charged_fork') ? CHARGE.forks : 0;
     g.audio.play('launch', p);
@@ -564,7 +587,7 @@ function hurl(g, p, k) {
 
 function fury(g, p) {
   const { k } = numsOf(p, THUNDER);
-  windUp(g, p, ['cast', 0.25, 0.28, 'throw'], draw(2.2, VOLT, 0x3a2404), () => {
+  lanceUp(g, p, ['cast', 0.25, 0.28, 'throw'], () => {
     hurl(g, p, k);
     if (has(p, 'ama_fury_twin')) later(g, p, 0.25, () => hurl(g, p, k * FURY.twin));
   });
@@ -575,7 +598,7 @@ const ROD = { mult: 0.75, time: 9, step: 0.6, range: 6, wide: 2.5, aim: 12, foes
 
 function rod(g, p, aim) {
   const { k } = numsOf(p, PYLON), at = clampAim(g, p, aim, ROD.aim), range = ROD.range + (up(p, 'ama_rod_wide') ? ROD.wide : 0), foes = ROD.foes + (up(p, 'ama_rod_fork') ? 1 : 0), top = { ...at, y: 3 };
-  windUp(g, p, ['cast', 0.26, 0.3, 'cast'], draw(2.2, VOLT, 0x3a2404), () => {
+  lanceUp(g, p, ['cast', 0.26, 0.3, 'cast'], () => {
     let beats = 0;
     const flow = g.combat.during(ROD.time, (t) => {
       if (t * ROD.time < 0.35 + beats * ROD.step) return;
@@ -605,7 +628,7 @@ const DIVE = { mult: 8, radius: 5, range: 13, time: 0.62, field: 0.6, cut: 3, mo
 function dive(g, p, aim) {
   const { k } = numsOf(p, BOLT), at = clampAim(g, p, aim, DIVE.range), { book } = p;
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.22, 0.05, 'dash'], draw(3, VOLT, 0x3a2404), () => {
+  lanceUp(g, p, ['cast', 0.22, 0.05, 'dash'], () => {
     const from = { x: p.x, z: p.z }, yaw = yawTo(from, at);
     p.mistUntil = g.time + DIVE.time + 0.05;
     p.perform('cast', DIVE.time, 0.3, null, 'throw');
@@ -748,6 +771,12 @@ function hush(g, p) {
       }
     });
     g.huntFx?.mark(p, { kind: 'wind', radius: HUSH.radius * 1.08, color: JADE, duration: HUSH.time, flow });
+    // Sóng gió có khối quét ra ngay lúc buông tay; vùng gió đứng thì hiện sau lưng nó.
+    g.huntFx?.solid('swirl', { x: p.x, y: 0.05, z: p.z, yaw: p.yaw, color: 0xa8f4cc, deep: 0x1c7a5a, hot: 0.5, duration: 0.6, melt: 0.2, pad: 0.03, clear: 0.4, move: (o) => {
+      const k = 1 - (1 - clamp01(o.t / 0.42)) ** 3, r = HUSH.radius * (0.45 + 0.55 * k);
+      o.obj.scale.set(r, 3.4, r);
+      o.obj.rotation.y = p.yaw + k * 1.6;
+    } });
     g.huntFx?.gust(p, { radius: HUSH.radius, color: JADE, duration: HUSH.time, flow });
     for (const color of [0x8fd08a, 0xc8d86a, 0x5aa878]) g.huntFx?.scatter(p.x, 1, p.z, { color, count: 15, life: HUSH.time, size: 1.15, orbit: { target: p, radius: HUSH.radius, flow } });
   });
@@ -788,7 +817,7 @@ function puppet(g, p, x, z, seconds, blast = 0) {
 
 function decoy(g, p, aim) {
   const { k } = numsOf(p, DOUBLE), at = clampAim(g, p, aim, DOLL.range);
-  windUp(g, p, ['cast', 0.2, 0.24, 'cast'], draw(2, JADE, 0x0c3a28), () => {
+  huntUp(g, p, ['cast', 0.2, 0.24, 'cast'], JADE, () => {
     const time = DOLL.time + (up(p, 'ama_decoy_tough') ? DOLL.more : 0), blast = up(p, 'ama_decoy_blast') ? DOLL.blast * k : 0;
     for (const o of has(p, 'ama_decoy_pair') ? [at, { x: p.x, z: p.z }] : [at]) {
       puppet(g, p, o.x, o.z, time, blast);
@@ -802,7 +831,7 @@ const HUNTING = { time: 8, haste: 0.15, pace: 0.15, might: 0.06, more: 1, most: 
 
 function hunt(g, p) {
   const { k } = numsOf(p, RUSH);
-  windUp(g, p, ['cast', 0.14, 0.18, 'cast'], draw(2.4, AMBER, 0x3a2404), () => {
+  huntUp(g, p, ['cast', 0.14, 0.18, 'cast'], AMBER, () => {
     const hop = has(p, 'ama_hunt_ricochet'), sip = up(p, 'ama_hunt_sip');
     p.buff('ama_hunt', HUNTING.time, {
       name: 'Nhịp Săn', color: '#ff8a4a', haste: HUNTING.haste, pace: HUNTING.pace, might: HUNTING.might * k, spare: HUNTING.most,
@@ -818,6 +847,9 @@ function hunt(g, p) {
     g.particles.emit({ x: p.x, y: 0.2, z: p.z, count: 22, color: AMBER, color2: 0x3a2404, radius: 0.9, spread: 0.3, dir: [0, 1, 0], speed: 5, drag: 1.5, size: 0.12, life: 0.9 });
     const flow = g.combat.during(HUNTING.time + HUNTING.most, () => { if (!p.buffs.ama_hunt) flow.on = false; });
     g.huntFx?.hawk(p, { color: AMBER, flow });
+    // Ưng sà xuống: đất loé vàng, vuốt cào ba rãnh trước mặt.
+    g.huntFx?.mark({ x: p.x, z: p.z }, { kind: 'dawn', radius: 3.4, color: AMBER, duration: 1.1 });
+    for (const s of [-1, 0, 1]) g.huntFx?.furrow(p.x + Math.sin(p.yaw) + Math.cos(p.yaw) * s * 0.5, p.z + Math.cos(p.yaw) - Math.sin(p.yaw) * s * 0.5, p.yaw + s * 0.14, s ? 2.3 : 2.9, 0.42, { color: AMBER, duration: 2.4 });
   });
 }
 
@@ -847,25 +879,24 @@ function brand(g, p, m, k, leaps) {
     const next = nearest(g, { x, z }, PREY.leap, new Set([m]));
     if (next) brand(g, p, next, k, leaps - 1);
   };
-  const flow = combat.during(PREY.time, (t) => { hang(t); if (!m.alive) { flow.on = false; burst(); } }, burst);
-  // Sáu mũi tên ma treo thành vương miện trên đầu con mồi, chúc mũi vào nó, siết dần tới lúc cùng rơi.
-  const crown = Array.from({ length: 6 }, () => g.huntFx?.bolt({ ...arrow(HUNT), len: 1.5, size: 1.9, flow }));
-  const hang = (t) => crown.forEach((b, i) => {
-    if (!b) return;
-    const a = i * 1.047 + t * 7, open = 1 - Math.min(1, t * 22), r = m.r + 1.15 + open * 2.2 - t * 0.35, sin = Math.sin(a), cos = Math.cos(a);
-    Object.assign(b, { x: m.x + sin * r, y: 2.75 + open * 2.5 + Math.sin(t * 24 + i) * 0.08, z: m.z + cos * r, dx: -sin * 0.62, dy: -0.785, dz: -cos * 0.62, sx: 1e9 });
-  });
-  hang(0);
+  const flow = combat.during(PREY.time, () => { if (!m.alive) { flow.on = false; burst(); } }, burst);
+  // Năm mũi tên ma to bằng người treo thành vương miện trên đầu con mồi, chúc mũi vào nó, siết dần tới lúc cùng rơi.
+  for (let i = 0; i < 5; i++) g.huntFx?.solid('gale', { size: [2.5, 2.5, 2.3], color: 0xffc040, deep: 0x7a3c04, hot: 0.55, duration: PREY.time + 1, melt: 1, pad: 0.035, clear: 0.85, move: (o) => {
+    const t = o.t / PREY.time, a = i * 1.257 + t * 7, open = (1 - clamp01(o.t / 0.2)) ** 2, r = m.r + 0.75 + open * 2.2 - t * 0.3;
+    o.obj.position.set(m.x + Math.sin(a) * r, 2.15 + open * 2 + Math.sin(o.t * 4 + i) * 0.08, m.z + Math.cos(a) * r);
+    o.obj.rotation.set(0.9, a + Math.PI, 0);
+    return !flow.on;
+  } });
   g.huntFx?.streak(m.x, 1.3, m.z, p.x, 1.5, p.z, HUNT, 0.6, 0.35, 4);
   for (const i of [0, 1, 2, 3]) g.huntFx?.furrow(m.x + Math.sin(i * 1.571 + 0.785) * (m.r + 2.3), m.z + Math.cos(i * 1.571 + 0.785) * (m.r + 2.3), i * 1.571 + 0.785 + Math.PI, 1.5, 0.22, { color: HUNT, duration: 1.6 });
-  g.huntFx?.ring(m, { radius: m.r + 0.9, color: HUNT, duration: PREY.time, flow });
+  g.huntFx?.ring(m, { radius: m.r + 1.5, from: m.r + 4, color: HUNT, duration: PREY.time, flow });
 }
 
 function prey(g, p, aim) {
   const m = around(g, p, PREY.range).reduce((a, b) => (a && dist(a, aim) <= dist(b, aim) ? a : b), null);
   if (!m) return 'Không có mục tiêu trong tầm';
   const { k } = numsOf(p, MARK);
-  windUp(g, p, ['cast', 0.16, 0.22, 'cast'], draw(1.8, HUNT, 0x3a1404), () => {
+  huntUp(g, p, ['cast', 0.16, 0.22, 'cast'], HUNT, () => {
     for (const o of has(p, 'ama_prey_pack') ? around(g, m, PREY.pack, 3) : [m]) if (o.alive) brand(g, p, o, k, PREY.leaps);
   });
   return null;
@@ -890,8 +921,9 @@ function goddess(g, p, x, z, seconds, k) {
     g.camera.shake(0.6);
     strike(g, p, { type: 'circle', x, z, radius: VALK.radius }, VALK.land * k, { knock: 1.2, launch: 7, color: 0xffe08a });
     if (!m) return;
-    m.rig?.setOutfit({ armor: 'king', weapon: 'king', dye: null, ring: null });
+    m.rig?.setOutfit({ armor: 'king', weapon: 'king', dye: 'bone', ring: null }); // vải trắng ngà: quái hay xanh lục, để tà lục thì lẫn
     if (m.rig) g.huntFx?.wing(m);
+    g.huntFx?.mark(m, { kind: 'dawn', radius: 2.6, color: 0x9a7a3c, duration: seconds + 1, flow: { get on() { return m.alive; } } });
     if (!up(p, 'ama_valk_storm')) return;
     let beats = 1;
     const { every, foes, range, mult } = VALK.storm;
@@ -907,10 +939,10 @@ function goddess(g, p, x, z, seconds, k) {
 function valk(g, p, aim) {
   const { k } = numsOf(p, ASCEND), at = clampAim(g, p, aim, 10), twin = has(p, 'ama_valk_twin'), time = (VALK.time + (up(p, 'ama_valk_long') ? VALK.more : 0)) * (twin ? 0.5 : 1);
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.45, 0.4, 'cast'], draw(4, 0xffd88a, 0x3a2404), () => {
+  huntUp(g, p, ['cast', 0.45, 0.4, 'cast'], 0xffd88a, () => {
     goddess(g, p, at.x, at.z, time, k);
     if (twin) later(g, p, 0.25, () => goddess(g, p, at.x + Math.cos(p.yaw) * 2.5, at.z - Math.sin(p.yaw) * 2.5, time, k * 0.5));
-  });
+  }, 4);
 }
 
 // Né Tránh: đòn vừa tới, chưa tính sát thương; che trong khoảnh khắc đó là đủ.

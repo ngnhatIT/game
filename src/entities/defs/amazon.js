@@ -6,7 +6,7 @@ export default {
   suits: { tang: 0, king: 3, grave: 1, plague: 1, frost: 1, marrow: 1, blood: 2, legion: 2, ember: 2, myth: 2 },
   // Mảnh rời làm nên bóng dáng từng bộ; phải khớp SUITS ở cuối tools/blender/amazon.py.
   bits: {
-    grave: ['cloak', 'ruff', 'stag'], marrow: ['ruff', 'skull'], plague: ['cloak', 'doctor'], frost: ['nun'],
+    grave: ['cloak', 'thicket', 'stag'], marrow: ['ruff', 'spine', 'skull'], plague: ['longcoat', 'doctor'], frost: ['icicles', 'nun'],
     blood: ['casque', 'moon', 'moonhem'], legion: ['casque', 'legate', 'phalanx'], ember: ['casque', 'forge', 'apron'], myth: ['god', 'ribs'],
   },
   ring: { bone: 'hand_L', at: [0, 0.07, 0.02], size: 0.3 },
