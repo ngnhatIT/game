@@ -613,6 +613,8 @@ def over_limbs(mat, trim, spikes):
 HABIT = soiled(material('habit', (0.1, 0.095, 0.09), (0.06, 0.056, 0.052), 0.93, bump='weave', scale=42, strength=0.55, edge=(0.2, 0.19, 0.18), edge_amt=0.6), 0.02, 0.42)
 LINEN = soiled(material('linen', (0.46, 0.42, 0.34), (0.33, 0.29, 0.22), 0.94, bump='weave', scale=44, strength=0.5, edge=(0.66, 0.62, 0.53), edge_amt=0.4), 0.1, 0.62)
 OLDIRON = steel('oldiron', (0.19, 0.18, 0.172), (0.105, 0.096, 0.09), 0.42, dents=20, edge=(0.48, 0.46, 0.44), dirt=(0.075, 0.034, 0.015))
+# Cánh chùy mỏng nên cả mặt bị tính là gờ mòn: hạ màu gờ để không trắng như sứ.
+FLANGE = steel('flange', (0.12, 0.116, 0.115), (0.06, 0.056, 0.054), 0.44, dents=26, edge=(0.17, 0.165, 0.16), dirt=(0.06, 0.03, 0.014))
 BRASS = steel('brass', (0.36, 0.235, 0.085), (0.21, 0.13, 0.045), 0.38, dents=36, edge=(0.66, 0.5, 0.25), dirt=(0.04, 0.035, 0.016))
 
 smock_rows = [(1.0, 0.186, 0.148, 0.138, 0), (1.07, 0.172, 0.136, 0.128, 0), (1.14, 0.17, 0.138, 0.126, 0), (1.24, 0.186, 0.158, 0.134, 0), (1.34, 0.188, 0.158, 0.13, 0), (1.42, 0.17, 0.13, 0.12, 0), (1.49, 0.14, 0.1, 0.11, 0), (1.54, 0.115, 0.1, 0.1, 0)]
@@ -671,7 +673,7 @@ def mace():
         d, e = (sin(a), cos(a)), (cos(a), -sin(a))
         v = [wp((d[0] * r + e[0] * t, d[1] * r + e[1] * t, z)) for t0 in (0.014, -0.014) for r, z in pro for t in (t0 * (1.0 if r < 0.1 else 0.35),)]
         n = len(pro)
-        out.append(Part(v, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(j, j + n, (j + 1) % n + n, (j + 1) % n) for j in range(n)], OLDIRON, 'weapon'))
+        out.append(Part(v, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(j, j + n, (j + 1) % n + n, (j + 1) % n) for j in range(n)], FLANGE, 'weapon'))
     return out
 
 
