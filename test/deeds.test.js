@@ -484,7 +484,7 @@ test('dẫn đường tới từng loại bước đều có chỗ và có chữ
 });
 
 test('dữ liệu: mọi bước có vùng, chữ ngắn, hình và người có thật', () => {
-  const jobs = [...Object.entries(CHAPTER_STEPS), ...data.DEEDS.map((d) => [d.id, d.steps])], KINDS = ['use', 'slay', 'gather', 'guard', 'moor', 'escort', 'talk', 'reach', 'boss', 'clear', 'choose', 'bear', 'chase', 'trail'];
+  const jobs = [...Object.entries(CHAPTER_STEPS), ...data.DEEDS.map((d) => [d.id, d.steps])], KINDS = ['use', 'slay', 'gather', 'guard', 'moor', 'escort', 'talk', 'reach', 'boss', 'clear', 'choose', 'bear', 'chase', 'trail', 'dig'];
   for (const [id, list] of jobs) for (const s of list) {
     assert.ok(KINDS.includes(s.do), `${id}: ${s.do}`);
     assert.ok(REGIONS[s.region], `${id}: vùng ${s.region}`);

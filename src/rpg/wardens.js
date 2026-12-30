@@ -83,12 +83,11 @@ const boom = (g, at, color, n = 14) => {
 const along = (g, s, color) => { for (let d = 1; d < s.length; d += 1.6) g.particles.emit({ x: s.x + Math.sin(s.yaw) * d, y: 0.15, z: s.z + Math.cos(s.yaw) * d, count: 5, color, color2: 0x181420, radius: s.width * 0.4, spread: 0.3, dir: [0, 1, 0], speed: 3.5, gravity: 7, size: 0.2, life: 0.6 }); };
 // Goòng chạy tay không người đẩy: chỉ là hình, đòn nằm ở vạch đỏ. `until` để goòng tự biến mất khi trận bị bỏ dở.
 let cart = null;
-function roll(g, m, s, due) {
-  const model = prop('hall_mine_sarcophagus0');
+export function roll(g, m, s, due, model = prop('hall_mine_sarcophagus0')) {
   if (!model) return;
   g.combat.after(due - 0.32, () => {
     cart ??= new Mesh(model.geometry, model.material);
-    m.rig.group.parent.add(cart);
+    g.scene.add(cart); // không gắn theo cha của `m`: người chơi chạy xa thì hình nó bị gỡ khỏi cảnh, cha là null
     cart.rotation.y = s.yaw + TAU / 4;
     g.audio.play('chain', { x: s.x, z: s.z, volume: 0.6 });
     g.combat.during(0.64, (k) => { // ngắn hơn khoảng cách hai chuyến, vì cả ba chuyến dùng chung một goòng
@@ -333,7 +332,8 @@ export class Wardens {
 
   #crown(m, def, { hp: base, scale }) {
     const hp = def.hp ?? base;
-    m.damage *= (def.might ?? 1) / Math.sqrt(sharp(m.level, m.dire)); // kẻ có tên đã chỉnh sức riêng nên chỉ nhận một phần
+    m.brunt = 1;
+    m.damage *= (def.might ?? 1) / Math.sqrt(sharp(m.level, m.dire, m.far)); // kẻ có tên đã chỉnh sức riêng nên chỉ nhận một phần
     m.warden = def;
     m.name = `${def.name}, ${def.title}`;
     m.maxHp = m.hp = Math.round((m.maxHp / (m.def.hp * (m.def.elite ? 1 : m.def.champ ?? 7))) * hp);

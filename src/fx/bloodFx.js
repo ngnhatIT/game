@@ -207,6 +207,38 @@ const FS_MIST = /* glsl */`
     gl_FragColor=vec4(col*a+vec3(.17,.1,.11)*rim*.6,a+rim*.55*(1.-a));
   }`;
 
+// Người tan thành sương: bóng áo trùm bằng khói máu đặc, gấu tước thành dải bay ngược hướng chạy, chỉ còn hai mắt cháy.
+const wraithGeometry = () => surf(30, 26, (u, v) => {
+  const P = [[0.01, 2.02, -0.24], [0.09, 2.01, -0.12], [0.18, 1.9, -0.02], [0.205, 1.74, 0.03], [0.17, 1.6, 0.01], [0.3, 1.5, 0], [0.42, 1.38, 0], [0.37, 1.1, 0], [0.33, 0.85, 0], [0.42, 0.5, 0], [0.6, 0.2, 0], [0.8, 0.02, 0]];
+  const x = v * (P.length - 1), i = Math.min(P.length - 2, Math.floor(x)), k = x - i, [r, y, z] = P[i].map((a, j) => a + (P[i + 1][j] - a) * k), a = u * TAU;
+  return [Math.sin(a) * r, y, z + Math.cos(a) * r * 0.76];
+}, true);
+const VS_WRAITH = /* glsl */`${NOISE}
+  uniform float uTime, uK, uYaw; uniform vec2 uLag; varying vec3 vN, vW, vQ;
+  void main(){
+    vQ=position; float low=1.-clamp(position.y/2.,0.,1.), c=cos(uYaw), s=sin(uYaw), w=uTime*3.4+position.y*4.;
+    vec3 p=position; float a=atan(p.x,p.z), puff=vn(vec2(a*1.9+sin(w)*.4,p.y*3.-uTime*2.6));
+    p.xz*=1.+(puff-.45)*(.35+.5*low); p.x+=sin(w)*.09*low; p.z+=cos(w*.8)*.09*low;
+    p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); p.xz+=uLag*low*low;
+    vN=normalize(mat3(modelMatrix)*vec3(normal.x*c+normal.z*s,normal.y,-normal.x*s+normal.z*c));
+    vec4 q=vec4(modelMatrix[3].xyz+p*mix(1.35,1.12,uK),1.); vW=q.xyz;
+    gl_Position=projectionMatrix*viewMatrix*q;
+  }`;
+const FS_WRAITH = /* glsl */`
+  uniform float uTime, uK; varying vec3 vN, vW, vQ;
+  void main(){
+    // Đặc ở giữa, tan ở viền như khói thật; sợi khói chạy dọc thân và cuốn ngược lên.
+    float a=atan(vQ.x,vQ.z), low=1.-clamp(vQ.y/2.,0.,1.), face=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
+    float n=fbm(vec2(a*2.6+sin(vQ.y*3.+uTime*2.)*.5,vQ.y*1.5-uTime*1.9)), f=fbm(vec2(a*6.+n*2.,vQ.y*2.6-uTime*3.1));
+    float hold=smoothstep(.02+.2*low,.38,face*.6+(n-.5)*.75+(f-.5)*.4+.3)*smoothstep(.0,.16,vQ.y+n*.2)*smoothstep(0.,.5,uK*1.5-n);
+    float hollow=smoothstep(.17,.09,length(vec2(vQ.x,(vQ.y-1.75)*.9)))*step(0.,vQ.z), strand=pow(1.-abs(f*2.-1.),7.);
+    vec3 c=mix(vec3(.018,.002,.007),vec3(.09,.006,.018),smoothstep(.35,.75,n))+vec3(.75,.16,.18)*(strand*(.12+.4*n))+vec3(1.5,.62,.55)*pow(1.-face,2.2)*(.25+1.1*n)*(1.-.6*low); // viền sáng để người chơi không lạc mất mình
+    c*=1.-hollow; hold=max(hold,hollow*.96*uK);
+    float eye=smoothstep(.05,.02,length(vec2(abs(vQ.x)-.075,(vQ.y-1.76+abs(vQ.x)*.3)*1.5)))*step(0.,vQ.z);
+    float d=hold*.95; if (d<.03 && eye<.1) discard;
+    gl_FragColor=vec4(c*d+vec3(2.8,.7,.35)*eye*uK,max(d,eye*uK));
+  }`;
+
 // ---- Sóng máu
 const WAVE_H = 1.75, WAVE_OUT = 0.45;
 // Mặt cắt sóng đang đổ: [tới trước, cao]; z = 0 là mũi sóng, đúng mép vùng trúng đòn.
@@ -277,12 +309,12 @@ const FS_WHIRL = /* glsl */`
     float n=vn(vec2(lag*9.,r*16.)+uSeed)*.6+vn(vec2(lag*21.,r*40.)+uSeed)*.4;
     float body=smoothstep(.3,.8,r)*smoothstep(1.,.94,r)*pow(max(1.-lag,0.),1.5)*smoothstep(.25,.7,n+(1.-lag)*.3);
     float edge=exp(-pow(abs((r-.93)*30.),2.))*pow(max(1.-lag,0.),2.2);
-    gl_FragColor=vec4((vec3(.13,.012,.03)*body+vec3(.42,.2,.2)*edge*(.4+.6*n))*uFade, min(body*1.1+edge*.4,.85)*uFade);
+    gl_FragColor=vec4((vec3(.2,.012,.035)*body+vec3(1.1,.34,.3)*edge*(.4+.6*n))*uFade, min(body*1.35+edge*.4,.92)*uFade);
   }`;
 
 // Hái nằm ngang, quay quanh giữa cán: cán xương dọc Z, lưỡi bản rộng cong sang +X, sống lưỡi là xương, đuôi cán có lưỡi phụ.
 function sickleGeometry() {
-  const k = new Kit(), shaft = mat(0xc9b48c, 0, 0.6), clot = mat(0x4a0a16, 0.1, 0.2), flesh = mat(0x5c1020, 0.35, 0.22, 0.42);
+  const k = new Kit(), shaft = mat(0xc9b48c, 0, 0.6), clot = mat(0x4a0a16, 0.1, 0.2), flesh = mat(0x8a1416, 0.15, 0.4, 0.22);
   const flat = [0, 0, -Math.PI / 2];
   k.add(tube([[0, 0, -1.2], [0.09, 0, -0.3], [-0.06, 0, 0.45], [0, 0, 1.1]], [0.08, 0.11, 0.1, 0.14], 7, 14), shaft);
   k.add(blade([[-0.5, 1.0], [0.3, 1.62], [1.3, 1.42], [2.05, 0.05]], [[-0.25, 0.5], [0.4, 0.78], [1.05, 0.5], [2.05, 0.05]], 0.17, 18), flesh, [0, 0, 0], flat);
@@ -304,7 +336,7 @@ const VS_VEIN = /* glsl */`
   void main(){
     float t=uGone+(uGrow-uGone)*position.x, l=length(uTo-uFrom), lump=pow(max(.5+.5*sin(t*l*1.9-uTime*13.+uSeed+position.z*1.7),0.),4.);
     vec3 P=path(t,position.z), T=normalize(path(t+.01,position.z)-path(t-.01,position.z)), S=normalize(cross(T,vec3(.02,1.,.03))), B=cross(T,S);
-    float w=(.075+.13*lump)*smoothstep(0.,.05,position.x)*smoothstep(1.,.95,position.x)*(position.z>.5?.5:1.);
+    float w=(.095+.15*lump)*smoothstep(0.,.05,position.x)*smoothstep(1.,.95,position.x)*(position.z>.5?.45:1.);
     vN=S*cos(position.y)+B*sin(position.y); vW=P+vN*w; vI=vec2(t*l,lump);
     gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
   }`;
@@ -314,7 +346,8 @@ const FS_VEIN = /* glsl */`${WET}
     float n=fbm(vec2(vI.x*5.-uTime*7.,vW.y*6.));
     vec3 c=wet(normalize(vN),vW,mix(vec3(.12,.006,.02),vec3(.42,.03,.06),n*.6+vI.y*.5),1.4);
     float face=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
-    gl_FragColor=vec4((c+vec3(.3,.02,.035)*vI.y*n)*(.3+.7*face),1.); // rìa sậm lại cho mạch máu ra khối tròn
+    float core=smoothstep(.72,.98,face);
+    gl_FragColor=vec4((c+vec3(.4,.03,.05)*vI.y*n)*(.08+.92*smoothstep(.25,.7,face))+vec3(1.,.3,.26)*core*(.12+.75*vI.y),1.); // lõi sáng chạy theo cục máu, rìa đen tách khỏi đám đông
   }`;
 
 // ---- Thân Huyết Quỷ: từng khối thịt gắn vào một xương của người chơi, dựng ngay trong tư thế nghỉ của khung xương.
@@ -556,21 +589,35 @@ export class BloodFx {
       this.mistGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(k, 3));
     }
     const u = this.uniforms('uK');
-    return { obj: this.mesh(this.mistGeo, fxMaterial(u, VS_MIST, FS_MIST), 3), u, target: null, valid: null, r: 1, out: 0 };
+    const obj = new THREE.Group(), fog = this.mesh(this.mistGeo, fxMaterial(u, VS_MIST, FS_MIST), 3), wu = { ...this.uniforms('uK', 'uYaw'), uLag: { value: new THREE.Vector2() } };
+    delete wu.uCalm; // bóng người chơi không mờ theo đám đông
+    const wraith = this.mesh(this.wraithGeo ??= wraithGeometry(), fxMaterial(wu, VS_WRAITH, FS_WRAITH, THREE.FrontSide), 4);
+    obj.add(fog, wraith);
+    return { obj, u, fog, wraith, wu, rig: null, target: null, valid: null, r: 1, out: 0 };
   }
 
   mist(target, { radius = 3, duration = 2.5, valid = null } = {}) {
     const o = this.spawn(this.mists, target.x, target.z, duration);
-    Object.assign(o, { target, valid, r: radius, out: 0 });
-    o.obj.scale.set(radius, 1, radius);
+    Object.assign(o, { target, valid, r: radius, out: 0, rig: target.rig?.parts && target.rig.wanted ? target.rig : null });
+    o.fog.scale.set(radius, 1, radius);
+    o.wu.uLag.value.set(0, 0);
     this.stepMist(o, 0);
   }
 
   stepMist(o, dt) {
     const { target: a, r, obj } = o, p = this.p;
     if (o.out > 0 || o.t >= o.dur || (o.valid && !o.valid())) o.out += dt;
+    const lag = o.wu.uLag.value, ease = Math.min(1, dt * 7);
+    // Đuôi sương kéo ngược hướng vừa đi.
+    if (dt > 0) lag.set(lag.x + (Math.max(-1.1, Math.min(1.1, (obj.position.x - a.x) / dt * 0.16)) - lag.x) * ease, lag.y + (Math.max(-1.1, Math.min(1.1, (obj.position.z - a.z) / dt * 0.16)) - lag.y) * ease);
     obj.position.x = a.x; obj.position.z = a.z;
-    o.u.uK.value = clamp01(o.t / 0.18) * (1 - clamp01(o.out / 0.25));
+    const k = o.u.uK.value = o.wu.uK.value = clamp01(o.t / 0.18) * (1 - clamp01(o.out / 0.25));
+    o.wu.uYaw.value = a.yaw ?? 0;
+    // Thay đồ giữa chừng sẽ bật áo lại nên ẩn mỗi khung. Đang là Huyết Quỷ thì giữ nguyên thân quỷ trong sương.
+    const melt = o.rig && !a.demon;
+    o.wraith.visible = Boolean(melt);
+    if (melt && k > 0.45) for (const part of Object.values(o.rig.parts)) part.visible = false;
+    else this.gather(o);
     if (o.out >= 0.25) { o.target = o.valid = null; return true; }
     if (o.out > 0) return false;
     for (let n = this.drops(o, dt, r * 13); n > 0; n--) {
@@ -584,6 +631,13 @@ export class BloodFx {
       this.particles.emit(p);
     }
     return false;
+  }
+
+  // Tụ sương lại thành người, trả đúng đồ đang mặc.
+  gather({ rig }) {
+    if (!rig || rig.parts.body.visible) return;
+    rig.parts.body.visible = true;
+    rig.setOutfit(rig.wanted);
   }
 
   // ---- Huyết Quỷ: đôi cánh thịt mọc sau lưng và vũng máu sôi, theo người tới khi `valid()` trả false
@@ -743,8 +797,8 @@ export class BloodFx {
   sickle(target, { radius = 1.9, valid = null } = {}) {
     const o = this.spawn(this.sickles, target.x, target.z, Infinity);
     Object.assign(o, { target, valid, out: 0 });
-    o.whirl.scale.setScalar(radius);
-    o.body.scale.setScalar(radius / 1.85);
+    o.whirl.scale.setScalar(radius * 1.35);
+    o.body.scale.setScalar((radius / 1.85) * 1.35); // to hơn vùng trúng để giữa bầy vẫn thấy lưỡi
     this.stepSickle(o, 0);
   }
 
@@ -823,6 +877,7 @@ export class BloodFx {
         const o = pool.active[pool.active.length - 1];
         o.obj.visible = false;
         if (o.flesh) this.shed(o);
+        if (o.wraith) this.gather(o);
         if (o.from) o.from = null;
         o.target = o.valid = null;
         pool.release(o);

@@ -9,7 +9,7 @@ const wordOf = (table, region) => table[region] ?? table.any;
 const levelOf = (e) => e.band.level;
 
 /** Hỏi người chơi, dừng trận trong lúc đọc. Lựa chọn cuối là bước đi, cũng là phím Esc. */
-function ask(g, title, text, options) {
+export function ask(g, title, text, options) {
   const run = (o) => () => { g.paused = false; o.run?.(); };
   g.paused = true;
   g.ui.modal('meet', title, text, { crest: false, onEscape: run(options.at(-1)),
@@ -22,7 +22,7 @@ function tell(g, text) {
 }
 
 /** Thưởng rơi ngay tại chỗ. `item` là bậc đồ thấp nhất. */
-function give(g, e, { gold = 0, xp = 0, item, mats = {} }) {
+export function give(g, e, { gold = 0, xp = 0, item, mats = {} }) {
   const { rng, drops } = g;
   for (let i = 0; i < gold; i++) drops.spawn(e.x, e.z, Math.round(rng.range(12, 22) * levelOf(e)), null);
   if (item !== undefined) drops.spawn(e.x, e.z, 0, generateItem(rng, itemPower(g.zones.depth) + (g.dungeon.tier ?? 1) - 1, item, {}));

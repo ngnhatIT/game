@@ -41,8 +41,7 @@ class HunterSolver(Solver):
         fwd = (G['weapon'].to_3x3() @ self.rest['weapon'].to_3x3().inverted() @ C((0, 1, 0))).normalized()
         aim = (rest + fwd * 0.18 - at).normalized()  # tên luôn gác qua tay cầm cung
         self.place(G, 'arrow', fwd.rotation_difference(aim).to_matrix() @ m.to_3x3(), at)
-        if P['ar'] < 0.5:  # chưa lắp thì nằm trong ống tên sau vai
-            lay('arrow', (0, 1, 0), (turn @ C((0.313, -0.095, -0.945))).normalized(), body @ C((-0.285, -0.195, 1.83)))
+        self.nocked = P['ar'] >= 0.5
         return G
 
     def key(self, G, frame):
@@ -51,6 +50,10 @@ class HunterSolver(Solver):
             pb = self.arm.pose.bones[n]
             pb.location = self.attach(G, n).inverted() @ G[n].translation
             pb.keyframe_insert('location', frame=frame)
+        # Chưa lắp thì tên thu lại bằng không: ống tên mỗi bộ một chỗ nên không có chỗ cất chung.
+        pb = self.arm.pose.bones['arrow']
+        pb.scale = (1, 1, 1) if self.nocked else (0.001,) * 3
+        pb.keyframe_insert('scale', frame=frame)
 
 
 def plus(a, b):
@@ -156,8 +159,8 @@ strafe = keys(*_st, (0.9, 'lin', {'vib': 0.0}), (1, 'io', REST))
 
 # Rút lao: tay phải vòng ra sau vai cất cung, cầm lao kéo lên.
 _reach = {'w': (0.24, -0.14, 1.6), 'dir': (0.2, 0.75, 0.6), 'edge': (0, -0.6, 0.8), 'er': (1, 0.2, 0.1)}
-# Cất lao, lấy lại cung.
-_swap = [(0.84, 'io', {**_reach, 'hips': (0.02, 0.02, 0.9), 'hrot': STAND['hrot'], 'spine': STAND['spine'], 'free': 1.0, 'lh': (-0.32, 0.12, 1.05)}), (0.85, 'lin', {'lan': 0.0, 'bk': 0.0}), (1, 'io', REST)]
+# Cất lao, lấy lại cung: để muộn cho lao còn nằm trong tay suốt nhịp thu về.
+_swap = [(0.9, 'io', {**_reach, 'hips': (0.02, 0.02, 0.9), 'hrot': STAND['hrot'], 'spine': STAND['spine'], 'free': 1.0, 'lh': (-0.32, 0.12, 1.05)}), (0.91, 'lin', {'lan': 0.0, 'bk': 0.0}), (1, 'io', REST)]
 
 # Phóng lao: vặn người lấy đà, tay trái chỉ đích, chân trái bước tới, quật cả vai.
 throw = keys(
@@ -189,7 +192,7 @@ for t0, x, z, tilt in ((0.44, 0.1, 1.24, -0.02), (0.57, 0.02, 1.08, 0.14), (0.7,
 fend = keys(*_fd, *_swap)
 # Một nhát xốc dài: lấy đà sâu, nhoài hết người rồi giữ.
 lunge = keys(*_draw, (0.36, 'out', {'hips': (0, -0.18, 0.76), 'spine': (0, 30, 0), 'w': (0.26, -0.36, 1.12)}), (0.45, 'in', {**stab(0.06, 1.18, 0.0), 'hips': (0, 0.28, 0.68), 'fl': (-0.13, 0.62, 0.1), 'fr': (0.16, -0.3, 0.17), 'frp': -46, 'spine': (16, -16, 0)}),
-             (0.52, 'out', {'w': (0.06, 0.5, 1.16)}), (0.68, 'lin', {}), *_swap)
+             (0.52, 'out', {'w': (0.06, 0.5, 1.16)}), (0.72, 'lin', {}), *_swap)
 
 # Gọi: đưa cung chéo ra sau, tay trái vút cao rồi quật xuống ra lệnh.
 cast = keys(
@@ -206,13 +209,21 @@ dash = keys(
     (0.72, 'io', {'hips': (0, 0.05, 0.74), 'fr': (0.12, 0.3, 0.1), 'frp': 0}),
     (1, 'io', REST))
 
-hurt = keys(G0, (0.25, 'out', {'hips': (0.02, -0.12, 0.88), 'hrot': (-8, 8, 0), 'spine': (-10, 16, 8), 'head': (-10, 20, 12), 'lh': (-0.42, 0.2, 1.26), 'w': (0.46, 0.18, 1.14), 'dir': (0.3, 0.2, 0.9), 'fl': (-0.14, -0.26, 0.1)}), (1, 'io', REST))
+# Trúng đòn: thân bị vặn ngược, chân sau trượt, rồi thụp xuống giương ngang cánh cung trước mặt như khiên.
+hurt = keys(
+    G0,
+    (0.2, 'out', {'hips': (-0.05, -0.17, 0.84), 'hrot': (-14, 26, -6), 'spine': (-16, 32, -12), 'head': (-16, 34, -12), 'lh': (-0.62, 0.06, 1.42), 'el': (-1, -0.3, 0.4), 'w': (0.52, 0.02, 1.26), 'dir': (0.62, -0.2, 0.75), 'fr': (0.18, 0.2, 0.17), 'frp': 24, 'fl': (-0.2, -0.36, 0.1)}),
+    (0.52, 'io', {'hips': (0.02, -0.1, 0.72), 'hrot': (12, -22, 4), 'spine': (12, -16, 0), 'head': (-2, 4, 4), 'w': (0.16, 0.44, 1.3), 'dir': (0.86, 0.1, 0.5), 'edge': (0.1, 1, 0), 'lh': (-0.18, 0.34, 1.16), 'fr': (0.17, 0.26, 0.1), 'frp': 0, 'fl': (-0.2, -0.32, 0.12), 'flp': -20}),
+    (0.66, 'lin', {}),
+    (1, 'io', REST))
+# Gục: lùi loạng choạng, cắm cung xuống đất làm gậy, bám cả hai tay tụt dần theo cán, tay tuột ra rồi mới đổ nghiêng.
 _fall = [
     G0,
-    (0.15, 'out', {'hips': (0, -0.08, 0.86), 'hrot': (-10, 6, 0), 'spine': (-16, 8, 4), 'head': (-18, 10, 6), 'lh': (-0.12, 0.2, 1.3)}),
-    (0.44, 'in', {'hips': (0, -0.05, 0.47), 'hrot': (4, 0, 0), 'spine': (20, 0, 0), 'head': (32, 0, 0), 'fr': (0.13, -0.38, 0.18), 'fl': (-0.13, -0.4, 0.18), 'frp': -70, 'flp': -70, 'fry': 0, 'fly': 0, 'w': (0.42, 0.26, 0.72), 'dir': (0.3, 0.8, 0.5), 'lh': (-0.12, 0.2, 0.98)}),
-    (0.58, 'io', {'head': (40, 0, 0)}),
-    (0.86, 'in', {'hips': (-0.14, 0.05, 0.22), 'hrot': (30, 0, -76), 'spine': (12, 0, -8), 'head': (20, 0, -78), 'fr': (0.0, -0.42, 0.24), 'fl': (-0.1, -0.5, 0.18), 'frp': -60, 'flp': -60, 'kr': (0.3, 1, 0.2), 'kl': (-0.1, 1, 0),
+    (0.13, 'out', {'hips': (0.03, -0.16, 0.86), 'hrot': (-12, 18, 0), 'spine': (-18, 16, 6), 'head': (-22, 14, 8), 'lh': (-0.2, 0.16, 1.24), 'el': (-1, -0.4, 0.2), 'fl': (-0.16, -0.38, 0.1), 'fr': (0.14, 0.16, 0.14)}),
+    (0.27, 'in', {'hips': (0, -0.04, 0.7), 'hrot': (14, 0, 0), 'spine': (18, 0, 0), 'head': (12, 0, 0), 'w': (0.12, 0.44, 1.08), 'dir': (0.04, 0.02, 1), 'edge': (0, 1, 0), 'er': (1, -0.4, 0.1), 'lh': (0.08, 0.42, 1.3), 'lpalm': (0.2, 0.3, -1), 'fr': (0.14, 0.2, 0.1), 'fl': (-0.13, -0.42, 0.16), 'flp': -50}),
+    (0.42, 'out', {'hips': (0, -0.05, 0.49), 'hrot': (12, 0, 4), 'spine': (22, 0, 4), 'head': (30, -6, 4), 'w': (0.12, 0.42, 1.0), 'lh': (0.06, 0.41, 1.12), 'fl': (-0.13, -0.42, 0.18), 'flp': -70, 'fly': 0}),
+    (0.6, 'io', {'hips': (0, -0.06, 0.45), 'spine': (32, 0, 8), 'head': (48, -8, 8), 'lh': (0.04, 0.4, 0.84), 'dir': (0.12, 0.08, 1), 'fr': (0.13, 0.1, 0.12)}),
+    (0.88, 'in', {'hips': (-0.14, 0.05, 0.22), 'hrot': (30, 0, -76), 'spine': (12, 0, -8), 'head': (20, 0, -78), 'fr': (0.0, -0.42, 0.24), 'fl': (-0.1, -0.5, 0.18), 'frp': -60, 'flp': -60, 'fry': 0, 'kr': (0.3, 1, 0.2), 'kl': (-0.1, 1, 0),
                   'w': (-0.24, 0.6, 0.1), 'dir': (0.9, 0.5, 0.0), 'edge': (-0.5, 0.9, 0), 'er': (0.4, 0.3, 1), 'lh': (-0.85, 0.42, 0.14), 'lpalm': (0, 1, 0), 'el': (-0.4, -0.5, 0.6)}),
     (1, 'io', {}),
 ]

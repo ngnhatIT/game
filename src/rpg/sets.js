@@ -9,7 +9,7 @@ export const SETS = {
   },
   blood: {
     name: 'Huyết Nguyệt', color: '#ff5470', stats: { crit: 0.08, critDamage: 0.25 },
-    bonus: { 2: '+8% tỷ lệ chí mạng, +25% sát thương chí mạng', 3: 'Đòn chí mạng hồi 3% máu tối đa, nhiều nhất 4 lần mỗi giây.' },
+    bonus: { 2: '+8% tỷ lệ chí mạng, +25% sát thương chí mạng', 3: 'Dưới nửa máu thì gây thêm 25% sát thương. Đòn chí mạng hồi 3% máu tối đa, nhiều nhất 4 lần mỗi giây.' },
   },
   legion: {
     name: 'Quân Đoàn Câm', color: '#3fd6d0', stats: { minion: 0.2, maxHp: 40 },
@@ -17,7 +17,7 @@ export const SETS = {
   },
   marrow: {
     name: 'Tủy Lạnh', color: '#b9d4ff', stats: { critDamage: 0.2, energy: 20 },
-    bonus: { 2: '+20% sát thương chí mạng, +20 năng lượng tối đa', 4: 'Đòn của bạn và lính làm chậm quái 1,5 giây. Bạn gây thêm 15% sát thương lên quái đang chậm hoặc choáng.' },
+    bonus: { 2: '+20% sát thương chí mạng, +20 năng lượng tối đa', 4: 'Đòn của bạn và lính làm chậm quái 1,5 giây. Đứng yên từ 1 giây thì bạn gây thêm 30% sát thương, nhấc chân là mất.' },
   },
 };
 

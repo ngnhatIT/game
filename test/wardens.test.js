@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Mesh } from 'three';
 import { AFFIXES, Monsters, TYPES } from '../src/entities/monsters.js';
 import { REGIONS } from '../src/world/regions.js';
 import { generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { generateWild } from '../src/world/wild.js';
 import { canStand, lineClear } from '../src/world/pathfinding.js';
-import { ROVERS, WARDENS, Wardens } from '../src/rpg/wardens.js';
+import { ROVERS, roll, WARDENS, Wardens } from '../src/rpg/wardens.js';
 import { field, makeRig } from './field.js';
 
 // Vùng thật, quái thật; người chơi đứng ở cửa vào hoặc ở cổng thông giữa phòng cuối.
@@ -168,4 +169,13 @@ test('chiêu riêng: kẻ nào cũng tung được, có vạch báo trước, ch
       assert.ok(!g.combat.strikes.some((s) => s.owner === m));
     }
   }
+});
+
+test('Cai Bertil: người chơi chạy xa, hình ông bị gỡ khỏi cảnh thì goòng vẫn chạy, không lỗi', () => {
+  const { g, bosses: [m] } = stage('mine');
+  g.player.x = g.player.z = -500;
+  g.monsters.show(m, false);
+  roll(g, m, { x: m.x, z: m.z, yaw: 0, length: 9 }, 0.4, new Mesh());
+  g.run(1.5);
+  assert.ok(!m.rig.group.parent && g.scene.children.some((o) => o.isMesh));
 });

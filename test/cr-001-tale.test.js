@@ -105,7 +105,11 @@ test('AC-47: gục lúc mảnh thư vừa mở thì mảnh thư đã nhặt, đ�
 });
 
 test('AC-47: gục lúc câu kể của huyệt vừa mở thì huyệt chưa lấp, quay lại bấm được lần nữa', async () => {
-  const g = await makeGame({ chapter: 'sleep', zone: 'wild' }), page = await reader(g), { open } = page, dig = () => { run(g, 0.2); touch(g, 'Huyệt nhỏ'); };
+  const g = await makeGame({ chapter: 'sleep', zone: 'wild' }), page = await reader(g), { open } = page, dig = () => { run(g, 0.2); for (let i = 0; i < 9 && !open(); i++) { touch(g, 'Huyệt nhỏ'); run(g, 1.2); } };
+  run(g, 0.2);
+  touch(g, 'Huyệt nhỏ');
+  run(g, 1.2);
+  assert.ok(!open(), 'một xẻng chưa đầy một huyệt');
   dig();
   fall(g, page, 'huyệt');
   assert.deepEqual([g.story.buried, g.story.phase], [false, 'quest']);

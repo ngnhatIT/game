@@ -158,23 +158,25 @@ test('Hàng Nến: mỗi dãy một cửa, bước qua cửa thì thoát, đứn
   }
 });
 
-test('Gương Băng: đánh trúng người thật thì nàng rơi xuống; đánh nhầm thì bóng nổ có báo trước', async () => {
+test('Gương Băng: nàng quỳ giữa bãi không gì chạm tới; vỡ đúng gương lệ vàng thì nàng rơi xuống, đập nhầm thì gương nổ có báo trước', async () => {
   const g = await arena(), { b } = g;
   cast(g, 'mirrors');
   g.run(1.2);
   assert.equal(b.brood.length, 2);
   g.run(STEP);
   assert.equal(g.enemyList.length, 3);
-  assert.ok([b, ...b.brood].every((e) => Math.hypot(e.x - b.homeX, e.z - b.homeZ) > 4), 'ba bóng đứng cách nhau');
-  const [wrong] = b.brood;
+  assert.ok(b.brood.every((e) => Math.hypot(e.x - b.homeX, e.z - b.homeZ) > 4), 'gương đứng cách nhau');
+  assert.equal(g.combat.hitEnemy(b, g.player, 50), 0);
+  const wrong = b.brood.find((e) => !e.gold), right = b.brood.find((e) => e.gold);
+  assert.equal(b.errand(g.player), right);
   g.player.place(wrong.x + 1, wrong.z);
   g.combat.hitEnemy(wrong, g.player, 20);
   assert.ok(!wrong.alive && !wrong.rig.group.visible && g.combat.strikes.some((s) => s.shape.radius === MIRROR.blast), 'nổ phải có vùng đỏ');
   assert.equal(g.hits.length, 0);
   g.run(1);
   assert.ok(g.hits.length >= 1, 'đứng lì cạnh bóng vỡ thì dính');
-  g.combat.hitEnemy(b, g.player, (b.maxHp * MIRROR.crack) / 60);
-  assert.ok(g.time < b.tiredUntil && b.vulnerable > 1.5 && !b.mirror && !b.brood.length);
+  g.combat.hitEnemy(right, g.player, right.maxHp);
+  assert.ok(!b.invulnerable && g.time < b.tiredUntil && b.vulnerable > 1.5 && !b.mirror && !b.brood.length);
   assert.equal(g.combat.strikes.length, 0);
 });
 
@@ -182,7 +184,9 @@ test('Gương Băng: hết giờ thì gương tự tan, trận đi tiếp', asyn
   const g = await arena(), { b } = g;
   cast(g, 'mirrors');
   g.run(1.2);
+  b.hp = b.maxHp * 0.8;
   g.run(MIRROR.life + 1.5);
+  assert.ok(b.hp > b.maxHp * 0.95 && !b.invulnerable && g.hits.length, 'nàng hồi máu, người đấu mất máu');
   assert.ok(!b.mirror && !b.brood.length && b.shades.every((s) => !s.alive) && b.alive);
 });
 

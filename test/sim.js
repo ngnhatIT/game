@@ -44,10 +44,10 @@ const BOSSES = { malgrath: (g) => new Boss(g, makeRig), matron: (g) => new Matro
 // `tier`: bậc của vùng, mặc định 1; `power`: sức của đồ nếu nó không nhặt ở Hầm Mộ.
 export const STAGES = { 1: { depth: 1, gear: null }, 6: { depth: 2, gear: 1 }, 12: { depth: 4, gear: 2 }, 30: { depth: 12, gear: 2 } };
 
-function makeGame(seed, map, { level, depth, gear, worn, power = itemPower(depth) }, { cls = 'necromancer', learn = [], ranks, slots, alert = 0.8, hold = 0 }, bots) {
+function makeGame(seed, map, { level, depth, gear, worn, power = itemPower(depth) }, { cls = 'necromancer', learn = [], ranks, slots, alert = 0.8, hold = 0, still = false }, bots) {
   const rng = makeRng(seed);
   const g = {
-    alert, hold, time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
+    alert, hold, still, time: 0, scene: new Scene(), rng, dungeon: map, enemyList: [], hovered: null, controlMode: 'click', effects, bots: [], nearest: null,
     camera: { shake() {} }, audio: quiet(), particles: quiet(), lighting: quiet(), postfx: quiet(), debris: quiet(), decals: quiet(), boneFx: quiet(), bloodFx: quiet(),
     ui: { damageNumber() {}, toast() {}, banner() {}, showDeath() {}, showVictory() {}, levelUp() {}, dropAt: () => null, chat: { event() {} } },
     drops: { fromMonster() {}, fromBoss() {} }, interactAt: () => null,
@@ -137,7 +137,7 @@ export const USE = { // lớp mới thêm chiêu của mình vào đây từ tes
   amplify: unmarked((g, m) => g.combat.marked(m, 'amplify')), decrepify: unmarked((g, m) => m.weakUntil > g.time),
   dragon: crowd(4, 14, 3), demon: near(8, 3), gate: crowd(7, 13, 4),
 };
-const REACT = 0.3; // phản xạ; `build.alert` là tỉ lệ vòng đỏ được để ý tới, 0 là không né gì
+const REACT = 0.3; // phản xạ; `build.alert` là tỉ lệ vòng đỏ được để ý tới, 0 là không né gì; `build.still`: chỉ biết áp vào mà chém, không né, không làm theo luật của trùm
 
 const ARENA = 12; // bán kính vòng đá ngoài trời; phòng boss trong hầm thì có tường chặn sẵn
 // Hai bài học của boss vùng: ra khỏi vũng độc và triều độc, núp sau cột than khi nó sắp lao; và đừng để bị dồn khỏi bãi. Trả về chỗ phải tới, null là đứng đâu cũng được.
@@ -146,7 +146,8 @@ function shelter({ boss, player: p, dungeon }) {
   const errand = boss.errand?.(p); // đèn hiệu phải thắp, đồng xu phải nhặt
   if (errand) return errand;
   if (boss.sight && boss.pillars.length) {
-    const c = boss.pillars.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), l = dist(c, boss) || 1, at = { x: c.x + ((c.x - boss.x) / l) * 2.6, z: c.z + ((c.z - boss.z) / l) * 2.6 };
+    const far = boss.pillars.filter((c) => dist(c, boss) > 5); // cột sát nó thì cú húc chưa đủ đà
+    const c = (far.length ? far : boss.pillars).reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), l = dist(c, boss) || 1, at = { x: c.x + ((c.x - boss.x) / l) * 2.6, z: c.z + ((c.z - boss.z) / l) * 2.6 };
     return dist(at, p) > 0.6 ? at : null;
   }
   if (!boss.peril?.(p)) return boss.type !== 'boss' && Math.hypot(p.x - boss.homeX, p.z - boss.homeZ) > ARENA ? { x: boss.homeX, z: boss.homeZ } : null;
@@ -165,7 +166,7 @@ function pilot(g, order) {
   mouse.down = false;
   g.hovered = null;
   const aim = (at) => { ground.x = at.x; ground.z = at.z; };
-  for (const s of g.combat.strikes) {
+  if (!g.still) for (const s of g.combat.strikes) {
     if (g.time < s.born + REACT || !inShape(s.shape, p.x, p.z, p.r + 0.2)) continue;
     if ((s.seen ??= g.rng.chance(g.alert)) === false) continue;
     let yaw = yawTo(s.shape, p);
@@ -176,10 +177,10 @@ function pilot(g, order) {
     mouse.down = true;
     return;
   }
-  const refuge = shelter(g);
+  const refuge = !g.still && shelter(g);
   if (refuge) { aim(refuge); mouse.down = true; return; }
   // Oan Hồn đang mờ thì không đánh trúng: người chơi đánh con khác, hết con khác thì đợi nó hiện.
-  const foes = g.enemyList.filter((m) => m.alive && !(m.type === 'wraith' && m.invulnerable) && dist(m, p) < 18 && lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.2));
+  const foes = g.enemyList.filter((m) => m.alive && !(m.type === 'wraith' && m.invulnerable) && !(g.still && g.boss.brood.includes(m)) && dist(m, p) < 18 && lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.2));
   if (!foes.length) return g.wander?.(aim);
   if (!p.act?.skill) {
     const view = { g, p, foes };

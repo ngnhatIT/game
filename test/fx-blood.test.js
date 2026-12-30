@@ -130,6 +130,37 @@ test('Huyết Quỷ: thân thịt gắn vào xương, che áo và vũ khí, tr�
   }
 });
 
+test('Sương Máu: người ẩn trong bóng sương, hiện lại đủ đồ khi hết hạn hoặc clear()', () => {
+  const wanted = { armor: 0 }, rig = { wanted, parts: { body: { visible: true }, armor0: { visible: true } }, setOutfit(w) { assert.equal(w, wanted); this.parts.armor0.visible = true; } };
+  const s = stage(), me = { x: 0, z: 0, rig }, seen = () => Object.values(rig.parts).map((o) => o.visible);
+  let on;
+  for (const end of [() => { on = false; s.run(0.3); }, () => s.fx.clear()]) {
+    on = true;
+    s.fx.mist(me, { duration: 60, valid: () => on });
+    s.run(0.3);
+    assert.deepEqual(seen(), [false, false]);
+    end();
+    assert.deepEqual([seen(), s.live()], [[true, true], 0]);
+  }
+});
+
+test('Sương Máu khi đang là Huyết Quỷ: không giấu thân quỷ; hết quỷ giữa chừng thì tan thành sương', () => {
+  const rig = { wanted: {}, parts: { body: { visible: true } }, setOutfit() {} }, me = { x: 0, z: 0, rig, demon: {} }, s = stage();
+  let on = true;
+  s.fx.mist(me, { duration: 60, valid: () => on });
+  s.run(0.3);
+  assert.equal(rig.parts.body.visible, true);
+  me.demon = null;
+  s.run(0.1);
+  assert.equal(rig.parts.body.visible, false);
+  me.demon = {}; // hóa quỷ giữa sương thì hiện lại ngay
+  s.run(0.1);
+  assert.equal(rig.parts.body.visible, true);
+  on = false;
+  s.run(0.3);
+  assert.equal(s.live(), 0);
+});
+
 test('mạch máu Hút Máu nối đúng hai người đang đi và buông tham chiếu khi hết giờ', () => {
   const s = stage(), foe = { x: 4, z: 0 }, me = { x: 0, z: 0 };
   s.fx.vein(foe, me, { duration: 0.5 });

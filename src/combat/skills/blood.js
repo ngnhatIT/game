@@ -8,9 +8,17 @@ const REACH = 14; // tầm ngắm tối đa của chiêu đặt tại con trỏ
 const NO_CORPSE = 'Không có xác nào gần con trỏ';
 const GORE = 0x5a0606;
 // Máu đặc ngả rượu vang cho các chiêu đứng giữa bầy: BLOOD tươi trùng với màu báo đòn của quái.
-const CLOT = 0x6a1026, CLOT_DEEP = 0x1c0309;
+const CLOT = 0x6a1026, CLOT_DEEP = 0x1c0309, CLOT_GLOW = 0xb01c34;
 
 const gore = (g, x, z, count, radius, speed) => g.particles.emit({ x, y: 0.6, z, count, color: 0xa00a0a, color2: 0x240202, radius, spread: 1, speed, up: 3, gravity: 15, drag: 0.8, size: 0.2, life: 0.9, blend: 'normal' });
+
+// Vệt lưỡi hái của nhánh Huyết Thi phải đỏ theo máu; `cool` trả màu ngọc khi nhịp vung đã xong, kể cả lúc bị ngắt.
+const redden = (p) => { if (p.trail && !p.red) { p.trail.tint(CLOT_GLOW); p.steeped = p.act; } };
+const cool = (g, p) => {
+  if (!p.steeped || p.steeped === p.act) return;
+  p.steeped = null;
+  if (!p.red) p.trail.tint(p.gleam);
+};
 
 // ---- Hút Máu
 const CURSED_SIP = 0.7, SIP = 0.35; // phần sát thương hóa thành máu; quái dính Nguyền Khuếch Đại chảy máu gấp đôi
@@ -51,6 +59,9 @@ function drain(g, p, aim) {
     }
     for (const { m, to } of links) {
       g.bloodFx.vein(m, to, { duration: DRAIN_TIME });
+      // Máu rỏ dọc đường hút và đọng dưới chân nạn nhân.
+      g.decals?.add(m.x, m.z, { kind: 'blood', radius: 1.5, color: GORE, life: 7, yaw: m.x });
+      g.decals?.add((m.x + to.x) / 2, (m.z + to.z) / 2, { kind: 'blood', radius: 0.9, color: GORE, life: 6, yaw: m.z });
       g.particles.emit({ x: m.x, y: 1.1, z: m.z, count: 12, color: 0x9a0a0a, color2: 0x200202, spread: 1, speed: 4, gravity: 12, size: 0.17, life: 0.6, blend: 'normal' });
     }
     const popDead = () => {
@@ -71,10 +82,9 @@ function drain(g, p, aim) {
       });
     }
     later(g, p, DRAIN_TIME, () => {
-      // Dư chấn: máu thừa trào khỏi người thành khói đặc, dưới chân nạn nhân còn vũng máu.
+      // Dư chấn: máu thừa trào khỏi người thành khói đặc.
       smoke(g, p.x, p.z, 1, 0x3a1018, 9);
       gore(g, p.x, p.z, 16, 0.4, 4);
-      for (const { m } of links) if (m.alive) g.decals?.add(m.x, m.z, { kind: 'blood', radius: 1.3, color: 0x5a0606, life: 6, yaw: m.yaw });
       if (hearts) for (const m of hearts) heartburst(g, p, m, k);
     });
   });
@@ -118,6 +128,7 @@ function burst(g, p, aim) {
     bodies.forEach((c, i) => later(g, p, i * 0.07, () => blast(g, p, c, BURST_RADIUS, BURST_HIT * k)));
     if (bodies.length && up(p, 'burst_rot')) rot(g, p, bodies, k);
   });
+  redden(p);
   return null;
 }
 
@@ -236,7 +247,7 @@ function sickle(g, p, aim) {
     const from = { x: p.x, z: p.z }, length = reach(g, from.x, from.z, yaw, SICKLE.length), at = { type: 'circle', ...from, radius: SICKLE.radius };
     const hang = has(p, 'sickle_hang') ? SICKLE.hang : 0, turn = SICKLE.out + hang, whole = turn + SICKLE.home;
     const rend = up(p, 'sickle_rend'), sip = up(p, 'sickle_sip'), away = new Set(), back = new Set();
-    let beats = 0, homing = false, held = false;
+    let beats = 0, homing = false, held = false, dripped = 0;
     const cut = (seen, onHit) => {
       for (const m of g.enemies()) {
         if (!m.alive || seen.has(m) || !inShape(at, m.x, m.z, m.r)) continue;
@@ -258,11 +269,18 @@ function sickle(g, p, aim) {
       if (now < turn) {
         const d = length * (1 - (1 - Math.min(1, now / SICKLE.out)) ** 2);
         at.x = from.x + Math.sin(yaw) * d; at.z = from.z + Math.cos(yaw) * d;
+        // Rãnh máu dọc đường hái, chỗ quay đầu thì đất toác ra.
+        for (; dripped * 2.4 + 1.6 <= d; dripped++) g.decals?.add(at.x, at.z, { kind: 'blood', radius: 1.45, color: GORE, life: 7, yaw: yaw + dripped * 1.9 });
         cut(away);
         for (; beats < hang / SICKLE.step && now >= SICKLE.out + beats * SICKLE.step; beats++) smiteArea(g, p, at.x, at.z, SICKLE.wide, SICKLE.spin * k, { slow: 0.6 });
         return;
       }
-      if (!homing) { homing = true; g.audio.play('slash2', at); }
+      if (!homing) {
+        homing = true;
+        g.audio.play('slash2', at);
+        g.decals?.add(at.x, at.z, { kind: 'crack', radius: 2.1, color: CLOT, life: 8, yaw });
+        g.debris?.burst(at.x, 0.3, at.z, { kind: 'stone', count: 5, speed: 3.5, up: 3.5, color: 0x54463e });
+      }
       // Bay về chỗ bạn ĐANG đứng: chạy ngang trong lúc chờ là bẻ được đường gặt.
       const d = dist(at, p), step = Math.min(d, SICKLE.pace * dt), dx = d ? ((p.x - at.x) / d) * step : 0, dz = d ? ((p.z - at.z) / d) * step : 0;
       at.x += dx; at.z += dz;
@@ -274,6 +292,7 @@ function sickle(g, p, aim) {
     });
     g.bloodFx.sickle(at, { radius: SICKLE.radius, valid: () => flow.on && !held });
   });
+  redden(p);
 }
 
 // ---- Sóng Máu
@@ -466,7 +485,7 @@ const DRAIN = { id: 'drain', name: 'Hút Máu', cost: 26, cooldown: 8, nums: (r)
   desc: ({ k }) => `Rút máu tối đa 5 kẻ địch, tổng ${pct(2.75 * k)} sát thương mỗi mục tiêu, hồi máu bằng ${pct(SIP)} sát thương gây ra. Quái dính Nguyền Khuếch Đại cho máu gấp đôi.` };
 const METEOR = { id: 'meteor', name: 'Thiên Thạch Tử Vong', cost: 55, cooldown: 24, haste: (tree) => (tree.has('meteor_quick') ? 0.75 : 1), nums: (r) => ({ k: growth(r) }), cast: meteor,
   desc: ({ k }) => `Chiêu cuối. Thiên thạch gây ${pct(8 * k)} sát thương và hất tung cả bầy, kèm 5 mảnh vỡ, mỗi mảnh ${pct(2 * k)}. Quái đang bị Ngục Xương giữ ăn thêm ${pct(CAGED - 1)} từ khối lớn.` };
-const BURST = { id: 'burst', name: 'Nổ Xác', cost: 14, cooldown: 0.4, nums: (r) => ({ k: growth(r) }), cast: burst,
+const BURST = { id: 'burst', name: 'Nổ Xác', cost: 14, cooldown: 0.4, nums: (r) => ({ k: growth(r) }), cast: burst, tick: cool,
   desc: ({ k }) => `Làm nổ tối đa 2 xác trong 4 mét quanh con trỏ, mỗi xác gây ${pct(BURST_HIT * k)} sát thương trong 3,5 mét.` };
 const TENDRILS = { id: 'tendrils', name: 'Tua Tử Thi', cost: 18, cooldown: 9, nums: (r) => ({ k: growth(r) }), cast: tendrils,
   desc: ({ k }) => `Dùng 1 xác gần con trỏ: tua máu kéo quái trong 7 mét về xác, gây ${pct(TENDRIL_HIT * k)} sát thương và choáng 1,5 giây. Tinh anh và boss chỉ bị chậm.` };

@@ -1,6 +1,7 @@
 // Nhịp chơi: việc nào cũng có chỗ để đi, truyện đi trước việc vặt, thưởng không mất vì túi đầy, việc vặt không lặp.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { makeRng } from '../src/core/rng.js';
 import { toWorld } from '../src/world/dungeon.js';
 import { snapshot } from '../src/core/save.js';
@@ -243,4 +244,24 @@ test('hai boss đầu truyện, lần đầu gặp đúng cấp: cả năm lớp
     assert.ok(Math.max(...[...all, ...idle].map((r) => r.worst)) < 0.3, `${boss}: có đòn quá nặng`);
     assert.ok(mean(idle.map((r) => r.low)) < 0.5, `${boss}: đứng ì mà vẫn còn ${mean(idle.map((r) => r.low))} máu`);
   }
+});
+
+test('lời nhắc hay lặp: mỗi loại một phút một lần, nhường lời thoại, lời khác vẫn hiện ngay', async () => {
+  const css = registerHooks({ load: (url, context, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, context)) });
+  globalThis.matchMedia ??= () => ({ matches: false });
+  const { NAG, UI } = await import('../src/ui/ui.js');
+  css.deregister();
+  let talking = false;
+  const said = [], ui = Object.assign(Object.create(UI.prototype), { nags: {}, game: { time: 5 }, root: { querySelector: () => (talking ? {} : null) }, pop: (box, cls, max, text) => said.push(text) });
+  for (const n of [6, 7, 8]) ui.toast(`Túi đầy: ${n}`, '', undefined, 'bag');
+  ui.toast('Kỹ năng đang hồi', '', undefined, 'cd');
+  for (let i = 0; i < 2; i++) ui.toast('Đã nhận phần thưởng');
+  assert.deepEqual(said.splice(0), ['Túi đầy: 6', 'Kỹ năng đang hồi', 'Đã nhận phần thưởng', 'Đã nhận phần thưởng']);
+  ui.game.time += NAG;
+  talking = true;
+  ui.toast('Túi đầy: 9', '', undefined, 'bag');
+  assert.equal(said.length, 0);
+  talking = false;
+  ui.toast('Túi đầy: 9', '', undefined, 'bag');
+  assert.deepEqual(said, ['Túi đầy: 9']);
 });

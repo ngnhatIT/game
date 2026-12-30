@@ -427,12 +427,12 @@ def pack_atlas(objs, images):
         o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
 
 
-def export(path):
+def export(path, quality=88):
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
         export_force_sampling=True, export_frame_range=False, export_optimize_animation_size=True,
-        export_image_format='JPEG', export_image_quality=88, export_tangents=False,
+        export_image_format='JPEG', export_image_quality=quality, export_tangents=False,
         export_influence_nb=4, export_def_bones=False, export_morph=False,
         export_extras=False, export_cameras=False, export_lights=False)
     pack(path)

@@ -98,10 +98,10 @@ const flash = (g, x, z, color, power, seconds = 0.3) => {
 const BOLT = { hit: 1.65, radius: 2.2, speed: 21, length: 15, split: 0.4, fan: 0.6 };
 
 // `tongues`: nổ bằng lưỡi lửa phun từ đất thay cho cầu lửa.
-function blaze(g, x, z, radius, volume = 0.6, tongues = null) {
+function blaze(g, x, z, radius, volume = 0.6, tongues = null, life = 7) {
   if (tongues) g.sorFx?.blast(x, z, { radius, ...tongues });
   else g.sorFx?.boom(x, z, { radius });
-  g.decals?.add(x, z, { kind: 'scorch', radius: radius * 0.75, color: FIRE, life: 4, yaw: x * 7 });
+  g.decals?.add(x, z, { kind: 'scorch', radius: radius * 0.85, color: FIRE, life, yaw: x * 7 });
   flash(g, x, z, FIRE, 10 + radius * 5);
   g.audio.play('explosion', { x, z, volume });
   g.camera.shake(0.07 * radius);
@@ -114,6 +114,7 @@ function bolt(g, p, aim) {
     for (const off of triple ? [-0.24, 0, 0.24] : [0]) {
       missile(g, p, yaw + off, { speed: BOLT.speed, length: BOLT.length, radius: 0.35 }, (at, valid) => g.sorFx?.fireball(at, { valid }), ({ x, z }) => {
         blaze(g, x, z, radius);
+        g.sorFx?.blast(x, z, { radius: radius * 0.95, core: 0, n: 14, tall: 1.05, hold: 0.34 });
         const seen = new Set();
         each(g, disc(x, z, radius), (m) => burn(g, p, m, mult, { knock: 0.5, launch: 3 }), seen);
         if (!up(p, 'sor_bolt_split')) return;
@@ -130,6 +131,8 @@ function bolt(g, p, aim) {
 }
 
 const INFERNO = { time: 1.6, step: 0.16, hit: 0.5, radius: 8, arc: 0.85, turn: 7 };
+// Nhịp nào để lại vết cháy nào: ít thôi, dấu đất cả trận dùng chung một vòng ô.
+const SCORCH = { 2: [[0.36, -0.1, 1.5], [0.8, 0.14, 2.3]], 7: [[0.62, 0.05, 1.9]] };
 
 function inferno(g, p, aim) {
   const { k } = numsOf(p, BREATH), walk = has(p, 'sor_inferno_walk'), seconds = INFERNO.time + (up(p, 'sor_inferno_long') ? 0.6 : 0), rend = up(p, 'sor_inferno_rend');
@@ -145,6 +148,10 @@ function inferno(g, p, aim) {
       cone.x = p.x; cone.z = p.z;
       for (; t * seconds >= beats * INFERNO.step; beats++) {
         each(g, cone, (m) => { if (burn(g, p, m, INFERNO.hit * k, { knock: 0.12 }) && rend) g.combat.expose(m, 'inferno', 0.15, 4); });
+        for (const [share, side, r] of SCORCH[beats] ?? []) { // đất cháy theo hình quạt, xa dần thì loang rộng
+          const a = cone.yaw + side, d = share * INFERNO.radius;
+          g.decals?.add(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, { kind: 'scorch', radius: r, color: FIRE, life: 13, yaw: a + beats });
+        }
         if (beats % 3 === 0) { g.audio.play('dash', { x: p.x, z: p.z, volume: 0.5 }); flash(g, p.x + Math.sin(cone.yaw) * 3, p.z + Math.cos(cone.yaw) * 3, FIRE, 20, 0.5); }
         g.camera.shake(0.06);
       }
@@ -163,6 +170,10 @@ function wall(g, p, aim) {
     g.sorFx?.wall(at.x, at.z, yaw, ring ? { ring: radius, duration: WALL.time } : { length, duration: WALL.time });
     g.audio.play('explosion', { ...at, volume: 0.5 });
     g.audio.play('meteorFall', { ...at, volume: 0.4 });
+    for (let i = 0, n = ring ? 7 : Math.round(length / 1.8); i < n; i++) { // than tắt rồi đất vẫn còn cháy đen một vệt
+      const a = ring ? (i / n) * Math.PI * 2 : yaw, d = ring ? radius : ((i + 0.5) / n - 0.5) * length;
+      g.decals?.add(at.x + Math.sin(a) * d, at.z + Math.cos(a) * d, { kind: 'scorch', radius: 1.6, color: FIRE, life: WALL.time + 8, yaw: i * 2.4 });
+    }
     flash(g, at.x, at.z, FIRE, 30, 0.7);
     g.camera.shake(0.25);
     for (let i = 0; i < WALL.time / WALL.step; i++) later(g, p, i * WALL.step, () => each(g, area, (m) => burn(g, p, m, WALL.hit * k * (ring ? WALL.share : 1), { slow: mire ? 1 : 0 })));
@@ -183,7 +194,7 @@ function hydra(g, p, aim) {
           let foe = null;
           for (let n = 0; n <= i; n++) { const m = nearestTo(g, { x, z }, HYDRA.range, skip); if (!m) break; foe = m; skip.add(m); }
           if (!foe) continue;
-          const yaw = yawTo({ x, z }, foe), a = (i / heads) * Math.PI * 2 + 0.6, from = { x: x + Math.sin(a) * 0.7, z: z + Math.cos(a) * 0.7 };
+          const yaw = yawTo({ x, z }, foe), a = (i / heads) * Math.PI * 2 + 3.93, from = { x: x + Math.sin(a) * 0.7, z: z + Math.cos(a) * 0.7 };
           view?.spit(i, yaw);
           g.audio.play('shoot', { x, z, volume: 0.4 });
           g.projectiles.fire({ ...from, y: 1.9, yaw: yawTo(from, foe), speed: 19, color: FIRE, size: 0.34, source: p, mult, life: 0.8, hit: { color: 0x8a2a08 },
@@ -196,7 +207,7 @@ function hydra(g, p, aim) {
         }
       });
       const view = g.sorFx?.hydra(x, z, { heads, duration: HYDRA.time, valid: () => flow.on });
-      blaze(g, x, z, 2.6, 0.5, { core: 0, n: 18, hold: 0.45 }); // không có cầu lửa: phải thấy ba cái đầu ngóc lên
+      blaze(g, x, z, 2.6, 0.5, { core: 0, n: 18, hold: 0.45 }, 14); // không có cầu lửa: phải thấy ba cái đầu ngóc lên
     };
     g.audio.play('roar', { x: at.x, z: at.z, volume: 0.45 });
     raise(at, HYDRA.hit * k * (twin ? HYDRA.twin : 1));
@@ -254,7 +265,7 @@ function phoenix(g, p, aim) {
       if (!landed) {
         landed = true;
         g.sorFx?.blast(at.x, at.z, { radius: BIRD.radius, n: 44, core: 0.22, hold: 0.4 });
-        g.decals?.add(at.x, at.z, { kind: 'scorch', radius: BIRD.radius, color: FIRE, life: 8, yaw: at.x });
+        g.decals?.add(at.x, at.z, { kind: 'scorch', radius: BIRD.radius, color: FIRE, life: 15, yaw: at.x });
         g.debris?.burst(at.x, 0.4, at.z, { kind: 'stone', count: 14, speed: 7, up: 7, color: 0x54463e });
         g.lighting.flash(at.x, 2.5, at.z, FIRE, 80, 0.7);
         g.audio.play('explosion', at);
@@ -312,7 +323,7 @@ const NOVA = { hit: 2.1, radius: 6.6, time: 0.3, hold: 1.4, far: 0.7 };
 function frost(g, p, x, z, mult, radius) {
   const seen = new Set(), tempo = up(p, 'sor_nova_tempo'), book = p.book?.sor_nova, area = disc(x, z, 0);
   g.sorFx?.nova(x, z, { radius, duration: NOVA.time });
-  g.decals?.add(x, z, { kind: 'crack', radius: radius * 0.8, color: 0x1a5a9a, life: 4, yaw: x });
+  g.decals?.add(x, z, { kind: 'crack', radius: radius * 0.8, color: 0x1a5a9a, life: 13, yaw: x });
   flash(g, x, z, ICE, 34, 0.5);
   g.audio.play('shatter', { x, z });
   g.audio.play('bone', { x, z, volume: 0.6 });
@@ -478,11 +489,12 @@ function link(g, from, to, opts) {
 function hopTo(g, p, from, to, i) {
   const a = from === p ? p : { x: from.x, z: from.z }, b = { x: to.x, z: to.z }, look = { arch: i ? 1.1 : 0.5, y2: 1.4, ...(i ? { y1: 1.4 } : null) };
   later(g, p, i * (CHAIN.show - CHAIN.beat), () => {
-    g.sorFx?.bolt(a, b, { ...look, width: 1.6, duration: 0.36, fork: 0.4 });
-    g.sorFx?.bolt(a, b, { ...look, width: 0.85, duration: 1.2, fork: 0 });
+    g.sorFx?.bolt(a, b, { ...look, width: 1.75, duration: 0.4, fork: 0.7 });
+    g.sorFx?.bolt(a, b, { ...look, width: 1.05, duration: 1.2, fork: 0 });
     g.sorFx?.star(b.x, b.z);
     g.sorFx?.spark(b.x, b.z, 12);
     g.sorFx?.linger(b.x, b.z, 0.9);
+    g.sorFx?.scar(b.x, b.z, 1.6, 7);
     flash(g, b.x, b.z, VOLT, 18, 0.2);
   });
 }
@@ -520,7 +532,6 @@ function chain(g, p, aim) {
 // Tia sét từ trời xuống, nổ quanh điểm chạm.
 function thunder(g, p, x, z, mult, radius = 2, opts) {
   g.sorFx?.sky(x, z, { radius });
-  g.decals?.add(x, z, { kind: 'scorch', radius: radius * 0.8, color: VOLT, life: 2.5, yaw: z * 5 });
   flash(g, x, z, VOLT, 34, 0.25);
   g.audio.play('lightning', { x, z, volume: 0.8 });
   g.camera.shake(0.12);
@@ -577,7 +588,7 @@ function field(g, p) {
       let arcs = 0;
       each(g, area, (m) => {
         const part = m.hp * (m.heavy ? STATIC.heavy : share) / (p.stats.damage * (p.might?.(m) ?? 1));
-        if (arcs++ < 8) link(g, p, { x: m.x, z: m.z }, { width: 1.25 });
+        if (arcs++ < 8) link(g, p, { x: m.x, z: m.z }, { width: 0.9 });
         zap(g, p, m, Math.min(STATIC.cap * k, Math.max(STATIC.floor * k, part)));
         if (mark) g.combat.expose(m, 'static', 0.15, 4);
       });
@@ -600,7 +611,7 @@ function balls(g, p) {
       for (const b of list) for (const m of g.enemies()) {
         if (!m.alive || dist(m, b) > BALLS.touch + m.r || g.time < (hits.get(m) ?? 0)) continue;
         hits.set(m, g.time + BALLS.every);
-        g.sorFx?.bolt(b, { x: m.x, z: m.z }, { width: 0.55, duration: 0.14 });
+        g.sorFx?.bolt(b, { x: m.x, z: m.z }, { width: 0.9, duration: 0.18 });
         g.sorFx?.spark(m.x, m.z, 5);
         if (zap(g, p, m, BALLS.hit * k, { knock: 0.25 }) && leech) refund(p, 0.7);
       }

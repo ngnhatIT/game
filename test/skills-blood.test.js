@@ -259,3 +259,19 @@ test('meteor_corpse với meteor_split: ba khối chung nhau 5 xác', () => {
   assert.equal(g.corpses.list.length, 4);
   near(sum(mults(g, g.list[0]).filter((x) => x >= 3.8)), 3 * 3.8 + 5 * 0.6, 1e-9);
 });
+
+test('vệt lưỡi hái đỏ theo máu trong lúc vung rồi trả về màu của bộ đồ', () => {
+  for (const id of ['burst', 'sickle']) {
+    const g = world(null, [[2, 0]], { [id]: 1 }), p = g.player, tints = [];
+    Object.assign(p, { gleam: 7, trail: { tint: (c) => tints.push(c) } });
+    g.corpses.add(C + 1, C);
+    g.cast(id, { x: C + 1, z: C });
+    const { tick } = skill('burst'); // chạy mỗi khung cho cả lớp, không cần đeo chiêu
+    tick(g, p);
+    assert.equal(tints.length, 1);
+    assert.notEqual(tints[0], 7);
+    p.act = null; // bị ngắt giữa nhịp cũng phải trả màu
+    tick(g, p); tick(g, p);
+    assert.deepEqual(tints.slice(1), [7]);
+  }
+});

@@ -18,6 +18,7 @@ import { Den } from '../src/rpg/den.js';
 import { Patrol, WildEvents } from '../src/rpg/events.js';
 import { Feats } from '../src/rpg/feats.js';
 import { Guide } from '../src/rpg/guide.js';
+import { Debt } from '../src/rpg/debt.js';
 import { Nail } from '../src/rpg/nail.js';
 import { xpOf } from '../src/rpg/level.js';
 import { Quests } from '../src/rpg/quests.js';
@@ -30,7 +31,7 @@ import { canStand, nearestFree } from '../src/world/pathfinding.js';
 import { REGIONS } from '../src/world/regions.js';
 import { generateTown } from '../src/world/town.js';
 import { generateWild } from '../src/world/wild.js';
-import { landing } from '../src/world/zones.js';
+import { landing, riftMap } from '../src/world/zones.js';
 
 export const STEP = 1 / 30;
 const noop = () => {}, FAR_OFF = 1e9; // sự kiện, trăng và toán tuần không tự tới, trừ khi test vặn đồng hồ
@@ -72,6 +73,8 @@ class Lands {
     r.map ??= mapOf(id, this.seed);
     return r;
   }
+
+  openRift(plan) { this.records.rift = { id: 'rift', back: null, memo: {}, drops: new Drops(this.game), group: new Group(), map: riftMap(plan) }; }
 
   mount(r) {
     this.wild = r;
@@ -198,6 +201,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
   g.events.clock = g.moon.clock = FAR_OFF;
   if (Scenes) g.scenes = new Scenes(g);
   g.nail = new Nail(g);
+  g.debt = new Debt(g);
   g.deeds = new Deeds(g, deeds); // mặc định không có việc nào và chương chạy theo `aim`, như trước khi có bước
   Object.defineProperty(g, 'gates', { get: () => g.zones.current.site?.gates ?? [] });
   g.interactAt = (x, z, range) => (g.zones.inTown ? null : g.zones.current.site.interactAt(x, z, range));
@@ -213,7 +217,7 @@ export async function makeGame({ cls = 'necromancer', level = 1, seed = 7, depth
       if (g.scenes?.bars(o) || g.deeds.bars(o)) return;
       if (o.kind === 'exit') g.zones.enter(g.zones.outside, 'back');
       else if (o.kind === 'portal') g.zones.enter('crypt1', 'back');
-      else if (o.to) g.zones.enter(o.to, 'gate');
+      else if (o.to) g.zones.enter(o.to, o.arrive ?? 'gate');
       else o.use?.();
     },
   };
@@ -267,6 +271,7 @@ function frame(g, dt) {
   g.moon.update(dt);
   g.scenes?.update(dt);
   g.deeds.update(dt);
+  g.debt.update(dt);
   g.story.update(dt);
   g.feats.update(dt);
   g.combat.update();

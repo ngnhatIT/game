@@ -1,26 +1,26 @@
-import { BossCore } from './boss.js';
+import { BossCore, OPEN } from './boss.js';
 import { turn, yawTo } from './actor.js';
 import { canStand, nearestFree } from '../world/pathfinding.js';
 
-const TAU = Math.PI * 2, CHAIN = 4;
+const TAU = Math.PI * 2, CHAIN = 3;
 const GOLD = 0xffc860, SNOW = 0xd8f0ff, DEEP = 0x1c4a78;
 export const HYMN = { speed: 6, gap: 1.35, every: 1.3, thick: 0.45, damage: 62 }; // `gap`: góc của khe hở, rad
 export const AISLE = { side: 2.9, step: 1.7, count: 8, first: 1.6, r: 0.62, hold: 1.55 };
-export const MIRROR = { life: 8.4, crack: 0.02, frail: 0.012, blast: 4, reward: 5.5, gaze: 1.7 }; // `crack`: phần máu phải đánh vào người thật thì gương vỡ
-export const VIGIL = { warn: 2.4, first: 1.3, faster: 0.87, last: 0.6, r: 3, turn: 0.5, damage: 52 };
+export const MIRROR = { life: 8.4, crack: 0.02, frail: 0.012, blast: 4, reward: 6, gaze: 1.7, mend: 0.25, pain: 0.24 }; // `crack`: máu của tấm gương thật, tính theo máu nàng; `pain`: phần máu người chơi mất khi hết giờ mà chưa đập đúng
+export const VIGIL = { warn: 2.4, first: 1.3, faster: 0.87, last: 0.6, r: 3, turn: 0.5, damage: 52, spare: 1, reward: 5.5 }; // lỡ không quá `spare` tiếng chuông thì coi như qua được
 const PHASES = [
   null, null,
-  { title: 'GIAI ĐOẠN II', sub: 'Ba tấm gương, một linh hồn. Ai đang rơi lệ vàng?', text: 'Isolde: Ngươi có nhận ra ta không... khi ta còn không nhận ra chính mình?', tint: null },
+  { title: 'GIAI ĐOẠN II', sub: 'Giờ là ba tấm gương. Tấm nào đang rơi lệ vàng?', text: 'Isolde: Ngươi có nhận ra ta không... khi ta còn không nhận ra chính mình?', tint: null },
   { title: 'GIAI ĐOẠN III', sub: 'Im lặng phủ xuống. Đi theo ánh nến!', text: 'Isolde: Suỵt... Nghe chuông kìa. Cả tu viện đang chờ ngươi quỳ xuống.', tint: 0xb9a4ff },
 ];
 
 export const ABBESS = {
-  type: 'abbess', name: 'Nữ Tu Viện Trưởng Isolde', radius: 1.2, tier: 3.4, rank: 3.4, hp: 7900, debut: { hp: 3, power: 1.5 }, leash: 25, color: 0x8fd0ff, dying: 4.6,
-  phases: [0.68, 0.34], title: 'NỮ TU VIỆN TRƯỞNG ISOLDE', sub: 'Ánh vàng là đường sống', hint: 'Isolde rơi khỏi không trung! Dồn sát thương ngay!',
+  type: 'abbess', name: 'Nữ Tu Viện Trưởng Isolde', radius: 1.2, tier: 3.4, rank: 3.4, hp: 6100, debut: { hp: 3.6, power: 1.5 }, leash: 25, color: 0x8fd0ff, dying: 4.6,
+  phases: [0.68, 0.34], rules: { 3: 'Đập gương rơi lệ vàng. Chuông đổ thì đi theo ánh nến!' }, ward: 0.35, title: 'NỮ TU VIỆN TRƯỞNG ISOLDE', sub: 'Đập đúng tấm gương đang rơi lệ vàng', hint: 'Isolde rơi khỏi không trung! Dồn sát thương ngay!',
   aggro: 'Isolde: Quỳ xuống, con ta. Kinh chiều sắp bắt đầu.', fall: 'Chuông tu viện ngừng ngân. Giọt lệ cuối cùng của Isolde không kịp đóng băng.',
 };
 
-// Bóng trong gương: y hệt người thật, chỉ không rơi lệ vàng. Đánh vỡ thì nổ băng ngay chỗ nó đứng.
+// Bóng trong gương: một bóng giữ hồn nàng và rơi lệ vàng, vỡ nó thì nàng rơi xuống. Các bóng kia vỡ thì nổ băng ngay chỗ đứng.
 class Shade {
   constructor(mother, rig) {
     const { game } = mother;
@@ -29,9 +29,9 @@ class Shade {
     rig.group.visible = false;
   }
 
-  rise(x, z) {
-    Object.assign(this, { x, z, alive: true, lastHit: -99, marks: null, slowUntil: 0, weakUntil: 0, target: this.game.player });
-    this.hp = this.maxHp = Math.max(1, Math.round(this.mother.maxHp * MIRROR.frail));
+  rise(x, z, gold) {
+    Object.assign(this, { x, z, gold, alive: true, lastHit: -99, marks: null, slowUntil: 0, weakUntil: 0, target: this.game.player });
+    this.hp = this.maxHp = Math.max(1, Math.round(this.mother.maxHp * (gold ? MIRROR.crack : MIRROR.frail)));
     this.rig.reset();
     this.rig.group.visible = true;
   }
@@ -47,18 +47,18 @@ class Shade {
     if (!this.alive) return;
     this.vanish();
     this.mother.splinter(this);
-    this.mother.blast(this);
+    this.gold ? this.mother.unmask() : this.mother.blast(this);
   }
 }
 
-// Bài học: theo ánh vàng. Khe hở của vòng kinh, cửa giữa hàng nến, người thật và chỗ đứng trong Im Lặng đều cùng một màu.
+// Bài học: theo ánh vàng. Khe hở của vòng kinh, cửa giữa hàng nến, tấm gương thật và chỗ đứng trong Im Lặng đều cùng một màu.
 export class Abbess extends BossCore {
   constructor(game, rig, fx, mirror) {
     super(game, rig, ABBESS);
     this.fx = fx;
     this.waves = [];
     this.tapers = []; // cột nến đang đứng
-    this.shades = [0, 1].map(() => new Shade(this, mirror()));
+    this.shades = [0, 1, 2].map(() => new Shade(this, mirror()));
     this.mirror = this.vigil = null;
   }
 
@@ -68,6 +68,7 @@ export class Abbess extends BossCore {
 
   tidy() {
     for (const s of this.shades) s.vanish();
+    if (this.mirror) this.invulnerable = false;
     this.brood.length = this.waves.length = this.tapers.length = 0;
     this.mirror = this.vigil = null;
     this.fx.clear();
@@ -87,7 +88,11 @@ export class Abbess extends BossCore {
   onHit() {
     this.bleed();
     if (this.hp <= this.maxHp * this.phases[this.phase - 1]) this.enter(this.phase + 1);
-    else if (this.mirror && this.mirror.hp - this.hp >= this.maxHp * MIRROR.crack) this.unmask();
+  }
+
+  engage() {
+    super.engage();
+    this.beats = CHAIN; // mở trận bằng ngay bài học của nàng
   }
 
   enter(phase) {
@@ -140,7 +145,7 @@ export class Abbess extends BossCore {
     this.target = null;
     this.yaw = yawTo(this, t);
     if (this.beats >= CHAIN) {
-      if (this.phase === 1 || this.sung) return this.exhaust(2.6);
+      if (this.sung) return this.exhaust(1.6);
       this.sung = true;
       this.last = this.rite = this.phase === 3 && this.rite !== 'silence' ? 'silence' : 'mirrors';
     } else {
@@ -272,23 +277,24 @@ export class Abbess extends BossCore {
     }, this);
   }
 
-  // ---- Gương Băng: tách làm ba. Người thật rơi lệ vàng.
+  // ---- Gương Băng: nàng quỳ giữa bãi, không gì chạm tới được; hồn nàng ở trong tấm gương rơi lệ vàng.
   mirrors(t, k) {
     const g = this.game, lead = 0.9 * k;
     this.perform('cast', lead, MIRROR.life, () => {
-      const base = g.rng.range(0, TAU), real = g.rng.int(0, 2), far = this.reach * 0.55, own = this.shades.values();
+      const base = g.rng.range(0, TAU), n = this.phase === 1 ? 2 : 3, real = g.rng.int(0, n - 1), far = this.reach * 0.6;
       g.audio.play('portal', this);
       g.lighting.flash(this.x, 3, this.z, this.def.color, 150, 0.5);
       this.splinter(this);
-      for (let i = 0; i < 3; i++) {
-        const a = base + (i / 3) * TAU, { x, z } = nearestFree(g.dungeon, this.homeX + Math.sin(a) * far, this.homeZ + Math.cos(a) * far);
-        i === real ? this.place(x, z) : own.next().value.rise(x, z);
+      this.place(this.homeX, this.homeZ);
+      this.invulnerable = true;
+      for (let i = 0; i < n; i++) {
+        const a = base + (i / n) * TAU, { x, z } = nearestFree(g.dungeon, this.homeX + Math.sin(a) * far, this.homeZ + Math.cos(a) * far);
+        this.shades[i].rise(x, z, i === real);
         g.effects.shockwave(x, z, { radius: 3.5, color: this.def.color, duration: 0.5 });
       }
-      this.brood.push(...this.shades);
-      this.mirror = { hp: this.hp, until: g.time + MIRROR.life - 0.2, gazeAt: g.time + 1.1, weepAt: 0, poolAt: 0, turn: 0 };
-      if (!this.warned) g.ui.toast('Chỉ người thật mới rơi lệ vàng. Đánh nhầm bóng thì bóng nổ!', '#ffd980');
-      this.warned = true;
+      this.brood.push(...this.shades.slice(0, n));
+      this.mirror = { key: this.shades[real], until: g.time + MIRROR.life - 0.2, gazeAt: g.time + 1.1, weepAt: 0, poolAt: 0, turn: 0 };
+      g.ui.toast('Hồn nàng trong gương rơi lệ vàng. Đập đúng tấm đó, đập nhầm thì gương nổ!', '#ffd980', undefined, 'gương');
     }, 'pray');
   }
 
@@ -302,28 +308,37 @@ export class Abbess extends BossCore {
       s.rig.update(dt, this.anim);
     }
     turn(this, yawTo(this, g.player), 9, dt);
+    this.tether(this.brood.filter((s) => s.alive));
+    const { key } = m;
     if (g.time >= m.weepAt) {
       m.weepAt = g.time + 0.09;
-      const ahead = 0.55, x = this.x + Math.sin(this.yaw) * ahead, z = this.z + Math.cos(this.yaw) * ahead;
+      const ahead = 0.55, x = key.x + Math.sin(key.yaw) * ahead, z = key.z + Math.cos(key.yaw) * ahead;
       g.particles.emit({ x, y: 3.7, z, count: 2, color: 0xffd060, color2: 0xff9a20, radius: 0.16, spread: 0.2, speed: 0.5, gravity: 5, size: 0.24, life: 1.25 });
-      g.particles.emit({ x: this.x, y: 0.15, z: this.z, count: 1, color: 0xffc850, color2: 0x6a3a00, radius: 1.3, spread: 0.3, dir: [0, 1, 0], speed: 0.8, gravity: -0.4, size: 0.16, life: 1.2 });
+      g.particles.emit({ x: key.x, y: 0.15, z: key.z, count: 1, color: 0xffc850, color2: 0x6a3a00, radius: 1.3, spread: 0.3, dir: [0, 1, 0], speed: 0.8, gravity: -0.4, size: 0.16, life: 1.2 });
     }
     // Vũng lệ dưới chân: máy quay nhìn từ sau lưng thì không thấy mặt nàng.
     if (g.time >= m.poolAt) {
       m.poolAt = g.time + 1;
-      this.fx.light(this.x, this.z, 3, 1.3);
+      this.fx.light(key.x, key.z, 3, 1.3);
     }
     if (g.time >= m.gazeAt && g.time < m.until - 1) {
       m.gazeAt = g.time + MIRROR.gaze;
-      const all = [this, ...this.shades].filter((e) => e.alive);
+      const all = this.shades.filter((e) => e.alive);
       this.gaze(all[m.turn++ % all.length]);
     }
     if (g.time < m.until) return;
-    // Hết giờ mà chưa tìm ra: bóng nào còn thì nổ hết.
+    // Hết giờ mà chưa đập đúng: gương nào còn thì nổ hết, nàng uống lại hồn mình.
     this.mirror = this.act = null;
+    this.invulnerable = false;
+    key.vanish();
+    this.splinter(key);
     for (const s of this.shades) s.die();
     this.brood.length = 0;
+    this.beats = 0;
     this.next = g.time + 1;
+    this.mend(MIRROR.mend);
+    for (const h of g.heroes) if (h.alive && this.contains(h)) this.smite(h, MIRROR.pain);
+    g.ui.toast('Chưa đập đúng gương: Isolde hồi máu!', '#ff8a6a');
   }
 
   gaze({ x, z }) {
@@ -344,19 +359,26 @@ export class Abbess extends BossCore {
     });
   }
 
-  // Trúng người thật: gương vỡ, nàng rơi xuống và hở rất lâu.
+  // Người chơi máy: tới tấm gương rơi lệ vàng.
+  errand(e) {
+    const key = this.mirror?.key;
+    return key && Math.hypot(key.x - e.x, key.z - e.z) > 2.4 ? key : null;
+  }
+
+  // Trúng tấm gương thật: nàng rơi xuống và hở rất lâu.
   unmask() {
     const g = this.game;
     g.combat.cancelOwner(this);
     for (const s of this.shades) if (s.alive) { s.vanish(); this.splinter(s); }
     this.brood.length = 0;
     this.mirror = this.act = null;
+    this.invulnerable = false;
     g.lighting.flash(this.x, 3, this.z, GOLD, 170, 0.8);
     g.effects.shockwave(this.x, this.z, { radius: 8, color: GOLD, duration: 0.7 });
     g.audio.play('dirge', this);
     g.combat.hitStop(0.1, true);
     g.ui.toast('Gương vỡ! Isolde lộ nguyên hình!', '#6affc8');
-    this.exhaust(MIRROR.reward, 1.6);
+    this.exhaust(MIRROR.reward, OPEN);
   }
 
   // ---- Im Lặng: tuyết phủ trắng bãi, chuông dồn dần. Mỗi tiếng chuông ai đứng ngoài ánh nến thì đóng băng.
@@ -365,7 +387,7 @@ export class Abbess extends BossCore {
     let last = VIGIL.warn;
     for (let gap = VIGIL.first; gap > VIGIL.last; gap *= VIGIL.faster) last += gap;
     this.beats = CHAIN; // hết chuông là kiệt sức
-    this.vigil = { a: Math.atan2(p.x - this.homeX, p.z - this.homeZ), way: g.rng.chance(0.5) ? 1 : -1, x: 0, z: 0, from: g.time, at: g.time + VIGIL.warn, gap: VIGIL.first, view: this.fx.veil(this.homeX, this.homeZ, this.reach + 1.5, VIGIL.r, last + 0.6) };
+    this.vigil = { missed: 0, a: Math.atan2(p.x - this.homeX, p.z - this.homeZ), way: g.rng.chance(0.5) ? 1 : -1, x: 0, z: 0, from: g.time, at: g.time + VIGIL.warn, gap: VIGIL.first, view: this.fx.veil(this.homeX, this.homeZ, this.reach + 1.5, VIGIL.r, last + 0.6) };
     this.perform('cast', 1.1, last - 0.9, () => g.audio.play('dirge', this), 'pray');
     g.ui.toast('Im Lặng phủ xuống. Đứng trong ánh nến khi chuông điểm!', '#ffd980');
     this.toll(0);
@@ -383,6 +405,7 @@ export class Abbess extends BossCore {
     g.audio.play('toll', { x: v.x, z: v.z });
     g.camera.shake(0.3);
     for (const h of g.heroes) if (h.alive && Math.hypot(h.x - v.x, h.z - v.z) > VIGIL.r + h.r * 0.4 && Math.hypot(h.x - this.homeX, h.z - this.homeZ) < this.def.leash) {
+      if (h === g.player) v.missed++;
       g.combat.hurtHero(h, VIGIL.damage * this.power * (h.owner ? 0.5 : 1), this);
       g.particles.emit({ x: h.x, y: 1, z: h.z, count: 24, color: SNOW, color2: DEEP, radius: 0.5, spread: 1, speed: 4, gravity: 5, size: 0.2, life: 0.7 });
     }
@@ -392,6 +415,9 @@ export class Abbess extends BossCore {
     if (v.at - v.from > VIGIL.last) return;
     this.fx.drop(v.view);
     this.vigil = null;
+    if (v.missed > VIGIL.spare) { g.ui.toast('Đứng ngoài ánh nến: Isolde hồi máu!', '#ff8a6a'); return this.mend(MIRROR.mend); }
+    this.act = null;
+    this.exhaust(VIGIL.reward, OPEN);
   }
 
   // Băng nứt khắp người rồi vỡ tung; thứ còn lại bay lên là ánh vàng.

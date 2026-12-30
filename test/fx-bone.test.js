@@ -30,8 +30,8 @@ function fire(fx, hero, foe) {
   for (let i = 0; i < 5; i++) fx.spear(0, 0, i, { length: 4 + i * 2, width: 1.4, duration: 0.3 });
   fx.cage(1, 2); fx.spirit(hero, foe); fx.spirit(hero, hero); fx.cyclone(hero, { duration: 2 });
   for (let i = 0; i < 8; i++) fx.grave(i, 1);
-  fx.curse(0, 0); fx.curse(3, 0, { radius: 7, color: 0x40a0ff });
-  return 5 + 1 + 2 + 1 + 8 + 2;
+  fx.curse(0, 0); fx.curse(3, 0, { radius: 7, color: 0x40a0ff }); fx.hex(1, 1, { radius: 7 }); fx.wither(2, 2);
+  return 5 + 1 + 2 + 1 + 8 + 2 + 2;
 }
 
 test('mọi hiệu ứng xương chạy hết vòng đời, về pool, không NaN, không phình scene', () => {

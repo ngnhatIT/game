@@ -60,6 +60,7 @@ import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
 import { BERTH } from './rpg/story2.js';
+import { Debt } from './rpg/debt.js';
 import { Nail } from './rpg/nail.js';
 import { Guide, herd, nextStop, stopText } from './rpg/guide.js';
 import { handOver } from './rpg/gifts.js';
@@ -189,6 +190,7 @@ game.patrol = new Patrol(game, wild.map);
 game.scenes = new Scenes(game);
 game.deeds = new Deeds(game);
 game.nail = new Nail(game);
+game.debt = new Debt(game);
 game.wayside = new Wayside(game);
 game.look = (x, z, then) => (calm() || threatened() ? then() : rig.visit(x, z, then)); // ngắm một chỗ rồi về với nhân vật
 game.free = params.has('zone'); // vào thẳng một vùng để thử thì cổng khóa cũng mở
@@ -334,7 +336,7 @@ game.actions = {
     if (game.scenes.bars(target) || game.deeds.bars(target)) return;
     if (target.kind === 'portal') actions.enterDungeon();
     else if (target.kind === 'exit') actions.travel(game.zones.outside, 'back');
-    else if (target.to) actions.travel(target.to, 'gate');
+    else if (target.to) actions.travel(target.to, target.arrive ?? 'gate');
     else if (target.use) target.use();
     else if (target.kind === 'chest') game.events.open();
     else if (!game.ui.tale.talk(target.id)) game.ui.shop.open(target.id);
@@ -418,6 +420,7 @@ game.onZone = () => {
   const { id } = game.zones, { name } = REGIONS[id], sub = (id === 'ferry' && BERTH[game.story.fate]) || REGIONS[id].sub, { run } = game.rift, first = !game.been.has(id);
   game.been.add(id);
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
+  else if (id === 'rift') return; // nghĩa địa của chương Món Nợ tự có biển riêng
   else if (first) {
     // Vật mốc cao thì nhìn quá ra sau lưng cho ngọn khỏi bị cắt; vật mốc hầm tựa vách thì đứng từ trong phòng nhìn vào.
     const { map } = game.zones.current, far = landmarkSite(map), wall = hallMark(map), sign = () => game.ui.arrival(id, sub);
@@ -513,6 +516,7 @@ function update(dt) {
   game.moon.update(dt);
   game.scenes.update(dt);
   game.deeds.update(dt);
+  game.debt.update(dt);
   game.story.update(dt);
   game.wayside.update(dt);
   game.feats.update(dt);
