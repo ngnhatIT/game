@@ -230,9 +230,9 @@ const FS_WRAITH = /* glsl */`
     // Đặc ở giữa, tan ở viền như khói thật; sợi khói chạy dọc thân và cuốn ngược lên.
     float a=atan(vQ.x,vQ.z), low=1.-clamp(vQ.y/2.,0.,1.), face=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
     float n=fbm(vec2(a*2.6+sin(vQ.y*3.+uTime*2.)*.5,vQ.y*1.5-uTime*1.9)), f=fbm(vec2(a*6.+n*2.,vQ.y*2.6-uTime*3.1));
-    float hold=smoothstep(.12+.2*low,.55,face*.8+(n-.5)*.75+(f-.5)*.4+.22)*smoothstep(.0,.16,vQ.y+n*.2)*smoothstep(0.,.5,uK*1.5-n);
+    float hold=smoothstep(.02+.2*low,.38,face*.6+(n-.5)*.75+(f-.5)*.4+.3)*smoothstep(.0,.16,vQ.y+n*.2)*smoothstep(0.,.5,uK*1.5-n);
     float hollow=smoothstep(.17,.09,length(vec2(vQ.x,(vQ.y-1.75)*.9)))*step(0.,vQ.z), strand=pow(1.-abs(f*2.-1.),7.);
-    vec3 c=mix(vec3(.018,.002,.007),vec3(.09,.006,.018),smoothstep(.35,.75,n))+vec3(.75,.16,.18)*(strand*(.12+.4*n)+pow(1.-face,2.)*1.1*n);
+    vec3 c=mix(vec3(.018,.002,.007),vec3(.09,.006,.018),smoothstep(.35,.75,n))+vec3(.75,.16,.18)*(strand*(.12+.4*n))+vec3(1.5,.62,.55)*pow(1.-face,2.2)*(.25+1.1*n)*(1.-.6*low); // viền sáng để người chơi không lạc mất mình
     c*=1.-hollow; hold=max(hold,hollow*.96*uK);
     float eye=smoothstep(.05,.02,length(vec2(abs(vQ.x)-.075,(vQ.y-1.76+abs(vQ.x)*.3)*1.5)))*step(0.,vQ.z);
     float d=hold*.95; if (d<.03 && eye<.1) discard;
