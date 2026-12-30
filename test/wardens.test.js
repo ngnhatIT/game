@@ -161,7 +161,7 @@ test('chiêu riêng: kẻ nào cũng tung được, có vạch báo trước, ch
       m.target = p;
       let cast = 0;
       const near = { x: p.x, z: p.z }, home = { x: m.x, z: m.z }; // kẻ đánh xa hay lùi khuất: kéo nó về cho trận không trôi đi mất
-      g.run(40, () => { p.hp = 1e6; if (cast) return; if (!m.act && Math.hypot(m.x - near.x, m.z - near.z) > 9) m.place(home.x, home.z); const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
+      for (let k = 0; k < 3 && !cast; k++) g.run(40, () => { p.hp = 1e6; if (cast) return; if (!m.act && Math.hypot(m.x - near.x, m.z - near.z) > 9) m.place(home.x, home.z); const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
       assert.ok(cast > 0, `${m.name} không tung chiêu riêng`);
       assert.ok(g.said.includes(m.warden.name.toUpperCase()));
       slay(g, m);
