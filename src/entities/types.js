@@ -19,7 +19,7 @@ export const TYPES = {
   },
   archer: {
     name: 'Xạ Thủ Xương', tone: 0xffa040, hp: 26, damage: 16, armor: 0, speed: 4.4, r: 0.45, range: 13.5, windup: 1.05, recover: 0.7, aggro: 16, ranged: true, keep: 6.5, shy: 3.2,
-    shot: { speed: 26, length: 15, color: 0xffb45a, tell: 0xff2a10 },
+    shot: { speed: 26, length: 15, color: 0xffb45a, tell: 0xe0103c },
     xp: 6, drop: 0.2, mat: ['bone', 0.4], quota: [10, 14], relic: { id: 'string', name: 'Dây Cung Bện Tóc', color: '#ffc98a' },
   },
   hound: {
