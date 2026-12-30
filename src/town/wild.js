@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { yawTo } from '../entities/actor.js';
 import { makeMaterial, mat, box, ring, rock } from '../entities/models/kit.js';
 import { toWorld } from '../world/dungeon.js';
+import { HAZARDS } from '../world/hazards.js';
 import { secretOf } from '../world/nooks.js';
 import { REGIONS } from '../world/regions.js';
 import { pressTarget } from './folk.js';
@@ -9,6 +10,7 @@ import { ArenaRing } from './arena.js';
 import { Graves, Moored, Vigil } from './aftermath.js';
 import { DeedProps } from './deedProps.js';
 import { ForkSign } from './forkSign.js';
+import { HazardView } from './hazardView.js';
 import { Heart } from './heart.js';
 import { Keepsakes } from './keepsakes.js';
 import { Nooks } from './nooks.js';
@@ -42,7 +44,7 @@ export class Wild {
     if (map.region === 'crypt3') this.parts.push(new Heart(game, record));
     if (map.arena) this.parts.push(new ArenaRing(game, record));
     if (map.wild) this.parts.push(new Signposts(game, record));
-    if (map.wild) this.parts.push(new Nooks(game, record));
+    if (HAZARDS[map.region]) this.parts.push(new Nooks(game, record), new HazardView(game, record));
     if (map.wild) this.#cursedChest(group);
   }
 
