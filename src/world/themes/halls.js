@@ -191,7 +191,7 @@ export function furnish(d) {
 /** Vực quanh hầm: màu biển sương dưới chân vách, [tối, sáng]. */
 export function abyss(d) {
   const { mood, mist } = HALLS[d.region] ?? { mood: { fog: 0x12081c }, mist: [0.13, 0.05, 0.2] }, fog = new THREE.Color(mood?.fog ?? 0x140c08).toArray();
-  return [fog.map((v) => v * 0.7), (mist ?? [0.1, 0.06, 0.035]).slice(0, 3).map((v, i) => Math.min(v * 0.75, 0.11) + fog[i])];
+  return [fog.map((v) => v * 0.7), (mist ?? [0.1, 0.06, 0.035]).slice(0, 3).map((v, i) => Math.min(v * 1.35, 0.2) + fog[i])];
 }
 
 /** Nền đá dưới chân tường ngoài, trụ đá và mảnh vỡ nhô lên từ vực: đỉnh thấp hơn sàn nên không che gì. */
@@ -200,7 +200,7 @@ export function chasm(d, chunkAt, wallHeight) {
   for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
     if (wallHeight(d, x, z) > 0) for (const [nx, nz] of [[1, 0], [0, 1]]) if (wallHeight(d, x + nx, z + nz) < 0) { // chỉ hai mặt quay về máy quay
       const r = hash(x * 2 + nx, z * 2 + nz, 25);
-      chunkAt(x, z).trim.at(toWorld(x) + nx * 0.75, 0, toWorld(z) + nz * 0.75, Math.atan2(nx, nz) + r.range(-0.2, 0.2)).prop(`cliff_block${r.int(0, 2)}`, [0, r.range(-0.5, 0.1), 0], 0, r.range(0.85, 1.15), tint);
+      chunkAt(x, z).trim.at(toWorld(x) + nx * 0.75, 0, toWorld(z) + nz * 0.75, Math.atan2(nx, nz) + r.range(-0.2, 0.2)).prop(`cliff_block${r.int(0, 3)}`, [0, r.range(-0.5, 0.1), 0], 0, r.range(0.85, 1.15), tint);
     }
     let gap = 9;
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (cellAt(d, x + i, z + j)) gap = Math.min(gap, Math.max(Math.abs(i), Math.abs(j)));
@@ -208,15 +208,15 @@ export function chasm(d, chunkAt, wallHeight) {
     if (gap < 2 || gap > 3 || !r.chance(0.3)) continue;
     const b = chunkAt(x, z).trim.at(toWorld(x) + r.range(-0.6, 0.6), 0, toWorld(z) + r.range(-0.6, 0.6), r.range(0, 6.28)), k = r.range(0.9, 1.5);
     if (kind) b.prop(kind, [0, -5.2 - r.next(), 0], 0, k * 1.3);
-    else b.prop(`cliff_block${r.int(0, 2)}`, [0, r.range(-2.6, -0.9), 0], 0, k, tint);
+    else b.prop(`cliff_block${r.int(0, 3)}`, [0, r.range(-2.6, -0.9), 0], 0, k, tint);
   }
 }
 
-const hash = (x, z, k = 0) => makeRng(x * 7919 + z * 104729 + k * 31 + 11);
+export const hash = (x, z, k = 0) => makeRng(x * 7919 + z * 104729 + k * 31 + 11);
 
 const NAMES = {};
 /** Các bản đã nạp của một vai: `hall_den_wall0`, `hall_den_wall1`... */
-function models(id, role) {
+export function models(id, role) {
   const key = `hall_${id}_${role}`;
   if (NAMES[key]) return NAMES[key];
   const list = prop(key) ? [key] : [];

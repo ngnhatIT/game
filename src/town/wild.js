@@ -28,7 +28,7 @@ export class Wild {
     this.game = game;
     this.gates = map.exits.map(({ x, z, to, kind }) => {
       const at = { x: toWorld(x), z: toWorld(z) }, name = to === 'town' ? 'Về Thành Valdrak' : REGIONS[to].name;
-      return Object.assign(new Portal(game, group, { ...at, yaw: Math.round(yawTo(at, start) / QUARTER) * QUARTER, kind, name, ...(to === 'town' ? HOME : LOOK[kind]) }), { to });
+      return Object.assign(new Portal(game, group, { ...at, yaw: Math.round(yawTo(at, start) / QUARTER) * QUARTER, kind, name, region: map.region, ...(to === 'town' ? HOME : LOOK[kind]) }), { to });
     });
     this.parts = [new WaypointStone(game, record), new Shrines(game, record), new Keepsakes(game, record), new Stage(game, record), new DeedProps(game, record)];
     this.folk = new Settlers(game, group);
