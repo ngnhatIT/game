@@ -28,3 +28,4 @@ Hai trục Nhân vật và Chiêu thức cùng luật "mọi trục từ 8.0" th
 | Lần 3 (4788392) | 9,2 | 8,8 | 8,8 | 8,5 | 8,5 | năm trục đầu đạt | 8,4 | 8,2 (Thánh Kỵ Sĩ 7,9 và Nữ Chiến Binh 7,8, đang sửa thêm) |
 | Lần 3b (4493862, người chấm khác) | | | | | | sát mốc | 8,0 (Phù Thủy 7,3, Nữ Chiến Binh 7,9) | 8,0 (Man Tộc 7,7, Nữ Chiến Binh 7,7), sát mốc nên sửa thêm vòng bốn |
 | Lần 4 (57b7bbb, người chấm khác nữa) | | | | | | đạt cả bảy trục, còn ô lớp dưới 8 | 8,0 (Phù Thủy 7,7, Nữ Chiến Binh 7,9) | 8,1 (Nữ Chiến Binh 7,7); mũ trùm hỏng dáng khi nhìn ngang, đang sửa |
+| Lần 5 (f08f36d, người chấm khác nữa) | | | | | | **đạt**: cả bảy trục và mọi ô lớp từ 8,0 | 8,4 (Tử Linh Sư 8,6, Man Tộc 8,6, Phù Thủy 8,4, Thánh Kỵ Sĩ 8,3, Nữ Chiến Binh 8,3) | 8,5 (8,6, 8,8, 8,7, 8,1, 8,1 theo cùng thứ tự). Sau lần chấm đã sửa đĩa đen của Tua Tử Thi và đầu rỗng của hai bộ Tử Linh Sư; năm trục đầu giữ điểm lần 3, không chấm lại |

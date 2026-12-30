@@ -155,7 +155,7 @@ def veil(u, v):
 
 
 W_VEIL = seg_weights(arm, SEGS, ['head', 'neck', 'chest'], 4)
-armor += [grid(26, 8, veil, VOID, lambda u, v, p: W_VEIL(p) if v > 0.45 else {'head': 1.0}), ball((0, 0.012, 1.84), (0.118, 0.128, 0.1), VOID, H, seg=16, rings=8)]
+armor += [grid(26, 8, veil, VOID, lambda u, v, p: W_VEIL(p) if v > 0.45 else {'head': 1.0}), ball((0, 0.012, 1.89), (0.124, 0.136, 0.125), VOID, H, seg=16, rings=8)]
 rim = lambda a: (math.sin(a) * 0.128, 0.012 + math.cos(a) * 0.14, 1.885)
 armor += [curve([rim(i / 16 * 2 * math.pi) for i in range(17)], [0.018, 0.018], AURUM, H, seg=6, n=28, flat=0.8)]
 for i in range(11):

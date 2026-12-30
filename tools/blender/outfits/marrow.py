@@ -79,7 +79,15 @@ def mask(u, v, grow=0.0):
 
 
 armor += [grid(18, 10, mask, PALE, H), ball((0, 0.01, 1.745), (0.105, 0.112, 0.125), FLESH, H, seg=12, rings=8)]
-armor += [grid(12, 5, lambda u, v: C((math.sin((u - 0.5) * 3) * 0.118, 0.0 - math.cos((u - 0.5) * 3) * 0.122, 1.87 - 0.21 * v - 0.03 * abs(math.sin(u * 9.42)) * v)), PALE, H)]
+
+
+def crown(u, v):
+    """Chỏm sọ khép kín từ đỉnh xuống gáy; u đi ngược để mặt lưới quay ra ngoài."""
+    a, k = (0.5 - u) * 3.6, math.sin(min(1, v * 1.7) * math.pi / 2)
+    return C((math.sin(a) * 0.118 * k, 0.02 - math.cos(a) * 0.135 * k, 1.93 - 0.1 * (1 - math.cos(min(1, v * 1.7) * math.pi / 2)) - 0.2 * max(0, v - 0.45) - 0.03 * abs(math.sin(u * 9.42)) * max(0, v - 0.6) / 0.4))
+
+
+armor += [grid(16, 8, crown, PALE, H)]
 for k in (1, -1):  # khe mắt xếch, vệt tủy chảy dọc má
     q = [mask(0.5 + k * x, y, 0.004) for x, y in ((0.09, 0.485), (0.2, 0.44), (0.32, 0.37))]
     armor.append(tube(q, [0.008, 0.017, 0.004], LIT, H, seg=6, n=7))
