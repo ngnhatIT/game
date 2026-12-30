@@ -166,7 +166,7 @@ const VS_BOLT = /* glsl */`${NOISE}
 const FS_BOLT = /* glsl */`
   uniform vec3 uColor; uniform float uFade; varying vec2 vUv; varying float vB;
   void main(){
-    float v=abs(vUv.y-.5)*2., core=exp(-v*v*90.), halo=pow(1.-v,2.6);
+    float v=abs(vUv.y-.5)*2., core=exp(-v*v*90.), halo=pow(max(1.-v,0.),2.6);
     float dim=(vB<.5?1.:.6*(1.-vUv.x*.7))*uFade;
     gl_FragColor=vec4((uColor*halo*.75+mix(uColor,vec3(1.),.6)*core*1.25)*dim,halo*.25*dim);
   }`;
