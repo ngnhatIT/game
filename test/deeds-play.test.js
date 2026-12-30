@@ -252,6 +252,7 @@ test('ghép vần: đặt sai ngăn thì không tính, sai lần nữa thì có 
 
 test('Brask: xa lò thì chém không thủng, sát lò thì thủng', async () => {
   const g = await jump('mould', (s) => s.weak), j = job(g), [at] = g.deeds.spots(j);
+  assert.deepEqual(g.deeds.places.steps['mould:2'], [at], 'lò dụ Brask và lò phải giữ là một');
   g.player.place(at.x, at.z);
   run(g, 0.3);
   const { foe } = j.run;

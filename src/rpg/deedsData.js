@@ -201,7 +201,7 @@ export const DEEDS = [
         'Ở mép khuôn, chỗ không ai soi tới, có dòng cào bằng đinh: thưa thầy, thế nào là xác? Chữ cùng một tay.',
       ] },
       { do: 'slay', region: 'foundry', text: 'Hạ đốc công ca đêm', name: 'Đốc Công Brask', type: 'brute', guards: 4, at: 'mid', prop: 'forge', weak: 6, rule: 'Giáp hắn đúc từ khuôn, nguội thì chém không thủng. Dụ hắn về sát lò đỏ.', say: 'Chưa tới... giờ đổi ca.' },
-      { do: 'guard', region: 'foundry', text: 'Giữ lò cho tới khi khuôn chảy hết', prop: 'forge', name: 'Khuôn thứ hai', waves: 3, foes: ['ghoul', 'brute'], size: 7 },
+      { do: 'guard', region: 'foundry', on: 1, text: 'Giữ lò cho tới khi khuôn chảy hết', prop: 'forge', name: 'Khuôn thứ hai', waves: 3, foes: ['ghoul', 'brute'], size: 7 },
     ],
     close: [
       Ha('Bạn thấy dòng ở mép khuôn rồi.'),
