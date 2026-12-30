@@ -602,6 +602,7 @@ def skirt_weights(deg, z):
     c = math.cos(a)
     f = 0.5 * clamp((c - 0.05) / 0.5) if c > 0 else 0.75 * clamp((-c - 0.2) / 0.5)
     f *= clamp((0.98 - z) / 0.2) * (1 - 0.2 * clamp((0.5 - z) / 0.4))
+    f *= 1 - 0.75 * clamp((c - 0.75) / 0.2) * clamp((0.84 - z) / 0.22)  # vạt giữa vắt qua đùi rồi rủ thẳng xuống, không chìa ra như tấm ván
     if f < 0.02:
         return out
     k = clamp(0.5 + math.sin(a) * 1.6)

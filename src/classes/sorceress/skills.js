@@ -131,6 +131,8 @@ function bolt(g, p, aim) {
 }
 
 const INFERNO = { time: 1.6, step: 0.16, hit: 0.5, radius: 8, arc: 0.85, turn: 7 };
+// Nhịp nào để lại vết cháy nào: ít thôi, dấu đất cả trận dùng chung một vòng ô.
+const SCORCH = { 2: [[0.36, -0.1, 1.5], [0.8, 0.14, 2.3]], 7: [[0.62, 0.05, 1.9]] };
 
 function inferno(g, p, aim) {
   const { k } = numsOf(p, BREATH), walk = has(p, 'sor_inferno_walk'), seconds = INFERNO.time + (up(p, 'sor_inferno_long') ? 0.6 : 0), rend = up(p, 'sor_inferno_rend');
@@ -146,7 +148,7 @@ function inferno(g, p, aim) {
       cone.x = p.x; cone.z = p.z;
       for (; t * seconds >= beats * INFERNO.step; beats++) {
         each(g, cone, (m) => { if (burn(g, p, m, INFERNO.hit * k, { knock: 0.12 }) && rend) g.combat.expose(m, 'inferno', 0.15, 4); });
-        if (beats % 3 === 1) for (const [share, side, r] of [[0.3, 0, 1.3], [0.58, beats % 2 ? 0.2 : -0.2, 1.9], [0.86, beats % 2 ? -0.16 : 0.16, 2.3]]) { // đất cháy theo hình quạt, xa dần thì loang rộng
+        for (const [share, side, r] of SCORCH[beats] ?? []) { // đất cháy theo hình quạt, xa dần thì loang rộng
           const a = cone.yaw + side, d = share * INFERNO.radius;
           g.decals?.add(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, { kind: 'scorch', radius: r, color: FIRE, life: 13, yaw: a + beats });
         }

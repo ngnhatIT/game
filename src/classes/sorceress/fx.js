@@ -1143,13 +1143,11 @@ export class SorceressFx {
   // ==================== LÔI ====================
   makeBolt() {
     const u = Object.assign(this.uniforms('uSeed', 'uWide', 'uFade', 'uArch', 'uFork'), { uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color(VOLT) } });
-    const obj = this.mesh(this.geo.bolt, u, VS_BOLT, FS_BOLT, 5);
-    obj.material.depthTest = false; // tia vồng qua đầu bầy quái, không để vai con nào cắt đứt
-    return { obj, u };
+    return { obj: this.mesh(this.geo.bolt, u, VS_BOLT, FS_BOLT, 5), u };
   }
 
   // Hai đầu là actor hoặc điểm; `y1`, `y2` ghi đè độ cao.
-  bolt(from, to, { width = 1, duration = 0.24, color = VOLT, y1, y2, arch = 0, fork = 1 } = {}) {
+  bolt(from, to, { width = 1, duration = 0.24, color = VOLT, y1, y2, arch = 0, fork = 1, over = true } = {}) {
     const o = this.spawn(this.poolBolt, 0, 0, duration);
     const tip = y1 === undefined && from.rig?.weaponTip; // sét rời đầu trượng, không rời bụng
     if (tip) tip.getWorldPosition(o.u.uFrom.value);
@@ -1157,6 +1155,7 @@ export class SorceressFx {
     o.u.uTo.value.set(to.x, y2 ?? 1, to.z);
     o.u.uWide.value = width; o.u.uArch.value = arch; o.u.uFork.value = fork;
     o.u.uColor.value.set(color);
+    o.obj.material.depthTest = !over; // tia vồng qua đầu bầy quái thì không để vai con nào cắt đứt; lồng sét kín sân thì người và quái phải che nó
     this.stepBolt(o);
   }
 
@@ -1212,7 +1211,7 @@ export class SorceressFx {
     this.star(x, z, { size: 2.3, duration: 0.3 });
     this.spark(x, z, 14);
     this.linger(x, z, 1.4);
-    this.scar(x, z, 1.15, 5);
+    this.scar(x, z, 1.15, 6);
   }
 
   makeVolt() {
@@ -1323,9 +1322,10 @@ export class SorceressFx {
     }
     const n = 9, at = (i, r = radius * 0.94) => ({ x: x + Math.sin((i / n) * TAU) * r, z: z + Math.cos((i / n) * TAU) * r });
     for (let i = 0; i < n; i++) {
-      this.bolt({ x, z }, at(i + rand(-0.2, 0.2)), { y1: 0.15, y2: 0.1, width: 0.8, duration: duration * rand(0.45, 0.75) });
-      this.bolt(at(i), at(i), { y1: 0, y2: rand(2.2, 3.2), width: 0.95, duration: duration * rand(0.7, 1) });
-      this.bolt(at(i), at(i + 1), { y1: rand(0.8, 2), y2: rand(0.8, 2), width: 0.55, duration: duration * rand(0.5, 1) });
+      const to = at(i + rand(-0.2, 0.2)); // tỏa từ ngoài chân người ra, chừa chỗ đứng cho thấy người
+      this.bolt({ x: x + (to.x - x) * 0.17, z: z + (to.z - z) * 0.17 }, to, { over: false, y1: 0.15, y2: 0.1, width: 0.55, duration: duration * rand(0.45, 0.75) });
+      this.bolt(at(i), at(i), { y1: 0, y2: rand(2.2, 3.2), over: false, width: 0.8, duration: duration * rand(0.7, 1) });
+      this.bolt(at(i), at(i + 1), { y1: rand(0.8, 2), y2: rand(0.8, 2), over: false, width: 0.5, duration: duration * rand(0.5, 1) });
     }
   }
 
