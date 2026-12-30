@@ -10,6 +10,7 @@ const FLAME = 0xff6a1c, ICE = 0x58b4ff, VIOLET = 0xb070ff, GREEN = 0x7fd860, STE
 const HEARTH = 0xff9a24, VALOR = 0xffc646, IVORY = 0xffe2b0, LAW = 0xffdc9a;
 // Mặt trời lấy đà là của Thánh Chiến; hai nhánh kia để chính vật của chiêu hiện ra từ khung đầu.
 const charge = (radius, color = GOLD, style) => ({ radius, color, color2: EMBER, style });
+const POISED = charge(2, GOLD, 'none'); // hình lấy đà nằm ở holyFx.poise
 
 const inRing = (g, at, r) => g.enemies().filter((m) => m.alive && !m.invulnerable && dist(m, at) <= r + m.r);
 const nearest = (list, at) => list.reduce((a, m) => (!a || dist(m, at) < dist(a, at) ? m : a), null);
@@ -122,7 +123,7 @@ function throwDisc(g, p, first, k) {
 function bash(g, p) {
   let { k } = numsOf(p, SMITING);
   if (up(p, 'pal_shield_bash') && g.time < p.guardedUntil) k *= 1.4;
-  windUp(g, p, ['attack', 0.17, 0.24, 'smite'], charge(1.8), () => {
+  const winding = windUp(g, p, ['attack', 0.17, 0.24, 'smite'], POISED, () => {
     const { x, z, yaw } = p, area = { type: 'cone', x, z, yaw, radius: SMITE.radius, arc: SMITE.arc };
     let first = null;
     for (const m of g.enemies()) {
@@ -141,6 +142,7 @@ function bash(g, p) {
     if (up(p, 'pal_smite_wave')) lance(g, p, x, z, yaw, { length: 7, width: 2.4, mult: SMITE.hit * 0.6 * k });
     if (has(p, 'pal_smite_disc')) throwDisc(g, p, first ?? nearest(inRing(g, p, 10), p), k);
   });
+  g.holyFx?.poise(p, 'pal_smite', { fall: p.act.windup, valid: winding });
 }
 
 /** Lưỡi sáng hình trăng khuyết bay thẳng, mỗi quái trúng một lần. */
@@ -162,7 +164,7 @@ const ZEAL = { hit: 0.62, reach: 3.7, splash: 2.3, recover: 0.5, gap: 0.2163, wa
 
 function zeal(g, p) {
   const { k } = numsOf(p, ZEALOT), blows = up(p, 'pal_zeal_seven') ? 7 : 5, speed = 1 + p.sum('haste');
-  windUp(g, p, ['attack', 0.18 / speed, ZEAL.recover / speed, 'zeal'], charge(1.6), () => {
+  const winding = windUp(g, p, ['attack', 0.18 / speed, ZEAL.recover / speed, 'zeal'], POISED, () => {
     const { act } = p, last = new Map();
     for (let i = 0; i < blows; i++) later(g, p, ((i * ZEAL.recover * ZEAL.gap) / speed) * (5 / blows), () => {
       if (p.act !== act) return; // lướt đi là thôi chém
@@ -185,6 +187,7 @@ function zeal(g, p) {
       if (has(p, 'pal_zeal_wave')) lance(g, p, p.x, p.z, p.yaw, { length: 8, width: 2, mult: ZEAL.wave * k });
     });
   });
+  g.holyFx?.poise(p, 'pal_zeal', { fall: p.act.windup, valid: winding });
 }
 
 // ---- Xung Phong
@@ -192,7 +195,7 @@ const RUSH = { length: 12, time: 0.46, hit: 1.1, slam: 2.2, radius: 3.2, stun: 1
 
 function rush(g, p, aim) {
   const { k } = numsOf(p, RUSHING), yaw = yawTo(p, aim), far = Math.max(2, Math.min(RUSH.length, dist(p, aim) + 1.5));
-  windUp(g, p, ['attack', 0.14, 0.72, 'charge'], charge(2), () => {
+  const winding = windUp(g, p, ['attack', 0.14, 0.72, 'charge'], POISED, () => {
     const { act } = p, from = { x: p.x, z: p.z }, hit = new Set(), dx = Math.sin(yaw), dz = Math.cos(yaw), area = { type: 'circle', x: p.x, z: p.z, radius: 1.6 };
     let left = 0;
     p.guardUntil = Math.max(p.guardUntil, g.time + RUSH.time);
@@ -239,6 +242,7 @@ function rush(g, p, aim) {
       for (let i = 1; i <= 6; i++) later(g, p, i * 0.5, () => g.combat.sweep(p, area2, RUSH.path * k));
     });
   });
+  g.holyFx?.poise(p, 'pal_charge', { fall: p.act.windup, valid: winding });
 }
 
 // ---- Búa Thánh: quay trôn ốc ra xa, một con chỉ ăn lại sau khi búa vòng trọn lượt.
@@ -246,11 +250,12 @@ const HAMMER = { hit: 0.6, time: 2.4, turns: 2.6, from: 1.2, to: 6.5, width: 1.1
 
 function hammer(g, p) {
   const { k } = numsOf(p, HAMMERING);
-  windUp(g, p, ['attack', 0.17, 0.2, 'hammer'], charge(1.8), () => {
+  const winding = windUp(g, p, ['attack', 0.17, 0.2, 'hammer'], POISED, () => {
     const ring = has(p, 'pal_hammer_ring'), twin = up(p, 'pal_hammer_twin');
     for (let i = 0; i < (twin ? 2 : 1); i++) spin(g, p, p.yaw + i * Math.PI, (twin ? 0.6 : 1) * HAMMER.hit * k, ring);
     g.audio.play('slash3', p);
   });
+  g.holyFx?.poise(p, 'pal_hammer', { fall: p.act.windup, valid: winding });
 }
 
 function spin(g, p, start, mult, ring) {
