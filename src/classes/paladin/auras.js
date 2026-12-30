@@ -297,12 +297,12 @@ function fallenGeo() {
   return k.build();
 }
 /** Gân đá của ô kính tám cánh, gãy từng đoạn, nằm sát đất. */
-function traceryGeo() {
+function traceryGeo() { // cửa sổ hoa hồng đã đổ: cánh to nhỏ lệch nhau, hai cánh chỉ còn gốc, có đoạn gãy dựng nghiêng khỏi đất
   const k = new Kit(), A = mat(0x4b5c82, 0.35, 0.55, 0.05), G = mat(0xc08c3c, 0.8, 0.34, 0.15);
   for (let i = 0; i < 8; i++) {
-    const c = (i + 0.5) / 8 * TAU, at = (q) => { const g = c + q * TAU / 16, r = 1.4 + 2.1 * Math.sqrt(Math.max(0, 1 - q * q)); return [Math.cos(g) * r, 0.02 + 0.05 * rnd(i, Math.round(q * 9) + 20), Math.sin(g) * r]; };
-    for (let j = 0; j < 5; j++) if (rnd(i, j) > 0.16) { const q0 = -0.97 + j * 0.39, w = 0.075 + 0.03 * rnd(i, j + 5); k.add(tube([at(q0), at(q0 + 0.12), at(q0 + 0.24), at(q0 + 0.35)], [w * 0.7, w, w * 1.1, w * 0.6], 5, 7), A, [0, 0, 0], [0, 0, 0], 1, true); }
-    const [x, , z] = at(0); k.add(ball(0.13, 6, 4), G, [x, 0.07, z], [0, 0, 0], [1, 0.8, 1]);
+    const c = (i + 0.5 + 0.34 * (rnd(i, 31) - 0.5)) / 8 * TAU, big = 0.78 + 0.32 * rnd(i, 32), ruin = i === 2 || i === 5 ? 0.62 : 0.2, at = (q) => { const g = c + q * TAU / 16, r = 1.4 + 2.1 * Math.sqrt(Math.max(0, 1 - q * q)); return [Math.cos(g) * r * big, 0.02 + 0.05 * rnd(i, Math.round(q * 9) + 20) + (i % 3 === 1 && q > 0.1 ? 0.75 * (q - 0.1) : 0), Math.sin(g) * r * big]; };
+    for (let j = 0; j < 5; j++) if (rnd(i, j) > ruin) { const q0 = -0.97 + j * 0.39, w = 0.055 + 0.085 * rnd(i, j + 5); k.add(tube([at(q0), at(q0 + 0.12), at(q0 + 0.24), at(q0 + 0.35)], [w * 0.7, w, w * 1.1, w * 0.6], 5, 7), A, [0, 0, 0], [0, 0, 0], 1, true); }
+    const [x, , z] = at(0); if (ruin < 0.5) k.add(ball(0.13, 6, 4), G, [x, 0.07, z], [0, 0, 0], [1, 0.8, 1]);
   }
   return k.build();
 }
@@ -480,10 +480,10 @@ export const KINDS = {
         blue.set(i, a.x + Math.cos(h) * e, 0.03, a.z + Math.sin(h) * e, k * (0.6 + 0.3 * Math.sin(t * 0.7 + i * 1.7) + kick), 1.5, 5.4 * (0.4 + 0.6 * k), 0.16, rnd(i, 9));
       }
       gold.done(); blue.done();
-      const n = 34, turn = t * 0.45, r = 1.75 * (0.6 + 0.4 * k), at = (u) => { const g = u * TAU + turn; return [a.x + Math.sin(g) * r, 1.15 + 0.34 * Math.sin(g + t * 0.3) + kick * 0.5, a.z + Math.cos(g) * r]; };
+      const n = 34, turn = t * 0.45, r0 = 1.75 * (0.6 + 0.4 * k), at = (u) => { const g = u * TAU + turn; const r = r0 * (1 + 0.1 * Math.sin(g * 2 + t * 0.7)); return [a.x + Math.sin(g) * r, 1.15 + 0.34 * Math.sin(g + t * 0.3) + 0.13 * Math.sin(g * 3 - t * 1.1) + kick * 0.5, a.z + Math.cos(g) * r]; };
       for (let i = 0; i < n; i++) { // chuỗi hạt quanh người, từng hạt lần lượt phồng lên như đang lần chuỗi
         const u = (i + 1) / (n + 1), lit = Math.max(0, 1 - Math.abs(wrap(t * 5 - i, n) - 2) / 2), [x, y, z] = at(u);
-        put(beads, i, x, y, z, 0, u * TAU + turn, 0, Math.max(0.01, k * ((i % 8 === 4 ? 0.38 : 0.25) + 0.1 * lit)));
+        put(beads, i, x, y, z, 0, u * TAU + turn, 0, Math.max(0.01, k * ((i % 8 === 4 ? 0.4 : 0.17 + 0.12 * rnd(i, 41)) + 0.1 * lit)));
       }
       const [x, y, z] = at(0);
       put(cross, 0, x, y + 0.05, z, 0.12 * Math.sin(t * 2), Math.PI / 4, 0.14 * Math.sin(t * 1.6), Math.max(0.01, k * 0.95));

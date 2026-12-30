@@ -275,4 +275,8 @@ test('dấu đất: có trần số lượng, tan hết hạn, và không tính 
   assert.ok(fx.kinds.every((k) => !fx.marks.includes(k)));
   for (let i = 0; i < 40; i++) fx.update(0.1, 1 + i * 0.1);
   assert.equal(fx.craters.active.length, 0);
+  fx.crater(0, 0);
+  game.dungeon = {}; // sang vùng khác thì dấu cũ phải sạch
+  fx.update(0.016, 6);
+  assert.equal(fx.craters.active.length + fx.furrows.active.length, 0);
 });

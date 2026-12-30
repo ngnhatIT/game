@@ -556,7 +556,7 @@ export class HolyFx {
       const q = clamp01(k * 1.15 - i * 0.1), e = 1 - (1 - q) ** 4, jolt = Math.exp(-q * 9) * Math.sin(q * 50) * 0.12;
       m.position.set(0, 1.35 + 0.25 * e, 0.1 + e * o.r * (0.62 - 0.3 * i));
       m.rotation.set(-0.5 + jolt, 0, jolt * 0.6);
-      m.scale.setScalar(o.r * (i ? 0.34 : 0.4 + 0.12 * e));
+      m.scale.setScalar(o.r * (i ? 0.26 : 0.32 + 0.1 * e));
       m.fade(q <= 0 ? 1 : i ? 0.35 + q * 1.3 : (q - 0.5) * 2);
     });
     return k >= 1;
@@ -719,7 +719,7 @@ export class HolyFx {
   makeRush() {
     const obj = new THREE.Group(), plate = this.makeGuard();
     const { mesh, u: cu } = this.flat(FS_CRESCENT, { uK: val(0.4), uSeed: val(3), uCalm: NEAR });
-    plate.position.set(0, 1.15, 2.15); plate.rotation.x = -0.4; plate.scale.setScalar(1.45);
+    plate.position.set(0, 1.05, 2.15); plate.rotation.x = -0.4; plate.scale.setScalar(1.15);
     mesh.position.set(0, 1.1, 0.9); mesh.scale.set(2.7, 1, 2.7);
     mesh.renderOrder = 4;
     cu.uColor.value.set(GOLD);
