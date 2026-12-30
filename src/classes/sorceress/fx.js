@@ -32,7 +32,7 @@ const FS_FLAME = /* glsl */`${RAMP}
     float y=vUv.y, x=(vUv.x-.5)*2., side=x*x, t=uTime*(1.5+vS*.5)+vS*31.;
     float n=fbm(vec2(x*1.3+vS*9.,y*1.5-t)), m=fbm(vec2(x*3.1-vS*5.,y*3.-t*1.75));
     x+=(n-.5)*1.5*y;
-    float f=1.05-abs(x)/mix(.78,.1,pow(y,.75))*.8+(m-.5)*1.5-y*.75;
+    float f=1.05-abs(x)/mix(.78,.1,pow(max(y,0.),.75))*.8+(m-.5)*1.5-y*.75;
     // Mặt đất cắt ngang tấm ở y=.06: chân lửa phải tắt hẳn trước chỗ đó và trước hai cạnh bên, không thì lộ hình chữ nhật.
     float foot=.07+.16*side+(m-.5)*.12, a=smoothstep(.02,.24,f)*smoothstep(foot,foot+.2,y)*smoothstep(1.,.6,side)*smoothstep(1.,.86,y);
     gl_FragColor=vec4(ramp(f*.95)*a*.85,a*.72);
@@ -107,7 +107,7 @@ const FS_ICE = /* glsl */`
   uniform float uTone, uCalm; varying vec3 vW, vQ; varying float vS;
   void main(){
     vec3 V=normalize(cameraPosition-vW), N=normalize(cross(dFdx(vW),dFdy(vW))); if (dot(N,V)<0.) N=-N;
-    vec3 L=normalize(vec3(.42,1.,-.5)); float d=dot(N,L)*.5+.5, rim=pow(1.-max(dot(N,V),0.),2.2), s=pow(max(dot(N,normalize(L+V)),0.),46.);
+    vec3 L=normalize(vec3(.42,1.,-.5)); float d=dot(N,L)*.5+.5, rim=pow(max(1.-max(dot(N,V),0.),0.),2.2), s=pow(max(dot(N,normalize(L+V)),0.),46.);
     float n=fbm(vQ.xy*vec2(6.,2.4)+vQ.z*5.+vS*40.), crack=smoothstep(.9,1.,1.-abs(fbm(vQ.xy*4.+vQ.zy*3.+vS*20.)*2.-1.));
     vec3 c=mix(vec3(.012,.055,.17),vec3(.15,.43,.7),clamp(d*d*.95+(n-.5)*.4,0.,1.));
     c=mix(c,vec3(.42,.72,.88),smoothstep(.45,1.,vQ.y)*.45*d);
@@ -120,7 +120,7 @@ const FS_FROST = /* glsl */`
   uniform float uT, uDur, uSeed, uGrow; varying vec2 vP;
   void main(){
     float r=length(vP), a=atan(vP.y,vP.x); if (r>1.) discard;
-    float n=fbm(vP*3.+uSeed), k=uGrow>0.?min(1.,uT/uGrow):1., reach=1.-pow(1.-k,1.8);
+    float n=fbm(vP*3.+uSeed), k=uGrow>0.?min(1.,uT/uGrow):1., reach=1.-pow(max(1.-k,0.),1.8);
     float arm=abs(fract(a*9./6.2832+n*.45)-.5)*2., barb=abs(fract(r*11.-arm*2.6+n*1.2)-.5)*2.;
     float fern=smoothstep(.86,1.,1.-arm*.9)+smoothstep(.72,1.,barb)*smoothstep(.95,.25,arm)*.6;
     float body=smoothstep(reach,reach-.22,r+(n-.5)*.35), front=exp(-pow((r-reach*.96)*22.,2.))*(1.-k);
@@ -187,7 +187,7 @@ const VS_ORB = 'varying vec3 vN, vQ; void main(){ vQ=position; vN=normalize(norm
 const FS_ORB = /* glsl */`
   uniform float uTime, uFade; uniform vec3 uColor; varying vec3 vN, vQ;
   void main(){
-    float f=abs(vN.z), t=floor(uTime*15.)*.31, n=fbm(vQ.xy*2.7+vQ.z*2.+t), vein=smoothstep(.88,1.,1.-abs(n*2.-1.)), rim=pow(1.-f,2.);
+    float f=abs(vN.z), t=floor(uTime*15.)*.31, n=fbm(vQ.xy*2.7+vQ.z*2.+t), vein=smoothstep(.88,1.,1.-abs(n*2.-1.)), rim=pow(max(1.-f,0.),2.);
     vec3 c=uColor*(.12+rim*.9+vein*1.1)+mix(uColor,vec3(1.),.5)*pow(f,9.)*.7;
     gl_FragColor=vec4(c,.72)*uFade;
   }`;
