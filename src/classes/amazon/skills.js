@@ -267,6 +267,8 @@ function strafe(g, p) {
       Object.assign(b, { x: p.x + cos * side - sin * 0.45, y: 1.35 + Math.cos(a) * r * 0.85, z: p.z - sin * side - cos * 0.45, dx: ox / l, dy: Math.cos(a) / l, dz: oz / l, sx: 1e9 }); // sx xa tít: coi như đã bay nên lúc chờ vẫn có vệt sáng
     });
     fanOut(0);
+    // Đất nứt toả từ gối tỳ xuống, giữ chỗ đứng đọc được giữa đám đông.
+    for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; g.huntFx?.furrow(p.x + Math.sin(a) * 0.9, p.z + Math.cos(a) * 0.9, a, 2 + (i % 3) * 0.7, 0.34, { color: LEAF, duration: 3 }); }
     // Bó tên cắm sẵn quanh gối.
     for (let i = 0; i < 6; i++) { const a = p.yaw + (i / 5 - 0.5) * 2.5; g.huntFx?.plant(p.x + Math.sin(a) * 1.25, p.z + Math.cos(a) * 1.25, a + Math.PI, { color: LEAF, size: 1.15, life: STRAFE.time + 0.9 + i * 0.1, steep: 0.9 }); }
     if (up(p, 'ama_strafe_brace')) p.buff('ama_strafe_brace', STRAFE.time, { name: 'Thế Quỳ', color: '#c8e06a', guard: STRAFE.guard });
@@ -282,6 +284,9 @@ function strafe(g, p) {
         twang(g, p, 0.55);
         loose(g, p, { yaw: yaw + (g.rng.next() - 0.5) * 0.05, y: 1.25, speed: 40, range: STRAFE.range + 1, width: 0.4, mult: STRAFE.mult * k, stay: 3, look: arrow(LEAF, { len: 7, size: 2, wake: 0.8 }), onHit: (o, b) => land(g, o, b, LEAF, 0.75) });
         if (shots % 2 === 0) muzzle(g, p, LEAF, 1.25);
+        // Luồng xé gió xuyên quá đích: quái áp sát thì đường tên thật quá ngắn để thấy.
+        const sx = Math.sin(yaw), cz = Math.cos(yaw);
+        g.huntFx?.streak(p.x + sx * 6.5, 1.25, p.z + cz * 6.5, p.x + sx * 0.6, 1.25, p.z + cz * 0.6, LEAF, 0.6, 0.26, 4);
         // Mũi trượt cắm quanh con mồi thành bụi tên.
         if (m) {
           const a = Math.random() * 6.28, r = m.r + 0.5 + Math.random() * 1.1, { x, z } = m;
