@@ -143,13 +143,13 @@ function fan(g, p, k) {
   twang(g, p);
   later(g, p, 0.05, () => twang(g, p, 0.6));
   muzzle(g, p, LEAF, 1.7);
-  g.huntFx?.mark({ x: p.x, z: p.z }, { kind: 'fan', radius: 9, half: arc / 2 + 0.08, yaw: p.yaw, color: LEAF, duration: 2.8 });
+  g.huntFx?.mark({ x: p.x, z: p.z }, { kind: 'fan', radius: 9, half: arc / 2 + 0.08, yaw: p.yaw, color: LEAF, duration: 1.1 });
   // Lớp tên bắn thấp cắm thành hàng rào vòng cung, chỉ để nhìn.
   const { x, z, yaw } = p;
   for (const [row, far] of [6.4, 7.5].entries()) later(g, p, 0.12 + row * 0.05, () => {
     for (let i = 0; i < n + row; i++) {
       const a = yaw + ((i + 0.5 - row * 0.5) / n - 0.5) * arc * 1.12, r = far + (i % 2) * 0.35, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
-      if (cellAt(g.dungeon, toCell(px), toCell(pz)) === 1) g.huntFx?.plant(px, pz, a, { color: LEAF, size: 1.45, life: 2.7 + row * 0.2, steep: 0.62 });
+      if (cellAt(g.dungeon, toCell(px), toCell(pz)) === 1) g.huntFx?.plant(px, pz, a, { color: LEAF, size: 2.2, life: 2.7 + row * 0.2, steep: 0.72 });
     }
   });
   for (let i = 0; i < n; i++) loose(g, p, {
@@ -223,10 +223,12 @@ function guided(g, p, aim) {
     muzzle(g, p, 0xf0ff8a, 1.1);
     for (const side of pair ? [-0.45, 0.45] : [0]) {
       let prey = nearest(g, aim, SEEK.range) ?? nearest(g, p, SEEK.range + 3), rest = 0, keen = 0;
+      const paths = [[], []];
       loose(g, p, {
         yaw: p.yaw + side, speed: 23, range: 60, width: 0.45, mult: SEEK.mult * k * (pair ? SEEK.pair : 1), pierce: (has(p, 'ama_guided_hunt') ? SEEK.more : SEEK.hunts) - 1,
         again: true, stay: 0, fair: (m) => m === prey, look: arrow(0xf0ff8a, { len: 1.4, size: 2.2, wake: 1 }),
         steer(b, dt) {
+          for (const i of [0, 1]) g.huntFx?.silk(paths[i], b.x, 1.08 + i * 0.26, b.z, 0xb4ac48, 0.2 - i * 0.07, 1.9); // đường lượn treo lại giữa không trung
           if ((rest -= dt) > 0) return;
           if (!prey?.alive || prey.invulnerable) { prey = nearest(g, b, SEEK.range); keen = 0; }
           if (!prey) return b.stop();
@@ -239,7 +241,6 @@ function guided(g, p, aim) {
         onHit(m, b) {
           land(g, m, b, 0xf0ff8a, 1.15);
           g.huntFx?.hoop(m.x, 1.2, m.z, b.yaw, { color: 0xf0ff8a, radius: 1.1, drift: 0.8 });
-          g.huntFx?.furrow(m.x - Math.sin(b.yaw) * 1.4, m.z - Math.cos(b.yaw) * 1.4, b.yaw, 3, 0.4, { color: 0xf0ff8a, duration: 2 });
           if (taste) b.power += SEEK.mult * k * SEEK.taste;
           prey = nearest(g, m, SEEK.range, new Set([m])) ?? m;
           rest = prey === m ? 0.12 : 0;
