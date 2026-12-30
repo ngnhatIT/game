@@ -33,15 +33,17 @@ export const scarFade = (age, life) => Math.min(1, age / 0.1) * Math.min(1, Math
 export const SCAR_GLSL = /* glsl */`
 uniform vec4 uScar; varying vec3 vScar;
 float sHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float sNoise(vec3 p) {
+vec4 sHash4(vec4 n) { n = fract(n * 0.1031); n *= n + 33.33; return fract(n * (n + n)); }
+float sNoise(vec3 p) { // tám góc băm trong hai lượt vec4: quái đứng kín màn hình vẫn rẻ
   vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(sHash(i), sHash(i + vec3(1, 0, 0)), f.x), mix(sHash(i + vec3(0, 1, 0)), sHash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(sHash(i + vec3(0, 0, 1)), sHash(i + vec3(1, 0, 1)), f.x), mix(sHash(i + vec3(0, 1, 1)), sHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  vec4 n = i.x + i.y * 157.0 + i.z * 113.0 + vec4(0.0, 157.0, 113.0, 270.0), h = mix(sHash4(n), sHash4(n + 1.0), f.x);
+  return mix(mix(h.x, h.y, f.y), mix(h.z, h.w, f.y), f.z);
 }
 vec3 scar(inout vec3 skin, inout float rough, inout float metal, float up) {
   float kind = uScar.x, s = uScar.y; vec3 q = vScar + uScar.w, glow = vec3(0.0);
-  float broad = sNoise(q * 4.2) * 0.65 + sNoise(q * 9.5) * 0.35, fine = sNoise(q * 15.0), edge = 0.74 - 0.22 * s;
-  float vein = 1.0 - abs(sNoise(q * 6.5 + broad) * 2.0 - 1.0);
+  bool wetKind = kind > 1.5 && kind < 3.5; // độc và máu có vân riêng, máu và sét không có gân: khỏi tính thừa
+  float broad = wetKind ? 0.5 : sNoise(q * 4.2) * 0.65 + sNoise(q * 9.5) * 0.35, fine = sNoise(q * 15.0), edge = 0.74 - 0.22 * s;
+  float vein = kind > 5.5 || kind > 2.5 && kind < 3.5 ? 0.0 : 1.0 - abs(sNoise(q * 6.5 + broad) * 2.0 - 1.0);
   float torn = smoothstep(0.35, 0.7, fine); // vệt sáng đứt quãng, không thành nét vẽ liền
   if (kind < 1.5) {
     float soot = smoothstep(edge, edge + 0.1, broad);
