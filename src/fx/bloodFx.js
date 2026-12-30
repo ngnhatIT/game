@@ -3,7 +3,7 @@ import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
 import { CALM, note } from './calm.js';
 import { skinMaterial, wingBones, wingSkin } from './wings.js';
-import { Kit, blade, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
+import { Kit, ball, blade, makeMaterial, mat, rock, surf, tube } from '../entities/models/kit.js';
 
 const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const TAU = Math.PI * 2;
@@ -15,7 +15,7 @@ const VS_FLAT = 'varying vec2 vP; void main(){ vP=position.xz; gl_Position=proje
 const WET = /* glsl */`
   vec3 wet(vec3 N, vec3 W, vec3 base, float gloss){
     vec3 V=normalize(cameraPosition-W), L=normalize(vec3(.55,.8,-.25)); N=faceforward(N,-V,N);
-    float d=dot(N,L)*.5+.5, s=max(dot(N,normalize(L+V)),0.), rim=pow(1.-max(dot(N,V),0.),2.5);
+    float d=dot(N,L)*.5+.5, s=max(dot(N,normalize(L+V)),0.), rim=pow(max(1.-max(dot(N,V),0.),0.),2.5);
     return base*(.06+.5*d*d)+base*vec3(1.1,.3,.3)*rim*.3+vec3(.5,.2,.16)*(pow(s,70.)*.5+pow(s,14.)*.025)*gloss;
   }`;
 
@@ -42,7 +42,7 @@ const FS_SPLAT = /* glsl */`
 const FS_CROWN = /* glsl */`
   uniform float uT, uSeed; varying vec2 vUv;
   void main(){
-    float k=clamp((uT-${SWELL})/.5,0.,1.);
+    float k=clamp((uT-${SWELL})/.75,0.,1.);
     float n=fbm(vec2(vUv.x*34.,vUv.y*1.6-k*2.2)+uSeed), jag=vn(vec2(vUv.x*22.,uSeed));
     float a=smoothstep(.3,.46,n+.25*(1.-vUv.y)-k*.3)*smoothstep(.4+.6*jag,.25+.6*jag,vUv.y)*smoothstep(1.,.6,k)*step(.001,k);
     gl_FragColor=vec4(mix(vec3(.03,.001,.002),vec3(.2,.01,.008),smoothstep(.3,.8,n)*(1.-k*.5))*a,a*.95);
@@ -75,13 +75,24 @@ function gibGeometry() {
   const meat = mat(0x560b0c, 0, 0.3), fat = mat(0x74302a, 0, 0.4), bone = mat(0xb8a47c, 0, 0.6);
   for (let i = 0; i < GIBS; i++) {
     const f = (n) => { const s = Math.sin(i * 91.7 + n * 47.3) * 9871.3; return s - Math.floor(s); };
-    const from = k.sway.length, s = 0.08 + 0.09 * f(1);
-    if (i % 3 === 2) k.add(tube([[-0.24, 0, 0.09], [-0.08, 0, -0.05], [0.1, 0, -0.04], [0.24, 0, 0.09]], [0.036, 0.04, 0.032, 0.008], 5, 6), bone, [0, 0, 0], [0, 0, 0], 0.8 + 0.5 * f(2));
+    const from = k.sway.length, s = 0.11 + 0.12 * f(1);
+    if (i % 3 === 2) k.add(tube([[-0.24, 0, 0.09], [-0.08, 0, -0.05], [0.1, 0, -0.04], [0.24, 0, 0.09]], [0.036, 0.04, 0.032, 0.008], 5, 6), bone, [0, 0, 0], [0, 0, 0], 1.1 + 0.7 * f(2));
     else k.add(rock(1), i % 4 ? meat : fat, [0, 0, 0], [f(3) * 6, f(4) * 6, 0], [s * (1.1 + 1.6 * f(9)), s * (0.5 + 0.5 * f(10)), s * 1.15], true);
     const a = (i / GIBS) * TAU + f(5) * 0.5, out = 0.3 + 0.6 * f(6);
     for (let v = from; v < k.sway.length; v++) fly.push(Math.cos(a) * out, 3.2 + 4.2 * f(7), Math.sin(a) * out, 0.5 + f(8));
   }
   return k.build().setAttribute('aFly', new THREE.Float32BufferAttribute(fly, 4));
+}
+// Lồng ngực bung ra như hoa: khối đặc giữ dáng vụ nổ suốt nửa giây sau khi máu đã rơi.
+function bloomGeometry() {
+  const k = new Kit(), bone = mat(0x9c7650, 0, 0.5), raw = mat(0x6a0f12, 0, 0.3);
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * TAU, long = 0.6 + 0.65 * ((i * 0.618) % 1), tall = 0.7 + 0.6 * ((i * 0.38) % 1), c = Math.cos(a), s = Math.sin(a), at = (r, y) => [c * r * long, y * tall, s * r * long]; // dài ngắn lệch nhau, đều quá thành bông hoa
+    k.add(tube([at(0.12, 0), at(0.5, 0.75), at(1.05, 1.25), at(1.7, 1.3), at(2.05, 0.95)], [0.13, 0.12, 0.1, 0.07, 0.004], 6, 10), bone);
+    k.add(tube([at(0.1, 0.05), at(0.42, 0.62), at(0.85, 1.05)], [0.2, 0.15, 0.02], 5, 6), raw);
+  }
+  k.add(rock(1, 1), raw, [0, 0.1, 0], [0, 0, 0], [0.55, 0.32, 0.55], true);
+  return k.build();
 }
 function gibMaterial() {
   const m = makeMaterial(0), base = m.onBeforeCompile;
@@ -124,7 +135,7 @@ const FS_ROT = /* glsl */`
       vec2 hl=e/max(R,.001)-vec2(.3,-.42);
       vec3 b=vec3(.075,.068,.012)*(.45+.6*max(0.,dot(e/max(R,.001),vec2(.5,-.7))))*(1.-.35*x*x)+vec3(.4,.38,.2)*smoothstep(.24,.04,length(hl))*.7+vec3(.09,.085,.02)*smoothstep(.75,.98,x);
       c=mix(c,b,dome*.9);
-      float pop=(ph-.8)/.2, w=length(e)/.27; c+=vec3(.13,.12,.03)*exp(-pow((w-.7-pop*.6)*9.,2.))*(1.-live)*(1.-pop)*on;
+      float pop=(ph-.8)/.2, w=length(e)/.27; c+=vec3(.13,.12,.03)*exp(-pow(abs((w-.7-pop*.6)*9.),2.))*(1.-live)*(1.-pop)*on;
     }
     float a=body*.9*(1.-out1);
     gl_FragColor=vec4(c*(1.-out1)*body,a);
@@ -170,8 +181,8 @@ const FS_MAW = /* glsl */`
     float s=fbm(vec2(vn(dir*9.+uSeed)*9.,r*5.+uTime*3.2*pull)+dir*4.);
     float streak=smoothstep(.46,.72,s)*smoothstep(1.,.75,r)*smoothstep(0.,.3,r)*open;
     float hole=smoothstep(.24*open,.05,r+(vn(dir*4.+uTime)-.5)*.07);
-    float edge=exp(-pow((r-.965)*45.,2.))*open*(.55+.45*vn(dir*14.-uTime));
-    vec3 c=vec3(.075,.003,.003)*streak+vec3(.5,.03,.014)*edge*.5+vec3(.12,.005,.004)*exp(-pow((r-.17*open)*30.,2.))*open;
+    float edge=exp(-pow(abs((r-.965)*45.),2.))*open*(.55+.45*vn(dir*14.-uTime));
+    vec3 c=vec3(.075,.003,.003)*streak+vec3(.5,.03,.014)*edge*.5+vec3(.12,.005,.004)*exp(-pow(abs((r-.17*open)*30.),2.))*open;
     gl_FragColor=vec4(c,max(max(streak*.8,hole*.92),edge*.4))*end;
   }`;
 
@@ -189,10 +200,11 @@ const FS_MIST = /* glsl */`
     float n=fbm(q*2.7+vL*.5+vec2(0.,uTime*.25)), f=fbm(q*6.1-vL*.9+uTime*.3), lump=n*.72+f*.34, cut=.36+.36*vL;
     float d=smoothstep(cut,cut+.13,lump+.1*r);
     float shape=smoothstep(1.,.84,r+(f-.5)*.16)*mix(smoothstep(.08,.62,r),1.,.22); // thưa ở giữa để còn thấy người
-    float a=d*shape*uK*.42;
-    vec3 col=mix(vec3(.012,.001,.002),vec3(.21,.011,.013),clamp(vL*1.1+(f-.5)*1.1,0.,1.));
-    float rim=vL<.01?exp(-pow((r-.955)*34.,2.))*(.4+.8*n)*uK:0.;
-    gl_FragColor=vec4(col*a+vec3(.3,.014,.01)*rim*.5,a+rim*.3*(1.-a));
+    float a=d*shape*uK*.5;
+    vec3 col=mix(vec3(.01,.002,.006),vec3(.15,.035,.06),clamp(vL*1.1+(f-.5)*1.1,0.,1.)); // tím rượu đục: đỏ tươi là màu báo đòn của quái
+    col+=vec3(.13,.09,.1)*smoothstep(.62,.8,f)*vL;
+    float rim=vL<.01?exp(-pow(abs((r-.955)*34.),2.))*(.4+.8*n)*uK:0.;
+    gl_FragColor=vec4(col*a+vec3(.17,.1,.11)*rim*.6,a+rim*.55*(1.-a));
   }`;
 
 // ---- Sóng máu
@@ -203,8 +215,9 @@ const VS_WAVE = /* glsl */`${NOISE}
   uniform float uW, uFront, uH, uTime, uSeed; varying vec3 vN, vW; varying vec4 vI;
   float crest(float x){ return .72+.5*vn(vec2(x*.9+uSeed,uTime*2.2))+.75*pow(vn(vec2(x*3.4-uSeed,uTime*4.)),3.); }
   void main(){
-    float x=position.x*uW, e=1.-pow(abs(position.x)*2.,5.), h=crest(x)*uH*e, lag=vn(vec2(x*.8,uSeed+uTime*1.5))*.4*step(.01,position.y);
+    float x=position.x*uW, side=abs(position.x)*2., e=1.-pow(side,2.2), h=crest(x)*uH*e, lag=vn(vec2(x*.8,uSeed+uTime*1.5))*.4*step(.01,position.y);
     lag+=smoothstep(.6,.95,position.y)*.75*(1.-vn(vec2(x*3.+uSeed,uTime*3.))); // ngọn sóng vươn ra thành ngón, không vượt mũi
+    lag+=smoothstep(.45,1.,side)*(1.1+1.5*vn(vec2(x*2.3+uSeed,uTime*2.))); // hai bên lùi lại thành cánh cung, mũi vẫn đúng mép trúng đòn
     float slope=(crest(x+.1)-crest(x-.1))*5.*uH*e;
     float z=max(position.z*mix(.55,1.,uH)-lag+uFront,0.);
     vN=normalize(mat3(modelMatrix)*vec3(-slope*position.y*${WAVE_H}*normal.y,normal.y,normal.z*max(h,.3)));
@@ -213,7 +226,7 @@ const VS_WAVE = /* glsl */`${NOISE}
     gl_Position=projectionMatrix*viewMatrix*w;
   }`;
 const FS_WAVE = /* glsl */`${WET}
-  uniform float uTime, uSeed, uH; varying vec3 vN, vW; varying vec4 vI;
+  uniform float uTime, uSeed, uH, uW; varying vec3 vN, vW; varying vec4 vI;
   void main(){
     float s=vI.y; vec2 q=vec2(vI.x*2.4+uSeed,s*3.2-uTime*2.6); // thớ máu chạy dọc mặt sóng
     float n=fbm(q), n2=fbm(vec2(vI.x*6.5,s*3.4-uTime*3.6)+uSeed), nx=fbm(q+vec2(.08,0.)), ny=fbm(q+vec2(0.,.08));
@@ -226,7 +239,8 @@ const FS_WAVE = /* glsl */`${WET}
     c=mix(c,vec3(.27,.05,.036),foam*.75);
     float a=smoothstep(0.,.12,s+(n-.5)*.1)*smoothstep(.0,.35,uH+(n2-.5)*.4*(1.-uH));
     // Chân sóng xé thành lưỡi, ngọn cao thì rách sợi.
-    if (a<.35 || vI.z<.02+.14*n2 || n2<.46*smoothstep(.7,1.25,vI.z)) discard;
+    float hem=uW*.5-abs(vI.x), torn=1.5*fbm(vec2(s*5.-uTime*2.,uSeed+sign(vI.x)*3.))+.5*n2; // mép bên rách thành sợi
+    if (hem<torn*1.1 || a<.35 || vI.z<.02+.14*n2 || n2<.46*smoothstep(.7,1.25,vI.z)) discard;
     gl_FragColor=vec4(c,1.);
   }`;
 const FS_TRACK = /* glsl */`
@@ -234,7 +248,7 @@ const FS_TRACK = /* glsl */`
   void main(){
     vec2 p=vec2(vP.x*uW*.5,(vP.y*.5+.5)*uLen); float back=uFront-.35-p.y-.5*vn(vec2(p.x*1.7,uSeed)); if (back<0.) discard;
     float n=fbm(vec2(p.x*1.7,p.y*.45)+uSeed), n2=fbm(p*2.6+uSeed);
-    float edge=smoothstep(0.,.35,uW*.5-abs(p.x)-(n2-.35)*.5)*smoothstep(0.,.5,p.y+n2*.4);
+    float edge=smoothstep(0.,.35,uW*.5-abs(p.x)-(n2-.2)*.9-.9*vn(vec2(p.y*1.1,uSeed+sign(p.x)*5.)))*smoothstep(0.,.5,p.y+n2*.4);
     float dry=.26+back*.022+(1.-uFade)*.55, body=smoothstep(dry,dry+.12,n*.6+n2*.4)*edge;
     vec3 c=mix(vec3(.016,.001,.001),vec3(.07,.003,.003),n2)+vec3(.12,.03,.022)*smoothstep(.66,.74,n2)*smoothstep(.8,.72,n2)*.4;
     gl_FragColor=vec4(c,.88)*body*smoothstep(0.,.35,uFade);
@@ -247,7 +261,7 @@ const FS_POOL = /* glsl */`
     float r=length(vP), a=atan(vP.y,vP.x); if (r>1.) discard;
     float n=fbm(vP*3.2+vec2(uTime*.25,-uTime*.2)+uSeed), ray=vn(vec2(cos(a),sin(a))*3.4+uSeed)*.6+vn(vec2(cos(a),sin(a))*9.+uTime*.5)*.4;
     float reach=uK*(.45+.55*ray), body=smoothstep(reach,reach-.16,r+(n-.5)*.14), vein=smoothstep(.84,.98,1.-abs(n*2.-1.));
-    vec3 c=mix(vec3(.03,.001,.002),vec3(.12,.004,.004),n)+vec3(.55,.03,.012)*vein*(.6+.4*sin(uTime*5.+r*9.))*smoothstep(.95,.2,r);
+    vec3 c=mix(vec3(.03,.001,.002),vec3(.12,.004,.004),n)+vec3(.3,.03,.02)*vein*(.6+.4*sin(uTime*5.+r*9.))*smoothstep(.95,.2,r);
     gl_FragColor=vec4(c,.86)*body*uK;
   }`;
 
@@ -259,18 +273,82 @@ const FS_WHIRL = /* glsl */`
     float r=length(vP), lag=fract((atan(vP.x,vP.y)-uSpin)/-6.28318);
     float n=vn(vec2(lag*9.,r*16.)+uSeed)*.6+vn(vec2(lag*21.,r*40.)+uSeed)*.4;
     float body=smoothstep(.3,.8,r)*smoothstep(1.,.94,r)*pow(max(1.-lag,0.),1.5)*smoothstep(.25,.7,n+(1.-lag)*.3);
-    float edge=exp(-pow((r-.93)*30.,2.))*pow(max(1.-lag,0.),2.2);
-    gl_FragColor=vec4((vec3(.75,.015,.025)*body+vec3(2.1,.07,.06)*edge)*uFade, body*.6*uFade);
+    float edge=exp(-pow(abs((r-.93)*30.),2.))*pow(max(1.-lag,0.),2.2);
+    gl_FragColor=vec4((vec3(.13,.012,.03)*body+vec3(.42,.2,.2)*edge*(.4+.6*n))*uFade, min(body*1.1+edge*.4,.85)*uFade);
   }`;
 
-// Hái nằm ngang, quay quanh giữa cán: cán xương dọc Z, lưỡi cong sang +X.
+// Hái nằm ngang, quay quanh giữa cán: cán xương dọc Z, lưỡi bản rộng cong sang +X, sống lưỡi là xương, đuôi cán có lưỡi phụ.
 function sickleGeometry() {
-  const k = new Kit(), shaft = mat(0xc9b48c, 0, 0.6), clot = mat(0x7a0c12, 0.1, 0.25), edge = mat(0xa01018, 0.2, 0.2, 0.9);
-  k.add(tube([[0, 0, -1.15], [0.07, 0, -0.3], [-0.05, 0, 0.45], [0, 0, 1.05]], [0.05, 0.075, 0.07, 0.09], 7, 16), shaft);
-  k.add(blade([[-0.35, 1.0], [0.3, 1.32], [1.05, 1.1], [1.75, 0.2]], [[-0.2, 0.82], [0.35, 0.9], [0.95, 0.68], [1.75, 0.2]], 0.07, 18), edge, [0, 0, 0], [0, 0, -Math.PI / 2]);
-  k.add(tube([[-0.1, 0, 0.72], [0.12, 0.05, 0.95], [-0.12, 0, 1.12]], [0.05, 0.15, 0.04], 6, 8), clot);
-  k.add(tube([[0, 0, -1.1], [0.12, 0, -1.35], [0.02, 0, -1.6]], [0.07, 0.05, 0.003], 5, 6), clot);
+  const k = new Kit(), shaft = mat(0xc9b48c, 0, 0.6), clot = mat(0x4a0a16, 0.1, 0.2), flesh = mat(0x5c1020, 0.35, 0.22, 0.42);
+  const flat = [0, 0, -Math.PI / 2];
+  k.add(tube([[0, 0, -1.2], [0.09, 0, -0.3], [-0.06, 0, 0.45], [0, 0, 1.1]], [0.08, 0.11, 0.1, 0.14], 7, 14), shaft);
+  k.add(blade([[-0.5, 1.0], [0.3, 1.62], [1.3, 1.42], [2.05, 0.05]], [[-0.25, 0.5], [0.4, 0.78], [1.05, 0.5], [2.05, 0.05]], 0.17, 18), flesh, [0, 0, 0], flat);
+  k.add(tube([[-0.5, 0.02, 1.0], [0.3, 0.05, 1.62], [1.3, 0.04, 1.42], [2.05, 0, 0.05]], [0.1, 0.13, 0.1, 0.004], 6, 16), shaft);
+  for (let i = 0; i < 4; i++) k.add(tube([[0.1 + i * 0.4, 0.05, 1.5 - i * i * 0.07], [0.22 + i * 0.44, 0.1, 1.8 - i * i * 0.08], [0.14 + i * 0.46, 0.06, 2.02 - i * i * 0.09]], [0.08, 0.06, 0.003], 5, 5), shaft); // gai sống lưỡi
+  k.add(blade([[0.25, -1.1], [-0.3, -1.42], [-1.05, -0.75]], [[0.1, -0.8], [-0.3, -0.98], [-1.05, -0.75]], 0.12, 10), flesh, [0, 0, 0], flat);
+  k.add(tube([[-0.16, 0, 0.7], [0.16, 0.08, 0.98], [-0.18, 0, 1.2]], [0.08, 0.22, 0.06], 6, 8), clot);
   return k.build();
+}
+
+// ---- Hút máu: hai sợi máu đặc xoắn nhau, cục máu dồn từng nhịp từ nạn nhân về người
+const VEIN_N = 40, VEIN_S = 6;
+const VS_VEIN = /* glsl */`
+  uniform vec3 uFrom, uTo; uniform float uTime, uGrow, uGone, uSeed; varying vec3 vN, vW; varying vec2 vI;
+  vec3 path(float t, float lane){
+    vec3 d=uTo-uFrom, side=normalize(vec3(-d.z,.001,d.x)); float l=length(d), e=sin(t*3.1416), w=t*l*1.5-uTime*4.+uSeed+lane*3.1416;
+    return mix(uFrom,uTo,t)+vec3(0.,e*(.35+l*.05),0.)+(side*sin(w)+vec3(0.,cos(w),0.))*.17*smoothstep(0.,.25,e)+side*e*sin(uSeed)*l*.09;
+  }
+  void main(){
+    float t=uGone+(uGrow-uGone)*position.x, l=length(uTo-uFrom), lump=pow(max(.5+.5*sin(t*l*1.9-uTime*13.+uSeed+position.z*1.7),0.),4.);
+    vec3 P=path(t,position.z), T=normalize(path(t+.01,position.z)-path(t-.01,position.z)), S=normalize(cross(T,vec3(.02,1.,.03))), B=cross(T,S);
+    float w=(.055+.13*lump)*smoothstep(0.,.05,position.x)*smoothstep(1.,.95,position.x)*(position.z>.5?.7:1.);
+    vN=S*cos(position.y)+B*sin(position.y); vW=P+vN*w; vI=vec2(t*l,lump);
+    gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+  }`;
+const FS_VEIN = /* glsl */`${WET}
+  uniform float uTime; varying vec3 vN, vW; varying vec2 vI;
+  void main(){
+    float n=fbm(vec2(vI.x*5.-uTime*7.,vW.y*6.));
+    gl_FragColor=vec4(wet(normalize(vN),vW,mix(vec3(.09,.006,.02),vec3(.34,.03,.07),n*.6+vI.y*.5),1.2),1.);
+  }`;
+
+// ---- Thân Huyết Quỷ: từng khối thịt gắn vào một xương của người chơi, dựng ngay trong tư thế nghỉ của khung xương.
+// Toạ độ [ngang, cao, trước]; s = -1 là bên phải nhân vật.
+function fiendParts() {
+  const meat = mat(0x8a231c, 0, 0.32), dark = mat(0x35090c, 0, 0.45), ivory = mat(0xdcc79a, 0, 0.5), ember = mat(0xff5a20, 0, 0.5, 0.95), parts = {};
+  const on = (bone) => (parts[bone] ??= new Kit());
+  const head = on('head'), chest = on('chest'), hips = on('hips');
+  head.add(ball(0.17, 12, 9), dark, [0, 1.79, -0.03], [0, 0, 0], [0.95, 0.95, 1.05]);
+  head.add(tube([[-0.13, 1.79, 0.13], [0, 1.83, 0.18], [0.13, 1.79, 0.13]], [0.035, 0.05, 0.035], 6, 8), meat);
+  chest.add(ball(1, 14, 10), meat, [0, 1.37, -0.01], [0, 0, 0], [0.27, 0.25, 0.2]);
+  chest.add(ball(1, 10, 8), meat, [0, 1.52, -0.1], [0, 0, 0], [0.24, 0.16, 0.16]);
+  chest.add(ball(0.085, 8, 6), ember, [0, 1.35, 0.18]);
+  on('spine').add(ball(1, 12, 8), dark, [0, 1.12, 0], [0, 0, 0], [0.18, 0.2, 0.14]);
+  hips.add(ball(1, 12, 8), meat, [0, 0.95, 0], [0, 0, 0], [0.2, 0.14, 0.17]);
+  hips.add(tube([[0, 0.95, -0.12], [0, 0.72, -0.42], [0.1, 0.36, -0.8], [0.34, 0.3, -1.2], [0.42, 0.62, -1.5]], [0.13, 0.1, 0.075, 0.05, 0.02], 7, 16), meat);
+  hips.add(blade([[0.5, -1.45], [0.75, -1.62], [1.02, -1.72]], [[0.5, -1.58], [0.72, -1.86], [1.02, -1.72]], 0.05, 6), ivory, [0.42, 0, 0]);
+  for (let i = 0; i < 5; i++) chest.add(tube([[0, 1.24 + i * 0.075, -0.17], [0, 1.3 + i * 0.09, -0.32 - 0.03 * i], [0, 1.42 + i * 0.1, -0.4 - 0.04 * i]], [0.045, 0.034, 0.003], 5, 5), ivory);
+  for (const s of [-1, 1]) {
+    const S = s < 0 ? 'R' : 'L';
+    head.add(tube([[s * 0.09, 1.86, 0.03], [s * 0.27, 1.96, -0.05], [s * 0.42, 2.13, 0.02], [s * 0.4, 2.36, 0.2]], [0.075, 0.07, 0.045, 0.003], 7, 14), ivory);
+    head.add(tube([[s * 0.15, 1.72, 0.04], [s * 0.24, 1.66, 0.14], [s * 0.2, 1.6, 0.27]], [0.04, 0.03, 0.003], 5, 6), ivory);
+    head.add(ball(0.036, 8, 6), ember, [s * 0.052, 1.735, 0.155]);
+    for (let i = 0; i < 4; i++) chest.add(tube([[s * 0.05, 1.5 - i * 0.075, 0.17], [s * 0.19, 1.49 - i * 0.08, 0.17], [s * 0.285 - s * i * 0.012, 1.48 - i * 0.08, 0.02]], [0.012, 0.027, 0.02], 5, 6), ivory);
+    const arm = on(`arm_${S}`), fore = on(`fore_${S}`), hand = on(`hand_${S}`), thigh = on(`thigh_${S}`), shin = on(`shin_${S}`);
+    arm.add(ball(1, 10, 8), meat, [s * 0.22, 1.48, 0], [0, 0, 0], [0.16, 0.15, 0.16]);
+    arm.add(tube([[s * 0.2, 1.47, 0], [s * 0.3, 1.38, -0.01], [s * 0.42, 1.25, -0.02]], [0.12, 0.125, 0.085], 8, 6), meat);
+    for (let i = 0; i < 3; i++) arm.add(tube([[s * (0.17 + i * 0.075), 1.56 - i * 0.035, -0.03], [s * (0.24 + i * 0.1), 1.72 - i * 0.05, -0.08], [s * (0.27 + i * 0.13), 1.88 - i * 0.09, -0.05]], [0.05, 0.036, 0.003], 5, 6), ivory);
+    fore.add(tube([[s * 0.4, 1.27, -0.02], [s * 0.49, 1.18, 0], [s * 0.6, 1.07, 0.01]], [0.085, 0.125, 0.08], 8, 6), dark);
+    fore.add(tube([[s * 0.45, 1.25, -0.08], [s * 0.45, 1.34, -0.22], [s * 0.4, 1.46, -0.34]], [0.05, 0.035, 0.003], 5, 6), ivory);
+    hand.add(ball(0.095, 8, 6), dark, [s * 0.63, 1.04, 0.015]);
+    for (let i = 0; i < 4; i++) { const f = (i - 1.5) * 0.06; hand.add(tube([[s * 0.65, 1.02, f], [s * 0.78, 0.94, f * 1.7], [s * 0.82, 0.74, f * 2.1 + 0.05]], [0.036, 0.034, 0.002], 5, 7), ivory); }
+    thigh.add(tube([[s * 0.1, 0.95, 0], [s * 0.115, 0.76, 0.02], [s * 0.115, 0.5, 0.03]], [0.14, 0.145, 0.085], 8, 6), meat);
+    shin.add(tube([[s * 0.115, 0.52, 0.02], [s * 0.12, 0.35, -0.02], [s * 0.125, 0.08, -0.02]], [0.085, 0.1, 0.06], 8, 6), dark);
+    shin.add(tube([[s * 0.115, 0.52, 0.08], [s * 0.13, 0.6, 0.17], [s * 0.13, 0.72, 0.22]], [0.05, 0.035, 0.003], 5, 5), ivory);
+    const foot = on(`foot_${S}`);
+    for (let i = 0; i < 3; i++) foot.add(tube([[s * 0.13 + (i - 1) * 0.045, 0.06, 0.1], [s * 0.13 + (i - 1) * 0.075, 0.08, 0.22], [s * 0.13 + (i - 1) * 0.09, 0.01, 0.31]], [0.036, 0.03, 0.003], 5, 5), ivory);
+  }
+  return Object.fromEntries(Object.entries(parts).map(([bone, k]) => [bone, k.build()]));
 }
 
 const FUME = { y: 0.15, color: 0x3a3812, color2: 0x12100a, speed: 0.3, spread: 1, up: 0.9, gravity: -0.3, drag: 0.8, size: 0.6, life: 1.1, blend: 'normal' };
@@ -300,6 +378,7 @@ export class BloodFx {
     this.waves = kind(2, () => this.makeWave(), this.stepWave);
     this.fiends = kind(1, () => this.makeFiend(), this.stepFiend);
     this.sickles = kind(1, () => this.makeSickle(), this.stepSickle);
+    this.veins = kind(5, () => this.makeVein(), this.stepVein);
   }
 
   spawn(pool, x, z, duration) {
@@ -356,16 +435,19 @@ export class BloodFx {
     const blob = this.mesh(this.blobGeo ??= new THREE.IcosahedronGeometry(1, 8), fxMaterial(u, VS_BLOB, FS_BLOB), 2, true);
     blob.position.y = 0.35;
     const gibs = this.mesh(this.gibGeo ??= gibGeometry(), gm, 0, true);
-    obj.add(splat, crown, blob, gibs);
-    return { obj, u, splat, crown, blob, gibs, gu: gm.userData.u, r: 1, burst: false };
+    const bm = makeMaterial(0x7a1010), bloom = new THREE.Mesh(this.bloomGeo ??= bloomGeometry(), bm);
+    bloom.castShadow = true;
+    obj.add(splat, crown, blob, gibs, bloom);
+    return { obj, u, splat, crown, blob, gibs, bloom, bu: bm.userData.u, gu: gm.userData.u, r: 1, burst: false, force: false };
   }
 
-  corpseBlast(x, z, { radius = 3.5 } = {}) {
+  /** `force`: nổ mạnh của chiêu Nổ Xác, thêm lồng ngực bung và màn máu cao; chỗ khác mượn vụ nổ thì để nhỏ. */
+  corpseBlast(x, z, { radius = 3.5, force = false } = {}) {
     const o = this.spawn(this.blasts, x, z, BLAST_END);
-    o.r = radius; o.burst = false;
+    Object.assign(o, { r: radius, force, burst: false });
     o.splat.scale.set(radius, 1, radius);
     o.gu.uR.value = radius;
-    o.gibs.rotation.y = Math.random() * TAU;
+    o.gibs.rotation.y = o.bloom.rotation.y = Math.random() * TAU;
     this.stepBlast(o);
   }
 
@@ -376,10 +458,17 @@ export class BloodFx {
     o.gibs.visible = o.crown.visible = t >= 0;
     o.gu.uT.value = Math.max(0, t);
     const g = 1 - Math.exp(-Math.max(0, t) * 9);
-    o.crown.scale.set(r * (0.15 + 0.6 * g), r * 0.62 * g + 0.01, r * (0.15 + 0.6 * g));
+    const wide = r * (0.15 + (o.force ? 0.78 : 0.6) * g);
+    o.crown.scale.set(wide, r * (o.force ? 0.9 : 0.62) * g + 0.01, wide);
+    o.bloom.visible = o.force && t >= 0 && t < 1;
+    if (o.bloom.visible) {
+      const pop = clamp01(t / 0.1), k = (pop + 0.22 * Math.sin(pop * Math.PI)) * r * 0.4, sink = clamp01((t - 0.5) / 0.5);
+      o.bloom.scale.set(k, k * (1 - 0.45 * sink), k);
+      o.bu.uDissolve.value = sink;
+    }
     if (t >= 0 && !o.burst) {
       o.burst = true;
-      const p = Object.assign(this.grain(GORE), { x, y: 0.5, z, count: 60, speed: r * 2.6, up: 4.2, radius: 0.35, life: 0.85, size: 0.16 });
+      const p = Object.assign(this.grain(GORE), { x, y: 0.5, z, count: o.force ? 90 : 60, speed: r * 2.6, up: o.force ? 6 : 4.2, radius: 0.35, life: 0.85, size: o.force ? 0.22 : 0.16 });
       this.particles.emit(p);
       Object.assign(p, HAZE, { count: 14, speed: r * 1.5, spread: 0.95, up: 1.2, drag: 2.4, size: r * 0.24, life: 0.75, radius: 0.4 });
       this.particles.emit(p);
@@ -498,8 +587,8 @@ export class BloodFx {
     const m = makeMaterial(0xff1a0a), mu = m.userData.u;
     mu.uTime = this.uTime;
     mu.uTint.value = 1;
-    const su = { uTime: this.uTime, uColor: { value: new THREE.Color(0xff1408) }, uFade: { value: 1 }, uDense: { value: 1 } }, skin = skinMaterial(su);
-    this.wingGeo ??= wingBones(mat(0x4a0d0e, 0, 0.35), mat(0x23080a, 0, 0.4));
+    const su = { uTime: this.uTime, uColor: { value: new THREE.Color(0xff3a22).multiplyScalar(1.35) }, uFade: { value: 1 }, uDense: { value: 1 } }, skin = skinMaterial(su);
+    this.wingGeo ??= wingBones(mat(0xa8493a, 0, 0.4), mat(0xd8bf94, 0, 0.5));
     this.skinGeo ??= wingSkin();
     for (let i = 0; i < 2; i++) {
       const w = new THREE.Mesh(this.wingGeo, m), film = new THREE.Mesh(this.skinGeo, skin);
@@ -512,13 +601,43 @@ export class BloodFx {
     pool.scale.set(2.6, 1, 2.6);
     back.add(...wings);
     obj.add(pool, back);
-    return { obj, u, back, wings, su, target: null, valid: null, out: 0 };
+    const hide = makeMaterial(0xff4a1a), hu = hide.userData.u, flesh = Object.entries(this.fleshGeos ??= fiendParts()).map(([bone, geo]) => {
+      const mesh = new THREE.Mesh(geo, hide);
+      mesh.castShadow = true;
+      mesh.matrixAutoUpdate = mesh.frustumCulled = false;
+      mesh.name = bone;
+      return mesh;
+    });
+    hu.uTime = this.uTime;
+    hu.uTint.value = 0.5;
+    return { obj, u, back, wings, su, flesh, hu, rig: null, target: null, valid: null, out: 0 };
   }
 
   fiend(target, { valid = null } = {}) {
     const o = this.spawn(this.fiends, target.x, target.z, Infinity);
     Object.assign(o, { target, valid, out: 0 });
+    if (target.rig?.skeleton && target.rig.wanted) this.graft(o, target.rig);
     this.stepFiend(o, 0);
+  }
+
+  // Khoác thân quỷ lên khung xương. Khối dựng theo tư thế nghỉ nên nhân ma trận nghịch của xương là vào đúng chỗ.
+  graft(o, rig) {
+    const { bones, boneInverses } = rig.skeleton;
+    for (const mesh of o.flesh) {
+      const i = bones.findIndex((b) => b.name === mesh.name);
+      if (i < 0) continue;
+      mesh.matrix.copy(boneInverses[i]);
+      bones[i].add(mesh);
+    }
+    o.rig = rig;
+  }
+
+  // Lột thân quỷ, trả lại áo và vũ khí đang mặc.
+  shed(o) {
+    if (!o.rig) return;
+    for (const mesh of o.flesh) mesh.removeFromParent();
+    o.rig.setOutfit(o.rig.wanted);
+    o.rig = null;
   }
 
   stepFiend(o, dt) {
@@ -526,18 +645,22 @@ export class BloodFx {
     if (o.out > 0 || (o.valid && !o.valid())) o.out += dt;
     const grown = 1 - (1 - clamp01(o.t / 0.45)) ** 3, k = grown * (1 - clamp01(o.out / 0.3));
     if (o.out >= 0.3) {
+      this.shed(o);
       o.target = o.valid = null;
       return true;
     }
+    // Thay đồ giữa chừng sẽ bật áo lại nên ẩn mỗi khung.
+    if (o.rig) for (const name in o.rig.parts) if (name !== 'body') o.rig.parts[name].visible = false;
+    o.hu.uDissolve.value = 1 - k;
     obj.position.set(a.x, a.y ?? 0, a.z);
     o.u.uK.value = k;
-    o.su.uFade.value = k;
+    o.su.uFade.value = k * 0.82; // màng hơi trong để thấy vùng báo đòn bên dưới
     // Quạt chậm khi đứng, xòe hẳn lúc ra đòn.
     const swing = a.act ? 0.5 : 0, flap = Math.sin(o.t * (a.act ? 9 : 3.6));
     back.rotation.y = a.yaw ?? 0;
     back.position.set(0, 1.75, 0);
     for (let i = 0; i < 2; i++) {
-      const w = wings[i], side = i ? -1 : 1, size = 0.6 * Math.max(k, 0.001);
+      const w = wings[i], side = i ? -1 : 1, size = 0.7 * Math.max(k, 0.001);
       w.position.set(side * 0.16, 0.25, -0.32);
       w.rotation.set(-0.95, side * (0.3 - swing * 0.25), side * (0.25 + flap * 0.16)); // màng rủ xuống sau lưng để nhìn từ trên vẫn thấy cả đôi
       w.scale.set(side * size, size, size);
@@ -600,9 +723,9 @@ export class BloodFx {
 
   // ---- Lưỡi hái ném: chạy theo `target` do chiêu lái, tan khi `valid()` thôi đúng
   makeSickle() {
-    const obj = new THREE.Group(), u = this.uniforms('uSpin', 'uFade', 'uSeed'), m = makeMaterial(0xff1a24);
+    const obj = new THREE.Group(), u = this.uniforms('uSpin', 'uFade', 'uSeed'), m = makeMaterial(0xa02038);
     m.userData.u.uTime = this.uTime;
-    m.userData.u.uGlow.value = 1.2;
+    m.userData.u.uTint.value = 0.6;
     const whirl = this.flat(u, FS_WHIRL), body = new THREE.Mesh(this.sickleGeo ??= sickleGeometry(), m);
     whirl.position.y = 0.95;
     whirl.renderOrder = 3;
@@ -639,6 +762,43 @@ export class BloodFx {
     return false;
   }
 
+  // ---- Mạch máu của Hút Máu: nối nạn nhân với người, cả hai đầu đều chạy theo
+  makeVein() {
+    if (!this.veinGeo) {
+      const pos = [], idx = [];
+      for (let lane = 0; lane < 2; lane++) for (let i = 0; i <= VEIN_N; i++) for (let j = 0; j <= VEIN_S; j++) {
+        const v = pos.length / 3;
+        pos.push(i / VEIN_N, (j / VEIN_S) * TAU, lane);
+        if (i < VEIN_N && j < VEIN_S) idx.push(v, v + 1, v + VEIN_S + 1, v + 1, v + VEIN_S + 2, v + VEIN_S + 1);
+      }
+      this.veinGeo = new THREE.BufferGeometry().setIndex(idx).setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    }
+    const u = Object.assign(this.uniforms('uGrow', 'uGone', 'uSeed'), { uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() } });
+    return { obj: this.mesh(this.veinGeo, fxMaterial(u, VS_VEIN, FS_VEIN), 2, true), u, target: null, valid: null, from: null };
+  }
+
+  vein(from, target, { duration = 1.1 } = {}) {
+    const o = this.spawn(this.veins, 0, 0, duration); // đỉnh tính thẳng trong toạ độ thế giới
+    Object.assign(o, { from, target });
+    this.stepVein(o, 0);
+  }
+
+  stepVein(o, dt) {
+    const { u, from: a, target: b } = o, left = o.dur - o.t;
+    u.uFrom.value.set(a.x, (a.y ?? 0) + 1, a.z);
+    u.uTo.value.set(b.x, (b.y ?? 0) + 1.25, b.z);
+    u.uGrow.value = Math.max(0.02, clamp01(o.t / 0.14));
+    u.uGone.value = clamp01(1 - left / 0.2) * 0.98;
+    for (let n = this.drops(o, dt, 26); n > 0; n--) {
+      const k = Math.random(), p = this.grain(GORE);
+      p.x = a.x + (b.x - a.x) * k; p.z = a.z + (b.z - a.z) * k; p.y = 1.3; p.count = 1; p.speed = 0.4; p.up = 0; p.radius = 0.15;
+      this.particles.emit(p);
+    }
+    if (left > 0) return false;
+    o.from = o.target = null;
+    return true;
+  }
+
   update(dt, time) {
     this.uTime.value = time;
     for (const pool of this.kinds) {
@@ -657,6 +817,8 @@ export class BloodFx {
       while (pool.active.length) {
         const o = pool.active[pool.active.length - 1];
         o.obj.visible = false;
+        if (o.flesh) this.shed(o);
+        if (o.from) o.from = null;
         o.target = o.valid = null;
         pool.release(o);
       }
