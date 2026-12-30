@@ -413,7 +413,7 @@ function moonShafts(shafts, uniforms, color) {
       }`,
   }));
   m.frustumCulled = false;
-  m.renderOrder = 12;
+  m.renderOrder = -0.5; // trước chiêu: cột sáng cộng thẳng vào khối chiêu tối màu thì bạc thành mảng lam
   return m;
 }
 
