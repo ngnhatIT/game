@@ -117,6 +117,7 @@ export function haloTexture() {
 const MATTER = { knight: 'steel', paladin: 'steel', necromancer: 'bone', revenant: 'steel', captain: 'steel', colossus: 'steel', golem: 'bone', skeleton: 'bone', skelmage: 'bone', archer: 'bone', boss: 'bone', shard: 'ice', salter: 'ice' };
 // Đòn làm thân giật: lò xo hơi non, mạnh nhất sau chừng 0,05 giây rồi về trong 0,25 giây. Phần gập chia cho từng xương.
 const JOLT = { spring: 420, damp: 24, kick: 21, bones: [['spine', 0.55], ['chest', 0.6], ['head', -0.5]] };
+const FALL = 1.7; // lúc chết động tác chạy nhanh ở đầu, chậm dần về cuối: quỵ ngay chứ không đứng ngẩn
 const HEAT = new THREE.Color(0xff4a12);
 const UP = new THREE.Vector3(0, 1, 0), hinge = new THREE.Vector3(), swing = new THREE.Quaternion(), above = new THREE.Quaternion();
 const SKIN = 1.7; // nâng sáng vân bề mặt cho hợp ánh đèn hầm
@@ -268,7 +269,7 @@ export class SkinnedRig {
     const a = this.actions[name], d = a.getClip().duration;
     // Lùi khỏi khung cuối một chút: mixer coi đúng `duration` là quay về đầu.
     const end = d - 1e-3;
-    a.time = name === 'idle' ? this.time % d : name === 'run' ? this.phase * d : Math.min(end, (name === 'hurt' ? this.hurt : anim.t ?? 0) * d);
+    a.time = name === 'idle' ? this.time % d : name === 'run' ? this.phase * d : Math.min(end, (name === 'hurt' ? this.hurt : anim.state === 'dead' && this.def.wardrobe ? 1 - (1 - (anim.t ?? 0)) ** FALL : anim.t ?? 0) * d);
     const step = Math.min(1, dt / this.fade);
     let sum = 0;
     for (const k in this.actions) {
@@ -312,6 +313,7 @@ export class SkinnedRig {
   sway(dt, dead) {
     const j = this.jolt, { root } = this;
     j.age += dt;
+    if (dead && !j.dead && this.def.wardrobe) j.age < 0.2 ? this.flash(0.7, this.uBlow.value.x, this.uBlow.value.z) : this.flash(0.5); // cú giật cuối, kể cả khi chết vì độc cháy
     if (dead && !j.dead && j.age < 0.2) j.slide = 3.4 * j.soft;
     j.dead = dead;
     if (!j.speed && !j.at && !j.slide) return void (this.bent && this.straighten());
