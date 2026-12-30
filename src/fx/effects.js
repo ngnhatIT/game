@@ -15,7 +15,7 @@ const VS_FLAT = /* glsl */`
   void main(){ vP=position.xz*uExt; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
 const FS_TELEGRAPH = /* glsl */`
-  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uTime; varying vec2 vP;
+  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uMinor, uTime; varying vec2 vP;
   void main(){
     vec2 p=vP; float d, f, unit, r=length(p);
     if (uType < .5) { d=r-uShape.x; f=r/uShape.x; unit=uShape.x; }
@@ -30,6 +30,11 @@ const FS_TELEGRAPH = /* glsl */`
     float edge=smoothstep(w+aa,w-aa,abs(d+w)), glow=exp(-abs(d+w)*5.)*.4*min(1.,thin);
     float filled=in1*smoothstep(aa/unit,-aa/unit,f-uK);
     float crest=max(0.,uK-f)*unit, front=in1*exp(-crest*3.2)*step(f,uK)*(uK < .995 ? 1. : 0.);
+    if (uMinor > .5) { // quái thường: viền mảnh, lòng đầy dần tới lúc bổ xuống. Màu phủ theo alpha chứ không cộng nên chồng mấy vùng cũng không quá một lớp
+      float line=smoothstep(w*.55+aa,w*.55-aa,abs(d+w*.55)), rim=exp(-abs(d+w)*7.)*.12*uFill;
+      float wash=in1*.03+filled*(.1+.24*uK), wave=in1*exp(-crest*6.)*step(f,uK)*step(uK,.995)*.6*sqrt(uFill);
+      float A=clamp(max(line*(.5+.45*uK), max(wave,(wash+in1*uFlash*.3)*uFill)+rim),0.,.95)*uFade;
+      gl_FragColor=vec4((uColor*1.15+uColor.r*vec3(.05,.07,.05))*A, A); return; }
     // Viền và mặt sóng nói chỗ nguy; lõi pha màu chứ không cộng sáng, chia theo số vùng đang chồng nhau nên không bao giờ đặc. Vùng quét cả bãi thì lõi gần như trong.
     float n=fbm(p*1.3+uTime*.35), wide=smoothstep(5.,11.,uType > 2.5 ? uShape.y : uType < 1.5 ? uShape.x : 0.);
     float core=(in1*.07+filled*(.1+.08*n))*mix(1.,.38,wide)*uFill+in1*uFlash*exp(d*1.3)*.4*uFill;
@@ -770,17 +775,19 @@ export class Effects {
 
   // ---- Vùng cảnh báo
   makeTelegraph() {
-    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uCalm: { value: 1 } }); // báo đòn không bao giờ mờ theo chiêu
+    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uMinor: { value: 0 }, uCalm: { value: 1 } }); // báo đòn không bao giờ mờ theo chiêu
     mesh.position.y = 0.07;
     mesh.renderOrder = 6; // vẽ sau mọi chiêu của mình
     return { obj: mesh, u, gen: 0, cancelT: -1 };
   }
 
-  telegraph(shape, duration, color = 0xff2a10) {
+  /** `minor`: đòn của quái thường, vẽ nhẹ để cả bầy cùng đánh không phủ kín chiêu của người chơi. */
+  telegraph(shape, duration, color = 0xff2a10, minor = false) {
     const o = this.spawn(this.tells, duration), { obj, u } = o, S = u.uShape.value;
     const gen = ++o.gen;
     o.cancelT = -1;
     u.uColor.value.set(color);
+    u.uMinor.value = minor ? 1 : 0;
     let ex, ez, x = shape.x, z = shape.z;
     obj.rotation.y = shape.yaw ?? 0;
     if (shape.type === 'line') {
@@ -810,7 +817,7 @@ export class Effects {
       let n = 0;
       const p = a.obj.position;
       for (const b of active) if (Math.hypot(p.x - b.obj.position.x, p.z - b.obj.position.z) < a.reach + b.reach) n++;
-      a.u.uFill.value = n ** -0.7;
+      a.u.uFill.value = a.u.uMinor.value ? 1 / n : n ** -0.7;
     }
   }
 

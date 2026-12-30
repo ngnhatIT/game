@@ -113,7 +113,7 @@ export class Combat {
 
   // Đòn của địch có vùng đỏ báo trước `delay` giây.
   strike(shape, delay, damage, owner, onImpact, silent = false, color = undefined) {
-    const s = { shape, owner, due: this.game.time + delay, view: this.game.effects.telegraph(shape, delay, color) };
+    const s = { shape, owner, due: this.game.time + delay, view: this.game.effects.telegraph(shape, delay, color, owner?.elite === false) }; // chỉ quái thường mới có `elite` là false
     this.strikes.push(s);
     if (!silent) this.game.audio.play('telegraph', shape);
     this.after(delay, () => {

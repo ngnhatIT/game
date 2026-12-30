@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Group, Object3D, Quaternion, Scene, Vector3 } from 'three';
 import { Cloth } from '../src/entities/cloth.js';
 import { SkinnedRig } from '../src/entities/skinnedRig.js';
+import { Combat } from '../src/combat/combat.js';
 import { Effects } from '../src/fx/effects.js';
 
 const bone = (name, parent, x, y, z) => { const o = new Object3D(); o.name = name; o.position.set(x, y, z); parent.add(o); return o; };
@@ -69,4 +70,13 @@ test('lấy đà: năm lớp năm kiểu, chọn theo người tung; ai lạ th�
   const ids = ['necromancer', 'barbarian', 'sorceress', 'paladin', 'amazon'];
   assert.deepEqual(ids.map((rig) => style({ cls: { rig } })), [0, 1, 2, 3, 4]);
   assert.deepEqual([style({ def: { type: 'paladin' } }), style({}), style({ def: { type: 'ghoul' } }), style({}, { style: 'amazon' })], [3, 0, 0, 4]);
+});
+
+test('vùng báo đòn: quái thường vẽ nhẹ và chia nhau lòng khi chồng; tinh nhuệ, boss và đòn không chủ giữ độ đậm cũ', () => {
+  const fx = new Effects(new Scene(), { emit() {} }), shape = { type: 'line', x: 0, z: 0, yaw: 0, length: 5, width: 1 };
+  const combat = Object.assign(Object.create(Combat.prototype), { game: { time: 0, effects: fx, audio: { play() {} } }, strikes: [], tasks: [] });
+  for (const owner of [{ elite: false }, { elite: false }, { elite: true }, { boss: true }, null]) combat.strike(shape, 1, 5, owner);
+  fx.thinTells();
+  assert.deepEqual(fx.tells.active.map((o) => o.u.uMinor.value), [1, 1, 0, 0, 0]);
+  assert.deepEqual(fx.tells.active.map((o) => o.u.uFill.value), [0.2, 0.2, 5 ** -0.7, 5 ** -0.7, 5 ** -0.7]);
 });
