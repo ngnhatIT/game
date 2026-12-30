@@ -50,4 +50,25 @@ test('mỗi bộ trang phục có đủ lưới giáp và cung trong GLB, bốn 
     assert.ok(names.has(`armor${n}`) && names.has(`weapon${n}`) && amazon.blades[n], id);
   }
   assert.equal(new Set(Object.values(amazon.suits)).size, 4);
+  for (const bits of Object.values(amazon.bits)) for (const x of bits) assert.ok(names.has(`armorbit_${x}`), x);
+  const looks = Object.keys(OUTFITS).map((id) => `${amazon.suits[id]}:${amazon.bits[id] ?? ''}`);
+  assert.equal(new Set(looks).size, looks.length, 'hai bộ trang phục cùng một bóng đen');
+});
+
+test('tên ghim trên quái đi theo nó, quái chết thì rụng; cắm nhiều quá thì mũi cũ nhường chỗ', () => {
+  const fx = new HuntFx(new Scene(), quiet()), m = { x: 0, z: 0, y: 0, yaw: 0, r: 0.5, alive: true };
+  const b = fx.stick(m, 1, { life: 3 });
+  run(fx, 0, 0.5);
+  const near = Math.hypot(b.x, b.z);
+  Object.assign(m, { x: 6, z: -2, yaw: 2 });
+  run(fx, 0.5, 0.6);
+  assert.ok(Math.abs(Math.hypot(b.x - 6, b.z + 2) - near) < 1e-6);
+  m.alive = false;
+  run(fx, 0.6, 1);
+  assert.equal(b.on, false);
+  for (let i = 0; i < 200; i++) fx.plant(i, 0, 0, { life: 9, steep: 0.95 });
+  assert.ok(fx.bolts.every((o) => !o.on || Number.isFinite(o.dx)), 'tên cắm gần thẳng đứng thành NaN');
+  assert.ok(fx.bolts.filter((o) => o.on).length <= 90);
+  run(fx, 1, 11);
+  assert.equal(fx.bolts.some((o) => o.on), false);
 });

@@ -1,16 +1,16 @@
-// Hiệu ứng của Nữ Chiến Binh: tên và lao bay, tia sét, vệt độc, dấu đất, gió, chim ưng, bù nhìn, cánh Nữ Thần. Chỉ hình ảnh, có pool.
+// Hiệu ứng của Nữ Chiến Binh: tên và lao bay rồi cắm lại trên quái, trên đất; tia sét, vệt độc, dấu đất, vòng gió, mũi băng, chim ưng, bù nhìn, cánh Nữ Thần. Chỉ hình ảnh, có pool.
 // Mọi thứ sống theo `flow.on` của phép sinh ra nó (combat.during) nên chết là tự tắt; đổi vùng thì phải clear(), kẻo vệt đang tàn hiện ở vùng mới.
 import * as THREE from 'three';
 import { Pool } from '../../core/pool.js';
 import { Effects } from '../../fx/effects.js';
 import { fxMaterial } from '../../fx/particles.js';
-import { CALM } from '../../fx/calm.js';
+import { CALM, soften } from '../../fx/calm.js';
 import { Kit, ball, box, cyl, makeMaterial, mat, ring, surf } from '../../entities/models/kit.js';
 
-const BOLTS = 384, STREAKS = 384, SCRAPS = 160, CORNERS = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]);
+const BOLTS = 384, STREAKS = 640, PINS = 90, SCRAPS = 160, CORNERS = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]);
 const WOOD = mat(0x8a6238, 0, 0.7), STEEL = mat(0xe6ecf2, 0.6, 0.25, 0.5), QUILL = mat(0xb9ae90, 0, 0.85), BRASS = mat(0xd09a3c, 0.9, 0.3), LIT = mat(0xfff0b8, 0.2, 0.3, 1);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const TRAIL = 0, SPARK = 1, BEAM = 2, WAKE = 3, LENS = 4;
+const TRAIL = 0, SPARK = 1, BEAM = 2, WAKE = 3, LENS = 4, DAWN = 5;
 const euler = new THREE.Euler(), WHITE = new THREE.Color(1, 1, 1);
 const UP = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3(), quat = new THREE.Quaternion(), pos = new THREE.Vector3(), size = new THREE.Vector3(), mtx = new THREE.Matrix4(), tint = new THREE.Color();
 
@@ -53,6 +53,9 @@ const FS_STREAK = /* glsl */`
       float o1=(fbm(vec2(s*.9,f*7.3))-.5)*2.2*env+(vn(vec2(s*5.,f*3.1))-.5)*.35*env, o2=(fbm(vec2(s*1.6+9.,f*4.7))-.5)*3.*env;
       float d=abs(u-o1), e=abs(u-o2), main=exp(-d*d*420.)*1.5+exp(-d*7.)*.5, fork=(exp(-e*e*500.)*.8+exp(-e*9.)*.15)*smoothstep(.45,.7,vn(vec2(s*.8,f)));
       k=(main+fork)*smoothstep(1.,.75,abs(u)); c=vCol*k+(vCol*.4+.6)*exp(-d*d*700.);
+    } else if (kind>4.5) { // cột sáng của Nữ Thần: chân bo tròn rồi tan vào quầng đất, không cắt ngang
+      float n=fbm(vec2(u*2.+seed,v*5.-uTime*2.5)), rise=s-1.1*(1.-sqrt(max(1.-u*u,0.))), foot=smoothstep(0.,2.4,rise), fall=smoothstep(1.,.35,v);
+      k=(exp(-u*u*5.)*(.35+.7*n)+exp(-u*u*60.)*.8)*fall*foot*smoothstep(1.,.7,abs(u)); c=vCol*k*1.3;
     } else if (kind>3.5) { // mũi nhọn hai đầu: nhát đâm, tia tóe
       float go=1.-a, from=go*go*.85, w=clamp((v-from)/(1.-from),0.,1.); // gốc rút dần về mũi: tia văng ra ngoài rồi tắt
       float girth=pow(w,1.6)*pow(max(1.-v,0.),.45)*1.35+.001, body=smoothstep(girth,0.,abs(u)+.25*girth*fbm(vec2(v*9.+seed,u*2.)));
@@ -92,13 +95,32 @@ const FS_RING = /* glsl */`
     gl_FragColor=vec4(uColor*(line*.9+tick*.75+wash*.35)*uFade, (line+tick)*.3*uFade+step(r,.98)*.1*uFade);
   }`;
 
-// Dấu đất không viền tròn. 0: bóng mây tên lướt qua; 1: điện bò rễ cây từ tâm; 2: gió xoáy trôn ốc.
+// Dấu đất không viền tròn. 0: bóng mây tên lướt qua; 1: điện bò rễ cây từ tâm; 2: gió xoáy trôn ốc; 3: rãnh xẻ đất, vP.y dọc rãnh; 4: quạt gió xé cỏ; 5: chỗ sắp đáp; 6: quầng bình minh.
 const FS_MARK = /* glsl */`
-  uniform float uTime, uT, uFade, uR, uKind, uSeed; uniform vec3 uColor; varying vec2 vP;
+  uniform float uTime, uT, uFade, uR, uKind, uSeed, uHalf; uniform vec3 uColor; varying vec2 vP;
   void main(){
     float r=length(vP), px=uR, a=atan(vP.y,vP.x); vec2 w=vP*px;
     float rag=r+(fbm(w*.55+uSeed)-.5)*.42; vec3 c; float k;
-    if (uKind<.5) {
+    if (uKind>5.5) {
+      float ray=pow(max(.5+.5*sin(a*9.+uSeed+fbm(vec2(a*2.,uTime*.4))*4.),0.),3.), pool=exp(-r*r*4.5)*smoothstep(1.,.6,r);
+      k=pool*.12; c=uColor*pool*(.55+.75*ray*smoothstep(.05,.4,r));
+    } else if (uKind>4.5) { // ba lưỡi sét cuốn vào tâm trên nền tối: tách khỏi vùng đỏ ở dưới
+      float shut=mix(1.,.3,smoothstep(0.,.6,uT)), q=fract(a/6.28318*3.+uTime*.9-r*.55)-.5, w0=smoothstep(.0,.16,r)*(1.-smoothstep(shut*.8,shut,r));
+      float edge=exp(-q*q*420.*(.35+r)), blade=smoothstep(-.3,0.,q)*step(q,0.), heart=exp(-r*r*90.);
+      k=(1.-smoothstep(shut*.75,shut,r))*.62; c=uColor*(edge*.95+blade*blade*.1)*w0+(uColor*.4+.6)*heart*.8;
+    } else if (uKind>3.5) {
+      float ang=atan(vP.x,vP.y), in1=smoothstep(uHalf*1.12,uHalf*.9,abs(ang)), go=clamp(uT*5.,0.,1.), front=1.-(1.-go)*(1.-go);
+      float q=(ang/uHalf*.5+.5)*6., f=q-floor(q+.5)+(vn(vec2(r*9.,floor(q+.5)+uSeed))-.5)*.1, w1=.025+.07*r;
+      float cut=exp(-f*f/(w1*w1))*smoothstep(.1,.25,r)*(1.-smoothstep(.72,.98,r+.12*h21(vec2(floor(q+.5),uSeed))))*step(r,front);
+      float gust1=exp(-(r-front)*(r-front)*90.)*(1.-go), lines=smoothstep(.55,.8,vn(vec2(ang*26.,r*3.-uTime*5.)))*exp(-uT*5.)*smoothstep(.1,.3,r)*step(r,front);
+      k=in1*cut*.6; c=uColor*in1*(cut*(.12+1.1*exp(-uT*2.4))*(.5+.8*vn(w*5.))+gust1*.35+lines*.35*(1.-r));
+    } else if (uKind>2.5) {
+      float t0=vP.y*.5+.5, L=uR*2., x=vP.x*uHalf, grow=step(t0,clamp(uT*8.,0.,1.));
+      float wide=uHalf*.62*pow(max(t0,0.),.4)*smoothstep(1.,.55,t0)*(.75+.5*vn(vec2(t0*L*2.3,uSeed)))+.001;
+      float d=abs(x+(vn(vec2(t0*L*1.4,uSeed+7.))-.5)*uHalf*.35)/wide, lump=vn(vec2(x*9.+uSeed,t0*L*5.)), hot=exp(-uT*1.5);
+      float trench=smoothstep(1.,.5,d), lip=exp(-(d-1.05)*(d-1.05)*12.)*smoothstep(0.,.1,t0)*smoothstep(1.,.9,t0);
+      k=(trench*.8+lip*lump*.5)*grow; c=(uColor*(exp(-d*d*9.)*(1.5*hot+.12)+lip*lump*(.1+.55*hot))+vec3(.055,.045,.034)*lip*lump)*grow;
+    } else if (uKind<.5) {
       float inside=smoothstep(.98,.62,rag), n=fbm(w*.45+vec2(uTime*.9,-uTime*.6));
       vec2 g=mat2(.86,.5,-.5,.86)*w*vec2(1.7,.62)+vec2(0.,uTime*3.4), id=floor(g), f=fract(g)-.5;
       float dart=step(.45,h21(id+uSeed))*smoothstep(.09,.03,abs(f.x))*smoothstep(.42,.3,abs(f.y));
@@ -122,6 +144,16 @@ const FS_MARK = /* glsl */`
       k=inside*(.09+.28*line); c=uColor*inside*(line*.5+thin*.28+.03);
     }
     gl_FragColor=vec4(c*uFade,k*uFade);
+  }`;
+
+// Vòng gió dựng đứng trước đường tên: nét chổi lệch tâm, loãng dần khi nở.
+const FS_HOOP = /* glsl */`
+  uniform float uK, uSeed; uniform vec3 uColor; varying vec2 vP;
+  void main(){
+    float r=length(vP), a=atan(vP.y,vP.x), rr=mix(.3,.86,1.-(1.-uK)*(1.-uK)), w=mix(.16,.05,uK);
+    float brush=smoothstep(.25,.75,vn(vec2(a*2.2+uSeed,r*7.-uK*4.))), d=(r-rr+.05*sin(a*2.+uSeed))/w, tail=exp(-d*d*(d>0.?3.:.55));
+    float k=tail*(.25+.95*brush)*(1.-uK)*(1.-uK)*smoothstep(1.,.92,r);
+    gl_FragColor=vec4(uColor*k*1.15+k*k*.25,k*.22);
   }`;
 
 // Dải gió quấn quanh người: năm dải ở năm tầm cao, position.z là số thứ tự dải.
@@ -205,10 +237,26 @@ function dollGeo() {
   k.add(surf(20, 5, (u, v) => { const a = u * 6.283, r = 0.02 + 0.44 * v; return [Math.sin(a) * r, 2.06 - 0.3 * v ** 0.8 + 0.025 * Math.sin(a * 3) * v, Math.cos(a) * r]; }, true), THATCH).add(surf(20, 1, (u, v) => { const a = u * 6.283, r = 0.2 + 0.035 * v; return [Math.sin(a) * r, 1.945 - 0.035 * v, Math.cos(a) * r]; }, true), GEM);
   for (let i = 0; i < 14; i++) { const a = i * 0.449; k.add(cone(0.022, 0.2), STRAW2, [Math.sin(a) * 0.46, 1.74, Math.cos(a) * 0.46], [Math.PI - Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1]); }
   k.add(surf(22, 5, (u, v) => { const a = (u - 0.5) * 5 + Math.PI, r = 0.15 + 0.31 * v ** 0.7 + 0.02 * Math.sin(a * 7) * v; return [Math.sin(a) * r * 1.2, 1.56 - 0.36 * v ** 1.2 + (v === 1 ? 0.07 * Math.sin(u * 60) : 0), Math.cos(a) * r - 0.03]; }, true), CLOAK);
+  // Cán cờ sau lưng, cờ đuôi nheo sáng và đèn treo: cao hơn đầu quái nên giữa đám đông vẫn nhận ra.
+  const FLAG = mat(0x49d39a, 0, 0.8, 0.62), LAMP = mat(0xffd98a, 0, 0.4, 1);
+  k.add(cyl(0.028, 0.036, 2.9, 6), POLE, [-0.16, 1.45, -0.26]).add(cyl(0.02, 0.02, 0.8, 5), POLE, [0.12, 2.82, -0.26], [0, 0, Math.PI / 2]).add(ball(0.055, 8, 6), BRASS, [-0.16, 2.95, -0.26]);
+  k.add(surf(6, 8, (u, v) => [-0.12 + u * 0.56, 2.8 - v * (0.95 - 0.34 * (1 - Math.abs(u * 2 - 1))), -0.26 + 0.07 * Math.sin(v * 6 + u * 3) * v], true), FLAG);
+  k.add(ball(0.09, 9, 7), LAMP, [0.72, 1.12, 0.02]).add(cyl(0.012, 0.012, 0.22, 4), ROPE, [0.72, 1.28, 0.02]).add(cone(0.12, 0.09, 8), POLE, [0.72, 1.23, 0.02]);
   for (const [r, z, m] of [[0.2, 0.3, POLE], [0.175, 0.325, CHALK], [0.12, 0.34, CLOAK], [0.06, 0.355, GEM]]) k.add(cyl(r, r, 0.03, 16), m, [0, 1.2, z], LIE);
   for (const [x, y, tilt] of [[0.05, 1.27, 0.25], [-0.09, 1.12, -0.2], [0.14, 0.86, 0.35]]) {
     k.add(cyl(0.013, 0.013, 0.55, 5), POLE, [x + tilt * 0.25, y + 0.09, 0.55], [Math.PI / 2 - 0.3, 0, -tilt]);
     k.add(box(0.09, 0.01, 0.14), CHALK, [x + tilt * 0.45, y + 0.16, 0.76], [-0.3, tilt, 0.6]);
+  }
+  return k.build();
+}
+
+// Rừng thỏi băng đâm toả ra từ tâm: thỏi giữa cao, càng ra rìa càng thấp và ngả ra ngoài. Bán kính 1.
+function spiresGeo() {
+  const CORE = mat(0x8fd4f0, 0.1, 0.18, 0.55), SHELL = mat(0xd4f2ff, 0.1, 0.25, 0.35), k = new Kit();
+  for (let i = 0; i < 22; i++) {
+    const a = i * 2.39996, d = 0.06 + 0.86 * Math.sqrt(i / 22), h = (0.62 - 0.4 * d) * (0.7 + 0.6 * ((i * 7) % 5) / 4), lean = 0.12 + 0.62 * d, r = 0.05 + 0.03 * ((i * 3) % 4) / 3;
+    const rot = [Math.cos(a) * lean, i, -Math.sin(a) * lean], up = new THREE.Vector3(0, 1, 0).applyEuler(euler.set(...rot)), at = (y) => [Math.sin(a) * d + up.x * y, up.y * y - 0.02, Math.cos(a) * d + up.z * y];
+    k.add(cyl(r, r * 0.8, h * 0.62, 5), i % 3 ? CORE : SHELL, at(h * 0.31), rot, 1, true).add(cone(r, h * 0.45, 5), SHELL, at(h * 0.845), rot, 1, true);
   }
   return k.build();
 }
@@ -252,6 +300,7 @@ export class HuntFx {
     for (let i = 0; i < BOLTS; i++) this.bolts.push({ on: false, flow: null, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, sx: 0, sy: 0, sz: 0 });
     for (let i = 0; i < STREAKS; i++) this.streaks.push({ until: -1 });
     this.nextStreak = 0;
+    this.pins = [];
 
     const geo = new THREE.InstancedBufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(CORNERS, 3));
@@ -275,7 +324,9 @@ export class HuntFx {
     this.pools = kind(6, this.makePool, this.stepPool);
     this.rings = kind(4, this.makeRing, this.stepRing);
     this.wings = kind(2, this.makeWings, this.stepWings);
-    this.marks = kind(6, this.makeMark, this.stepMark);
+    this.marks = kind(14, this.makeMark, this.stepMark);
+    this.hoops = kind(8, this.makeHoop, this.stepHoop);
+    this.spires = kind(3, this.makeSpires, this.stepSpires);
     this.gusts = kind(2, this.makeGust, this.stepGust);
     this.hawks = kind(1, this.makeHawk, this.stepHawk);
     this.dolls = kind(2, this.makeDoll, this.stepDoll);
@@ -286,12 +337,45 @@ export class HuntFx {
 
   /**
    * Một mũi tên ('arrow'), ngọn lao ('lance') hoặc tia điện bò ('spark'). Nơi gọi tự dời x, y, z và hướng dx, dy, dz;
-   * `flow.on` tắt thì vật dừng, cắm lại `stick` giây. Trả về null khi hết chỗ.
+   * `flow.on` tắt thì vật dừng, cắm lại `stick` giây. `twist`: bán kính hai dải gió xoắn quanh đường bay. Trả về null khi hết chỗ.
    */
-  bolt({ kind = 'arrow', color = 0xc8ff7a, len = 2.6, size = 1, stick = 0, wake = 0, flow = { on: true } } = {}) {
+  bolt({ kind = 'arrow', color = 0xc8ff7a, len = 2.6, size = 1, stick = 0, wake = 0, twist = 0, flow = { on: true } } = {}) {
     const b = this.bolts.find((o) => !o.on);
     if (!b) return null;
-    return Object.assign(b, { on: true, kind, color, len, size, stick, wake, flow, fresh: true, stab: null, fall: 0, fade: 0, keep: null, planted: false, dust: false, seed: Math.random() * 50, phase: Math.random() * 7 });
+    return Object.assign(b, { on: true, kind, color, len, size, stick, wake, twist, flow, host: null, fresh: true, stab: null, fall: 0, fade: 0, keep: null, curl: null, planted: false, dust: false, seed: Math.random() * 50, phase: Math.random() * 7 });
+  }
+
+  /** Giữ số tên cắm lại dưới `PINS`: thêm mũi mới thì mũi cũ nhất biến. */
+  keepPin(b) {
+    this.pins = this.pins.filter((o) => o.b.on && o.b.pin === o.id);
+    if (this.pins.length >= PINS) this.pins.shift().b.on = false;
+    this.pins.push({ b, id: (b.pin = {}) });
+    return b;
+  }
+
+  /** Tên ghim vào thân `m`, xoay và đi theo nó tới khi nó chết hoặc hết `life` giây. `yaw`: hướng tên bay tới. */
+  stick(m, yaw, { kind = 'arrow', color = 0xc8ff7a, size = 1, life = 2.4 } = {}) {
+    const b = this.bolt({ kind, color, len: 0, size, stick: life, flow: { on: false } });
+    if (!b) return null;
+    b.host = { m, turn: yaw - (m.yaw || 0) + (Math.random() - 0.5) * 0.7, side: (Math.random() - 0.5) * m.r * 0.9, y: 0.85 + Math.random() * 0.55, dip: -0.12 - Math.random() * 0.3 };
+    this.ride(b);
+    return this.keepPin(b);
+  }
+
+  ride(b) {
+    const { m, turn, side, y, dip } = b.host, yaw = (m.yaw || 0) + turn, sin = Math.sin(yaw), cos = Math.cos(yaw), flat = Math.sqrt(1 - dip * dip);
+    b.x = m.x - sin * m.r * 0.3 + cos * side; b.z = m.z - cos * m.r * 0.3 - sin * side; b.y = y + (m.y || 0);
+    b.dx = sin * flat; b.dy = dip; b.dz = cos * flat;
+  }
+
+  /** Tên hay lao cắm nghiêng xuống đất tại (x, z), đuôi chỉ về phía người bắn. */
+  plant(x, z, yaw, { kind = 'arrow', color = 0xc8ff7a, size = 1, life = 2.6, dust = true, steep = 0.75 } = {}) {
+    const b = this.bolt({ kind, color, len: 0, size, stick: life, flow: { on: false } });
+    if (!b) return null;
+    const down = Math.min(0.98, steep + (Math.random() - 0.5) * 0.25), flat = Math.sqrt(1 - down * down), a = yaw + (Math.random() - 0.5) * 0.35;
+    Object.assign(b, { x, y: 0.03, z, dx: Math.sin(a) * flat, dy: -down, dz: Math.cos(a) * flat });
+    if (dust) this.particles.emit({ x, y: 0.1, z, count: 4, color: 0x8a8068, color2: 0x1c1912, radius: 0.1, spread: 0.7, speed: 2, up: 1.4, gravity: 4, drag: 2, size: 0.34, life: 0.5, blend: 'normal' });
+    return this.keepPin(b);
   }
 
   /** Vật rơi từ trời, tự bay tới (x, z) rồi cắm lại `stick` giây, hoặc đứng đó cho tới khi flow `keep` tắt. `slant`: hướng nghiêng cố định, `dust`: tung bụi khi cắm. */
@@ -313,14 +397,32 @@ export class HuntFx {
   /** Tia sét giữa hai điểm. */
   arc(x, y, z, x2, y2, z2, { color = 0xffd45a, width = 0.55, life = 0.22 } = {}) { this.streak(x2, y2, z2, x, y, z, color, width, life, SPARK); }
 
-  /** Cột sáng từ trời xuống. */
-  beam(x, z, { color = 0xffd45a, width = 1.6, height = 12, life = 0.8 } = {}) { this.streak(x, height, z, x, 0, z, color, width, life, BEAM); }
+  /** Cột sáng từ trời xuống; `soft`: chân tan dần, dùng khi chỗ chạm đất không có gì che. */
+  beam(x, z, { color = 0xffd45a, width = 1.6, height = 12, life = 0.8, soft = false } = {}) { this.streak(x, height, z, x, 0, z, color, width, life, soft ? DAWN : BEAM); }
 
   /** Nhát đâm: ngọn lao sáng phóng dài hết tầm rồi thu về, kèm vệt nhọn. */
-  thrust(x, y, z, yaw, length, color) {
-    const sin = Math.sin(yaw), cos = Math.cos(yaw), b = this.bolt({ kind: 'lance', color, len: 0, size: 1.15 });
-    this.streak(x + sin * length * 1.05, y, z + cos * length * 1.05, x, y, z, color, 0.42, 0.2, LENS);
-    if (b) Object.assign(b, { x, y, z, dx: sin, dy: 0, dz: cos, stab: { x, z, t: 0, length: length - 0.45 } });
+  thrust(x, y, z, yaw, length, color, { time = 0.17, wide = 0.42, size = 1.15 } = {}) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw), b = this.bolt({ kind: 'lance', color, len: 0, size });
+    this.streak(x + sin * length * 1.05, y, z + cos * length * 1.05, x, y, z, color, wide, time * 1.2, LENS);
+    if (b) Object.assign(b, { x, y, z, dx: sin, dy: 0, dz: cos, stab: { x, z, t: 0, time, length: length - 0.45 } });
+  }
+
+  /** Vết xé trên thân quái: ba đường cong song song chém chéo qua đường đâm. */
+  gash(x, y, z, yaw, color, k = 1) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw), tilt = Math.random() < 0.5 ? 1 : -1;
+    for (const i of [-1, 0, 1]) {
+      const o = i * 0.26 * k, l = (1.3 - Math.abs(i) * 0.3) * k, ax = x + sin * o - cos * l, az = z + cos * o + sin * l, bx = x + sin * o + cos * l, bz = z + cos * o - sin * l;
+      this.streak(bx, y - tilt * l * 0.4 + 0.1, bz, ax, y + tilt * l * 0.4 + 0.1, az, color, 0.3 * k, 0.26 + 0.05 * i, LENS);
+    }
+  }
+
+  /** Xuyên thủng: chùm tia hẹp phọt ra sau lưng con trúng. */
+  spray(x, y, z, yaw, color, k = 1) {
+    for (let i = 0; i < 5; i++) {
+      const a = yaw + (Math.random() - 0.5) * 0.7, l = k * (1.3 + Math.random() * 1.5), s = Math.sin(a), c = Math.cos(a);
+      this.streak(x + s * l, y + (Math.random() - 0.35) * 0.7 * k, z + c * l, x + s * 0.1, y, z + c * 0.1, color, 0.17 * k, 0.2 + Math.random() * 0.14, LENS);
+    }
+    this.particles.emit({ x, y, z, count: Math.round(9 * k), color, color2: 0x10180a, dir: [Math.sin(yaw), 0.3, Math.cos(yaw)], spread: 0.35, speed: 8 * k, gravity: 9, drag: 2, size: 0.12, life: 0.55 });
   }
 
   /** Cú trúng: tia nhọn tóe theo đà bay, chớp chữ thập và mảnh vụn. `k` là cỡ. */
@@ -348,6 +450,28 @@ export class HuntFx {
         orbit: orbit && { ...orbit, a, r: orbit.radius * (0.25 + 0.7 * Math.random()), h: 0.3 + Math.random() * 1.7, w: 1.5 + Math.random() * 1.1 },
       });
     }
+  }
+
+  /** Dải lụa liền mạch theo điểm đang dời; `path` là mảng rỗng của nơi gọi, giữ hai điểm trước vì WAKE phải gối nửa thân lên nhau. */
+  silk(path, x, y, z, color, width, life) {
+    path.push([x, y, z]);
+    if (path.length < 3) return;
+    this.streak(x, y, z, ...path.shift(), color, width, life, WAKE);
+  }
+
+  // Hai dải gió xoắn quanh quãng tên vừa bay.
+  curl(b) {
+    const c = (b.curl ??= { x: b.x, y: b.y, z: b.z, a: 0, far: 0, ends: null }), step = Math.hypot(b.x - c.x, b.z - c.z);
+    if (step < 0.02) return;
+    const n = Math.max(1, Math.ceil(step / 0.2));
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, a = (c.a += (step / n) * 2.6), r = b.twist * Math.min(1, 0.25 + (c.far += step / n) * 0.45), x = c.x + (b.x - c.x) * k, z = c.z + (b.z - c.z) * k;
+      const ends = [0, Math.PI].map((o) => [x + b.dz * Math.cos(a + o) * r, b.y + Math.sin(a + o) * r, z - b.dx * Math.cos(a + o) * r]);
+      // Dải WAKE gối nửa thân lên quãng trước nên nối từ hai quãng trước tới đây.
+      if (c.old) for (const e of [0, 1]) this.streak(...ends[e], ...c.old[e], b.color, 0.2, 0.42, WAKE);
+      c.old = c.ends; c.ends = ends;
+    }
+    c.x = b.x; c.z = b.z;
   }
 
   drawScraps(dt, time) {
@@ -403,11 +527,16 @@ export class HuntFx {
         }
       }
       if (b.stab) {
-        const { stab } = b, k = (stab.t += dt) / 0.17, far = stab.length * Math.sin(Math.min(1, k) * Math.PI) ** 0.6;
+        const { stab } = b, k = (stab.t += dt) / stab.time, far = stab.length * Math.sin(Math.min(1, k) * Math.PI) ** 0.6;
         b.x = stab.x + b.dx * far; b.z = stab.z + b.dz * far;
         if (k >= 1) { b.on = false; b.flow = b.stab = null; continue; }
       }
+      if (b.host) {
+        if (b.host.m.alive) this.ride(b);
+        else { b.host = null; b.fade = Math.max(b.fade, b.stick - 0.25); }
+      }
       const live = b.flow.on;
+      if (b.twist && live) this.curl(b);
       if (b.wake && live && Math.hypot(b.x - b.sx, b.z - b.sz) > 0.05) { // đường lượn thật: nối từng quãng vừa bay
         this.streak(b.x, b.y, b.z, b.px, b.py, b.pz, b.color, 0.24 * b.size * b.wake, 0.5, WAKE);
         b.px = b.sx; b.py = b.sy; b.pz = b.sz; b.sx = b.x; b.sy = b.y; b.sz = b.z;
@@ -448,7 +577,8 @@ export class HuntFx {
         pool.release(o);
       }
     }
-    for (const b of this.bolts) { b.on = false; b.flow = b.keep = null; }
+    for (const b of this.bolts) { b.on = false; b.flow = b.keep = b.host = b.curl = null; }
+    this.pins.length = 0;
     for (const s of this.streaks) s.until = -1;
     for (const s of this.scraps) { s.until = -1; s.orbit = null; }
   }
@@ -510,16 +640,24 @@ export class HuntFx {
 
   // ---- Dấu đất không viền
   makeMark() {
-    const { mesh, u } = this.flat(FS_MARK, { uT: { value: 0 }, uFade: { value: 1 }, uR: { value: 1 }, uKind: { value: 0 }, uSeed: { value: 0 } });
+    const { mesh, u } = this.flat(FS_MARK, { uT: { value: 0 }, uFade: { value: 1 }, uR: { value: 1 }, uKind: { value: 0 }, uSeed: { value: 0 }, uHalf: { value: 1 } });
     return { obj: mesh, u, target: null, flow: null };
   }
 
-  /** `kind`: 'shade' bóng mây tên, 'volt' điện bò, 'wind' gió xoáy. Theo `target` cho tới khi hết giờ hoặc `flow` tắt. */
-  mark(target, { kind, radius, color, duration = 1, flow = null }) {
+  /** Rãnh xẻ đất từ (x, z) theo `yaw`, nóng sáng rồi nguội dần. */
+  furrow(x, z, yaw, length, half, { color, duration = 2.4 }) {
+    this.mark({ x: x + (Math.sin(yaw) * length) / 2, z: z + (Math.cos(yaw) * length) / 2 }, { kind: 'furrow', radius: length / 2, half, yaw, color, duration });
+  }
+
+  /** `kind`: 'shade' bóng mây tên, 'volt' điện bò, 'wind' gió xoáy, 'fan' quạt gió (`half`: nửa góc), 'aim' chỗ sắp đáp, 'dawn' quầng bình minh. Theo `target` cho tới khi hết giờ hoặc `flow` tắt. */
+  mark(target, { kind, radius, color, duration = 1, flow = null, yaw = 0, half = 1 }) {
     const o = this.spawn(this.marks, duration), { u } = o;
     Object.assign(o, { target, flow });
-    o.obj.scale.set(radius, 1, radius);
-    u.uKind.value = { shade: 0, volt: 1, wind: 2 }[kind];
+    o.obj.scale.set(kind === 'furrow' ? half : radius, 1, radius);
+    o.obj.rotation.y = yaw;
+    o.obj.renderOrder = kind === 'aim' ? 6.5 : 1; // chỗ đáp vẽ trên vùng báo đòn: người đang ở trên trời, phải thấy mình rơi vào đâu
+    u.uHalf.value = half;
+    u.uKind.value = { shade: 0, volt: 1, wind: 2, furrow: 3, fan: 4, aim: 5, dawn: 6 }[kind];
     u.uR.value = radius; u.uSeed.value = Math.random() * 40;
     u.uColor.value.set(color);
     this.stepMark(o);
@@ -531,6 +669,55 @@ export class HuntFx {
     o.u.uT.value = o.t;
     o.u.uFade.value = clamp01(o.t * 9) * clamp01((o.dur - o.t) * 4);
     return o.t >= o.dur;
+  }
+
+  // ---- Vòng gió
+  makeHoop() {
+    const u = { uK: { value: 0 }, uSeed: { value: 0 }, uColor: { value: new THREE.Color() }, uCalm: CALM };
+    const obj = new THREE.Mesh(this.sheetGeo ??= new THREE.PlaneGeometry(2, 2), fxMaterial(u, 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', FS_HOOP));
+    obj.renderOrder = 4;
+    return { obj, u };
+  }
+
+  /** Vòng gió nở ra vuông góc với `yaw`, trôi theo hướng ấy `drift` mét. */
+  hoop(x, y, z, yaw, { color, radius = 1, duration = 0.32, drift = 1 } = {}) {
+    const o = this.spawn(this.hoops, duration);
+    Object.assign(o, { x, z, yaw, drift });
+    o.obj.position.y = y;
+    o.obj.rotation.y = yaw;
+    o.obj.scale.setScalar(radius);
+    o.u.uSeed.value = Math.random() * 40;
+    o.u.uColor.value.set(color);
+    this.stepHoop(o);
+  }
+
+  stepHoop(o) {
+    const k = clamp01(o.t / o.dur), far = o.drift * (1 - (1 - k) ** 2);
+    o.u.uK.value = k;
+    o.obj.position.x = o.x + Math.sin(o.yaw) * far; o.obj.position.z = o.z + Math.cos(o.yaw) * far;
+    return k >= 1;
+  }
+
+  // ---- Rừng băng của Tên Băng
+  makeSpires() {
+    const obj = new THREE.Mesh(this.spiresGeo ??= spiresGeo(), soften(makeMaterial(0x9ae8ff)));
+    obj.castShadow = true;
+    return { obj };
+  }
+
+  /** Thỏi băng đâm lên khỏi đất trong bán kính `radius`, đứng tới hết `duration` rồi tụt xuống. */
+  ice(x, z, { radius, duration }) {
+    const o = this.spawn(this.spires, duration);
+    o.r = radius;
+    o.obj.position.set(x, 0, z);
+    o.obj.rotation.y = Math.random() * 6.28;
+    this.stepSpires(o);
+  }
+
+  stepSpires(o) {
+    const k = clamp01(o.t / 0.13), left = clamp01((o.dur - o.t) / 0.22);
+    o.obj.scale.set(o.r * (0.55 + 0.45 * k), Math.max(0.01, o.r * (k + 0.22 * Math.sin(k * Math.PI)) * left), o.r * (0.55 + 0.45 * k));
+    return left <= 0;
   }
 
   // ---- Gió Đứng
@@ -603,7 +790,7 @@ export class HuntFx {
   doll(m, flow) {
     const o = this.spawn(this.dolls, Infinity);
     Object.assign(o, { target: m, flow, hp: m.hp, shake: 0.6 });
-    o.obj.rotation.y = m.yaw;
+    o.obj.rotation.y = Math.PI / 4; // quay mặt và cờ về phía máy quay
     this.stepDoll(o, 0);
     this.strawAt(o, 16);
   }
@@ -618,7 +805,7 @@ export class HuntFx {
     o.hp = m.hp;
     o.shake *= Math.exp(-dt * 3.2);
     obj.rotation.x = Math.sin(o.t * 21) * 0.24 * o.shake; obj.rotation.z = Math.cos(o.t * 17) * 0.2 * o.shake;
-    obj.scale.set(1 + 0.25 * hop, Math.max(0.02, k + 0.22 * hop), 1 + 0.25 * hop);
+    obj.scale.set(1.25 + 0.3 * hop, Math.max(0.02, 1.25 * k + 0.25 * hop), 1.25 + 0.3 * hop);
     return false;
   }
 

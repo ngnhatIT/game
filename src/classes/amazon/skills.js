@@ -5,7 +5,7 @@ import { inShape } from '../../combat/shapes.js';
 import { ash, clampAim, glint, growth, has, later, numsOf, pct, reach, smite, smoke, up, windUp } from '../../combat/skills/shared.js';
 import { RULE } from './data.js';
 
-const LEAF = 0xc8ff7a, LEAF_DEEP = 0x5a8a2a, VOLT = 0xffd45a, VOLT_DEEP = 0x8a5a10, ICE = 0x9ae8ff, ICE_DEEP = 0x2a7aa8, TOXIN = 0x8fd62a, FLAME = 0xff7a2a, HUNT = 0xff8a4a, JADE = 0x7fe0b0, AMBER = 0xffb648, FEATHER = 0xf4ead0;
+const LEAF = 0xc8ff7a, LEAF_DEEP = 0x5a8a2a, VOLT = 0xffd45a, VOLT_DEEP = 0x8a5a10, ICE = 0x9ae8ff, ICE_DEEP = 0x2a7aa8, TOXIN = 0x8fd62a, FLAME = 0xff7a2a, HUNT = 0xffc23a, JADE = 0x7fe0b0, AMBER = 0xffb648, FEATHER = 0xf4ead0;
 const SHOCK_TIME = 4;
 const nums = (r) => ({ k: growth(r) });
 const refund = (p, amount) => { p.energy = Math.min(p.maxEnergy, p.energy + amount); };
@@ -29,10 +29,11 @@ function strike(g, p, shape, mult, opts, onHit) {
 
 /**
  * Một vật bay thật sự: quét từng khung, gãy ở tường. `pierce`: số quái xuyên qua thêm; `fair(m)`: có được tính trúng con này không;
- * `steer(b, dt)`: tự bẻ lái; `again`: được trúng lại cùng một con. `onEnd(b)` chạy đúng một lần khi vật dừng.
+ * `steer(b, dt)`: tự bẻ lái; `again`: được trúng lại cùng một con; `stay`: số giây tên ghim lại trên quái hoặc cắm xuống đất, 0 là tan. `onEnd(b)` chạy đúng một lần khi vật dừng.
  */
-function loose(g, p, { x = p.x, z = p.z, y = 1.3, yaw = p.yaw, speed = 34, range = 15, width = 0.35, mult, pierce = 0, opts, look, fair, steer, again = false, onHit, onEnd }) {
-  const b = { x, z, yaw, gone: 0, left: pierce, hit: new Set(), power: mult, speed };
+function loose(g, p, { x = p.x, z = p.z, y = 1.3, yaw = p.yaw, speed = 34, range = 15, width = 0.35, mult, pierce = 0, opts, look, fair, steer, again = false, stay = look?.kind === 'arrow' ? 2.4 : 0, onHit, onEnd }) {
+  const b = { x, z, yaw, gone: 0, left: pierce, hit: new Set(), power: mult, speed }, keepsake = { color: look?.color, size: Math.max(0.9, (look?.size ?? 1) * 0.72) };
+  let struck = false;
   const flow = g.combat.during(range / speed + 1, (_, dt) => {
     steer?.(b, dt);
     if (!flow.on) return;
@@ -47,16 +48,23 @@ function loose(g, p, { x = p.x, z = p.z, y = 1.3, yaw = p.yaw, speed = 34, range
       }
       if (!first) break;
       b.hit.add(first);
-      if (smite(g, p, first, b.power, opts)) onHit?.(first, b);
+      const dealt = smite(g, p, first, b.power, opts);
+      if (stay && first.alive) g.huntFx?.stick(first, b.yaw, { ...keepsake, life: stay });
+      if (dealt) onHit?.(first, b);
       if (b.left-- > 0) { if (again) break; continue; }
       b.x += sin * along; b.z += cos * along;
+      struck = true;
       return stop();
     }
     b.x += sin * step; b.z += cos * step; b.gone += step;
     if (bolt) Object.assign(bolt, { x: b.x, y, z: b.z, dx: sin, dy: 0, dz: cos });
     if (b.gone >= range - 1e-6 || cellAt(g.dungeon, toCell(b.x), toCell(b.z)) !== 1) stop();
   });
-  const stop = () => { flow.on = false; onEnd?.(b); };
+  const stop = () => {
+    flow.on = false;
+    if (stay && !struck) g.huntFx?.plant(b.x, b.z, b.yaw, { ...keepsake, life: stay });
+    onEnd?.(b);
+  };
   const bolt = g.huntFx?.bolt({ ...look, flow });
   if (bolt) Object.assign(bolt, { x, y, z, dx: Math.sin(yaw), dy: 0, dz: Math.cos(yaw) });
   b.stop = stop;
@@ -65,8 +73,8 @@ function loose(g, p, { x = p.x, z = p.z, y = 1.3, yaw = p.yaw, speed = 34, range
 
 const arrow = (color, more) => ({ kind: 'arrow', color, ...more });
 const twang = (g, p, volume = 1) => g.audio.play('shoot', { x: p.x, z: p.z, volume });
-// Trúng đích: tia tóe theo đà bay của tên `b`.
-const land = (g, m, b, color, k = 1) => g.huntFx?.impact(m.x, 1.15, m.z, b.yaw, color, k);
+// Trúng đích: tia xuyên ra sau lưng theo đà bay của tên `b`.
+const land = (g, m, b, color, k = 1) => g.huntFx?.spray(m.x, 1.15, m.z, b.yaw, color, k);
 const chips = (g, x, z, color, count = 10) => g.particles.emit({ x, y: 1.1, z, count, color, color2: 0x10180a, spread: 1, speed: 5, drag: 3.5, size: 0.14, life: 0.45 });
 
 // Sét đánh `m`: để lại dấu Nhiễm Điện trước đòn nên con chết ngay cũng tính.
@@ -90,6 +98,7 @@ function thunderclap(g, x, z, radius, big = false) {
 function muzzle(g, p, color, k) {
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), x = p.x + sin * 0.9, z = p.z + cos * 0.9;
   for (const s of [-1, 1]) g.huntFx?.streak(x + cos * s * 0.95 * k - sin * 0.35, 1.35, z - sin * s * 0.95 * k - cos * 0.35, x, 1.35, z, color, 0.13 * k, 0.15, 4);
+  g.huntFx?.hoop(x, 1.3, z, p.yaw, { color, radius: 0.75 * k, drift: 0.9 * k });
   g.particles.emit({ x, y: 1.3, z, count: Math.round(8 * k), color, color2: 0x1c3a08, dir: [sin, 0.05, cos], spread: 0.3, speed: 9, drag: 4, size: 0.1, life: 0.3 });
 }
 
@@ -104,8 +113,11 @@ function shot(g, p) {
     const struck = (m, b) => {
       seen.add(m);
       if (feed) refund(p, 3);
-      land(g, m, b, LEAF, 1.5);
-      g.huntFx?.scatter(m.x, 1.2, m.z, { color: 0xb8e06a, count: 4 });
+      land(g, m, b, LEAF, 1.35);
+      const sin = Math.sin(b.yaw), cos = Math.cos(b.yaw);
+      for (const i of [0, 1]) g.huntFx?.hoop(m.x + sin * i * 0.8, 1.2, m.z + cos * i * 0.8, b.yaw, { color: LEAF, radius: 1.5 - i * 0.45, duration: 0.42 + i * 0.1, drift: 1.4 });
+      g.huntFx?.furrow(m.x - sin * 0.6, m.z - cos * 0.6, b.yaw, 3.4, 0.55, { color: LEAF, duration: 2.6 });
+      g.huntFx?.scatter(m.x, 1.2, m.z, { color: 0xb8e06a, count: 9, speed: 4, life: 2 });
       if (burst) {
         g.effects.shockwave(m.x, m.z, { radius: SHOT.radius * 1.1, color: FLAME, duration: 0.35 });
         g.particles.emit({ x: m.x, y: 0.9, z: m.z, count: 26, color: FLAME, color2: 0x3a0c02, radius: 0.4, spread: 1, speed: 7, drag: 2.6, size: 0.2, life: 0.55 });
@@ -113,11 +125,12 @@ function shot(g, p) {
         strike(g, p, { type: 'circle', x: m.x, z: m.z, radius: SHOT.radius }, SHOT.burst * k, { color: 0xff9a4a });
       }
       const next = hops-- > 0 ? nearest(g, m, SHOT.range, seen) : null;
-      if (next) loose(g, p, { x: m.x, z: m.z, yaw: yawTo(m, next), range: SHOT.range + 2, width: 0.5, mult: SHOT.mult * SHOT.hop * k, fair: (o) => !seen.has(o), look: arrow(LEAF, { size: 1.6, wake: 1 }), onHit: struck });
+      if (next) loose(g, p, { x: m.x, z: m.z, yaw: yawTo(m, next), range: SHOT.range + 2, width: 0.5, mult: SHOT.mult * SHOT.hop * k, fair: (o) => !seen.has(o), look: arrow(LEAF, { size: 1.8, wake: 1, twist: 0.4 }), onHit: struck });
     };
     twang(g, p);
-    loose(g, p, { width: 0.45, mult: SHOT.mult * k, opts: { knock: 0.3 }, look: arrow(LEAF, { len: 6, size: 1.9 }), onHit: struck });
-    muzzle(g, p, LEAF, 1);
+    loose(g, p, { width: 0.45, mult: SHOT.mult * k, opts: { knock: 0.3 }, look: arrow(LEAF, { len: 6, size: 2.3, twist: 0.6 }), onHit: struck });
+    g.huntFx?.furrow(p.x + Math.sin(p.yaw), p.z + Math.cos(p.yaw), p.yaw, 3.2, 0.4, { color: LEAF, duration: 1.8 });
+    muzzle(g, p, LEAF, 1.4);
   });
 }
 
@@ -129,10 +142,19 @@ function fan(g, p, k) {
   const tally = new Map();
   twang(g, p);
   later(g, p, 0.05, () => twang(g, p, 0.6));
-  muzzle(g, p, LEAF, 1.5);
+  muzzle(g, p, LEAF, 1.7);
+  g.huntFx?.mark({ x: p.x, z: p.z }, { kind: 'fan', radius: 9, half: arc / 2 + 0.08, yaw: p.yaw, color: LEAF, duration: 1.1 });
+  // Lớp tên bắn thấp cắm thành hàng rào vòng cung, chỉ để nhìn.
+  const { x, z, yaw } = p;
+  for (const [row, far] of [6.4, 7.5].entries()) later(g, p, 0.12 + row * 0.05, () => {
+    for (let i = 0; i < n + row; i++) {
+      const a = yaw + ((i + 0.5 - row * 0.5) / n - 0.5) * arc * 1.12, r = far + (i % 2) * 0.35, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (cellAt(g.dungeon, toCell(px), toCell(pz)) === 1) g.huntFx?.plant(px, pz, a, { color: LEAF, size: 2.2, life: 2.7 + row * 0.2, steep: 0.72 });
+    }
+  });
   for (let i = 0; i < n; i++) loose(g, p, {
-    yaw: p.yaw + ((i / (n - 1)) - 0.5) * arc, range: FAN.range, mult: FAN.mult * k, opts: { knock: 0.2 }, look: arrow(LEAF, { len: 4, size: 1.45, wake: 0.6 }),
-    fair: (m) => (tally.get(m) ?? 0) < most, onHit: (m, b) => { tally.set(m, (tally.get(m) ?? 0) + 1); land(g, m, b, LEAF, 0.75); },
+    yaw: p.yaw + ((i / (n - 1)) - 0.5) * arc, range: FAN.range, mult: FAN.mult * k, opts: { knock: 0.2 }, look: arrow(LEAF, { len: 4.5, size: 1.8, wake: 0.6 }),
+    fair: (m) => (tally.get(m) ?? 0) < most, onHit: (m, b) => { tally.set(m, (tally.get(m) ?? 0) + 1); land(g, m, b, LEAF, 0.7); },
   });
 }
 
@@ -149,9 +171,11 @@ const FROST = { mult: 2, radius: 3, hold: 0.9, trio: 0.6, amp: 0.15, shatter: 1.
 
 function freeze(g, p, x, z, k, first = true) {
   const deep = up(p, 'ama_frost_deep'), hold = FROST.hold * (deep ? 2 : 1);
-  g.effects.shockwave(x, z, { radius: FROST.radius * 1.15, color: ICE, duration: 0.45 });
-  g.particles.emit({ x, y: 0.5, z, count: 34, color: 0xdff6ff, color2: ICE_DEEP, radius: 1.2, spread: 1, speed: 6, drag: 2.4, size: 0.2, life: 0.8 });
-  smoke(g, x, z, 1.8, 0x5a8aa0, 7);
+  g.huntFx?.ice(x, z, { radius: FROST.radius * (first ? 1 : 0.8), duration: hold + 0.75 });
+  for (let i = 0; i < 6; i++) g.huntFx?.furrow(x, z, i * 1.047 + 0.3, FROST.radius * 1.25, 0.42, { color: ICE, duration: 2.8 });
+  g.particles.emit({ x, y: 0.5, z, count: 60, color: 0xdff6ff, color2: ICE_DEEP, radius: 1.6, spread: 1, speed: 9, up: 2, drag: 2.4, size: 0.2, life: 0.8 });
+  smoke(g, x, z, 2.4, 0x7aa8bc, 12);
+  later(g, p, hold + 0.55, () => g.debris?.burst(x, 0.8, z, { kind: 'ice', count: 10, speed: 3.5, up: 2, color: ICE }));
   g.debris?.burst(x, 0.4, z, { kind: 'ice', count: first ? 16 : 9, speed: 4.5, up: 5, color: ICE });
   g.decals?.add(x, z, { kind: 'crack', radius: FROST.radius, color: ICE_DEEP, life: 3 });
   g.lighting.flash(x, 1.6, z, ICE, 22, 0.35);
@@ -170,7 +194,7 @@ function frost(g, p, aim) {
   windUp(g, p, ['cast', 0.24, 0.28, 'shoot'], draw(2, ICE, 0x0c2a3a), () => {
     twang(g, p);
     // Nổ ở con đầu tiên trúng, không trúng ai thì nổ đúng chỗ con trỏ. Mũi tên không tự gây đau: vụ nổ lo hết.
-    loose(g, p, { range, width: 0.4, mult: 0.01, look: arrow(ICE, { len: 5, size: 1.4 }), onEnd: ({ x, z, yaw }) => {
+    loose(g, p, { range, width: 0.4, mult: 0.01, stay: 0, look: arrow(ICE, { len: 6, size: 2.2, twist: 0.45 }), onEnd: ({ x, z, yaw }) => {
       const trio = has(p, 'ama_frost_trio');
       freeze(g, p, x, z, k * (trio ? FROST.trio : 1));
       if (trio) for (const i of [1, 2]) later(g, p, i * 0.14, () => freeze(g, p, x + Math.sin(yaw + (i - 1.5) * 1.1) * 2.8, z + Math.cos(yaw + (i - 1.5) * 1.1) * 2.8, k * FROST.trio, false));
@@ -199,10 +223,12 @@ function guided(g, p, aim) {
     muzzle(g, p, 0xf0ff8a, 1.1);
     for (const side of pair ? [-0.45, 0.45] : [0]) {
       let prey = nearest(g, aim, SEEK.range) ?? nearest(g, p, SEEK.range + 3), rest = 0, keen = 0;
+      const paths = [[], []];
       loose(g, p, {
         yaw: p.yaw + side, speed: 23, range: 60, width: 0.45, mult: SEEK.mult * k * (pair ? SEEK.pair : 1), pierce: (has(p, 'ama_guided_hunt') ? SEEK.more : SEEK.hunts) - 1,
-        again: true, fair: (m) => m === prey, look: arrow(0xf0ff8a, { len: 1.4, size: 2, wake: 1 }),
+        again: true, stay: 0, fair: (m) => m === prey, look: arrow(0xf0ff8a, { len: 1.4, size: 2.2, wake: 1 }),
         steer(b, dt) {
+          for (const i of [0, 1]) g.huntFx?.silk(paths[i], b.x, 1.08 + i * 0.26, b.z, 0xb4ac48, 0.2 - i * 0.07, 1.9); // đường lượn treo lại giữa không trung
           if ((rest -= dt) > 0) return;
           if (!prey?.alive || prey.invulnerable) { prey = nearest(g, b, SEEK.range); keen = 0; }
           if (!prey) return b.stop();
@@ -211,8 +237,10 @@ function guided(g, p, aim) {
           const want = yawTo(b, prey), off = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), turn = (9 + 40 * keen) * dt;
           b.yaw += Math.max(-turn, Math.min(turn, off));
         },
+        onEnd: (b) => { const m = [...b.hit].pop(); if (b.gone < 59 && m?.alive) g.huntFx?.stick(m, b.yaw, { color: 0xf0ff8a, size: 1.7, life: 2 }); else g.huntFx?.plant(b.x, b.z, b.yaw, { color: 0xf0ff8a, size: 1.7 }); },
         onHit(m, b) {
           land(g, m, b, 0xf0ff8a, 1.15);
+          g.huntFx?.hoop(m.x, 1.2, m.z, b.yaw, { color: 0xf0ff8a, radius: 1.1, drift: 0.8 });
           if (taste) b.power += SEEK.mult * k * SEEK.taste;
           prey = nearest(g, m, SEEK.range, new Set([m])) ?? m;
           rest = prey === m ? 0.12 : 0;
@@ -240,6 +268,10 @@ function strafe(g, p) {
       Object.assign(b, { x: p.x + cos * side - sin * 0.45, y: 1.35 + Math.cos(a) * r * 0.85, z: p.z - sin * side - cos * 0.45, dx: ox / l, dy: Math.cos(a) / l, dz: oz / l, sx: 1e9 }); // sx xa tít: coi như đã bay nên lúc chờ vẫn có vệt sáng
     });
     fanOut(0);
+    // Đất nứt toả từ gối tỳ xuống, giữ chỗ đứng đọc được giữa đám đông.
+    for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; g.huntFx?.furrow(p.x + Math.sin(a) * 0.9, p.z + Math.cos(a) * 0.9, a, 2 + (i % 3) * 0.7, 0.34, { color: LEAF, duration: 3 }); }
+    // Bó tên cắm sẵn quanh gối.
+    for (let i = 0; i < 6; i++) { const a = p.yaw + (i / 5 - 0.5) * 2.5; g.huntFx?.plant(p.x + Math.sin(a) * 1.25, p.z + Math.cos(a) * 1.25, a + Math.PI, { color: LEAF, size: 1.15, life: STRAFE.time + 0.9 + i * 0.1, steep: 0.9 }); }
     if (up(p, 'ama_strafe_brace')) p.buff('ama_strafe_brace', STRAFE.time, { name: 'Thế Quỳ', color: '#c8e06a', guard: STRAFE.guard });
     const flow = g.combat.during(STRAFE.time, (t) => {
       if (!free && p.act !== act) { flow.on = false; for (const o of spare) o.on = false; return; } // lướt hoặc bị ngắt là dừng bắn
@@ -251,8 +283,17 @@ function strafe(g, p) {
         spare[shots].on = false;
         if (!free) p.yaw = yaw;
         twang(g, p, 0.55);
-        loose(g, p, { yaw: yaw + (g.rng.next() - 0.5) * 0.05, y: 1.25, speed: 40, range: STRAFE.range + 1, width: 0.4, mult: STRAFE.mult * k, look: arrow(LEAF, { len: 7, size: 2, wake: 0.55 }), onHit: (o, b) => land(g, o, b, LEAF, 1.25) });
-        muzzle(g, p, LEAF, 1.2);
+        loose(g, p, { yaw: yaw + (g.rng.next() - 0.5) * 0.05, y: 1.25, speed: 40, range: STRAFE.range + 1, width: 0.4, mult: STRAFE.mult * k, stay: 3, look: arrow(LEAF, { len: 7, size: 2, wake: 0.8 }), onHit: (o, b) => land(g, o, b, LEAF, 0.75) });
+        if (shots % 2 === 0) muzzle(g, p, LEAF, 1.25);
+        // Luồng xé gió xuyên quá đích: quái áp sát thì đường tên thật quá ngắn để thấy.
+        const sx = Math.sin(yaw), cz = Math.cos(yaw);
+        g.huntFx?.streak(p.x + sx * 6.5, 1.25, p.z + cz * 6.5, p.x + sx * 0.6, 1.25, p.z + cz * 0.6, LEAF, 0.6, 0.26, 4);
+        // Mũi trượt cắm quanh con mồi thành bụi tên.
+        if (m) {
+          const a = Math.random() * 6.28, r = m.r + 0.5 + Math.random() * 1.1, { x, z } = m;
+          later(g, p, 0.14, () => g.huntFx?.plant(x + Math.sin(a) * r, z + Math.cos(a) * r, yaw, { color: LEAF, size: 1.35, life: 2.9 }));
+          if (shots % 4 === 1) g.huntFx?.furrow(x - Math.sin(yaw) * 1.8, z - Math.cos(yaw) * 1.8, yaw, 3.6, 0.42, { color: LEAF, duration: 2.6 });
+        }
       }
     }, () => { for (const o of spare) o.on = false; });
   });
@@ -322,8 +363,10 @@ function fend(g, p, aim) {
       if (p.act !== act && i) return;
       const lean = (i % 3 - 1) * 0.16, { x, z } = p, last = i === n - 1;
       g.audio.play('slash', { x, z, volume: 0.6 });
-      g.huntFx?.thrust(x + sin * 0.6, 1.05 + (i % 3) * 0.18, z + cos * 0.6, yaw + lean, FEND.length, 0xffd890);
-      strike(g, p, { type: 'line', x, z, yaw: yaw + lean, length: FEND.length, width: FEND.width }, FEND.mult * k, { knock: last ? 0.7 : 0.1, color: 0xffe08a }, (m) => g.huntFx?.impact(m.x, 1.05 + (i % 3) * 0.18, m.z, yaw + lean, 0xffc860, last ? 1.3 : 0.9));
+      g.huntFx?.thrust(x + sin * 0.6, 1.05 + (i % 3) * 0.18, z + cos * 0.6, yaw + lean, FEND.length, 0xffd890, { time: last ? 0.34 : 0.24, wide: last ? 0.95 : 0.6, size: last ? 1.6 : 1.3 });
+      g.huntFx?.furrow(x + sin * 0.7, z + cos * 0.7, yaw + lean * 1.7, FEND.length * (last ? 1.2 : 0.98), last ? 0.7 : 0.45, { color: 0xffc860, duration: 2.6 });
+      if (last) { g.huntFx?.hoop(x + sin * 2.4, 1.1, z + cos * 2.4, yaw, { color: 0xffd890, radius: 1.7, duration: 0.4, drift: 2 }); g.debris?.burst(x + sin * 3.4, 0.2, z + cos * 3.4, { kind: 'stone', count: 8, speed: 4.5, up: 4, color: 0x6b645a }); }
+      strike(g, p, { type: 'line', x, z, yaw: yaw + lean, length: FEND.length, width: FEND.width }, FEND.mult * k, { knock: last ? 0.7 : 0.1, color: 0xffe08a }, (m) => g.huntFx?.gash(m.x, 1.05 + (i % 3) * 0.18, m.z, yaw + lean, 0xffc860, last ? 1.35 : 0.95));
       if (last) g.camera.shake(0.15);
       if (!last || !has(p, 'ama_fend_arc')) return;
       const far = reach(g, x, z, yaw, FEND.far);
@@ -360,9 +403,9 @@ function venom(g, p) {
     const { x, z, yaw } = p;
     g.audio.play('launch', p);
     loose(g, p, {
-      speed: 27, range: VENOM.range, width: 0.7, mult: VENOM.mult * k, pierce: 99, opts: { knock: 0.2, color: 0x9ad82a }, look: { kind: 'lance', color: TOXIN, len: 4, stick: 1.2 },
+      speed: 27, range: VENOM.range, width: 0.7, mult: VENOM.mult * k, pierce: 99, opts: { knock: 0.2, color: 0x9ad82a }, look: { kind: 'lance', color: TOXIN, len: 4 },
       onHit: (m) => g.combat.expose(m, 'venom', 0, 1.6),
-      onEnd: (b) => { g.audio.play('corpseBlast', { x: b.x, z: b.z, volume: 0.3 }); chips(g, b.x, b.z, TOXIN, 18); },
+      onEnd: (b) => { g.huntFx?.plant(b.x, b.z, b.yaw, { kind: 'lance', color: TOXIN, size: 1.2, life: VENOM.time - 0.4, steep: 0.6 }); g.audio.play('corpseBlast', { x: b.x, z: b.z, volume: 0.3 }); chips(g, b.x, b.z, TOXIN, 18); },
     });
     taint(g, p, { x, z, yaw, length: Math.max(1, reach(g, x, z, yaw, VENOM.range)) }, VENOM.half, VENOM.time + (up(p, 'ama_venom_long') ? 2 : 0), k);
   });
@@ -385,7 +428,9 @@ function charged(g, p) {
     g.audio.play('launch', p);
     g.huntFx?.thrust(x + sin * 0.6, 1.15, z + cos * 0.6, yaw, 3.6, VOLT);
     g.huntFx?.mark({ x: x + sin * 2, z: z + cos * 2 }, { kind: 'volt', radius: 3, color: VOLT, duration: 1.1 });
-    g.huntFx?.impact(x + sin * 3.4, 1.1, z + cos * 3.4, yaw, VOLT, 1.6);
+    g.huntFx?.spray(x + sin * 2.6, 1.1, z + cos * 2.6, yaw, VOLT, 1.7);
+    for (const a of [-0.5, 0, 0.5]) g.huntFx?.furrow(x + sin * 0.9, z + cos * 0.9, yaw + a, 4.4 - Math.abs(a) * 1.6, 0.5, { color: VOLT, duration: 2.8 });
+    for (let i = 1; i <= 7; i++) later(g, p, 0.35 + i * 0.16, () => { const a = yaw + ((i * 0.37) % 1 - 0.5) * 1.3, r = 1.5 + (i % 3); g.huntFx?.arc(x + Math.sin(a) * r, 0.1, z + Math.cos(a) * r, x + Math.sin(a + 0.35) * (r + 1.3), 0.12, z + Math.cos(a + 0.35) * (r + 1.3), { color: VOLT, width: 0.42, life: 0.2 }); });
     g.camera.shake(0.18);
     g.lighting.flash(x + sin * 2, 1.2, z + cos * 2, VOLT, 24, 0.3);
     for (const m of g.enemies()) if (m.alive && inShape({ type: 'line', x, z, yaw, length: 3.6, width: 2 }, m.x, m.z, m.r)) shock(g, p, m, CHARGE.stab * k, null, { knock: 0.4 });
@@ -421,9 +466,15 @@ function hurl(g, p, k) {
   const chain = up(p, 'ama_fury_chain'), core = up(p, 'ama_fury_core');
   g.audio.play('launch', p);
   loose(g, p, {
-    speed: 30, range: FURY.range, width: 0.6, mult: FURY.mult * k * (core ? 2 : 1), opts: { knock: 0.6, color: 0xffe08a, launch: core ? 6 : 0 }, look: { kind: 'lance', color: VOLT, len: 5, stick: 0.5 },
-    onEnd({ x, z, hit }) {
+    speed: 30, range: FURY.range, width: 0.6, mult: FURY.mult * k * (core ? 2 : 1), opts: { knock: 0.6, color: 0xffe08a, launch: core ? 6 : 0 }, look: { kind: 'lance', color: VOLT, len: 5, size: 1.25 },
+    onEnd({ x, z, yaw, hit }) {
       thunderclap(g, x, z, 2.4);
+      // Ngọn lao còn đứng đó phóng điện lách tách.
+      g.huntFx?.plant(x, z, yaw, { kind: 'lance', color: VOLT, size: 1.45, life: 2.2, steep: 0.72 });
+      for (let i = 1; i <= 6; i++) later(g, p, 0.25 + i * 0.27, () => {
+        const a = i * 2.4, r = 1.1 + (i % 3) * 0.5;
+        g.huntFx?.arc(x - Math.sin(yaw) * 0.9, 1.3, z - Math.cos(yaw) * 0.9, x + Math.sin(a) * r, 0.08, z + Math.cos(a) * r, { color: VOLT, width: 0.4, life: 0.24 });
+      });
       for (const m of hit) g.combat.expose(m, 'shock', 0, SHOCK_TIME);
       const from = { x, z, y: 0.8 }, list = around(g, from, FURY.radius, FURY.most);
       // Ít quái thì tia thừa tóe ra khoảng trống cho đủ chùm.
@@ -486,6 +537,9 @@ function dive(g, p, aim) {
     p.mistUntil = g.time + DIVE.time + 0.05;
     p.perform('cast', DIVE.time, 0.3, null, 'throw');
     g.huntFx?.mark(from, { kind: 'volt', radius: 3, color: VOLT, duration: 0.5 });
+    g.huntFx?.mark(at, { kind: 'aim', radius: 3.6, color: 0xffe9a0, duration: DIVE.time + 0.1 });
+    const path = [];
+    let bolts = 0;
     g.debris?.burst(p.x, 0.2, p.z, { kind: 'stone', count: 8, speed: 4, up: 4, color: 0x6b645a });
     g.audio.play('dash', p);
     g.combat.during(DIVE.time, (t) => {
@@ -494,6 +548,9 @@ function dive(g, p, aim) {
       p.z = from.z + (at.z - from.z) * t;
       p.yaw = yaw;
       p.y = Math.sin(Math.min(1, t * 1.02) * Math.PI) * 5.2;
+      g.huntFx?.silk(path, p.x, p.y + 1.1, p.z, 0xffe9a0, 0.6, 0.45);
+      // Trời dẫn đường: tia mảnh giáng trước xuống chỗ sắp đáp.
+      for (; bolts < 4 && t > 0.3 + bolts * 0.17; bolts++) g.huntFx?.arc(at.x + Math.sin(bolts * 2.2) * 1.5, 11, at.z + Math.cos(bolts * 2.2), at.x, 0, at.z, { color: 0xfff2c4, width: 0.6 + bolts * 0.12, life: 0.2 });
       g.particles.emit({ x: p.x, y: p.y + 1, z: p.z, count: 3, color: 0xfff0b0, color2: VOLT_DEEP, radius: 0.5, spread: 1, speed: 1.5, drag: 1, size: 0.16, life: 0.5 });
     }, () => {
       const { x, z } = at;
@@ -558,18 +615,31 @@ function vault(g, p) {
   const { k } = numsOf(p, LEAP);
   windUp(g, p, ['cast', 0.07, 0.26, 'shoot'], draw(1.2, JADE, 0x0c3a28), () => {
     const { x, z, yaw } = p, sin = Math.sin(yaw), cos = Math.cos(yaw), n = up(p, 'ama_vault_fan') ? 5 : 3, slow = up(p, 'ama_vault_trap') ? VAULT.slow : 0;
+    const paths = [[], []];
     let gone = 0;
     p.mistUntil = g.time + VAULT.time;
     g.audio.play('dash', p);
     g.particles.emit({ x, y: 0.2, z, count: 20, color: 0x9a8f70, color2: 0x201c14, dir: [sin, 0.4, cos], spread: 0.6, speed: 5, drag: 2.5, size: 0.4, life: 0.6, blend: 'normal' });
-    for (let i = 0; i < n; i++) loose(g, p, { yaw: yaw + (i - (n - 1) / 2) * 0.16, range: 13, mult: VAULT.mult * k, opts: { knock: 0.8, slow }, look: arrow(JADE, { len: 3.6 }), onHit: (m) => chips(g, m.x, m.z, JADE, 6) });
+    for (let i = 0; i < n; i++) loose(g, p, { yaw: yaw + (i - (n - 1) / 2) * 0.16, range: 13, mult: VAULT.mult * k, opts: { knock: 0.8, slow }, look: arrow(JADE, { len: 6, size: 2, wake: 1 }), onHit: (m, b) => { land(g, m, b, JADE, 1); g.huntFx?.hoop(m.x, 1.2, m.z, yaw, { color: JADE, radius: 1.2 }); } });
     twang(g, p);
+    // Đạp đất bật lùi: gió bung hai lớp, đất toạc theo gót, một hàng tên cắm chắn chỗ vừa đứng.
+    for (const i of [0, 1]) g.huntFx?.hoop(x + sin * (0.6 + i * 0.9), 1.1, z + cos * (0.6 + i * 0.9), yaw, { color: JADE, radius: 2.3 - i * 0.7, duration: 0.45 + i * 0.12, drift: 2.4 });
+    g.huntFx?.mark({ x, z }, { kind: 'fan', radius: 6.5, half: 0.62, yaw, color: JADE, duration: 2.4 });
+    for (const s of [-0.16, 0.16]) g.huntFx?.furrow(x + cos * s * 1.6, z - sin * s * 1.6, yaw + Math.PI, VAULT.back * 0.62, 0.34, { color: JADE, duration: 2.6 });
+    for (let i = 0; i < 5; i++) { const s = (i - 2) * 0.62; g.huntFx?.drop(x + cos * s + sin * (1.5 - Math.abs(s) * 0.25), z - sin * s + cos * (1.5 - Math.abs(s) * 0.25), { color: JADE, len: 5, size: 1.7, from: 5, speed: 30, delay: i * 0.02, lean: 0.35, slant: Math.atan2(cos, sin), stick: 2.6, dust: true }); }
+    g.huntFx?.scatter(x, 0.8, z, { color: 0x8fd08a, count: 16, speed: 5, up: 2.6, life: 2 });
     g.combat.during(VAULT.time, (t) => {
       const far = 1 - (1 - t) ** 2;
       moveCircle(g.dungeon, p, -sin * VAULT.back * (far - gone), -cos * VAULT.back * (far - gone));
       gone = far;
       p.y = Math.sin(t * Math.PI) * 0.9;
-    }, () => { p.y = 0; });
+      for (const [i, s] of [-0.3, 0.3].entries()) g.huntFx?.silk(paths[i], p.x + cos * s, p.y + 0.9 + s, p.z - sin * s, JADE, 0.34, 0.6);
+    }, () => {
+      p.y = 0;
+      g.particles.emit({ x: p.x, y: 0.15, z: p.z, count: 14, color: 0x9a8f70, color2: 0x201c14, radius: 0.4, spread: 0.9, speed: 4, drag: 3, size: 0.4, life: 0.6, blend: 'normal' });
+      g.huntFx?.scatter(p.x, 0.6, p.z, { color: 0xc8d86a, count: 10, speed: 3, life: 1.8 });
+      g.huntFx?.furrow(p.x + sin * 1.8, p.z + cos * 1.8, yaw + Math.PI, 2.4, 0.42, { color: JADE, duration: 2.4 });
+    });
     if (has(p, 'ama_vault_ghost')) puppet(g, p, x, z, VAULT.ghost);
   });
 }
@@ -639,6 +709,8 @@ function puppet(g, p, x, z, seconds, blast = 0) {
     strike(g, p, { type: 'circle', x, z, radius: DOLL.radius }, blast, { knock: 1, launch: 5, color: 0xff9a4a });
   });
   g.huntFx?.doll(m, flow);
+  g.huntFx?.mark(m, { kind: 'wind', radius: 3.8, color: JADE, duration: seconds, flow });
+  g.huntFx?.scatter(x, 1, z, { color: 0x8fe0b0, count: 14, life: seconds, orbit: { target: m, radius: 2.4, flow } });
 }
 
 function decoy(g, p, aim) {
@@ -692,8 +764,8 @@ function brand(g, p, m, k, leaps) {
   g.audio.play('curse', { x: m.x, z: m.z, volume: 0.6 });
   const burst = () => {
     const { x, z } = m, mult = Math.min(PREY.cap, PREY.floor + (Math.max(0, from - Math.max(0, m.hp)) * share) / p.stats.damage) * k, dead = !m.alive;
-    g.effects.shockwave(x, z, { radius: PREY.radius * 1.1, color: HUNT, duration: 0.4 });
-    for (let i = 0; i < 6; i++) g.huntFx?.drop(x + Math.sin(i * 1.05) * 0.35, z + Math.cos(i * 1.05) * 0.35, { color: HUNT, len: 4, from: 7, speed: 46, lean: 0.8, stick: 0.7 });
+    for (let i = 0; i < 6; i++) g.huntFx?.furrow(x, z, i * 1.047, PREY.radius * 1.1, 0.5, { color: HUNT, duration: 2.6 });
+    for (let i = 0; i < 6; i++) g.huntFx?.drop(x + Math.sin(i * 1.05) * 0.35, z + Math.cos(i * 1.05) * 0.35, { color: HUNT, len: 5, size: 1.9, from: 3.2, speed: 40, lean: 0.8, slant: -i * 1.05 - Math.PI / 2, stick: 1.8, dust: true });
     g.lighting.flash(x, 1.5, z, HUNT, 26, 0.35);
     g.audio.play('crit', { x, z });
     if (!dead) smite(g, p, m, mult, { color: 0xffb08a });
@@ -702,7 +774,17 @@ function brand(g, p, m, k, leaps) {
     const next = nearest(g, { x, z }, PREY.leap, new Set([m]));
     if (next) brand(g, p, next, k, leaps - 1);
   };
-  const flow = combat.during(PREY.time, () => { if (!m.alive) { flow.on = false; burst(); } }, burst);
+  const flow = combat.during(PREY.time, (t) => { hang(t); if (!m.alive) { flow.on = false; burst(); } }, burst);
+  // Sáu mũi tên ma treo thành vương miện trên đầu con mồi, chúc mũi vào nó, siết dần tới lúc cùng rơi.
+  const crown = Array.from({ length: 6 }, () => g.huntFx?.bolt({ ...arrow(HUNT), len: 1.5, size: 1.9, flow }));
+  const hang = (t) => crown.forEach((b, i) => {
+    if (!b) return;
+    const a = i * 1.047 + t * 7, open = 1 - Math.min(1, t * 22), r = m.r + 1.15 + open * 2.2 - t * 0.35, sin = Math.sin(a), cos = Math.cos(a);
+    Object.assign(b, { x: m.x + sin * r, y: 2.75 + open * 2.5 + Math.sin(t * 24 + i) * 0.08, z: m.z + cos * r, dx: -sin * 0.62, dy: -0.785, dz: -cos * 0.62, sx: 1e9 });
+  });
+  hang(0);
+  g.huntFx?.streak(m.x, 1.3, m.z, p.x, 1.5, p.z, HUNT, 0.6, 0.35, 4);
+  for (const i of [0, 1, 2, 3]) g.huntFx?.furrow(m.x + Math.sin(i * 1.571 + 0.785) * (m.r + 2.3), m.z + Math.cos(i * 1.571 + 0.785) * (m.r + 2.3), i * 1.571 + 0.785 + Math.PI, 1.5, 0.22, { color: HUNT, duration: 1.6 });
   g.huntFx?.ring(m, { radius: m.r + 0.9, color: HUNT, duration: PREY.time, flow });
 }
 
@@ -720,7 +802,8 @@ function prey(g, p, aim) {
 const VALK = { time: 20, more: 8, land: 3, radius: 4.5, storm: { every: 2, foes: 4, range: 6, mult: 0.8 } };
 
 function goddess(g, p, x, z, seconds, k) {
-  g.huntFx?.beam(x, z, { color: 0xffe09a, width: 2.4, height: 15, life: 1.1 });
+  g.huntFx?.beam(x, z, { color: 0xffe09a, width: 2.6, height: 15, life: 1.1, soft: true });
+  g.huntFx?.mark({ x, z }, { kind: 'dawn', radius: 4.6, color: 0xffd88a, duration: 1.6 });
   g.audio.play('portal', { x, z, volume: 0.7 });
   later(g, p, 0.3, () => {
     const m = g.minions.summon('valkyrie', x, z, { life: seconds });
