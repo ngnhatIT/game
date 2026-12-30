@@ -14,8 +14,13 @@ const VS_FLAT = /* glsl */`
   uniform vec2 uExt; varying vec2 vP;
   void main(){ vP=position.xz*uExt; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
+// Như VS_FLAT, thêm chỗ đứng trong thế giới: chấm của mọi vùng báo đòn cùng nằm trên một lưới nên chồng nhau thì trùng nhau, không dày thêm.
+const VS_TELEGRAPH = /* glsl */`
+  uniform vec2 uExt; varying vec2 vP, vW;
+  void main(){ vP=position.xz*uExt; vec4 w=modelMatrix*vec4(position,1.); vW=w.xz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+
 const FS_TELEGRAPH = /* glsl */`
-  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uMinor, uTime; varying vec2 vP;
+  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uMinor; varying vec2 vP, vW;
   void main(){
     vec2 p=vP; float d, f, unit, r=length(p);
     if (uType < .5) { d=r-uShape.x; f=r/uShape.x; unit=uShape.x; }
@@ -25,22 +30,21 @@ const FS_TELEGRAPH = /* glsl */`
       d=max(r-uShape.x, m*sign(c.y*q.x-c.x*q.y)); f=r/uShape.x; unit=uShape.x; }
     else if (uType < 2.5) { vec2 q=abs(p)-uShape.xy*.5; d=length(max(q,0.))+min(max(q.x,q.y),0.); f=p.y/uShape.y+.5; unit=uShape.y; }
     else { float mid=(uShape.x+uShape.y)*.5, h=(uShape.y-uShape.x)*.5; d=abs(r-mid)-h; f=(r-uShape.x)/(uShape.y-uShape.x); unit=h*2.; }
-    float aa=fwidth(d)+.001, in1=smoothstep(aa,-aa,d);
-    float thin=uType < 1.5 ? 9. : uType < 2.5 ? uShape.x : unit, w=min(.065,.08*thin); // vệt mảnh thì viền cũng mảnh, không thì hai viền dính thành thanh đặc
-    float edge=smoothstep(w+aa,w-aa,abs(d+w)), glow=exp(-abs(d+w)*5.)*.4*min(1.,thin);
-    float filled=in1*smoothstep(aa/unit,-aa/unit,f-uK);
-    float crest=max(0.,uK-f)*unit, front=in1*exp(-crest*3.2)*step(f,uK)*(uK < .995 ? 1. : 0.);
-    if (uMinor > .5) { // quái thường: viền mảnh, lòng đầy dần tới lúc bổ xuống. Màu phủ theo alpha chứ không cộng nên chồng mấy vùng cũng không quá một lớp
-      float line=smoothstep(w*.55+aa,w*.55-aa,abs(d+w*.55)), rim=exp(-abs(d+w)*7.)*.12*uFill;
-      float wash=in1*.03+filled*(.1+.24*uK), wave=in1*exp(-crest*6.)*step(f,uK)*step(uK,.995)*.6*sqrt(uFill);
-      float A=clamp(max(line*(.5+.45*uK), max(wave,(wash+in1*uFlash*.3)*uFill)+rim),0.,.95)*uFade;
-      gl_FragColor=vec4((uColor*1.15+uColor.r*vec3(.05,.07,.05))*A, A); return; }
-    // Viền và mặt sóng nói chỗ nguy; lõi pha màu chứ không cộng sáng, chia theo số vùng đang chồng nhau nên không bao giờ đặc. Vùng quét cả bãi thì lõi gần như trong.
-    float n=fbm(p*1.3+uTime*.35), wide=smoothstep(5.,11.,uType > 2.5 ? uShape.y : uType < 1.5 ? uShape.x : 0.);
-    float core=(in1*.07+filled*(.1+.08*n))*mix(1.,.38,wide)*uFill+in1*uFlash*exp(d*1.3)*.4*uFill;
-    float beat=.88+.12*sin(uTime*14.), I=(edge*2.+glow*.35+front*mix(.42*uFill,.55,wide))*beat+core*.9+edge*uFlash;
-    float safe=uType > 2.5 ? step(r,uShape.x)*exp((r-uShape.x)*1.8)*.3*wide*step(2.5,uShape.x) : 0.; // vành lớn: ruột an toàn viền xanh, chạy vào đó
-    gl_FragColor=vec4((uColor*I+(edge*.07+front*front*.1)*uColor.r+vec3(.12,1.,.62)*safe)*uFade, (core+edge*.6)*uFade); // viền che hẳn các vòng khác nằm dưới, lõi chỉ nhuộm
+    float aa=fwidth(d)+.001, in1=smoothstep(aa,-aa,d), boss=1.-uMinor;
+    float thin=uType < 1.5 ? 9. : uType < 2.5 ? uShape.x : unit, w=min(mix(.045,.065,boss),.08*thin); // vệt mảnh thì viền cũng mảnh, không thì hai viền dính thành thanh đặc
+    // Viền hai lớp: nét màu sáng đọc trên nền tối, nét gần đen kẹp ngoài đọc trên tuyết và muối.
+    float line=smoothstep(w+aa,w-aa,abs(d+w)), casing=smoothstep(w*2.6+aa,w*1.3,abs(d+w));
+    // Lòng chỉ có chấm thưa so le; mép quét chạy tới viền đúng lúc bổ xuống, phần đã quét thì chấm rõ hơn.
+    vec2 g=vW*1.9, cell=fract(vec2(g.x+.5*floor(g.y),g.y))-.5; float dots=smoothstep(.2,.13,length(cell))*in1;
+    float swept=smoothstep(aa/unit,-aa/unit,f-uK), back=max(0.,uK-f)*unit;
+    float front=in1*swept*step(uK,.995)*(smoothstep(w*1.6+aa,w*1.6-aa,back)*.75+exp(-back*5.)*.16);
+    float hatch=dots*mix(.24,.55,swept)*(1.+.35*boss)*sqrt(uFill), wash=in1*(.03+.08*swept)*(1.+.5*boss)*uFill;
+    float hit=in1*exp(d*4.)*uFlash*.55; // lúc bổ xuống chỉ mép trong lóe, không ngập cả lòng
+    float ink=max(max(line*(.72+.23*uK),front*mix(sqrt(uFill),1.,boss)),max(max(hatch,wash),hit));
+    float A=max(ink,casing*mix(.42,.55,boss));
+    float safe=uType > 2.5 ? step(r,uShape.x)*exp((r-uShape.x)*1.8)*.16*step(2.5,uShape.x)*smoothstep(5.,11.,uShape.y) : 0.; // vành lớn: ruột an toàn viền xanh, chạy vào đó
+    vec3 dark=uColor*.05, lit=uColor*(1.+.35*line*uK+.5*uFlash*line);
+    gl_FragColor=vec4((mix(dark,lit,ink/max(A,.001))*A+vec3(.12,1.,.62)*safe)*uFade, A*uFade);
   }`;
 
 const FS_SHOCK = /* glsl */`
@@ -319,9 +323,9 @@ export class Effects {
     return o;
   }
 
-  flat(fs, extra) {
+  flat(fs, extra, vs = VS_FLAT) {
     const u = { uTime: this.uTime, uExt: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color() }, uCalm: CALM, ...extra };
-    const mesh = new THREE.Mesh(FLAT, fxMaterial(u, VS_FLAT, fs));
+    const mesh = new THREE.Mesh(FLAT, fxMaterial(u, vs, fs));
     mesh.position.y = 0.05;
     mesh.renderOrder = 1;
     return { mesh, u };
@@ -629,13 +633,18 @@ export class Effects {
     motes.frustumCulled = false;
     motes.renderOrder = 4;
     obj.add(mark, motes);
-    return { obj, mark, u, target: null, valid: null, style: 0, r: 1, drip: 0, color: 0, color2: 0, out: 0 };
+    return { obj, mark, motes, u, target: null, valid: null, lean: null, style: 0, r: 1, drip: 0, color: 0, color2: 0, out: 0 };
   }
 
   // `valid()` trả false thì tắt ngay; dùng khi chiêu bị ngắt hoặc đã tung. `style`: id lớp, bỏ trống thì theo lớp của `target`, không biết thì kiểu rune.
-  charge(target, { radius = 3, color = 0x2ff0a4, color2 = 0x06382c, duration = 0.3, valid = null, style = target.cls?.rig ?? target.def?.type } = {}) {
-    const o = this.spawn(this.charges, duration), { u } = o;
-    Object.assign(o, { target, valid, r: radius, drip: 0, color, color2, out: 0, style: CHARGE[style] ?? 0 });
+  // Ba kiểu gọn: 'none' không vẽ gì (chiêu tự lo), 'small' chỉ giữ dấu dưới đất thu còn nửa, 'tip' chỉ tụ hạt sáng về đầu vũ khí.
+  charge(target, { radius = 3, color = 0x2ff0a4, color2 = 0x06382c, duration = 0.3, valid = null, style } = {}) {
+    if (style === 'none') return;
+    const o = this.spawn(this.charges, duration), { u } = o, lean = style === 'small' || style === 'tip' ? style : null;
+    if (lean) style = null;
+    Object.assign(o, { target, valid, r: radius * (lean === 'small' ? 0.5 : 1), drip: 0, color, color2, out: 0, lean, style: CHARGE[style ?? target.cls?.rig ?? target.def?.type] ?? 0 });
+    o.mark.visible = lean !== 'tip';
+    o.motes.visible = !lean;
     u.uStyle.value = o.style;
     u.uSeed.value = Math.random() * 40;
     u.uColor.value.set(color);
@@ -647,12 +656,12 @@ export class Effects {
     if (o.out > 0 || k >= 1 || (o.valid && !o.valid())) o.out += dt;
     const fade = 1 - clamp01(o.out / 0.12), size = o.r * (style ? 1 : 1 - 0.45 * k * k);
     obj.position.set(a.x, 0, a.z);
-    obj.rotation.y = style === 4 ? yaw : 0; // chỉ làn ngắm quay theo người
+    obj.rotation.y = style === 4 && o.lean !== 'tip' ? yaw : 0; // chỉ làn ngắm quay theo người
     o.mark.scale.set(size, 1, size);
     u.uR.value = size;
     u.uK.value = k;
     u.uFade.value = fade * clamp01(o.t / 0.05 + 0.35);
-    if (style === 2 && a.rig?.weaponTip?.isObject3D) obj.worldToLocal(a.rig.weaponTip.getWorldPosition(u.uTip.value));
+    if ((style === 2 || o.lean === 'tip') && a.rig?.weaponTip?.isObject3D) obj.worldToLocal(a.rig.weaponTip.getWorldPosition(u.uTip.value));
     else u.uTip.value.set(0, 1.7, 0);
     if (style === 1 && !o.out) a.rig?.heat?.(0.25 + 0.6 * k);
     if (o.out > 0) {
@@ -661,7 +670,7 @@ export class Effects {
       return true;
     }
     o.drip += dt * 60;
-    for (; o.drip >= 1; o.drip--) this.chargeMote(o, a, k, yaw);
+    for (; o.drip >= 1; o.drip--) if (o.lean !== 'small') this.chargeMote(o, a, k, yaw);
     return false;
   }
 
@@ -669,7 +678,8 @@ export class Effects {
   chargeMote(o, a, k, yaw) {
     const p = this.p, t = Math.random() * TAU, d = o.r * (0.5 + 0.4 * Math.random()), c = Math.cos(t), s = Math.sin(t), sin = Math.sin(yaw), cos = Math.cos(yaw);
     p.color = o.color; p.color2 = o.color2; p.x = a.x; p.z = a.z;
-    if (o.style === 1) {
+    const tipped = o.lean === 'tip' || o.style === 2;
+    if (!tipped && o.style === 1) {
       Object.assign(p, DUST);
       p.x += c * d * 0.7; p.z += s * d * 0.7;
       if (Math.random() < 0.55) this.particles.emit(p);
@@ -679,22 +689,22 @@ export class Effects {
         p.dir[0] = sin; p.dir[1] = -0.12; p.dir[2] = cos;
         this.particles.emit(p);
       }
-    } else if (o.style === 3) {
+    } else if (!tipped && o.style === 3) {
       if (Math.random() > 0.5) return;
       Object.assign(p, SUNFALL);
       p.x += c * 0.7; p.z += s * 0.7;
       p.dir[0] = 0; p.dir[1] = -1; p.dir[2] = 0;
       this.particles.emit(p);
-    } else if (o.style === 4) {
+    } else if (!tipped && o.style === 4) {
       Object.assign(p, GUST);
       p.x += c * d * 0.6; p.y = 0.15 + Math.random() * 1.3; p.z += s * d * 0.6;
       p.dir[0] = -s - c * 0.3; p.dir[1] = 0.25; p.dir[2] = c - s * 0.3;
       if (Math.random() < 0.7) this.particles.emit(p);
     } else { // hồn hoặc nguyên tố bị hút về người, về đầu trượng
       Object.assign(p, SUCK);
-      const tip = o.u.uTip.value, reach = o.style ? 0.9 + 0.5 * Math.random() : d, y = o.style ? tip.y + (Math.random() - 0.5) : 0.2 + Math.random() * 0.7;
-      if (o.style) { p.x += tip.x; p.z += tip.z; }
-      p.dir[0] = -c - s * 0.45; p.dir[1] = o.style ? (tip.y - y) / reach : 0.35; p.dir[2] = -s + c * 0.45;
+      const tip = o.u.uTip.value, reach = tipped ? 0.9 + 0.5 * Math.random() : d, y = tipped ? tip.y + (Math.random() - 0.5) : 0.2 + Math.random() * 0.7;
+      if (tipped) { p.x += tip.x; p.z += tip.z; }
+      p.dir[0] = -c - s * 0.45; p.dir[1] = tipped ? (tip.y - y) / reach : 0.35; p.dir[2] = -s + c * 0.45;
       p.x += c * reach; p.y = y; p.z += s * reach; p.speed = (reach / SUCK_LIFE) * 1.3;
       this.particles.emit(p);
     }
@@ -775,14 +785,14 @@ export class Effects {
 
   // ---- Vùng cảnh báo
   makeTelegraph() {
-    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uMinor: { value: 0 }, uCalm: { value: 1 } }); // báo đòn không bao giờ mờ theo chiêu
+    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uMinor: { value: 0 }, uCalm: { value: 1 } }, VS_TELEGRAPH); // báo đòn không bao giờ mờ theo chiêu
     mesh.position.y = 0.07;
     mesh.renderOrder = 6; // vẽ sau mọi chiêu của mình
     return { obj: mesh, u, gen: 0, cancelT: -1 };
   }
 
-  /** `minor`: đòn của quái thường, vẽ nhẹ để cả bầy cùng đánh không phủ kín chiêu của người chơi. */
-  telegraph(shape, duration, color = 0xff2a10, minor = false) {
+  /** `minor`: mọi đòn không phải của boss, vẽ nhẹ hơn một bậc. Màu mặc định đỏ thẫm lạnh, khác hẳn cam lửa của chiêu người chơi. */
+  telegraph(shape, duration, color = 0xe0103c, minor = false) {
     const o = this.spawn(this.tells, duration), { obj, u } = o, S = u.uShape.value;
     const gen = ++o.gen;
     o.cancelT = -1;

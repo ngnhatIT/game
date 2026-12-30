@@ -256,7 +256,7 @@ class Monster extends Actor {
     });
     if (!this.aura) return;
     this.aura.visible = this.elite;
-    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark).multiplyScalar(0.35); // vòng nhận mặt, không được sáng ngang vùng báo đòn
+    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark).multiplyScalar(0.16); // vòng nhận mặt, không được sáng ngang vùng báo đòn hay chiêu
   }
 
   hideMarks() {
@@ -810,7 +810,7 @@ class Monster extends Actor {
 
   bolt(t, front) {
     const g = this.game, { windup, recover, shot } = this.def, k = this.commit(t, front, windup, recover), shots = this.elite ? 1 : 0;
-    this.tell = g.effects.telegraph({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length: shot.length, width: 0.5 }, windup * k, shot.tell, !this.elite);
+    this.tell = g.effects.telegraph({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length: shot.length, width: 0.5 }, windup * k, shot.tell, true);
     this.perform('cast', windup * k, recover * k, () => {
       this.tell = null;
       for (let i = -shots; i <= shots; i++) g.projectiles.fire({ x: this.x, z: this.z, yaw: this.yaw + i * 0.26, speed: shot.speed, color: shot.color, damage: this.damage, owner: this });
