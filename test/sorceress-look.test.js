@@ -31,3 +31,16 @@ test('Phù Thủy: động tác mà đòn thường và chiêu gọi tên đều
   assert.ok(called.length > 15);
   for (const clip of called) if (clip !== 'dash') assert.ok(have.has(clip), clip); // `dash` để trống: Hóa Sét diễn theo `cast`, thêm vào thì cú lướt cũng đổi
 });
+
+test('Phù Thủy: đầu trượng dời khỏi cán thì vệt đòn dời theo', () => {
+  for (const id of ['plague', 'frost', 'marrow']) for (const [x] of def.blades[def.suits[id]]) assert.ok(x < -0.1, `${id}: vệt đòn còn nằm trên cán`);
+});
+
+test('Phù Thủy: nhịp đánh nào trúng quái cũng để lại dấu riêng', () => {
+  const marks = data.hits.map((blow) => {
+    const seen = [], sorFx = new Proxy({}, { get: (_, name) => () => seen.push(name) });
+    data.strike({ sorFx, particles: { emit() {} }, projectiles: { fire: ({ onHit }) => onHit({ x: 0, z: 0 }) } }, { x: 0, z: 0, yaw: 0, energy: 0, maxEnergy: 9 }, blow);
+    return seen.join();
+  });
+  assert.ok(marks.every(Boolean) && new Set(marks).size === 3, marks);
+});

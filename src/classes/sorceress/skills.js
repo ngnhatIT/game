@@ -418,7 +418,7 @@ function orb(g, p, aim) {
         if (beats % 3 === 0) g.audio.play('shatter', { x: at.x, z: at.z, volume: 0.22 });
       }
     }, () => {
-      g.sorFx?.nova(at.x, at.z, { radius: ORB.blast, duration: 0.2 });
+      g.sorFx?.nova(at.x, at.z, { radius: ORB.blast, duration: 0.2, stay: 1.4 }); // băng còn đứng một lúc rồi mới tan
       g.sorFx?.shards(at.x, 1.2, at.z, { count: 24, speed: 9 });
       flash(g, at.x, at.z, ICE, 34, 0.5);
       g.audio.play('shatter', at);
@@ -465,14 +465,26 @@ function blizzard(g, p, aim) {
 
 // ==================== LÔI ====================
 const NO_FOE = 'Không có mục tiêu trong tầm';
-const CHAIN = { hit: 1.45, jumps: 3, fall: 0.8, hop: 6.5, beat: 0.055, fork: 0.65, loop: 0.4 };
+const CHAIN = { hit: 1.45, jumps: 3, fall: 0.8, hop: 6.5, beat: 0.055, show: 0.13, fork: 0.65, loop: 0.4 };
 
 function link(g, from, to, opts) {
   const look = { duration: 0.75, arch: 0.7, fork: 0.3, y2: 1.5, ...(from.rig ? null : { y1: 1.5 }), ...opts };
   g.sorFx?.bolt(from, to, look); // vồng qua đầu quái và sáng tới khi cả chuỗi nảy xong
-  if (look.width > 1.5) g.sorFx?.bolt(from, to, { ...look, width: look.width * 0.45, arch: look.arch + 0.5, duration: look.duration * 0.8, fork: 0.7 }); // sợi mảnh bện quanh sợi cái
   g.sorFx?.spark(to.x, to.z, 8);
-  g.sorFx?.linger(to.x, to.z, look.width > 1.5 ? 1.4 : 0.9);
+  g.sorFx?.linger(to.x, to.z, 0.9);
+}
+
+// Chặng thứ `i` của chuỗi: tia đậm lóe rồi tắt, để lại sợi mảnh. Máu mất theo `beat`, hình chậm hơn (`show`) cho mắt đuổi kịp từng con.
+function hopTo(g, p, from, to, i) {
+  const a = from === p ? p : { x: from.x, z: from.z }, b = { x: to.x, z: to.z }, look = { arch: i ? 1.1 : 0.5, y2: 1.4, ...(i ? { y1: 1.4 } : null) };
+  later(g, p, i * (CHAIN.show - CHAIN.beat), () => {
+    g.sorFx?.bolt(a, b, { ...look, width: 1.6, duration: 0.36, fork: 0.4 });
+    g.sorFx?.bolt(a, b, { ...look, width: 0.85, duration: 1.2, fork: 0 });
+    g.sorFx?.star(b.x, b.z);
+    g.sorFx?.spark(b.x, b.z, 12);
+    g.sorFx?.linger(b.x, b.z, 0.9);
+    flash(g, b.x, b.z, VOLT, 18, 0.2);
+  });
 }
 
 function chain(g, p, aim) {
@@ -491,14 +503,13 @@ function chain(g, p, aim) {
         if (!to?.alive) to = nearestTo(g, from, CHAIN.hop, seen);
         if (!to) return;
         seen.add(to);
-        link(g, from === p ? p : { x: from.x, z: from.z }, { x: to.x, z: to.z }, { width: 2.3, duration: 1.15 });
+        hopTo(g, p, from, to, seen.size - 1);
         zap(g, p, to, mult);
-        flash(g, to.x, to.z, VOLT, 18, 0.2);
         from = to;
         mult *= CHAIN.fall;
         const next = left > 0 ? nearestTo(g, from, CHAIN.hop, seen) : null;
         if (next) { to = next; later(g, p, CHAIN.beat, () => hop(left - 1)); }
-        else if (loop && head.alive) later(g, p, CHAIN.beat, () => { link(g, { x: from.x, z: from.z }, { x: head.x, z: head.z }, { width: 2.3, duration: 1.15 }); zap(g, p, head, CHAIN.hit * CHAIN.loop * k * (fork ? CHAIN.fork : 1)); });
+        else if (loop && head.alive) later(g, p, CHAIN.beat, () => { hopTo(g, p, from, head, seen.size); zap(g, p, head, CHAIN.hit * CHAIN.loop * k * (fork ? CHAIN.fork : 1)); });
       };
       hop(jumps);
     }
@@ -556,6 +567,7 @@ function field(g, p) {
   go(g, p, 'sor_static', ['cast', 0.22, 0.28, 'nova'], 4, () => {
     const area = disc(p.x, p.z, radius), pull = has(p, 'sor_static_pull');
     g.sorFx?.field(area, { radius, duration: 1 });
+    for (let i = 0; i < 7; i++) later(g, p, 0.7 + i * 0.22, () => { const a = i * 2.4, d = radius * (0.3 + 0.09 * i); g.sorFx?.linger(area.x + Math.sin(a) * d, area.z + Math.cos(a) * d, 1.5); }); // điện dư nhảy quanh vùng rồi mới lặng
     g.audio.play('novaCharge', p);
     if (pull) for (let i = 0; i < 6; i++) later(g, p, i * 0.03, () => each(g, area, (m) => { const x = m.x, z = m.z, d = dist(m, area); if (!m.heavy && d > 2) moveCircle(g.dungeon, m, ((area.x - x) / d) * Math.min(1.2, d - 2), ((area.z - z) / d) * Math.min(1.2, d - 2)); }));
     later(g, p, pull ? 0.2 : 0.06, () => {
@@ -685,7 +697,10 @@ function tempest(g, p) {
 // ---- Luật chạy ngầm: cháy âm ỉ, và ẩn hình lúc hóa sét
 const EMBER = { step: 0.5, hit: 0.05 };
 
+const TRAIL = { fire: 0xff9a2a, ice: 0x3ab0ff, storm: VOLT }, BLOWS = { attack1: 'fire', attack2: 'ice', attack3: 'storm' }; // lửa ngả vàng cho khác đỏ của vùng báo đòn
 function smoulder(g, p) {
+  // Vệt trượng mang màu của đòn đang ra: lửa cam, băng xanh lơ, sét xanh chàm.
+  if (!p.demon) p.trail?.tint(TRAIL[p.act?.skill ? BRANCH[p.act.skill.id] : BLOWS[p.act?.clip]] ?? p.gleam);
   const { group } = p.rig;
   if (group) group.visible = !(g.time < (p.boltUntil ?? 0));
   if (g.time < (p.emberAt ?? 0)) return;
