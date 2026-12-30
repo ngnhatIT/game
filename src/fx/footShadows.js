@@ -84,7 +84,7 @@ export class FootShadows {
         v = new THREE.SkinnedMesh(part.geometry, veil);
         v.bind(part.skeleton, part.bindMatrix);
         v.frustumCulled = false;
-        v.renderOrder = 7;
+        v.renderOrder = -0.5; // ngay sau mọi vật đặc, trước chiêu: chỉ quái và vách mới bị in xuyên, khối chiêu của mình vẽ sau nên không bị loang
         part.parent.add(v);
         this.veils.set(part, v);
       }
