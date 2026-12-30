@@ -868,6 +868,7 @@ export class Deeds {
     Object.assign(hold, { x: p.x, z: p.z });
     hold.t += dt;
     if (stir && hold.t > 0.5) return this.#rouse(j, s);
+    if (s.still) for (const m of this.game.monsters.active) if (m.alive && !m.room?.deed && dist(m, at) < 24) Object.assign(m, { target: null, calmUntil: this.game.time + 0.5, ...(m.target && { act: null, token: false }) }); // kẻ qua đường cũng tưởng là bù nhìn, không thì đứng im là chịu đòn oan
     hold.k += (on ? dt : s.noise ? 0 : -dt * DRAIN) / s.hold; // đào lén thì huyệt đào dở vẫn còn đó
     if (s.noise) {
       hold.noise = Math.max(0, (hold.noise ?? 0) + (near ? dt / s.noise : -dt / CLOSE.quiet));

@@ -218,7 +218,12 @@ test('chôn trộm: đào liền một mạch thì mộ dậy, bước ra cho đ
 test('giả bù nhìn: đứng im thì bầy chỉ đi quanh, nhúc nhích thì chúng nhào tới và phải gõ lại', async () => {
   const g = await jump('nobody', (s) => s.still), j = job(g), [at] = g.deeds.spots(j);
   poke(g, at);
-  run(g, 4);
+  const passer = g.monsters.spawn('ghoul', at.x + 5, at.z, { scene: true, level: 1 }, 1);
+  passer.target = g.player;
+  run(g, 1); // nhát đã vung trước lúc gõ kẻng thì vẫn rơi xuống
+  g.hurts.length = 0;
+  run(g, 3);
+  assert.deepEqual([Boolean(passer.target), g.hurts.length], [false, 0], 'kẻ qua đường không được đánh người đang đứng im');
   assert.ok(g.deeds.foes().length === 9 && g.deeds.foes().every((m) => m.target !== g.player));
   walk(g, { x: at.x + 1.5, z: at.z });
   assert.equal(j.run.hold, null);
