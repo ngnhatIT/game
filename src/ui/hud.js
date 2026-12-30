@@ -157,8 +157,13 @@ export class Hud {
 
   // Đang đánh: còn quái vừa trúng đòn quanh đây. Giữ thêm hai giây rưỡi để giao diện không chớp tắt giữa hai nhát.
   watchFight(g, p) {
-    let n = 0;
-    for (const m of g.enemyList ?? []) if (m.alive && g.time - m.lastHit < 3 && Math.abs(m.x - p.x) < 14 && Math.abs(m.z - p.z) < 14) n++;
+    let n = 0, chased = false;
+    for (const m of g.enemyList ?? []) {
+      if (m.alive && m.target === p && Math.abs(m.x - p.x) < 14 && Math.abs(m.z - p.z) < 14) chased = true;
+      if (m.alive && g.time - m.lastHit < 3 && Math.abs(m.x - p.x) < 14 && Math.abs(m.z - p.z) < 14) n++;
+    }
+    this.chased = chased;
+    flag(this.root, 'chased', chased); // có con đang đuổi: biển tên vùng nép lại
     if (n >= 3 || this.foe) this.fightUntil = g.time + 2.5;
     this.fighting = g.time < this.fightUntil;
     flag(this.root, 'fighting', this.fighting);

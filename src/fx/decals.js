@@ -3,6 +3,8 @@ import { makeRng } from '../core/rng.js';
 import { fxMaterial } from './particles.js';
 
 const MAX = 96, Y = 0.02;
+const LIVE = 72, LEAVE = 1.2, LONGEST = 15, SHORTEST = 6, FLICKER = 2; // quá LIVE dấu thì dấu cũ nhất mờ nốt trong LEAVE giây, nhường chỗ chứ không tắt phụt; vết nứt, cháy, máu sống ít nhất SHORTEST giây, trừ vệt chớp dưới FLICKER giây gọi liên tục
+const BRIEF = 4; // dấu ngắn hơn chừng này tự tan sớm, khỏi giục
 // Thứ tự khớp nhánh trong shader; `life` là giây, vết nóng nguội xong từ sớm rồi mới mờ hẳn.
 const KINDS = {
   crack: { id: 0, color: 0xff6a1a, life: 8 },
@@ -94,17 +96,18 @@ export function bakeMarks(n) {
 
 const VS = /* glsl */`
   attribute vec4 aInfo; attribute vec3 aTint; uniform float uTime;
-  varying vec2 vP; varying vec4 vInfo; varying vec3 vTint; varying float vR;
+  varying vec2 vP; varying vec4 vInfo; varying vec3 vTint; varying float vR, vFade;
   void main(){
     float age=uTime-aInfo.y;
     if (aInfo.z <= 0. || age < 0. || age >= aInfo.z) { gl_Position=vec4(2.,2.,2.,1.); return; }
-    vP=position.xz; vInfo=vec4(aInfo.x, age, age/aInfo.z, aInfo.w); vTint=aTint; vR=length(instanceMatrix[0].xyz);
+    vP=position.xz; vInfo=vec4(aInfo.x, age, age/aInfo.z, fract(aInfo.w)); vTint=aTint; vR=length(instanceMatrix[0].xyz);
+    vFade=smoothstep(0.,floor(aInfo.w)*.1,aInfo.z-age); // phần nguyên của seed: mờ trong mấy phần mười giây
     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
   }`;
 
 const FS = /* glsl */`
   uniform sampler2D uMarks; uniform float uTime;
-  varying vec2 vP; varying vec4 vInfo; varying vec3 vTint; varying float vR;
+  varying vec2 vP; varying vec4 vInfo; varying vec3 vTint; varying float vR, vFade;
   float line(float x, float w){ float e=fwidth(x)+1e-4; return smoothstep(w+e, w-e*.2, abs(x)); }
   float glyph(vec2 q, float id){
     vec2 g=q*vec2(3.,4.), i=floor(g), f=fract(g)-.5; float s=0.;
@@ -120,11 +123,11 @@ const FS = /* glsl */`
     // Lật gương theo seed: cùng một ảnh nhưng hai vết cạnh nhau không trùng hình.
     vec2 uv=vec2(vP.x*(fract(seed*7.3)>.5?-1.:1.), vP.y)*.5+.5;
     vec4 m=texture2D(uMarks, uv);
-    float fade=smoothstep(1.,.62,k), a=0.; vec3 c=vec3(0.);
+    float fade=vFade, a=0.; vec3 c=vec3(0.);
     if (kind < .5) {
       float grow=1.-pow(max(1.-age/.22,0.),3.), open=smoothstep(grow*1.05, grow*1.05-.18, r);
       float d=(m.r-.5)*${(RANGE.crack * 2).toFixed(3)}, aa=fwidth(d)+.0008;
-      d-=(1.-open)*.05+smoothstep(.55,1.,k)*.02+smoothstep(2.5,8.,vR)*.013*(1.-r); // khép dần từ nhánh mảnh vào; vết to thì khe không phình theo
+      d-=(1.-open)*.05+(1.-vFade)*.02+smoothstep(2.5,8.,vR)*.013*(1.-r); // khép dần từ nhánh mảnh vào; vết to thì khe không phình theo
       float gap=smoothstep(-aa,aa,d), near=exp(min(d,0.)*42.);
       // Lõi nguội từ đầu nhánh vào tâm; phần sâu nhất còn đỏ lâu nhất.
       float heat=exp(-age*(.32+r*1.1))*open, pulse=.8+.35*sin(uTime*2.6+m.a*14.);
@@ -177,7 +180,6 @@ const FS = /* glsl */`
 export class Decals {
   constructor(scene) {
     this.time = 0;
-    this.head = 0;
     const n = 512, marks = new THREE.DataTexture(bakeMarks(n), n, n);
     marks.generateMipmaps = true;
     marks.minFilter = THREE.LinearMipmapLinearFilter;
@@ -190,7 +192,7 @@ export class Decals {
       geo.setAttribute(name, a);
       return a;
     };
-    this.info = attr('aInfo', 4); // loại, lúc sinh, tuổi thọ (0 = trống), seed
+    this.info = attr('aInfo', 4); // loại, lúc sinh, tuổi thọ (0 = trống), seed kèm giờ mờ
     this.color = attr('aTint', 3);
     this.uniforms = { uTime: { value: 0 }, uMarks: { value: marks } };
     const material = fxMaterial(this.uniforms, VS, FS);
@@ -203,14 +205,32 @@ export class Decals {
     scene.add(mesh);
   }
 
+  // Chỗ trống, không có thì dấu sắp hết hạn nhất. Đông quá thì giục dấu cũ nhất mờ đi trước.
+  slot() {
+    const a = this.info.array, now = this.time;
+    let free = -1, soon = 0, least = Infinity, live = 0, old = -1, born = Infinity;
+    for (let i = 0; i < MAX; i++) {
+      const j = i * 4, left = a[j + 1] + a[j + 2] - now;
+      if (!a[j + 2] || left <= 0) { if (free < 0) free = i; continue; }
+      live++;
+      if (left < least) { least = left; soon = i; }
+      if (a[j + 2] >= BRIEF && left > Math.floor(a[j + 3]) / 10 && a[j + 1] < born) { born = a[j + 1]; old = j; } // còn nguyên đậm mới giục: đang mờ thì đã sắp đi rồi
+    }
+    if (live >= LIVE && old >= 0 && now + LEAVE < a[old + 1] + a[old + 2]) {
+      a[old + 3] = LEAVE * 10 + (a[old + 3] % 1);
+      a[old + 2] = now - a[old + 1] + LEAVE;
+    }
+    return free < 0 ? soon : free;
+  }
+
+  /** `life`: giây, chiêu nhỏ 6 tới 8, chiêu lớn 12 tới 15; hơn một phần ba cuối mờ dần. */
   add(x, z, { kind = 'scorch', radius = 2, color, life, yaw = Math.random() * TAU } = {}) {
-    const K = KINDS[kind], i = this.head, m = this.mesh.instanceMatrix.array, o = i * 16;
-    this.head = (i + 1) % MAX;
+    const K = KINDS[kind], i = this.slot(), m = this.mesh.instanceMatrix.array, o = i * 16;
     const c = Math.cos(yaw) * radius, s = Math.sin(yaw) * radius;
     m[o] = c; m[o + 2] = -s; m[o + 5] = 1; m[o + 8] = s; m[o + 10] = c;
     m[o + 12] = x; m[o + 13] = Y; m[o + 14] = z; m[o + 15] = 1;
     const a = this.info.array, j = i * 4;
-    a[j] = K.id; a[j + 1] = this.time; a[j + 2] = life ?? K.life; a[j + 3] = Math.random();
+    a[j] = K.id; a[j + 1] = this.time; a[j + 2] = Math.min(LONGEST, Math.max(life ?? K.life, kind !== 'rune' && !(life < FLICKER) ? SHORTEST : 0)); a[j + 3] = Math.ceil(a[j + 2] * 3.8) + Math.random() * 0.99;
     C.set(color ?? K.color).toArray(this.color.array, i * 3);
     this.mesh.instanceMatrix.needsUpdate = this.info.needsUpdate = this.color.needsUpdate = true;
   }

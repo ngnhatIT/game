@@ -107,10 +107,13 @@
 .sign-rule { display: block; width: min(30rem, 60vw); height: 1px; margin: .45rem auto .5rem; background: linear-gradient(90deg, transparent, #c9a45a 30% 70%, transparent); animation: sign-rule 1.2s .4s ease-out both; }
 @keyframes sign-rule { from { transform: scaleX(0); } }
 .sign .banner-sub { font-size: 1.2rem; }
-/* Đang đánh thì biển tên nép lại, không che vùng báo đòn. */
-:is(#ui:has(.boss.on), .fighting) .sign > :is(.sign-art, .sign-rule) { display: none; }
-.fighting .banner.sign { background: none; }
-.fighting .sign-name { font-size: 1.9rem; }
+/* Có quái đuổi thì biển tên nép lại, không che vùng báo đòn. */
+:is(#ui:has(.boss.on), .fighting, .chased) .sign > :is(.sign-art, .sign-rule) { display: none; }
+:is(.fighting, .chased) .banner.sign { top: 3.5rem; padding: 0; background: none; }
+:is(.fighting, .chased) .sign-name { font-size: 1.5rem; }
+:is(.fighting, .chased) .banner:not(.again) .banner-sub { display: none; }
+:is(.fighting, .chased) .banner:not(.sign, .again) { top: 3.5rem; padding: .15rem 0 .3rem; background: none; }
+:is(.fighting, .chased) .banner:not(.sign, .again) .banner-title { font-size: 1.5rem; }
 
 .modal.act { place-items: center; cursor: pointer; overflow: hidden; background: #03060a; animation: fade 1.4s both; }
 .modal.act.gone { opacity: 0; transition: opacity 1s; }

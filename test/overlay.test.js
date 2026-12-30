@@ -12,7 +12,7 @@ function build(drops = [], typing = false) {
   const ui = { chat, hud: { party: node(16, 16, 180, 200), bossOn: false }, quests: { box: node(780, 260, 210, 120) }, toasts: node(500, 440, 260, 60) };
   const g = { measureText: (s) => ({ width: s.length * 8 }), fillRect() {}, strokeRect() {}, strokeText() {}, fillText: (s, x, y) => drawn.push({ s, x, y }) };
   const o = Object.assign(Object.create(Overlay.prototype), {
-    game: { ui, drops: { active: drops }, nearest: null }, g, k: 1, w: 1000, h: 600, rem: 15, labels: [], labelCount: 0, widths: new Map(), walls: [{}, { aside: 1 }, { aside: -1 }, {}], plates: [], plateCount: 0,
+    game: { ui, drops: { active: drops }, nearest: null }, g, k: 1, w: 1000, h: 600, rem: 15, labels: [], labelCount: 0, widths: new Map(), walls: [{}, { aside: 1 }, { aside: -1 }, {}, {}, {}], plates: [], plateCount: 0,
   });
   return { o, ui, drawn };
 }
@@ -87,4 +87,24 @@ test('chồng lời báo: dòng trùng và dòng tự đi thay chỗ nhau, chậ
   assert.deepEqual(crowdedOut([old, boss, stop], 'Đi xa quá', undefined, 3), [stop]);
   assert.deepEqual(crowdedOut([old, boss, row('Còn 3 con')], 'Đi xa quá', undefined, 3), [old]);
   assert.deepEqual(crowdedOut([row(undefined), row(undefined)], undefined, undefined, 2).length, 1, 'biển mừng không có lời thì chỉ tính theo số dòng');
+});
+
+test('nhãn đồ né lời thoại, chỉ khi nó đang hiện', () => {
+  const label = (saying) => {
+    const { o, ui } = build([item(500, 300)]);
+    ui.tale = { saying };
+    o.game.camera = flat;
+    o.drawLabels(() => true);
+    return { ...o.labels[0] };
+  };
+  const free = label(null), line = (on) => node(500, free.y, 300, 40, { classList: { contains: () => on } }), box = { x: 350, y: free.y, w: 300, h: 40 };
+  assert.ok(!hits(label(line(true)), box));
+  assert.equal(label(line(false)).y, free.y);
+});
+
+test('đang đánh chỉ giữ tên tinh anh gần nhất, bỏ con đã chết và quái thường', () => {
+  const { o } = build(), at = (x, more) => ({ x, z: 0, elite: true, alive: true, ...more }), near = at(3);
+  o.game.camera = flat;
+  o.game.monsters = { active: [at(9), at(1, { alive: false }), at(2, { elite: false }), near, at(5)] };
+  assert.equal(o.chief({ x: 0, z: 0 }), near);
 });
