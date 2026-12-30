@@ -194,7 +194,7 @@ function hydra(g, p, aim) {
           let foe = null;
           for (let n = 0; n <= i; n++) { const m = nearestTo(g, { x, z }, HYDRA.range, skip); if (!m) break; foe = m; skip.add(m); }
           if (!foe) continue;
-          const yaw = yawTo({ x, z }, foe), a = (i / heads) * Math.PI * 2 + 0.6, from = { x: x + Math.sin(a) * 0.7, z: z + Math.cos(a) * 0.7 };
+          const yaw = yawTo({ x, z }, foe), a = (i / heads) * Math.PI * 2 + 3.93, from = { x: x + Math.sin(a) * 0.7, z: z + Math.cos(a) * 0.7 };
           view?.spit(i, yaw);
           g.audio.play('shoot', { x, z, volume: 0.4 });
           g.projectiles.fire({ ...from, y: 1.9, yaw: yawTo(from, foe), speed: 19, color: FIRE, size: 0.34, source: p, mult, life: 0.8, hit: { color: 0x8a2a08 },

@@ -701,7 +701,7 @@ export class SorceressFx {
     const o = this.spawn(this.poolHydra, x, z, duration);
     Object.assign(o, { valid, n: heads });
     o.mu.uDissolve.value = 0;
-    o.heads.forEach((h, i) => { const a = (i / heads) * TAU + 0.6; h.visible = i < heads; h.parent.position.set(Math.sin(a) * 0.72, 0, Math.cos(a) * 0.72); h.parent.rotation.set(Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4); // cổ ngả ra ba phía nên cùng nhắm một con vẫn thấy đủ từng đầu
+    o.heads.forEach((h, i) => { const a = (i / heads) * TAU + 3.93; h.visible = i < heads; h.parent.position.set(Math.sin(a) * 0.72, 0, Math.cos(a) * 0.72); h.parent.rotation.set(Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4); // góc 3.93 hợp với máy quay: một đầu đứng sau, hai đầu hai bên. Cổ ngả ra ba phía nên cùng nhắm một con vẫn thấy đủ từng đầu
       h.aim = h.rotation.y = a; h.spat = 1; });
     for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, r = i % 2 ? 0.7 : 1.35; o.fire.put(i, Math.sin(a) * r, 0, Math.cos(a) * r, rand(0.7, 1.1), rand(0.5, 0.95), rand(0, 0.15)); } // lửa thấp dưới cổ, không che đầu
     this.stepHydra(o, 0);
