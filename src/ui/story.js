@@ -1,5 +1,5 @@
 import './story.css';
-import { artOf as artFor, CHAPTERS, INTRO, intro, nameOf, ROMAN, VERDICTS, whereIs } from '../rpg/story.js';
+import { artOf as artFor, CHAPTERS, INTRO, intro, nameOf, ROMAN, RUN, VERDICTS, whereIs } from '../rpg/story.js';
 import { FATES } from '../rpg/story2.js';
 import { SETTLERS } from '../town/settlers.js';
 import { origin } from '../rpg/origins.js';
@@ -18,7 +18,7 @@ const TITLES = { smith: 'Thợ Rèn', merchant: 'Thương Nhân', seer: 'Bà Đ�
 const TOLLS = { knock: 2, bells: 1, debt: 2, 'own-paladin': 1 }; // tranh nào có chuông rung ở câu thứ mấy
 /** Tranh của một câu; chương chưa có tranh thì chỉ có lời. */
 const artOf = (text) => { const art = artFor(text); return art && PLATE_IDS.includes(art.id) ? art : null; };
-const KEEP = 4, RUN = 7; // lời giao việc dài hơn chừng này câu thì phần sau nói với theo; hai chuyện liền nhau quá số trang này thì để người nghe tự bấm tiếp
+const KEEP = 4; // lời giao việc dài hơn chừng này câu thì phần sau nói với theo; hai chuyện liền nhau quá số trang này thì để người nghe tự bấm tiếp
 const EARLY = 350; // ms: đang đánh dở mà cảnh hiện ra thì cú bấm ấy là đánh, không phải qua câu
 const NEXT = ['Enter', ' ', 'f', 'F', 'ArrowRight'];
 const spoils = ({ item, outfit, ...rest }) => [

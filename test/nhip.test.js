@@ -115,6 +115,29 @@ test('ký ức trở lại ngoài bãi khi đã yên, một lần; về thành c
   assert.deepEqual(g.story.scene(), g.story.telling().close);
 });
 
+test('thoại: cả năm lớp, một lần gặp không quá bảy trang; ký ức dài chưa kịp nghe thì đợi ngoài bãi, qua bản lưu vẫn còn', async () => {
+  for (const cls of ['necromancer', 'barbarian', 'sorceress', 'paladin', 'amazon']) for (const c of CHAPTERS) {
+    const g = await makeGame({ cls, chapter: c.id });
+    if (!g.story.choice) g.story.choice = 'keeper';
+    g.story.fate = 'ferry';
+    g.story.done = true;
+    assert.ok(g.story.scene().length <= 7, `${cls} ${c.id}: ${g.story.scene().length} trang`);
+  }
+  const g = await makeGame({ chapter: 'kiln' }), { memory } = g.story.telling();
+  g.story.choice = 'keeper';
+  g.story.done = true;
+  assert.ok(!g.story.scene().includes(memory[0]));
+  g.story.hear();
+  run(g, 8);
+  assert.equal(g.tales.length, 0, 'trong thành thì không kể');
+  const b = await makeGame({ saved: JSON.parse(JSON.stringify(snapshot(g))) });
+  b.zones.enter('wild');
+  run(b, 6);
+  assert.deepEqual(b.tales, [memory]);
+  b.closeTale();
+  assert.equal(b.story.late, null);
+});
+
 test('F: người đang có chuyện thắng biển, cổng đứng gần hơn; vật của việc đang làm và cú bấm chuột thì không', () => {
   const pell = { id: 'pell', kind: 'npc', x: 2, z: 0 }, sign = { kind: 'sign', x: 0.5, z: 0 }, lamp = { kind: 'deed', x: 0.4, z: 0 };
   const at = (mark, list, range) => pressTarget({ deeds: { mark: () => mark } }, list, 0, 0, 2.6, range);
