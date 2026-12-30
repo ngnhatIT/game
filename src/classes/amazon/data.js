@@ -110,9 +110,9 @@ export default {
     if (combat.marked(m, 'venom')) k += RULE.toxin * tree.rank('ama_toxin');
     return k;
   },
-  // Đòn thường: một mũi tên thật. Trong Nhịp Săn có thêm hai mũi kèm; nhịp ba nặng nên nổ lan.
+  // Đòn thường: một mũi tên thật, vệt và cú trúng theo màu phát sáng của bộ đang mặc. Trong Nhịp Săn có thêm hai mũi kèm; nhịp ba nặng nên nổ lan.
   strike(g, p, { mult, heavy }) {
-    const hunt = p.buffs.ama_hunt, color = heavy ? 0xe8ff9a : 0xc8ff7a, hit = { knock: heavy ? 0.6 : 0.15 };
+    const hunt = p.buffs.ama_hunt, color = p.gleam ?? 0xc8ff7a, hit = { knock: heavy ? 0.6 : 0.15 };
     let fed = false;
     const loose = (turn, k) => {
       const yaw = p.yaw + turn;
