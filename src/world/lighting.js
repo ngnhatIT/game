@@ -7,9 +7,7 @@ export const MOON_DIR = new THREE.Vector3(0.42, 1, -0.5).normalize();
 /** Sắc độ mỗi vùng; số đèn không đổi nên chuyển vùng không phải biên dịch lại shader. */
 export const MOODS = {
   dungeon: { fog: 0x070a10, density: 0.0175, sky: 0x93a0bd, ground: 0x4a4038, ambient: 0.62, moon: 0xafc3f5, moonPower: 1.8, lamp: 330 },
-  // Tầng 2 ngập nước, xanh rêu; tầng 3 tím than, tối hơn để lửa tà nổi; hang đất nâu ẩm.
-  crypt2: { fog: 0x061210, density: 0.02, sky: 0x86b8ae, ground: 0x34443a, ambient: 0.66, moon: 0x9fe0d0, moonPower: 1.6, lamp: 330 },
-  crypt3: { fog: 0x0d0716, density: 0.0185, sky: 0x9a86c8, ground: 0x3c3048, ambient: 0.62, moon: 0xc0a4ff, moonPower: 1.6, lamp: 330 },
+  // Hang đất nâu ẩm. Ba tầng Hầm Mộ và hầm phụ có đèn riêng trong themes/halls.js.
   den: { fog: 0x0f0a06, density: 0.02, sky: 0xb8a288, ground: 0x4e3a28, ambient: 0.6, moon: 0xe0c8a4, moonPower: 1.4, lamp: 340 },
   // Hoàng hôn trên thành: nắng cuối ngày hổ phách, bóng ngả tím.
   town: { fog: 0x17111a, density: 0.011, sky: 0xa394b8, ground: 0x6b4a34, ambient: 0.95, moon: 0xffc898, moonPower: 1.9, lamp: 220 },

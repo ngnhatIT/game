@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeRng } from '../src/core/rng.js';
-import { cellAt, generateDungeon, toCell } from '../src/world/dungeon.js';
+import { cellAt, generateDungeon, toCell, toWorld } from '../src/world/dungeon.js';
 import { Builder, brickRing } from '../src/world/props.js';
 import { REGIONS } from '../src/world/regions.js';
 import { generateTown } from '../src/world/town.js';
@@ -49,8 +49,23 @@ const draw = (fn, x, z, yaw, o) => {
   return [b, extra.cloth, extra.glow].flatMap(({ p }) => Array.from({ length: p.length / 3 }, (_, i) => p.slice(i * 3, i * 3 + 3)));
 };
 
+test('Đèo Băng Khóc: phần lớn hạt giống đi trên đường mòn là thấy tượng trong khung hình', () => {
+  const h = Math.SQRT1_2;
+  let seen = 0;
+  for (let k = 1; k <= 30; k++) {
+    const d = make('frost', k * 7919), s = landmarkSite(d);
+    let cells = 0;
+    for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) if (cellAt(d, x, z) === 1 && d.trailAt(toWorld(x), toWorld(z)) < 1.5) {
+      const u = s.x - toWorld(x), v = s.z - toWorld(z), ahead = -(u + v) * h;
+      cells += Math.abs(u - v) * h < 12 && ahead > 0 && ahead < 10;
+    }
+    seen += cells >= 3;
+  }
+  assert.ok(seen >= 20, `chỉ ${seen}/30`);
+});
+
 test('vật mốc: vùng nào cũng có, đứng ngoài ô đi được, không chắn lối và không che người chơi', () => {
-  for (const id of OUTDOOR) for (const seed of [1, 7, 12, 33, 512, 99991, 2147480000]) {
+  for (const id of [...OUTDOOR, 'frost']) for (const seed of [1, 7, 12, 33, 512, 99991, 2147480000]) {
     const d = make(id, seed), site = landmarkSite(d), at = `${id}/${seed}`, h = Math.SQRT1_2;
     assert.ok(site, at);
     assert.equal(site, landmarkSite(d), at);
