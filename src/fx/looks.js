@@ -55,21 +55,6 @@ export const LOOKS = {
     weather: ['spores', 'motelets'],
     ground: { pool: 0.38, wet: 1, dirt: [[0.07, 0.062, 0.1], 0.45], dust: [[0, 0, 0], 0], sky: [0.08, 0.22, 0.31], rain: 0 },
   },
-  crypt1: {
-    grade: { shadow: [0.84, 0.96, 1.2], light: [1.06, 1, 0.92], exposure: 1.12, contrast: 1.2, sat: 1, vig: 0.8, bloom: 0.5 },
-    weather: ['dust'],
-    ground: { pool: 0.42, wet: 0.8, dirt: [DIRT, 0.6], dust: [[0, 0, 0], 0], sky: [0.08, 0.1, 0.14], rain: 0 },
-  },
-  crypt2: {
-    grade: { shadow: [0.8, 1.02, 1.12], light: [1.06, 1.01, 0.88], exposure: 1.1, contrast: 1.22, sat: 0.94, vig: 0.84, bloom: 0.5 },
-    weather: ['dust'],
-    ground: { pool: 0.6, wet: 1, dirt: [[0.055, 0.065, 0.04], 0.7], dust: [[0, 0, 0], 0], sky: [0.04, 0.075, 0.075], rain: 0 },
-  },
-  crypt3: {
-    grade: { shadow: [0.92, 0.88, 1.26], light: [1.07, 0.99, 0.94], exposure: 1.1, contrast: 1.24, sat: 1, vig: 0.86, bloom: 0.55 },
-    weather: ['dust', 'ember'],
-    ground: { pool: 0.35, wet: 0.7, dirt: [[0.06, 0.05, 0.055], 0.7], dust: [[0, 0, 0], 0], sky: [0.06, 0.05, 0.11], rain: 0 },
-  },
   den: {
     grade: { shadow: [0.94, 0.96, 1.04], light: [1.08, 0.99, 0.86], exposure: 1.1, contrast: 1.24, sat: 0.96, vig: 0.88, bloom: 0.5 },
     weather: ['dust'],

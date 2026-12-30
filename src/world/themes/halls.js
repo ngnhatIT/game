@@ -20,6 +20,7 @@ export const HALLS = {
     mood: { fog: 0x04150f, density: 0.02, sky: 0x9cc4b8, ground: 0x34443c, ambient: 0.7, moon: 0xa8dccc, moonPower: 1.9, lamp: 300 },
     mist: [0.05, 0.11, 0.09, 0.8], shaft: [0.34, 0.95, 0.72], arch: [0.7, 0.95, 0.75],
     glow: 0x58d8b8, // ánh sáng quanh vật mốc
+    flood: { low: [0.008, 0.045, 0.035], high: [0.03, 0.13, 0.1], cut: [0.35, 0.75], scale: 0.09, flow: [0.12, 0.07], alpha: 0.52, mirror: 0.55 },
     floor: ['tile', 'mud'], tint: [0.8, 0.95, 0.84], stone: [0.68, 0.76, 0.68],
     brazier: { y: 1.42, scale: 0.8 }, litter: ['candles', 'candles', 'candles', 'hymnal', 'lily', 'lily', 'rubble'], loose: 0.05,
   },
@@ -81,6 +82,43 @@ export const HALLS = {
     raft: 'raft', // bè ván ghép hở, nhìn xuống thấy sông
     fire: { color: 0xffc070, flame: false }, brazier: { y: 1.3, scale: 0.9 }, litter: ['pebbles', 'pebbles', 'reeds', 'reeds', 'candles'], loose: 0.03,
   },
+  // Ba tầng Hầm Mộ: càng xuống sâu lửa càng lạ, và mỗi tầng một kiểu xây. Tầng 1 là nhà nguyện gạch đầy hòm và nến.
+  crypt1: {
+    look: {
+      grade: grade([0.84, 0.96, 1.2], [1.06, 1, 0.92], 1.12, 1.2, 1, 0.8, 0.5), weather: ['dust'],
+      ground: { pool: 0.22, wet: 0.5, dirt: [[0.09, 0.07, 0.05], 0.5], dust: NONE, sky: [0.08, 0.1, 0.14], rain: 0 },
+    },
+    mood: { fog: 0x070a10, density: 0.0175, sky: 0x93a0bd, ground: 0x4a4038, ambient: 0.62, moon: 0xafc3f5, moonPower: 1.8, lamp: 330 },
+    mist: [0.05, 0.068, 0.1, 0.7], shaft: [0.42, 0.59, 1],
+    floor: ['parish', 'soil'], tint: [1, 0.96, 0.92], stone: [0.62, 0.4, 0.32],
+    glow: 0xff9a40, mark: { scale: 0.97, y: 0 },
+    brazier: { y: 1.95, scale: 0.8 }, litter: ['candles', 'candles', 'candles', 'lid', 'rubble', 'bones', 'skeleton'], loose: 0.03,
+  },
+  // Tầng 2 là cống ngục ngập nước: đá khối thô, xích, lồng treo, rễ cây.
+  crypt2: {
+    look: {
+      grade: grade([0.8, 1.02, 1.12], [1.06, 1.01, 0.88], 1.1, 1.22, 0.94, 0.84, 0.5), weather: ['dust'],
+      ground: { pool: 0.6, wet: 1, dirt: [[0.055, 0.065, 0.04], 0.7], dust: NONE, sky: [0.04, 0.075, 0.075], rain: 0 },
+    },
+    mood: { fog: 0x061210, density: 0.02, sky: 0x86b8ae, ground: 0x34443a, ambient: 0.66, moon: 0x9fe0d0, moonPower: 1.6, lamp: 330 },
+    mist: [0.045, 0.08, 0.085, 1], shaft: [0.36, 0.72, 0.86],
+    floor: ['sluice', 'mud'], tint: [0.95, 1, 0.98], stone: [0.42, 0.48, 0.46],
+    flood: { low: [0.004, 0.022, 0.026], high: [0.03, 0.1, 0.105], cut: [0.4, 0.72], scale: 0.11, flow: [0.34, 0.2], alpha: 0.5, mirror: 0.45, glint: 1 },
+    glow: 0x4fd0ff, mark: { scale: 0.97, y: 0 },
+    fire: { witch: 2, color: 0x3f9cff }, brazier: { y: 1.08, scale: 1.2 }, litter: ['shackles', 'shackles', 'root', 'root', 'rubble', 'bones'], loose: 0.04,
+  },
+  // Tầng 3 là cung điện Malgrath dựng trong xác một con vật: sườn khổng lồ, cột đốt sống, khe sáng tím.
+  crypt3: {
+    look: {
+      grade: grade([0.92, 0.88, 1.26], [1.07, 0.99, 0.94], 1.1, 1.24, 1, 0.86, 0.55), weather: ['dust', 'ember'],
+      ground: { pool: 0.12, wet: 0.5, dirt: [[0.06, 0.05, 0.055], 0.4], dust: NONE, sky: [0.06, 0.05, 0.11], rain: 0 },
+    },
+    mood: { fog: 0x0d0716, density: 0.0185, sky: 0x9a86c8, ground: 0x3c3048, ambient: 0.62, moon: 0xc0a4ff, moonPower: 1.6, lamp: 330 },
+    mist: [0.07, 0.05, 0.1, 0.7], shaft: [0.6, 0.42, 1],
+    floor: ['marrow', 'ash'], tint: [1, 0.98, 1.04], stone: [0.2, 0.18, 0.24],
+    glow: 0xa050ff, mark: { scale: 0.97, y: 0 },
+    fire: { witch: true, color: 0xa050ff }, brazier: { y: 1.14, scale: 1.3 }, litter: ['ribfall', 'ribfall', 'shards', 'shards', 'bones', 'skeleton'], loose: 0.04,
+  },
   // Hang cũ: đất đá thay gạch. Vật rải, bàn thờ, quan tài và mọi chuỗi ngẫu nhiên giữ nguyên.
   den: { stone: [0.66, 0.46, 0.3], arch: [0.8, 0.66, 0.5], tint: [1, 1, 1] },
 };
@@ -99,13 +137,15 @@ function models(id, role) {
 }
 
 /** Vẽ vật cản theo chủ đề; false thì nơi gọi vẽ vật cũ. */
-export function hallProp(d, b, o) {
+export function hallProp(d, b, o, flames) {
   if (!HALLS[d.region]) return false;
   const list = models(d.region, o.kind), r = hash(o.x, o.z);
   if (!list.length) return false;
   b.at(o.wx, 0, o.wz);
   const turn = o.kind === 'sarcophagus' ? r.int(0, 1) : o.kind === 'pillar' ? r.int(0, 3) : 0;
-  return b.prop(r.pick(list), undefined, turn * Math.PI / 2);
+  const name = r.pick(list);
+  kindle(b, name, flames, turn * Math.PI / 2);
+  return b.prop(name, undefined, turn * Math.PI / 2);
 }
 
 /** Một viên mũ tường 1x1; false thì vẽ phiến đá cũ. */
@@ -164,7 +204,8 @@ export function hallLights(d) {
  * Ba ô vách phải đặc hai lớp, trước mặt trống, không đuốc, xa cổng; null nếu phòng không còn chỗ.
  */
 export function markSite(d) {
-  const r = d.end, spots = [], runs = channels(d);
+  // Hầm Mộ không có phòng chủ hầm: lấy phòng boss, hoặc phòng có lối xuống.
+  const e = d.exits?.at(-1), r = d.end ?? d.boss ?? (HALLS[d.region]?.mark && d.rooms.find((q) => q.cx === e.x && q.cz === e.z)), spots = [], runs = channels(d);
   if (!r) return null;
   for (const [nx, nz] of [[0, 1], [1, 0]]) for (let k = 1; k < (nz ? r.w : r.h) - 1; k++) {
     const x = nz ? r.x + k : r.x - 1, z = nz ? r.z - 1 : r.z + k, cells = [-1, 0, 1].map((i) => ({ x: x + i * nz, z: z + i * nx }));
@@ -176,8 +217,8 @@ export function markSite(d) {
   return spots.sort((p, q) => p.far - q.far)[0] ?? null;
 }
 
-/** Vật mốc thật sự có dựng ở hầm này; hầm mộ chính không có thì null. */
-export const hallMark = (d) => (HALLS[d.region] && models(d.region, 'mark').length ? markSite(d) : null);
+/** Vật mốc để máy quay lướt tới ngắm khi vào hầm phụ lần đầu; hầm mộ chính thì để người chơi tự gặp. */
+export const hallMark = (d) => (HALLS[d.region] && d.end && models(d.region, 'mark').length ? markSite(d) : null);
 
 /** Chỗ đặt rương lớn của phòng cuối: sát hai vách xa, cách mọi cổng và tâm phòng từ 3 ô. */
 export function chestSite(d) {
@@ -192,8 +233,22 @@ export function chestSite(d) {
   return spots.sort((a, b) => Math.abs(a.x + a.z - r.x - r.z - 4) - Math.abs(b.x + b.z - r.x - r.z - 4) || a.x - b.x)[0] ?? null;
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+// Ngọn nến nướng sẵn trong halls_crypt.py: [x, y, z] đầu bấc theo gốc của vật.
+const WICKS = {
+  hall_crypt1_art0: [[-0.78, 1.24, 0.5], [-0.45, 1.16, 0.5], [0.62, 1.28, 0.5]], hall_crypt1_art1: [[-0.05, 0.67, 0.55], [0.95, 0.61, 0.55]],
+  hall_crypt1_pillar0: [[-0.1, 1.13, 0.55]], hall_crypt1_pillar1: [[0.12, 2.5, 0.2], [-0.16, 2.38, 0.1], [-0.02, 2.44, -0.2]],
+  hall_crypt1_mark: [[-1.25, 1.62, 0.82], [-0.72, 1.7, 0.82], [0.98, 1.7, 0.82], [-1.6, 0.91, 0.82], [1.9, 0.93, 0.82]],
+};
+/** Thắp nến của vật vừa đặt bằng khung của `b`. */
+function kindle(b, name, flames, yaw = 0) {
+  for (const w of WICKS[name] ?? []) {
+    const p = new THREE.Vector3(...w).applyAxisAngle(UP, yaw).applyMatrix4(b.frame);
+    flames.push({ x: p.x, y: p.y + 0.02, z: p.z, scale: 0.3, phase: (p.x + p.z) * 2.4 });
+  }
+}
 /** Ốp tường, tranh tường, vật mốc, máng chảy: chỉ đặt đạo cụ nướng sẵn, chuỗi ngẫu nhiên riêng. */
-export function dressHall(d, chunkAt, wallHeight) {
+export function dressHall(d, chunkAt, wallHeight, flames) {
   const id = d.region, hall = HALLS[id], torches = new Set(d.torches.map((t) => `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`));
   const walls = models(id, 'wall'), lows = models(id, 'low'), art = models(id, 'art'), spout = models(id, 'spout'), runs = channels(d);
   const site = markSite(d), mark = models(id, 'mark'), hidden = new Set(mark.length && site ? site.cells.map((c) => `${c.x},${c.z},${site.nx}`) : []);
@@ -217,7 +272,9 @@ export function dressHall(d, chunkAt, wallHeight) {
       const busy = torches.has(`${x + nx},${z + nz}`) || d.exits?.some((e) => Math.abs(e.x - x) + Math.abs(e.z - z) < 3);
       if (art.length && flat && !busy && (nx ? z : x) % 2 && r.chance(0.5)) {
         if (!bag.length) bag = [...art];
-        b.prop(bag.splice(r.int(0, bag.length - 1), 1)[0], undefined, 0, 1, hall.wash);
+        const [name] = bag.splice(r.int(0, bag.length - 1), 1);
+        b.prop(name, undefined, 0, 1, hall.wash);
+        kindle(b, name, flames);
         if (id === 'icehall') panes.push({ x: toWorld(x) + nx, z: toWorld(z) + nz, nx, nz });
       } else if (walls.length) b.prop(r.pick(walls), undefined, 0, 1, hall.wash);
     }
@@ -225,6 +282,7 @@ export function dressHall(d, chunkAt, wallHeight) {
   if (site && mark.length) {
     const { scale = 0.7, y = -2.35, out = 0, tint } = hall.mark ?? {};
     chunkAt(site.cells[1].x, site.cells[1].z).trim.at(site.x + site.nx * out, 0, site.z + site.nz * out, site.yaw).prop(mark[0], [0, y, 0], 0, scale, tint);
+    kindle(chunkAt(site.cells[1].x, site.cells[1].z).trim, mark[0], flames);
   }
   const trough = models(id, 'trough');
   if (trough.length) for (const c of runs) for (let k = 0; k < c.len; k++) chunkAt(c.x, c.z + k).trim.at(toWorld(c.x), 0, toWorld(c.z + k)).prop(trough[k % 3 === 2 ? trough.length - 1 : 0]);
@@ -399,11 +457,11 @@ function clearIce(panes, uniforms) {
 /** Mặt lỏng của từng hầm. Trả về lưới phải trượt theo người chơi, nếu có. */
 export function pourHall(scene, d, uniforms, panes) {
   const hall = HALLS[d.region];
-  if (d.region === 'sunken') {
+  if (hall?.flood) {
     // Nước ngang ống chân; vẽ trước mọi vệt trên đất (thứ tự từ 0) nên vùng báo đòn vẫn nổi lên mặt nước.
     const cells = [];
     for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) if (cellAt(d, x, z)) cells.push([x * CELL, z * CELL, (x + 1) * CELL, (z + 1) * CELL]);
-    scene.add(quads(cells, 0.24, liquid(uniforms, { low: [0.008, 0.045, 0.035], high: [0.03, 0.13, 0.1], cut: [0.35, 0.75], scale: 0.09, flow: [0.12, 0.07], alpha: 0.52, mirror: 0.55 })));
+    scene.add(quads(cells, 0.24, liquid(uniforms, hall.flood)));
   }
   if (d.region === 'foundry') scene.add(quads(channels(d).map((c) => [toWorld(c.x) - 0.42, c.z * CELL - 0.1, toWorld(c.x) + 0.42, (c.z + c.len) * CELL]), 0.07,
     liquid(uniforms, { low: [0.2, 0.03, 0.008], high: [1.7, 0.6, 0.1], cut: [0.42, 0.7], scale: 0.24, flow: [0, 0.75] })));

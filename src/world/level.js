@@ -486,7 +486,7 @@ export function buildLevel(scene, dungeon, rng) {
     if (o.kind === 'gatePost' && d.theme.gate?.post) {
       d.theme.gate.post(b, makeRng(o.x), extra, o);
       make.gatePost(new Builder(), rng, { cloth: new Builder(), glow: new Builder(), flames: [] }, o);
-    } else make[o.kind](hallProp(d, b, o) ? scrap : b, rng, extra, o);
+    } else make[o.kind](hallProp(d, b, o, flames) ? scrap : b, rng, extra, o);
   }
   // Mọi thứ chỉ để ngắm dùng chuỗi riêng, không đụng `rng`.
   const place = (x, z, yaw, seed, draw) => {
@@ -495,7 +495,7 @@ export function buildLevel(scene, dungeon, rng) {
     extra.glow.frame.copy(b.frame);
     draw(b, makeRng(seed), extra);
   };
-  const site = landmarkSite(d), ring = d.wild ? d.theme.gate?.ring : !d.town && ((b, r) => brickRing(b, r, hall?.arch));
+  const site = landmarkSite(d), ring = d.wild ? d.theme.gate?.ring : !d.town && ((b, r) => (hall && b.prop(`hall_${d.region}_arch`)) || brickRing(b, r, hall?.arch));
   if (site) place(site.x, site.z, Math.PI / 4, toCell(site.x) * 97 + toCell(site.z), d.theme.landmark.draw);
   if (ring) for (const e of d.exits ?? []) {
     if (e === d.exits[0] && d.wild) continue; // cổng vào đã có hai trụ
@@ -533,7 +533,7 @@ export function buildLevel(scene, dungeon, rng) {
     scene.add(m);
   }
 
-  const panes = hall && dressHall(d, chunkAt, wallHeight);
+  const panes = hall && dressHall(d, chunkAt, wallHeight, flames);
   if (!hall || d.region === 'den') wallDecor(d, chunkAt, flames);
   instanceProps(scene, chunks.flatMap(({ trim }) => trim.props), uniforms);
 
