@@ -5,7 +5,7 @@ import { inShape } from '../../combat/shapes.js';
 import data from './data.js';
 import { FIRE, ash, clampAim, glint, growth, has, later, numsOf, pct, reach, smite, smoke, tug, up, windUp } from '../../combat/skills/shared.js';
 
-export const ICE = 0x4ab4ff, ICE_DEEP = 0x0c3a78, VOLT = 0x8a5cff, VOLT_DEEP = 0x24105e;
+export const ICE = 0x4ab4ff, ICE_DEEP = 0x0c3a78, VOLT = 0x5a70ff, VOLT_DEEP = 0x101a6a;
 const BRANCH = Object.fromEntries(Object.entries(data.layout).flatMap(([branch, { skills }]) => skills.map(([id]) => [id, branch])));
 // Viết thẳng số màu lửa: file này nằm trong vòng nạp của shared.js nên lúc nạp chưa đọc được FIRE.
 const CHARGE = { fire: [0xff6a1a, 0x3a0a04], ice: [ICE, ICE_DEEP], storm: [VOLT, VOLT_DEEP] };
@@ -59,7 +59,7 @@ export function chill(g, p, m, mult, { hard = false, seconds = 2, ...opts } = {}
   return dealt;
 }
 
-const zap = (g, p, m, mult, opts) => smite(g, p, m, mult, { color: 0x6a4ad0, ...opts });
+const zap = (g, p, m, mult, opts) => smite(g, p, m, mult, { color: 0x4a5ad0, ...opts });
 
 // `hit(m)` cho mọi quái trong vùng; quái trong `seen` bỏ qua, trúng rồi thì thêm vào.
 function each(g, shape, hit, seen) {
@@ -468,9 +468,11 @@ const NO_FOE = 'Không có mục tiêu trong tầm';
 const CHAIN = { hit: 1.45, jumps: 3, fall: 0.8, hop: 6.5, beat: 0.055, fork: 0.65, loop: 0.4 };
 
 function link(g, from, to, opts) {
-  g.sorFx?.bolt(from, to, { duration: 0.75, arch: 0.7, fork: 0.3, y2: 1.5, ...(from.rig ? null : { y1: 1.5 }), ...opts }); // vồng qua đầu quái và sáng tới khi cả chuỗi nảy xong
+  const look = { duration: 0.75, arch: 0.7, fork: 0.3, y2: 1.5, ...(from.rig ? null : { y1: 1.5 }), ...opts };
+  g.sorFx?.bolt(from, to, look); // vồng qua đầu quái và sáng tới khi cả chuỗi nảy xong
+  if (look.width > 1.5) g.sorFx?.bolt(from, to, { ...look, width: look.width * 0.45, arch: look.arch + 0.5, duration: look.duration * 0.8, fork: 0.7 }); // sợi mảnh bện quanh sợi cái
   g.sorFx?.spark(to.x, to.z, 8);
-  g.sorFx?.linger(to.x, to.z, 0.9);
+  g.sorFx?.linger(to.x, to.z, look.width > 1.5 ? 1.4 : 0.9);
 }
 
 function chain(g, p, aim) {
@@ -489,14 +491,14 @@ function chain(g, p, aim) {
         if (!to?.alive) to = nearestTo(g, from, CHAIN.hop, seen);
         if (!to) return;
         seen.add(to);
-        link(g, from === p ? p : { x: from.x, z: from.z }, { x: to.x, z: to.z }, { width: 1.25 });
+        link(g, from === p ? p : { x: from.x, z: from.z }, { x: to.x, z: to.z }, { width: 2.3, duration: 1.15 });
         zap(g, p, to, mult);
         flash(g, to.x, to.z, VOLT, 18, 0.2);
         from = to;
         mult *= CHAIN.fall;
         const next = left > 0 ? nearestTo(g, from, CHAIN.hop, seen) : null;
         if (next) { to = next; later(g, p, CHAIN.beat, () => hop(left - 1)); }
-        else if (loop && head.alive) later(g, p, CHAIN.beat, () => { link(g, { x: from.x, z: from.z }, { x: head.x, z: head.z }, { width: 1.3 }); zap(g, p, head, CHAIN.hit * CHAIN.loop * k * (fork ? CHAIN.fork : 1)); });
+        else if (loop && head.alive) later(g, p, CHAIN.beat, () => { link(g, { x: from.x, z: from.z }, { x: head.x, z: head.z }, { width: 2.3, duration: 1.15 }); zap(g, p, head, CHAIN.hit * CHAIN.loop * k * (fork ? CHAIN.fork : 1)); });
       };
       hop(jumps);
     }
@@ -553,7 +555,7 @@ function field(g, p) {
   const { k, share } = numsOf(p, TESLA), radius = STATIC.radius + (up(p, 'sor_static_wide') ? 2.5 : 0), mark = up(p, 'sor_static_mark');
   go(g, p, 'sor_static', ['cast', 0.22, 0.28, 'nova'], 4, () => {
     const area = disc(p.x, p.z, radius), pull = has(p, 'sor_static_pull');
-    g.sorFx?.field(area, { radius, duration: 0.7 });
+    g.sorFx?.field(area, { radius, duration: 1 });
     g.audio.play('novaCharge', p);
     if (pull) for (let i = 0; i < 6; i++) later(g, p, i * 0.03, () => each(g, area, (m) => { const x = m.x, z = m.z, d = dist(m, area); if (!m.heavy && d > 2) moveCircle(g.dungeon, m, ((area.x - x) / d) * Math.min(1.2, d - 2), ((area.z - z) / d) * Math.min(1.2, d - 2)); }));
     later(g, p, pull ? 0.2 : 0.06, () => {
@@ -563,7 +565,7 @@ function field(g, p) {
       let arcs = 0;
       each(g, area, (m) => {
         const part = m.hp * (m.heavy ? STATIC.heavy : share) / (p.stats.damage * (p.might?.(m) ?? 1));
-        if (arcs++ < 8) link(g, p, { x: m.x, z: m.z }, { width: 0.8 });
+        if (arcs++ < 8) link(g, p, { x: m.x, z: m.z }, { width: 1.25 });
         zap(g, p, m, Math.min(STATIC.cap * k, Math.max(STATIC.floor * k, part)));
         if (mark) g.combat.expose(m, 'static', 0.15, 4);
       });

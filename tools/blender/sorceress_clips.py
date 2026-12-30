@@ -4,7 +4,7 @@ from mathutils import Matrix, Quaternion, Vector
 from skeleton import C, DEFAULT, Solver, sample, track
 
 # lbend: gập cổ tay trái (độ), dương là ngửa bàn tay ra sau.
-STAND = {'w': (0.38, 0.17, 1.1), 'dir': (-0.07, 0.05, 1), 'edge': (1, 0.2, 0), 'lh': (-0.2, 0.3, 1.13), 'lpalm': (1, 0.2, 0), 'lbend': 15,
+STAND = {'w': (0.45, 0.19, 1.1), 'dir': (0.13, 0.05, 1), 'edge': (1, 0.2, 0), 'lh': (-0.2, 0.3, 1.13), 'lpalm': (1, 0.2, 0), 'lbend': 15,
          'hips': (0.02, 0, 0.94), 'hrot': (-2, -12, 2), 'spine': (0, -4, -2), 'head': (2, 0, 0), 'el': (-0.8, -0.5, -0.9),
          'fr': (0.1, -0.05, 0.1), 'fl': (-0.09, 0.09, 0.1), 'fry': 18, 'fly': -8}
 BASE = {**DEFAULT, **STAND}
@@ -13,7 +13,7 @@ BASE = {**DEFAULT, **STAND}
 def idle(t):
     s, c = math.sin(t * 2 * math.pi), math.cos(t * 2 * math.pi)
     return {**BASE, 'hips': (0.02 + 0.008 * s, 0, 0.937 + 0.005 * c), 'spine': (-1 + 1.4 * c, -4 + 1.2 * s, -2), 'head': (2 - c, 5 * s, 0),
-            'w': (0.38, 0.17, 1.1 + 0.008 * c), 'lh': (-0.2 + 0.012 * s, 0.31, 1.14 + 0.022 * c), 'lbend': 15 + 6 * s}
+            'w': (0.45, 0.19, 1.1 + 0.008 * c), 'lh': (-0.2 + 0.012 * s, 0.31, 1.14 + 0.022 * c), 'lbend': 15 + 6 * s}
 
 
 def run(t):
@@ -43,14 +43,15 @@ def keys(ks, base=STAND):
 
 G0 = (0, 'lin', {})
 REST = {k: BASE[k] for k in BASE}
-# Rút trượng về hông rồi phóng thẳng tới trước như mũi thương.
+# Hạ mũi trượng ra sau bên phải rồi hất chéo từ dưới lên qua trước mặt: mũi vẽ một vòng cung rộng nên vệt đòn hiện rõ.
 attack1 = keys([
     G0,
-    (0.26, 'out', {'hips': (0.03, -0.07, 0.87), 'hrot': (-2, 34, 0), 'spine': (-4, 26, 4), 'w': (0.4, -0.02, 1.2), 'dir': (0.12, 0.62, 0.75), 'edge': (1, 0, 0), 'lh': (-0.12, 0.52, 1.38), 'lpalm': (1, 0, 0), 'lbend': 55,
+    (0.22, 'out', {'hips': (0.04, -0.06, 0.85), 'hrot': (4, 36, 2), 'spine': (6, 30, 6), 'head': (4, 4, 0), 'w': (0.5, 0.0, 1.12), 'dir': (0.75, -0.66, -0.2), 'edge': (0, 0, 1), 'lh': (-0.12, 0.5, 1.3), 'lpalm': (1, 0, 0), 'lbend': 55,
                    'fr': (0.17, -0.22, 0.1), 'fl': (-0.1, 0.18, 0.1), 'fry': 45}),
-    (0.45, 'in', {'hips': (0, 0.15, 0.8), 'hrot': (8, -22, 0), 'spine': (8, -20, 0), 'w': (0.14, 0.62, 1.32), 'dir': (0, 1, 0.1), 'lh': (-0.46, -0.16, 1.2), 'lbend': 20, 'el': (-1, -0.4, -0.4),
+    (0.32, 'in', {'hips': (0.03, 0.02, 0.83), 'hrot': (6, 14, 2), 'spine': (8, 12, 4), 'w': (0.5, 0.26, 1.14), 'dir': (0.97, 0.2, -0.16)}),
+    (0.45, 'lin', {'hips': (-0.02, 0.14, 0.82), 'hrot': (4, -22, -2), 'spine': (4, -22, -2), 'w': (0.24, 0.56, 1.24), 'dir': (0.16, 0.98, 0.1), 'edge': (-0.3, 0, 1), 'lh': (-0.46, -0.16, 1.2), 'lbend': 20, 'el': (-1, -0.4, -0.4),
                   'fr': (0.17, -0.34, 0.12), 'frp': -22, 'fl': (-0.1, 0.4, 0.1)}),
-    (0.62, 'out', {'w': (0.14, 0.58, 1.36), 'dir': (0, 1, 0.16), 'spine': (5, -18, 0)}),
+    (0.6, 'out', {'hrot': (0, -32, -2), 'spine': (-4, -30, -4), 'w': (0.06, 0.5, 1.4), 'dir': (-0.62, 0.62, 0.48)}),
     (1, 'io', REST),
 ])
 # Vặn người sang trái rồi quét ngang mũi trượng, tay trái vung ngược ra sau để giữ thăng bằng.
