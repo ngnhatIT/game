@@ -27,6 +27,7 @@ test('lối mở thêm chỉ đổi đất quanh nó: bãi, cổng cũ, trụ, b
     assert.deepEqual([now.waypoint, now.shrines, now.chest, now.arena], [old.waypoint, old.shrines, old.chest, old.arena], at);
     const far = now.cells.reduce((n, c, i) => n + Number(c !== old.cells[i] && now.exits.slice(old.exits.length).every((e) => Math.hypot(e.x - (i % now.size), e.z - ((i / now.size) | 0)) > 26)), 0);
     assert.ok(far < 40, `${at}: ${far} ô xa lối mới bị đổi`);
+    if (['salt', 'coral'].includes(id)) assert.equal(now.cells.findIndex((c, i) => c !== old.cells[i] && Math.hypot(now.exits.at(-1).x - (i % now.size), now.exits.at(-1).z - ((i / now.size) | 0)) > 8), -1, `${at}: hàng người, cọc mốc xa lối mới bị dời`);
   }
 });
 

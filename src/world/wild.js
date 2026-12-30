@@ -198,7 +198,7 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
   }
 
   const den = lair && lairCamp(); // chọn trước khi mở lối thêm, để lối mới không đẩy bãi boss của ván cũ đi chỗ khác
-  if (late) placeLate();
+  if (late && lair) placeLate();
   if (lair) clearLair(den);
 
   // Lối thêm sau: gieo chuỗi riêng, chọn chỗ bờ xa cổng mà sát một bãi nhất nên chỉ vài ô đất và vật cản quanh đó đổi.
@@ -260,5 +260,6 @@ export function generateWild(seed, { region = 'wild', tier = 1, theme = theme0, 
     return c.map((q, n) => (q / sum) * lush * (1 - path) + theme.path[n] * path);
   };
   theme.finish?.(d, makeRng(seed + 505));
+  if (late && !lair) placeLate(); // sau cả vật dọc đường, để lối mới không kéo hàng người, cọc mốc của ván cũ đi chỗ khác
   return d;
 }

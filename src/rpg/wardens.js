@@ -81,12 +81,12 @@ let cart = null;
 function roll(g, m, s, due) {
   const model = prop('hall_mine_sarcophagus0');
   if (!model) return;
-  g.combat.after(due - 0.4, () => {
+  g.combat.after(due - 0.32, () => {
     cart ??= new Mesh(model.geometry, model.material);
     m.rig.group.parent.add(cart);
     cart.rotation.y = s.yaw + TAU / 4;
     g.audio.play('chain', { x: s.x, z: s.z, volume: 0.6 });
-    g.combat.during(0.8, (k) => {
+    g.combat.during(0.64, (k) => { // ngắn hơn khoảng cách hai chuyến, vì cả ba chuyến dùng chung một goòng
       const d = k * s.length, x = s.x + Math.sin(s.yaw) * d, z = s.z + Math.cos(s.yaw) * d;
       cart.visible = k < 1;
       cart.until = g.time + 0.1;
