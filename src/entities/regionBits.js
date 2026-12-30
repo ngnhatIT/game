@@ -10,10 +10,21 @@ const SHAPES = {
   lump: (a) => ({ g: new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.55, 1), n: 3, lean: 0.35, ...a }),
   plate: (a) => ({ g: new THREE.IcosahedronGeometry(0.6, 0).scale(1, 0.4, 0.8), n: 2, lean: 0.5, ...a }),
   cup: (a) => ({ g: new THREE.CylinderGeometry(0.2, 0.42, 0.45, 6, 1, true).translate(0, 0.2, 0), n: 4, lean: 0.4, ...a }), // hà bám
-  strand: (a) => ({ g: new THREE.PlaneGeometry(0.22, 1.5, 1, 3).translate(0, -0.75, 0), n: 3, lean: 0.12, hang: true, ...a }), // rong, dải vải: rủ thẳng xuống
+  strand: (a) => ({ g: frond(), n: 3, lean: 0.12, hang: true, ...a }), // rong, dải vải: rủ thẳng xuống
   cap: (a) => ({ g: cone(0.5, 7).scale(1, 0.55, 1).translate(0, 0.35, 0), n: 3, lean: 0.4, ...a }), // mũ nấm
 };
 const cone = (r, sides) => new THREE.ConeGeometry(r, 1, sides, 1, true).translate(0, 0.42, 0);
+// Dải nhọn đuôi, uốn lượn; tấm phẳng đều nhìn như que cứng.
+function frond() {
+  const g = new THREE.PlaneGeometry(0.34, 1.5, 1, 4).translate(0, -0.75, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = -p.getY(i) / 1.5;
+    p.setX(i, p.getX(i) * (1 - 0.85 * t * t) + Math.sin(t * 5) * 0.09);
+    p.setZ(i, Math.sin(t * 4) * 0.12);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 export const BITS = {
   wild: [['lump', 9, 0.17, 'up', [0.1, 0.17, 0.04], [0.15, 0.2, 0.06]], ['tuft', 5, 0.24, 'up', [0.17, 0.12, 0.06]]],
   swamp: [['strand', 11, 0.3, 'any', [0.05, 0.13, 0.03], [0.1, 0.17, 0.04]], ['cap', 5, 0.13, 'up', [0.3, 0.42, 0.12]]],
@@ -60,7 +71,7 @@ export function overgrow(source, rows, seed) {
     }
     for (const { i, at } of spots) for (let k = 0; k < n; k++) {
       N.fromBufferAttribute(nor, i).addScaledVector(UP, hang ? 0 : 0.35);
-      const s = reach * size * rng.range(0.6, 1.25) * (k ? 0.72 : 1), tint = rng.pick(colors), shade = rng.range(0.75, 1.2), base = roots.length;
+      const room = hang ? (at.y - min.y) * 0.3 : 9, s = Math.min(room, reach * size * rng.range(0.6, 1.25) * (k ? 0.72 : 1)), tint = rng.pick(colors), shade = rng.range(0.75, 1.2), base = roots.length;
       N.x += rng.range(-lean, lean); N.y += rng.range(-lean, lean) * 0.5; N.z += rng.range(-lean, lean);
       N.normalize();
       if (hang) Q.setFromAxisAngle(UP, Math.atan2(N.x, N.z) + rng.range(-0.3, 0.3)); else Q.setFromUnitVectors(UP, N);
