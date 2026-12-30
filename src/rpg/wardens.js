@@ -332,6 +332,7 @@ export class Wardens {
 
   #crown(m, def, { hp: base, scale }) {
     const hp = def.hp ?? base;
+    m.brunt = 1;
     m.damage *= (def.might ?? 1) / Math.sqrt(sharp(m.level, m.dire)); // kẻ có tên đã chỉnh sức riêng nên chỉ nhận một phần
     m.warden = def;
     m.name = `${def.name}, ${def.title}`;
