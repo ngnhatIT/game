@@ -169,7 +169,7 @@ export class SkinnedRig {
         const { min, max } = o.geometry.boundingBox;
         this.sized = this.material.userData.size.value = 2 / Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
       }
-      o.material = apart ? this.#cloth(o.name === 'armorbit_hair' ? 'hair' : apart, this.material, def.glow) : this.material; // tóc không ăn màu nhuộm
+      o.material = apart ? this.#cloth(o.name.startsWith('armorbit_hair') ? 'hair' : apart, this.material, def.glow) : this.material; // tóc không ăn màu nhuộm
       o.skeleton = (this.skeleton ??= o.skeleton); // các mảnh cùng một skin: dùng chung một texture xương thay vì mỗi mảnh một cái
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // khung bao tính ở tư thế nghỉ, vung tay ra ngoài sẽ bị cắt oan
