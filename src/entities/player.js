@@ -627,7 +627,9 @@ export class Player extends Actor {
     const { zones, rift } = this.game;
     if (rift?.inside) rift.revive();
     else {
-      zones.enter('town');
+      const post = this.game.deeds?.refuge; // Wulf còn giữ đèo thì gục trên đèo tỉnh dậy bên bếp của ông
+      zones.enter(post ?? 'town');
+      if (post) { const { x, z } = this.game.deeds.stand('wulf'), at = nearestFree(this.game.dungeon, x + 1.5, z + 1.5); this.place(at.x, at.z); }
       zones.dungeon.back = zones.wild.back = null; // vào lại từ đầu vùng, không rơi đúng chỗ vừa chết
     }
     this.rig.reset();
