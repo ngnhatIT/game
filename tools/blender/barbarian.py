@@ -928,7 +928,8 @@ def coals(name, hot, crust=0.45):
 COAL, FLAME = coals('coal', 0.75, 0.47), coals('flame', 0.95, 0.3)
 # Khối rèn bo tròn và vải nhiều nếp: không sáng cạnh, kẻo cả mặt cong bị tính là cạnh mòn mà trắng ra.
 SOOT = material('soot_iron', (0.1, 0.092, 0.095), (0.036, 0.033, 0.038), 0.48, 0.5, bump='hammer', scale=34, strength=0.5, rough2=0.3)
-SHROUD = material('shroud', (0.15, 0.022, 0.02), (0.07, 0.01, 0.012), 0.92, bump='weave', scale=70, strength=0.5)
+# Vải liệm nhuộm sẵn xanh rêu: ảnh kim loại thu nhỏ hay lem sang vải, chỗ lem không ăn màu nhuộm nên màu gốc phải cùng tông, kẻo mũ loang từng ô.
+SHROUD = material('shroud', (0.036, 0.06, 0.026), (0.028, 0.048, 0.02), 0.92, bump='weave', scale=70, strength=0.5)
 
 
 def rag(mat, cx, half, top, hem, torn, nu, nv, k=0.0, grow=0.0):
@@ -976,7 +977,7 @@ def cowl_pt(u, v):
     a = u * 2 * math.pi
     s, k = math.sin(a), math.cos(a)
     side = min(a, 2 * math.pi - a)  # 0 trên đỉnh, pi dưới cằm
-    fold = (1 - 1.7 * abs(math.sin(side * 4.2 - v * 5.5 + 0.5 * math.sin(a + v * 4))) ** 0.7) * 0.032 * min(1, max(0, v * 5 - 0.6)) * min(1, (1 - v) * 3) * abs(s) ** 0.5
+    fold = (1 - 1.7 * abs(math.sin(side * 4.2 - v * 5.5 + 0.5 * math.sin(a + v * 4))) ** 0.7) * 0.021 * min(1, max(0, v * 5 - 0.6)) * min(1, (1 - v) * 3) * abs(s) ** 0.5
     r = 1 + fold / max(rx, 0.05)
     return C((s * rx * r * (1 - 0.12 * max(0, -k)), low + (top - low) * (0.5 + 0.5 * k) ** 0.8 - 0.04 * s * s * max(0, 1 - v * 3), (hi + lo) / 2 + k * (hi - lo) / 2 * r + peak * max(0, k) ** 6))
 
