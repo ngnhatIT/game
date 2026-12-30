@@ -26,3 +26,4 @@ Hai trục Nhân vật và Chiêu thức cùng luật "mọi trục từ 8.0" th
 | Nền hai trục mới (main 714d5d9 gộp hh/mill, hh/fx) | | | | | | chưa đạt | 6,6 | 6,3 |
 | Lần 2 (38073ab) | 9,1 | 8,6 | 8,5 | 8,2 | 8,0 | chưa đạt vì hai trục đồ họa lớp | 7,8 | 7,7 |
 | Lần 3 (4788392) | | | | | | đang chấm năm trục đầu | 8,4 | 8,2 (Thánh Kỵ Sĩ 7,9 và Nữ Chiến Binh 7,8, đang sửa thêm) |
+| Lần 3b (4493862, người chấm khác) | | | | | | đang chấm năm trục đầu | 8,0 (Phù Thủy 7,3, Nữ Chiến Binh 7,9) | 8,0 (Man Tộc 7,7, Nữ Chiến Binh 7,7), sát mốc nên sửa thêm vòng bốn |
