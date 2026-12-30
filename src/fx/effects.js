@@ -629,13 +629,18 @@ export class Effects {
     motes.frustumCulled = false;
     motes.renderOrder = 4;
     obj.add(mark, motes);
-    return { obj, mark, u, target: null, valid: null, style: 0, r: 1, drip: 0, color: 0, color2: 0, out: 0 };
+    return { obj, mark, motes, u, target: null, valid: null, lean: null, style: 0, r: 1, drip: 0, color: 0, color2: 0, out: 0 };
   }
 
   // `valid()` trả false thì tắt ngay; dùng khi chiêu bị ngắt hoặc đã tung. `style`: id lớp, bỏ trống thì theo lớp của `target`, không biết thì kiểu rune.
-  charge(target, { radius = 3, color = 0x2ff0a4, color2 = 0x06382c, duration = 0.3, valid = null, style = target.cls?.rig ?? target.def?.type } = {}) {
-    const o = this.spawn(this.charges, duration), { u } = o;
-    Object.assign(o, { target, valid, r: radius, drip: 0, color, color2, out: 0, style: CHARGE[style] ?? 0 });
+  // Ba kiểu gọn: 'none' không vẽ gì (chiêu tự lo), 'small' chỉ giữ dấu dưới đất thu còn nửa, 'tip' chỉ tụ hạt sáng về đầu vũ khí.
+  charge(target, { radius = 3, color = 0x2ff0a4, color2 = 0x06382c, duration = 0.3, valid = null, style } = {}) {
+    if (style === 'none') return;
+    const o = this.spawn(this.charges, duration), { u } = o, lean = style === 'small' || style === 'tip' ? style : null;
+    if (lean) style = null;
+    Object.assign(o, { target, valid, r: radius * (lean === 'small' ? 0.5 : 1), drip: 0, color, color2, out: 0, lean, style: CHARGE[style ?? target.cls?.rig ?? target.def?.type] ?? 0 });
+    o.mark.visible = lean !== 'tip';
+    o.motes.visible = !lean;
     u.uStyle.value = o.style;
     u.uSeed.value = Math.random() * 40;
     u.uColor.value.set(color);
@@ -647,12 +652,12 @@ export class Effects {
     if (o.out > 0 || k >= 1 || (o.valid && !o.valid())) o.out += dt;
     const fade = 1 - clamp01(o.out / 0.12), size = o.r * (style ? 1 : 1 - 0.45 * k * k);
     obj.position.set(a.x, 0, a.z);
-    obj.rotation.y = style === 4 ? yaw : 0; // chỉ làn ngắm quay theo người
+    obj.rotation.y = style === 4 && o.lean !== 'tip' ? yaw : 0; // chỉ làn ngắm quay theo người
     o.mark.scale.set(size, 1, size);
     u.uR.value = size;
     u.uK.value = k;
     u.uFade.value = fade * clamp01(o.t / 0.05 + 0.35);
-    if (style === 2 && a.rig?.weaponTip?.isObject3D) obj.worldToLocal(a.rig.weaponTip.getWorldPosition(u.uTip.value));
+    if ((style === 2 || o.lean === 'tip') && a.rig?.weaponTip?.isObject3D) obj.worldToLocal(a.rig.weaponTip.getWorldPosition(u.uTip.value));
     else u.uTip.value.set(0, 1.7, 0);
     if (style === 1 && !o.out) a.rig?.heat?.(0.25 + 0.6 * k);
     if (o.out > 0) {
@@ -661,7 +666,7 @@ export class Effects {
       return true;
     }
     o.drip += dt * 60;
-    for (; o.drip >= 1; o.drip--) this.chargeMote(o, a, k, yaw);
+    for (; o.drip >= 1; o.drip--) if (o.lean !== 'small') this.chargeMote(o, a, k, yaw);
     return false;
   }
 
@@ -669,7 +674,8 @@ export class Effects {
   chargeMote(o, a, k, yaw) {
     const p = this.p, t = Math.random() * TAU, d = o.r * (0.5 + 0.4 * Math.random()), c = Math.cos(t), s = Math.sin(t), sin = Math.sin(yaw), cos = Math.cos(yaw);
     p.color = o.color; p.color2 = o.color2; p.x = a.x; p.z = a.z;
-    if (o.style === 1) {
+    const tipped = o.lean === 'tip' || o.style === 2;
+    if (!tipped && o.style === 1) {
       Object.assign(p, DUST);
       p.x += c * d * 0.7; p.z += s * d * 0.7;
       if (Math.random() < 0.55) this.particles.emit(p);
@@ -679,22 +685,22 @@ export class Effects {
         p.dir[0] = sin; p.dir[1] = -0.12; p.dir[2] = cos;
         this.particles.emit(p);
       }
-    } else if (o.style === 3) {
+    } else if (!tipped && o.style === 3) {
       if (Math.random() > 0.5) return;
       Object.assign(p, SUNFALL);
       p.x += c * 0.7; p.z += s * 0.7;
       p.dir[0] = 0; p.dir[1] = -1; p.dir[2] = 0;
       this.particles.emit(p);
-    } else if (o.style === 4) {
+    } else if (!tipped && o.style === 4) {
       Object.assign(p, GUST);
       p.x += c * d * 0.6; p.y = 0.15 + Math.random() * 1.3; p.z += s * d * 0.6;
       p.dir[0] = -s - c * 0.3; p.dir[1] = 0.25; p.dir[2] = c - s * 0.3;
       if (Math.random() < 0.7) this.particles.emit(p);
     } else { // hồn hoặc nguyên tố bị hút về người, về đầu trượng
       Object.assign(p, SUCK);
-      const tip = o.u.uTip.value, reach = o.style ? 0.9 + 0.5 * Math.random() : d, y = o.style ? tip.y + (Math.random() - 0.5) : 0.2 + Math.random() * 0.7;
-      if (o.style) { p.x += tip.x; p.z += tip.z; }
-      p.dir[0] = -c - s * 0.45; p.dir[1] = o.style ? (tip.y - y) / reach : 0.35; p.dir[2] = -s + c * 0.45;
+      const tip = o.u.uTip.value, reach = tipped ? 0.9 + 0.5 * Math.random() : d, y = tipped ? tip.y + (Math.random() - 0.5) : 0.2 + Math.random() * 0.7;
+      if (tipped) { p.x += tip.x; p.z += tip.z; }
+      p.dir[0] = -c - s * 0.45; p.dir[1] = tipped ? (tip.y - y) / reach : 0.35; p.dir[2] = -s + c * 0.45;
       p.x += c * reach; p.y = y; p.z += s * reach; p.speed = (reach / SUCK_LIFE) * 1.3;
       this.particles.emit(p);
     }
