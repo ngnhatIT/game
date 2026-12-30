@@ -10,6 +10,7 @@ import { SKILLS } from '../combat/skills.js';
 import { setCounts } from '../rpg/sets.js';
 import { Wardrobe } from '../rpg/wardrobe.js';
 import { Builder } from '../world/props.js';
+import { instanceProps } from '../world/propModels.js';
 import { makeNoiseTexture, makeStoneTextures } from '../world/textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flicker } from '../world/torches.js';
 import { TOWN } from '../world/townProps.js';
@@ -144,7 +145,7 @@ function graveyard(rng) {
     extra.glow.frame.copy(b.frame);
     draw(b, rng, extra, {});
   };
-  put(FIRE.x, FIRE.z, 0.3, TOWN.campfire, 0.95);
+  put(FIRE.x, FIRE.z, 0.3, TOWN.campfire, 0.62);
   put(-5.6, 1.9, 1.1, WILD.log, 0.8);
   for (const [x, z, yaw, k] of [[-6.4, -2.6, 0.5, 1.15], [-4.6, -5.1, 0.2, 1.3], [-1.9, -5.8, -0.1, 1.05], [1.1, -5.3, 0.1, 1.35], [3.9, -5.7, -0.25, 1.1], [6.2, -3.4, -0.45, 1.25], [8.3, -5.2, -0.5, 1.2], [-8.6, -5.2, 0.5, 1.2]]) put(x, z, yaw, WILD.tomb, k);
   for (let i = 0; i < 26; i++) put(rng.range(-19, 19), rng.range(-17, -8), rng.range(-0.4, 0.4), (o, r) => headstone(o, r, 0, 0, r.range(1, 1.7)));
@@ -179,10 +180,15 @@ class Camp {
     const { b, extra } = graveyard(rng);
     const stone = new THREE.MeshStandardMaterial({ ...makeStoneTextures({ size: 512, pattern: 'rock', seed: 7 }), vertexColors: true, metalness: 0 });
     stone.normalScale.setScalar(0.55);
+    // Đạo cụ nướng sẵn: ở đây không có ánh lửa nướng, bụi đất hay chỗ khoét che người chơi, nên các số ấy để trống. uFocus đặt ngay trước ống kính (xem place).
+    const dark = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    dark.needsUpdate = true;
+    Object.assign(this.uniforms, { uBake: { value: dark }, uSpan: { value: 1 }, uFocus: { value: new THREE.Vector3() }, uDirt: { value: new THREE.Vector4(0, 0, 0, 0) }, uDust: { value: new THREE.Vector4(0, 0, 0, 0) } });
+    instanceProps(scene, b.props, this.uniforms);
     const props = new THREE.Mesh(b.build(), stone), ground = new THREE.Mesh(earth(rng), stone);
     props.castShadow = props.receiveShadow = ground.receiveShadow = true;
     const glow = new THREE.Mesh(extra.glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true }));
-    const hearth = [[0, 0.12, 0, 1.2], [-0.3, 0.06, 0.1, 0.8], [0.31, 0.06, 0.06, 0.85]].map(([x, y, z, scale], i) => ({ x: FIRE.x + x, y, z: FIRE.z + z, nx: 0, nz: 0, scale, phase: i * 2.1 }));
+    const hearth = [[0, 0.16, 0, 0.8], [-0.18, 0.12, 0.06, 0.55], [0.19, 0.12, 0.04, 0.6]].map(([x, y, z, scale], i) => ({ x: FIRE.x + x, y, z: FIRE.z + z, nx: 0, nz: 0, scale, phase: i * 2.1 }));
     scene.add(sky(this.uniforms), ...mist(this.uniforms), ground, props, glow,
       createHalos([{ ...hearth[0], y: 0.55 }], this.uniforms), createFlames([...hearth, ...extra.flames], this.uniforms),
       createSmoke([{ ...hearth[0], y: 1.3, scale: 0.8 }], this.uniforms), createEmbers(hearth, this.uniforms));
@@ -295,6 +301,7 @@ class Camp {
   update(dt, time) {
     const { eye, look, camera, fire } = this;
     this.uniforms.uTime.value = time;
+    camera.getWorldDirection(this.uniforms.uFocus.value).multiplyScalar(0.1).add(camera.position); // sát ống kính: không đạo cụ nào nằm giữa để bị khoét
     this.heroes.forEach((h, i) => this.#walk(h, i, dt));
     this.#light(this.heroes[this.at], dt);
     this.flare *= Math.exp(-dt * 2.2);
@@ -339,6 +346,7 @@ class Camp {
       if (o.isLight) o.dispose();
     });
     this.uniforms.uNoise.value.dispose();
+    this.uniforms.uBake.value.dispose();
     for (const v of Object.values(this.postfx).flat()) if (v !== this.renderer) v?.dispose?.();
     this.renderer.renderLists.dispose();
   }
