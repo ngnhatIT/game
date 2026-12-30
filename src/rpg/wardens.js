@@ -1,5 +1,6 @@
 import { Mesh } from 'three';
 import { yawTo } from '../entities/actor.js';
+import { sharp } from '../entities/monsters.js';
 import { itemPower } from '../loot/items.js';
 import { matDrop } from '../loot/drops.js';
 import { rollGem } from '../loot/gems.js';
@@ -332,7 +333,7 @@ export class Wardens {
 
   #crown(m, def, { hp: base, scale }) {
     const hp = def.hp ?? base;
-    m.damage *= def.might ?? 1;
+    m.damage *= (def.might ?? 1) / sharp(m.level, m.dire); // kẻ có tên đã chỉnh sức riêng
     m.warden = def;
     m.name = `${def.name}, ${def.title}`;
     m.maxHp = m.hp = Math.round((m.maxHp / (m.def.hp * (m.def.elite ? 1 : m.def.champ ?? 7))) * hp);
