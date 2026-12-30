@@ -70,6 +70,8 @@ test('lấy đà: năm lớp năm kiểu, chọn theo người tung; ai lạ th�
   const ids = ['necromancer', 'barbarian', 'sorceress', 'paladin', 'amazon'];
   assert.deepEqual(ids.map((rig) => style({ cls: { rig } })), [0, 1, 2, 3, 4]);
   assert.deepEqual([style({ def: { type: 'paladin' } }), style({}), style({ def: { type: 'ghoul' } }), style({}, { style: 'amazon' })], [3, 0, 0, 4]);
+  const lean = (more) => { fx.charge({ x: 0, z: 0, cls: { rig: 'paladin' } }, more); const o = fx.charges.active.at(-1), seen = o && [o.style, o.mark.visible, o.motes.visible, o.r]; fx.clear(); return seen; };
+  assert.deepEqual([lean({ style: 'none' }), lean({ style: 'small' }), lean({ style: 'tip' }), lean({})], [undefined, [3, true, false, 1.5], [3, false, false, 3], [3, true, true, 3]]);
 });
 
 test('vùng báo đòn: quái thường vẽ nhẹ và chia nhau lòng khi chồng; tinh nhuệ, boss và đòn không chủ giữ độ đậm cũ', () => {
