@@ -167,6 +167,11 @@ test('mọi bước của truyện và việc phụ: đứng đúng vùng, bãi 
     const j = { id, tale: false, key, def: DEEDS.find((d) => d.id === id) ?? CHAPTERS.find((c) => c.id === id), steps, at, run: { hit: new Set(), have: 0, foe: null, hold: null } };
     deeds.active = [j];
     if (g.monsters?.active) wipe(g); // trong thành không có quái
+    if (s.do === 'clear') { // sạch bóng là xong bước, không còn gì để dẫn
+      deeds.update(1);
+      assert.equal(j.at, at + 1, name);
+      continue;
+    }
     const stop = deeds.stop(id), spots = deeds.spots(j);
     assert.ok(stop?.at && Number.isFinite(stop.at.x), `${name}: hết đường`);
     if (['reach', 'use', 'guard', 'moor', 'slay'].includes(s.do)) assert.ok(spots.includes(stop.at), `${name}: ${stop.kind} không phải chỗ của bước`);
