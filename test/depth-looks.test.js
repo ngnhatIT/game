@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDungeon, cellAt, toCell } from '../src/world/dungeon.js';
-import { ENTRANCES, guides } from '../src/world/entrance.js';
+import { makeRng } from '../src/core/rng.js';
+import { ENTRANCES, TRAILS, guides } from '../src/world/entrance.js';
+import { Builder } from '../src/world/props.js';
 import { REGIONS } from '../src/world/regions.js';
 import { beams, doorways, pits, ruins, tiers } from '../src/world/themes/hallDepth.js';
 import { furnish } from '../src/world/themes/halls.js';
@@ -28,6 +30,9 @@ test('chiều sâu của hầm: không che ô đi được, lưới sắt nằm 
 test('lối vào: vùng ngoài trời nào cũng có cọc dẫn đường trên ô trống, và mỗi vùng một kiểu miệng cổng', () => {
   for (const id of Object.keys(REGIONS).filter((k) => REGIONS[k].gen === 'wild')) {
     assert.ok(ENTRANCES[id], id);
+    const b = new Builder(), rng = makeRng(3);
+    for (let k = 0; k < 40; k++) TRAILS[id].row(b.at(0, 0, 0), rng, k);
+    assert.ok(b.p.length && Math.max(...b.p.filter((_, i) => i % 3 === 1)) < 0.055, `${id}: lối lát phải thấp hơn vùng báo đòn`);
     for (const seed of SEEDS) { const d = generateWild(seed, { ...REGIONS[id], region: id }), g = guides(d); assert.ok(g.length >= 5, `${id}/${seed}: ${g.length}`); for (const p of g) assert.equal(cellAt(d, toCell(p.x), toCell(p.z)), 1, id); }
   }
   const looks = Object.values(VEILS).map((v) => JSON.stringify(v));
