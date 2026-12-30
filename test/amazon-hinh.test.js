@@ -1,0 +1,53 @@
+// Hình của Nữ Chiến Binh: hiệu ứng tự tắt đúng lúc, và mỗi bộ trang phục trỏ tới lưới có thật trong GLB.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Scene } from 'three';
+import { quiet } from './hero.js';
+import { HuntFx } from '../src/classes/amazon/fx.js';
+import amazon from '../src/entities/defs/amazon.js';
+import { OUTFITS } from '../src/loot/outfits.js';
+
+const run = (fx, from, to) => { for (let t = from; t < to; t += 1 / 60) fx.update(1 / 60, t); };
+
+test('dấu đất, gió, chim ưng, bù nhìn tắt theo phép; đổi vùng là sạch', () => {
+  const fx = new HuntFx(new Scene(), quiet()), flow = { on: true }, at = { x: 0, z: 0, yaw: 0, hp: 9 };
+  const start = () => {
+    fx.mark(at, { kind: 'wind', radius: 3, color: 1, duration: 9, flow });
+    fx.gust(at, { radius: 3, color: 1, duration: 9, flow });
+    fx.hawk(at, { color: 1, flow });
+    fx.doll(at, flow);
+    fx.scatter(0, 1, 0, { count: 5, life: 9, orbit: { target: at, radius: 3, flow } });
+  };
+  const alive = () => ['marks', 'gusts', 'hawks', 'dolls'].map((k) => fx[k].active.length).join() + ',' + fx.scraps.filter((s) => s.until > fx.uTime.value).length;
+  start();
+  run(fx, 0, 1);
+  assert.equal(alive().slice(0, 7), '1,1,1,1');
+  flow.on = false;
+  run(fx, 1, 5);
+  assert.equal(alive(), '0,0,0,0,0');
+  flow.on = true;
+  start();
+  fx.clear();
+  assert.equal(alive(), '0,0,0,0,0');
+});
+
+test('nhát đâm phóng ra rồi tự thu, trả lại chỗ cho mũi lao sau', () => {
+  const fx = new HuntFx(new Scene(), quiet());
+  fx.thrust(0, 1, 0, 0, 4, 1);
+  const b = fx.bolts.find((o) => o.on);
+  let far = 0;
+  for (let t = 0; t < 0.3; t += 1 / 60) { fx.update(1 / 60, t); far = Math.max(far, b.z); }
+  assert.ok(far > 3 && far < 4, `${far}`);
+  assert.equal(b.on, false);
+});
+
+test('mỗi bộ trang phục có đủ lưới giáp và cung trong GLB, bốn hình khác nhau đều được dùng', () => {
+  const file = readFileSync(new URL('../public/models/amazon.glb', import.meta.url));
+  const names = new Set(JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12))).nodes.map((n) => n.name));
+  for (const id in OUTFITS) {
+    const n = amazon.suits[id];
+    assert.ok(names.has(`armor${n}`) && names.has(`weapon${n}`) && amazon.blades[n], id);
+  }
+  assert.equal(new Set(Object.values(amazon.suits)).size, 4);
+});
