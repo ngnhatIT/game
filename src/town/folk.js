@@ -18,6 +18,13 @@ export function nearestTarget(list, x, z, range) {
   return best;
 }
 
+/** Thứ phím F chọn: người đang có chuyện trong tầm thắng biển, rương, cổng; vật của việc đang làm thì gần hơn là được. Hỏi theo điểm trỏ chuột thì đưa `range` và chỉ tính gần xa. */
+export function pressTarget({ deeds, quests }, list, x, z, reach, range) {
+  const near = nearestTarget(list, x, z, range ?? reach);
+  if (range != null || !near || near.kind === 'deed' || near.kind === 'npc') return near;
+  return nearestTarget(list.filter((o) => o.kind === 'npc' && (deeds?.mark(o.id) || quests?.state?.(o.id) === 'ready')), x, z, reach) ?? near;
+}
+
 const SPOT_GAP = 5, KEEP_CLEAR = 4.5;
 
 // Loang từ chỗ xuất phát nên hốc kín tự bị loại; cả 8 ô quanh phải trống để không đứng sát tường.
