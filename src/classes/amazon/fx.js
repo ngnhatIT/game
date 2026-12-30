@@ -37,10 +37,11 @@ const VS_STREAK = /* glsl */`
     vP=vec2(position.x,position.y); vCol=aCol; vM=aMisc;
     gl_Position=projectionMatrix*vec4(c+(l>1e-4?s/l:vec3(1.,0.,0.))*position.x*aMisc.x,1.);
   }`;
+// v phải kẹp: khử răng cưa nội suy lố mép nên v có lúc âm, pow ra NaN và bloom nở thành viên trắng ở đuôi vệt.
 const FS_STREAK = /* glsl */`
   uniform float uTime; varying vec2 vP; varying vec3 vCol; varying vec4 vM; varying float vLen;
   void main(){
-    float u=vP.x, v=vP.y, a=vM.y, kind=vM.z, seed=vM.w, s=v*vLen; vec3 c; float k;
+    float u=vP.x, v=clamp(vP.y,0.,1.), a=vM.y, kind=vM.z, seed=vM.w, s=v*vLen; vec3 c; float k;
     if (kind<.5) {
       float n=fbm(vec2(u*1.5+seed,s*1.4-uTime*7.)), w=mix(.12,.62,v);
       float body=exp(-u*u/(w*w)*2.6)*pow(v,1.5), core=exp(-u*u*90.)*pow(v,2.5);
@@ -63,7 +64,7 @@ const FS_VENOM = /* glsl */`
   void main(){
     float y=vP.y+uLen*.5, reach=min(uLen,uT*26.); vec2 q=vec2(vP.x,y-clamp(y,0.,reach)); float d=length(q)/uHalf;
     vec2 w=vec2(vP.x,y); float n=fbm(w*1.5+uSeed), m=fbm(w*3.2+vec2(uTime*.35,-uTime*.25)+n*2.);
-    float edge=d+(n-.5)*.55, body=smoothstep(1.,.78,edge), rim=exp(-pow((edge-.9)*9.,2.));
+    float edge=d+(n-.5)*.55, body=smoothstep(1.,.78,edge), rim=exp(-(edge-.9)*(edge-.9)*81.);
     vec2 g=w*2.4+uSeed, id=floor(g), f=fract(g)-.5; float r=h21(id), life=fract(uTime*(.5+r*.6)+r*7.);
     float bub=smoothstep(.05,.0,abs(length(f-(vec2(r,fract(r*17.))-.5)*.4)-.24*life))*(1.-life)*step(.45,r);
     float veins=smoothstep(.52,.72,m);
