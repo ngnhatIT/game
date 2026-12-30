@@ -5,7 +5,7 @@ import { Cloth } from './cloth.js';
 import { CLIP, DEFS } from './defs/index.js';
 import { RARITIES } from '../loot/items.js';
 import { DYES, OUTFITS } from '../loot/outfits.js';
-import { MARK } from '../fx/calm.js';
+import { HERO, MARK } from '../fx/calm.js';
 
 const models = {}, loader = new GLTFLoader();
 
@@ -73,8 +73,17 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
     shader.uniforms.uBlow = uBlow;
     shader.uniforms.uEdge = m.userData.edge;
     shader.uniforms.uMark = m.userData.mark;
+    shader.uniforms.uHero = HERO;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge, uBlow;\nuniform vec4 uDye;')
+      .replace('#include <common>', '#include <common>\nuniform float uFlash, uRim, uMark;\nuniform vec3 uEdge, uBlow, uHero;\nuniform vec4 uDye;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        // Quái đứng trước người chơi thì thủng lỗ chỗ như tường; người chơi (alpha âm) không tự khoét mình.
+        vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz, away = -vViewPosition - hv, toEye = -normalize(hv);
+        float ahead = dot(away, toEye), hole = uMark < 0.0 ? 0.0 : smoothstep(0.35, 0.8, ahead) * smoothstep(1.35, 0.7, length((away - toEye * ahead).xy * vec2(1.0, 0.72)));
+        if (hole > 0.0) {
+          vec2 q = mod(floor(gl_FragCoord.xy), 4.0), h = mod(q, 2.0), w = floor(q * 0.5);
+          if ((4.0 * mod(h.x * 2.0 + h.y * 3.0, 4.0) + mod(w.x * 2.0 + w.y * 3.0, 4.0) + 0.5) / 16.0 < hole * 0.78) discard;
+        }`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
         diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * shadeOf * 2.6, uDye.w * (1.0 - metalnessFactor) * smoothstep(0.42, 0.16, shadeOf)); // vải và da sẫm mới ăn màu, xương thì không
@@ -91,7 +100,7 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
         outgoingLight = mix(outgoingLight, spark, uFlash * (0.16 + 0.74 * max(0.0, -dot(normal, (viewMatrix * vec4(uBlow, 0.0)).xyz))));
         #include <opaque_fragment>
         #ifdef OPAQUE
-        gl_FragColor.a = uMark; // không trộn nên alpha rảnh: postfx đọc lại để biết chỗ nào có quái dưới lớp chiêu
+        gl_FragColor.a = hole > 0.0 ? 1.0 : uMark; // không trộn nên alpha rảnh: postfx đọc lại để biết chỗ nào có quái dưới lớp chiêu
         #endif`);
   };
   m.customProgramCacheKey = () => 'skinned-rig';

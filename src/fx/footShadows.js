@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CALM, HERO, gather } from './calm.js';
+import { CALM, HERO, MARK, gather } from './calm.js';
 
 const MAX = 96, REACH = 20;
 const M = new THREE.Matrix4();
@@ -26,7 +26,8 @@ function heroRing(uOn, behind) {
 }
 
 // Dáng người chơi in xuyên vật che: đứng sau xương, quái hay vách vẫn thấy ngay mình ở đâu. Trộn kiểu lấy lớn hơn nên các mảnh áo chồng nhau không đậm dần.
-const veil = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+const veil = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  blendEquationAlpha: THREE.MinEquation, opacity: -MARK }); // alpha âm: postfx kẻ viền cả phần bị che
 veil.onBeforeCompile = (s) => {
   // Kéo về phía máy quay một thân người: chỉ vật nằm hẳn phía trước mới tính là che, tay áo của chính mình thì không.
   s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 front = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 1.8 / length(mvPosition.xyz)), 1.0); gl_Position.z = front.z / front.w * gl_Position.w;');
@@ -74,6 +75,7 @@ export class FootShadows {
     const k = on && 0.12 + crowd * 1.1;
     p.rig.material.userData.edge.value.copy(RIM).multiplyScalar(k);
     for (const m of p.rig.cloths) m.userData.edge.value.copy(RIM).multiplyScalar(k);
+    for (const m of [p.rig.material, ...p.rig.cloths]) m.userData.mark.value = on ? -MARK : -1; // âm cả lúc vắng: người chơi không tự khoét mình
     veil.color.copy(RIM).multiplyScalar(0.2 + crowd * 0.4);
     for (const name in p.rig.parts) {
       const part = p.rig.parts[name];

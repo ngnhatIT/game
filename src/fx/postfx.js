@@ -75,6 +75,7 @@ uniform sampler2D tScene, tBloom, tAo, tGlare; uniform float uTime, uHurt, uPuls
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 // Phần thân quái còn lộ qua các lớp chiêu: quái ghi alpha rất lớn, nền là 1, chiêu phủ dày thì nhỏ dần.
 float seen(vec2 o) { return (texture2D(tScene, vUv + o).a - 1.0) / ${(MARK - 1).toFixed(1)}; }
+float hero(vec2 o) { return max(-texture2D(tScene, vUv + o).a, 0.0) / ${MARK.toFixed(1)}; }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec2 d = vUv - 0.5;
@@ -117,6 +118,10 @@ void main() {
     float veil = 1.0 - smoothstep(0.35, 0.95, most);
     c *= 1.0 - uCrowd * near * ((0.45 + 0.35 * veil) * (1.0 - here) + 0.35 * veil * here * (1.0 - rim));
     c += uCrowd * near * rim * (0.05 + 0.25 * veil) * vec3(0.95, 0.97, 1.0);
+    // Người chơi ghi alpha âm: một đường viền ngà quanh thân, liền cả qua phần bị quái che.
+    vec2 k = w * 1.5;
+    float self = hero(vec2(0.0)), edge = max(max(hero(vec2(k.x, 0.0)), hero(vec2(-k.x, 0.0))), max(hero(vec2(0.0, k.y)), hero(vec2(0.0, -k.y))));
+    c = mix(c, vec3(1.0, 0.88, 0.62), uCrowd * 0.85 * smoothstep(0.02, 0.2, edge) * (1.0 - smoothstep(0.02, 0.3, self)));
   }
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   c += (hash(gl_FragCoord.xy + fract(uTime) * 971.0) - 0.5) * 0.022;
