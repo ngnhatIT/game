@@ -4,7 +4,7 @@ import test from 'node:test';
 import { gap, is, makeGame, perish, run, slay, STEP, wire } from './cr-001-world.js';
 import { DEEDS } from '../src/rpg/deedsData.js';
 import { nextStop, stopText } from '../src/rpg/guide.js';
-import { findPath } from '../src/world/pathfinding.js';
+import { canStand, findPath } from '../src/world/pathfinding.js';
 
 const def = (id) => DEEDS.find((d) => d.id === id);
 const picksOf = (d) => d.steps.find((s) => s.do === 'choose')?.options.map((o) => o.id) ?? [undefined];
@@ -165,7 +165,7 @@ test('đèn sống: trúng đòn thì tắt, chạy không thắp lại được
 test('bao bột: mỗi đòn đổ một phần, đổ hết thì về lấy bao khác', async () => {
   const g = await jump('rings', (s) => s.load, 'give'), j = job(g), { player: p } = g;
   poke(g, g.deeds.spots(j)[0]);
-  for (let left = 6; left >= 0; left--) { run(g, 1.2); p.lastHit = g.time; run(g, 0.1); if (left) assert.equal(g.deeds.held.left, left); }
+  for (let left = 6; left >= 0; left--) { run(g, 1.2); p.lastHit = g.time; run(g, 0.1); if (left) assert.equal(g.deeds.held.rest, left); }
   assert.deepEqual([g.deeds.held, j.run.have], [null, 0]);
 });
 
@@ -302,5 +302,28 @@ test('đổi vùng giữa lúc mang hay đang viết thì buông, quay lại là
     assert.equal(g.deeds.held, null);
     g.zones.enter(zone);
     finish(g, id, pick ?? picksOf(def(id))[0]);
+  }
+});
+
+test('chữ viết và cụm lửa luôn nằm trên bãi trống: nét nào cũng đứng được, chạy vòng kịp giờ', async () => {
+  for (const seed of [7, 21, 99, 1234]) {
+    const g = await makeGame({ chapter: 'end', zone: 'coral', seed, deeds: {} });
+    g.deeds.accept('teacher');
+    const j = job(g);
+    j.at = 1;
+    run(g, 0.1);
+    for (const [k, at] of g.deeds.spots(j).entries()) {
+      g.player.place(at.x, at.z);
+      g.deeds.use(j, k);
+      const { pts } = g.deeds.held.trace;
+      assert.ok(pts.every((p, i) => canStand(g.dungeon, p.x, p.z, 0.5) && (!i || gap(p, pts[i - 1]) < 1.6)), `hạt ${seed}, chữ ${k}`);
+      g.deeds.drop();
+    }
+    for (const [id, i] of [['relief', 0], ['nobody', 4]]) {
+      const s = def(id).steps[i];
+      g.zones.enter(s.region);
+      const [a, b, c] = g.deeds.places.steps[`${id}:${i}`], [short, long] = [gap(a, b), gap(b, c), gap(a, c)].sort((x, y) => x - y);
+      assert.ok((short + long) / 4.5 + 2 * s.hold < s.last, `hạt ${seed}: ${id} chạy không kịp`);
+    }
   }
 });

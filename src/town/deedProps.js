@@ -533,7 +533,8 @@ class DeedProp extends Relic {
 }
 
 // Vật đang mang trên người: đèn lơ lửng bên vai với quầng sáng dưới chân, bao trên lưng, thuyền trượt sau lưng.
-const CARRIED = { lamp: (k) => lampShape(k, 0, 1.15), sack: (k) => sackShape(k, 0, 0, 0, 0), boat: (k) => DEED_PROPS.wreckage.make(k) };
+const POOL = new THREE.PlaneGeometry(12, 12).rotateX(-HALF);
+const CARRIED = { lamp: (k) => { k.add(tube([[0, -1.5, -0.1], [0, 0.6, -0.12], [0, 1.02, 0.1], [0, 1.0, 0.4]], [0.045, 0.04, 0.035, 0.03], 6), WOOD); lampShape(k, -0.02, 1.7, 0, 0.42); }, sack: (k) => sackShape(k, 0, 0, 0, 0), boat: (k) => DEED_PROPS.wreckage.make(k) };
 class Burden {
   constructor(game, group, held) {
     Object.assign(this, { game, held, time: 0, k: 1 });
@@ -542,8 +543,10 @@ class Burden {
     this.mat = makeMaterial(0xffb45a);
     this.body = solid(shape(held.bear, 'carried', CARRIED[held.bear]), this.mat, this.root);
     if (held.bear !== 'lamp') return;
-    this.glow = game.effects.createAura(0xffa048, 4.4);
-    this.glow.position.y = 0.05;
+    this.u = { uTime: { value: 0 }, uK: { value: 1 } }; // quầng đèn trên đất: sáng ấm, mép run theo ngọn lửa, đèn tắt thì tối hẳn
+    this.glow = new THREE.Mesh(POOL, fxMaterial(this.u, 'varying vec2 vP; void main(){ vP = position.xz/6.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      'uniform float uTime, uK; varying vec2 vP; void main(){ float r = length(vP)*(1.+.05*sin(uTime*11.)+.12*(fbm(vP*4.+uTime*.6)-.5)), l = pow(max(0., 1.-r), 1.7); gl_FragColor = vec4(vec3(1., .56, .2)*l*.85*uK, 0.); }'));
+    this.glow.position.y = 0.09;
     this.root.add(this.glow);
   }
 
@@ -556,11 +559,11 @@ class Burden {
     root.visible = !h.down;
     if (h.bear === 'boat') { root.position.set(h.tail.x, 0, h.tail.z); root.rotation.y = h.tail.yaw + HALF; return; }
     root.position.set(p.x, 0, p.z);
-    if (this.glow) { this.glow.visible = this.k > 0.05; this.glow.scale.setScalar(4.4 * this.k); body.position.set(Math.sin(p.yaw + 1.1) * 0.75, 1.15 + Math.sin(this.time * 2.4) * 0.05, Math.cos(p.yaw + 1.1) * 0.75); body.rotation.z = Math.sin(this.time * 3.1) * 0.12; }
+    if (this.glow) { this.u.uTime.value = this.time; this.u.uK.value = this.k; body.position.set(Math.sin(p.yaw + 1.2) * 0.7, 1.5 + Math.sin(this.time * 2.4) * 0.04, Math.cos(p.yaw + 1.2) * 0.7); body.rotation.set(0.12, p.yaw, Math.sin(this.time * 3.1) * 0.05, 'YXZ'); }
     else { body.position.set(-Math.sin(p.yaw) * 0.42, 1.05, -Math.cos(p.yaw) * 0.42); body.rotation.set(0.35, p.yaw, 0, 'YXZ'); }
   }
 
-  drop() { this.root.removeFromParent(); this.mat.dispose(); }
+  drop() { this.root.removeFromParent(); this.mat.dispose(); this.glow?.material.dispose(); }
 }
 
 // Giọt sáp hay nét phấn trên đất: chấm đã qua thì mờ, chấm kế thì to và rực, lệch nét thì ngả đỏ.

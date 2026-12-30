@@ -118,7 +118,7 @@ export class Deeds {
       const h = this.held;
       if (h.out) return 'Đèn tắt. Dứt đòn rồi đứng yên mà thắp lại';
       if (h.down) return `${s.name} tuột tay rồi. Quay lại nhấc lên`;
-      if (s.load) return `${s.text}: còn ${h.left}/${s.load}`;
+      if (s.load) return `${s.text}: còn ${h.rest}/${s.load}`;
     }
     if (s.items) return `${s.text}: ${s.items[Math.min(run.hit.size, s.items.length - 1)].clue}`;
     if (s.beat) return `${s.text}: ${run.have}/${s.beat.n}`;
@@ -690,7 +690,7 @@ export class Deeds {
       this.rev++;
       return g.audio.play('equip', p);
     }
-    if (!this.#hold(j, { bear: s.lamp ? 'lamp' : s.load ? 'sack' : 'boat', npc: s.npc, x: p.x, z: p.z, hp: 100, left: s.load, hurt: p.lastHit, tail: { x: at.x, z: at.z, yaw: 0 }, text: s.rule })) return;
+    if (!this.#hold(j, { bear: s.lamp ? 'lamp' : s.load ? 'sack' : 'boat', npc: s.npc, x: p.x, z: p.z, hp: 100, rest: s.load, hurt: p.lastHit, tail: { x: at.x, z: at.z, yaw: 0 }, text: s.rule })) return;
     if (s.npc) { this.held.ward = Object.assign(new Ward(g, this.stand(s.npc)), { name: nameOf(s.npc), id: s.npc, invulnerable: true }); } // hồn thì không ai đánh được, chỉ lạc
     g.audio.play('equip', p);
     g.ui.banner(j.def.name.toUpperCase(), s.rule);
@@ -724,9 +724,9 @@ export class Deeds {
       }
     }
     if (s.load && struck) {
-      h.hp = (--h.left / s.load) * 100;
+      h.hp = (--h.rest / s.load) * 100;
       g.audio.play('bone', p);
-      if (h.left > 0) g.ui.toast(s.spill.replace('{n}', h.left), WARN);
+      if (h.rest > 0) g.ui.toast(s.spill.replace('{n}', h.rest), WARN);
       else {
         run.have = 0;
         g.ui.toast(s.gone, WARN);

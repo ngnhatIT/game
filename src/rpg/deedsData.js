@@ -129,7 +129,7 @@ export const DEEDS = [
     was: [0, 2, 3],
     steps: [
       { do: 'reach', region: 'sunken', text: 'Xuống Nhà Thờ Chìm', at: 'mid', say: 'Nến cắm thành hàng trên mặt nước, cháy đều. Hàng nào cũng thấp, vừa tầm với của trẻ con.' },
-      { do: 'moor', drain: true, region: 'sunken', text: 'Giữ ba bánh cống cho nước rút', prop: 'valve', name: 'Bánh cống', verb: 'Quay bánh cống', n: 3, waves: 3, size: 4, foes: ['drowned', 'ghoul'], rule: 'Ba bánh cống, bánh nào cũng tự trôi ngược. Còn mở thì nước còn rút.', keep: 'Bánh nào sắp khép thì chạy tới quay lại', word: 'Cống mở', lost: 'Cống khép', loose: 'Một bánh cống trôi khép lại rồi. Chạy tới quay lại!', linger: 'Đứng yên mà quay',
+      { do: 'moor', drain: true, region: 'sunken', text: 'Giữ ba bánh cống cho nước rút', prop: 'valve', name: 'Bánh cống', verb: 'Quay bánh cống', n: 3, tight: 5, waves: 3, size: 3, foes: ['drowned', 'ghoul'], rule: 'Ba bánh cống, bánh nào cũng tự trôi ngược. Còn mở thì nước còn rút.', keep: 'Bánh nào sắp khép thì chạy tới quay lại', word: 'Cống mở', lost: 'Cống khép', loose: 'Một bánh cống trôi khép lại rồi. Chạy tới quay lại!', linger: 'Đứng yên mà quay',
         calls: [['', 'Nước tụt được một gang. Trên tường hiện ra vạch đo chiều cao, mười bốn cái tên.'], ['', 'Một chiếc giày nhỏ trôi ra khỏi gian bên, rồi chiếc nữa.'], ['', 'Đầu những cái giường nhô lên khỏi mặt nước. Kê sát nhau, ngay ngắn.']] },
       { do: 'use', region: 'sunken', text: 'Tìm trong gian bên của nhà thờ', prop: 'bunk', name: 'Giường nhỏ', n: 3, hold: 2, ambush: { foes: ['ghoul', 'wraith'], n: 6 }, say: [
         'Mười bốn cái giường kê sát nhau. Trên tường có chữ than, tay người lớn: ai hỏi thì bảo ở đây không có trẻ con ốm.',

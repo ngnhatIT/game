@@ -1,6 +1,6 @@
 import { makeRng } from '../core/rng.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
-import { findPath, lineClear } from '../world/pathfinding.js';
+import { canStand, findPath, lineClear } from '../world/pathfinding.js';
 import { spotsOf } from './pages.js';
 
 const GAP = 3; // ô, tới mọi thứ bấm F được khác
@@ -42,12 +42,17 @@ export function placesOf(map, region, jobs, folk) {
   const hosts = [], guests = {}; // guests: khách của một việc đứng nguyên một chỗ từ bước này sang bước khác
   let last = null;
   const yards = lair && lair.radius / 2 + 5, clear = (p) => !lair || Math.hypot(toCell(lair.x) - p.x, toCell(lair.z) - p.z) >= yards;
-  const near = (cx, cz, shy = false, safe = false, from = GAP) => { // safe: người đứng lâu một chỗ thì tránh xa mép bãi boss
+  const wide = (p, r) => { // quanh ô ấy có trống chừng `r` đơn vị không
+    for (let z = -r; z <= r; z += r / 4) for (let x = -r; x <= r; x += r / 4) if (x * x + z * z <= r * r && !canStand(map, toWorld(p.x) + x, toWorld(p.z) + z, 0.5)) return false;
+    return true;
+  };
+  const near = (cx, cz, shy = false, safe = false, from = GAP, yard = 0) => { // safe: người đứng lâu một chỗ thì tránh xa mép bãi boss
     let best = null, least = Infinity;
     for (let gap = from; !best && gap > 0; gap--) for (const p of open) {
       const d = Math.hypot(p.x - cx, p.z - cz);
-      if (d < least && (!safe || clear(p)) && taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= gap) && (!shy || hosts.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= APART))) { best = p; least = d; }
+      if (d < least && (!safe || clear(p)) && (!yard || wide(p, yard)) && taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= gap) && (!shy || hosts.every((k) => Math.hypot(k.x - p.x, k.z - p.z) >= APART))) { best = p; least = d; }
     }
+    if (!best && yard) return near(cx, cz, shy, safe, from, yard > 2 ? yard * 0.7 : 0);
     best ??= { x: start.cx, z: start.cz };
     taken.push(best);
     last = best;
@@ -72,22 +77,23 @@ export function placesOf(map, region, jobs, folk) {
     if (step.back != null) { out.steps[`${key}:${i}`] = [...out.steps[`${key}:${step.back}`]].reverse(); return; }
     const host = step.npc && !['escort', 'guard'].includes(step.do) && !step.at && !step.path; // khách đứng ở đầu vùng, hoặc cạnh bãi boss vừa đấu xong
     const n = seats(step), rng = makeRng((seed + hash(`${key}:${i}`)) >>> 0), turn = rng.range(0.1, 0.9);
-    const list = [];
+    const list = [], yard = step.glyphs ? 4.6 : step.tight ? 6 : 0; // viết chữ hay chạy vòng thì cần bãi trống
     if (key.endsWith(':stay')) { const m = MARKS[step.at ?? 'start'], yard = map.town ? 4 : 0; list.push(near(m.cx - yard / 2, m.cz + yard, false, true, yard ? 1 : 2)); } // trong thành chật thì túm tụm giữa sân
     else if (!ranked.length) for (let k = 0; k < n; k++) list.push(near(start.cx + rng.range(-7, 7), start.cz + rng.range(-7, 7)));
     else if (step.path) {
       const [a, b] = step.path.map((m) => MARKS[m] && { x: toWorld(MARKS[m].cx), z: toWorld(MARKS[m].cz) }), walk = dotted(map, a, b, 1), most = (walk.length - 1) * (step.path[2] ?? 1);
       for (let k = 0; k < n; k++) { const p = walk[Math.round((most * k) / (n - 1))]; list.push(near(toCell(p.x), toCell(p.z))); }
     } else if (host) { const by = steps[i - 1]?.do === 'boss' && steps[i - 1].region === region && lair; list.push(guests[`${key}:${step.npc}`] ??= by ? near(toCell(lair.x), toCell(lair.z)) : near(MARKS.start.cx, MARKS.start.cz, true)); }
-    else if (step.at ?? step.to) list.push(near(MARKS[step.at ?? step.to].cx, MARKS[step.at ?? step.to].cz));
+    else if (step.at ?? step.to) list.push(near(MARKS[step.at ?? step.to].cx, MARKS[step.at ?? step.to].cz, false, false, GAP, yard));
     else if (step.prop?.endsWith('print')) {
       const to = MARKS.far, path = findPath(map, toWorld(start.cx), toWorld(start.cz), toWorld(to.cx), toWorld(to.cz), 0.5);
       for (let k = 0; k < n; k++) { const p = path[Math.floor((path.length - 1) * TRAIL * ((k + 0.6) / n))] ?? { x: toWorld(to.cx), z: toWorld(to.cz) }; list.push(near(toCell(p.x), toCell(p.z))); }
     } else for (let k = 0; k < n; k++) {
       const r = ranked[Math.min(ranked.length - 1, Math.floor(((k + turn) / n) * ranked.length))], loose = step.do === 'use' ? 1 : 0;
-      list.push(near(r.cx + loose * rng.range(3 - r.w / 2, r.w / 2 - 3), r.cz + loose * rng.range(3 - r.h / 2, r.h / 2 - 3)));
+      list.push(near(r.cx + loose * rng.range(3 - r.w / 2, r.w / 2 - 3), r.cz + loose * rng.range(3 - r.h / 2, r.h / 2 - 3), false, false, GAP, yard));
     }
     if (step.do === 'moor' || step.tight) { // các cọc sau quây quanh cọc đầu, chạy thẳng từ cọc nọ sang cọc kia được
+      taken.length -= list.length - 1;
       list.length = 1;
       const [at] = list, x = toCell(at.x), z = toCell(at.z), room = open.filter((p) => lineClear(map, at.x, at.z, toWorld(p.x), toWorld(p.z), 0.5));
       while (list.length < n) {
