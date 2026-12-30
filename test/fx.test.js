@@ -143,3 +143,22 @@ test('shader viết gọn trên một dòng vẫn nhận #include ở đầu dò
   const { fragmentShader } = fxMaterial({}, '', 'void main(){ gl_FragColor=vec4(1.); }');
   for (const line of fragmentShader.split('\n')) if (line.includes('#include')) assert.match(line, /^\s*#include/);
 });
+
+test('vết trên đất: chiêu xin ngắn vẫn để lại dấu 6 giây, vòng phép và vệt chớp thì không', () => {
+  const d = new Decals(scene());
+  d.add(0, 0, { kind: 'crack', life: 2.4 });
+  d.add(0, 0, { kind: 'rune', life: 2.6 });
+  d.add(0, 0, { kind: 'scorch', life: 1.6 });
+  assert.deepEqual([2, 6, 10].map((i) => +d.info.array[i].toFixed(2)), [6, 2.6, 1.6]);
+});
+
+test('vết trên đất: đông quá thì dấu cũ mờ dần nhường chỗ, dấu còn đậm không bị đè', () => {
+  const d = new Decals(scene()), a = d.info.array, left = (i) => a[i * 4 + 1] + a[i * 4 + 2] - d.time;
+  for (let t = 0; t < 40; t += 0.1) { // mười dấu mỗi giây, mỗi dấu xin 99 giây
+    d.update(t);
+    const before = Array.from({ length: 96 }, (_, i) => [a[i * 4 + 1], a[i * 4 + 2] ? left(i) : 0]);
+    d.add(0, 0, { life: 99 });
+    for (let i = 0; i < 96; i++) if (a[i * 4 + 1] !== before[i][0]) assert.ok(before[i][1] < 0.3, `đè lên dấu còn ${before[i][1]} giây`);
+  }
+  assert.ok(Array.from({ length: 96 }, (_, i) => a[i * 4 + 2]).every((v) => v <= 15.001));
+});
