@@ -64,6 +64,8 @@ const FIRE = { x: 0, z: 1.75 }, RADIUS = 4.5, STEP = 0.355, DEPTH = 2.75; // cun
 const EYE = new THREE.Vector3(0, 2.05, 10.6), LOOK = new THREE.Vector3(0, 1.62, 0), TALL = 5.9, WIDE = 11.6; // khung nhìn ở chỗ lửa: cao, rộng tối thiểu
 const ASIDE = 0.155; // phần bề ngang nhường cho bảng bên phải
 const HORIZON = 0x101a29, STRIDE = 2.1;
+// Dáng đứng của người được chọn: giữ một khung đẹp của động tác có sẵn, nhịp thở nhẹ quanh khung đó.
+const POSES = { necromancer: ['drain', 0.2], barbarian: ['roar', 0.5], sorceress: ['cast', 0.36], paladin: ['bless', 0.5], amazon: ['shoot', 0.38] };
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function sky(uniforms) {
@@ -199,7 +201,10 @@ class Camp {
     // Đèn phụ trước mặt: lửa ở dưới thấp, thiếu nó thì mặt chìm hẳn trong mũ trùm.
     const face = new THREE.DirectionalLight(0xffb27a, 0.55);
     face.position.set(2, 4, 9);
-    scene.add(new THREE.HemisphereLight(0x7d95c4, 0x4a3524, 0.5), moon, fire, face);
+    // Hai đèn đi theo người được chọn: đèn chính trung tính ấm chiếu chếch cho rõ da, vải, thép; đèn màu lớp chỉ hắt viền từ sau lưng.
+    this.key = new THREE.SpotLight(0xfff0dc, 0, 16, 0.2, 0.75, 1);
+    this.back = new THREE.PointLight(0xffffff, 0, 2.1, 1.2);
+    scene.add(new THREE.HemisphereLight(0x7d95c4, 0x4a3524, 0.5), moon, fire, face, this.key, this.key.target, this.back);
 
     this.particles = new Particles(scene);
     this.heroes = cards.map((card, i) => this.#hero(card, (i - (cards.length - 1) / 2) * STEP));
@@ -222,7 +227,7 @@ class Camp {
     rig.group.position.set(x, 0, z);
     this.scene.add(rig.group);
     const edges = [rig.material, ...(rig.cloths ?? [])].flatMap((m) => m.userData.edge ?? []);
-    return { cls, rig, mark, edges, home: { x, z }, front: { x: x * 0.86, z: z + 1.25 }, facing: -angle * 0.55, yaw: -angle * 0.55, lit: 0, hot: false, act: -1, length: (rig.actions?.[rig.clips?.cast]?.getClip().duration ?? 1.1) * 1.15 };
+    return { cls, rig, mark, edges, home: { x, z }, front: { x: x * 0.86, z: z + 1.25 }, pose: POSES[id] ?? null, facing: -angle * 0.55, yaw: -angle * 0.55, lit: 0, hot: false, act: -1, length: (rig.actions?.[rig.clips?.cast]?.getClip().duration ?? 1.1) * 1.15 };
   }
 
   resize(w, h) {
@@ -261,19 +266,37 @@ class Camp {
         this.particles.emit({ x: p.x, y: 0.25, z: p.z, count: 60, spread: 0.7, speed: 2.6, up: 2.2, drag: 1.6, size: 0.1, life: 1.4, radius: 0.8, color: h.cls.gleam, color2: h.cls.dash[1] });
       }
     }
+    if (anim.state === 'idle' && i === this.at && h.pose && rig.actions?.[h.pose[0]]) { // lớp thiếu động tác thì đứng nghỉ như thường
+      h.breath = (h.breath ?? 0) + dt;
+      Object.assign(anim, { state: 'cast', clip: h.pose[0], t: h.pose[1] + 0.012 * Math.sin(h.breath * 1.7) });
+    }
     h.yaw += Math.atan2(Math.sin(yaw - h.yaw), Math.cos(yaw - h.yaw)) * (1 - Math.exp(-dt * 9));
     rig.group.rotation.y = h.yaw;
     const k = 1 - Math.exp(-dt * 7);
-    h.lit += ((h.hot ? 1 : i === this.at ? 0.38 : 0) - h.lit) * k;
-    for (const e of h.edges) e.value.set(h.cls.gleam).multiplyScalar(h.lit * 2.2);
-    h.mark.material.opacity += ((i === this.at ? 0.3 : 0) - h.mark.material.opacity) * k;
+    // Viền rất mỏng: nhiều hơn nữa là phủ màu lên cả thân, mất hết chất liệu.
+    h.lit += ((h.hot ? 0.4 : i === this.at ? 0.12 : 0) - h.lit) * k;
+    for (const e of h.edges) e.value.set(h.cls.gleam).multiplyScalar(h.lit);
+    h.mark.material.opacity += ((i === this.at ? 0.42 : 0) - h.mark.material.opacity) * k;
+    if (i === this.at && Math.random() < dt * 14) this.particles.emit({ x: p.x, y: 0.08, z: p.z, color: h.cls.gleam, color2: h.cls.dash[1], spread: 0.35, speed: 0.5, up: 0.5, gravity: -0.35, drag: 0.6, size: 0.06, life: 1.9, radius: 0.95 });
     rig.update(dt, anim);
+  }
+
+  #light(h, dt) {
+    const { key, back } = this, p = h.rig.group.position, k = this.lamp ? 1 - Math.exp(-dt * 6) : 1;
+    this.lamp = true;
+    key.target.position.lerp(P.set(p.x, 1.15, p.z), k);
+    key.position.set(key.target.position.x - 2.6, 5.4, key.target.position.z + 6.2);
+    key.intensity = 38;
+    back.position.lerp(P.set(p.x + 0.25, 2.3, p.z - 1.2), k);
+    back.color.lerp(TINT.set(h.cls.gleam), k);
+    back.intensity = 10;
   }
 
   update(dt, time) {
     const { eye, look, camera, fire } = this;
     this.uniforms.uTime.value = time;
     this.heroes.forEach((h, i) => this.#walk(h, i, dt));
+    this.#light(this.heroes[this.at], dt);
     this.flare *= Math.exp(-dt * 2.2);
     // Lửa chao nhẹ nên bóng người trên mặt đất cũng lay theo.
     fire.intensity = 25 * flicker(time, 0) * (1 + this.flare * 0.7) * (1 + 0.12 * Math.sin(time * 5.3) * Math.sin(time * 3.1));
@@ -320,7 +343,7 @@ class Camp {
     this.renderer.renderLists.dispose();
   }
 }
-const P = new THREE.Vector3();
+const P = new THREE.Vector3(), TINT = new THREE.Color();
 
 // ---- Bảng bên phải
 const LOST = 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.';
