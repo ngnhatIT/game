@@ -87,7 +87,7 @@ const FS_CLEAVE = /* glsl */`
   uniform vec3 uColor, uBody; uniform float uK, uArc, uDir, uSeed; varying vec2 vP;
   void main(){
     float r=length(vP), a=atan(vP.x,vP.y)*uDir, s=a/uArc+.5; if (r>1.||s<0.||s>1.) discard;
-    float b=(1.-pow(1.-uK,2.4))*1.35-s, tail=smoothstep(0.,.03,b)*smoothstep(.95,.1,b), in_=mix(.9,.34,pow(sin(s*3.14159),.7));
+    float b=(1.-pow(1.-uK,2.4))*1.35-s, tail=smoothstep(0.,.03,b)*mix(.55,1.,smoothstep(.95,.1,b)), in_=mix(.9,.34,pow(sin(s*3.14159),.7));
     float v=clamp((r-in_)/(1.-in_),0.,1.), n=vn(vec2(s*5.-uK*2.,r*30.)+uSeed)*.6+vn(vec2(s*9.,r*80.)+uSeed)*.4, body=smoothstep(0.,.7,v)*smoothstep(1.,.975,r)*smoothstep(.2,.75,n+v*.35), edge=exp(-pow((r-.95)*34.,2.))*smoothstep(0.,.1,v);
     float f=tail*smoothstep(1.,.6,uK), hot=smoothstep(.55,1.,n+v*.3);
     gl_FragColor=vec4((uBody*body+uColor*(edge*1.3+body*v*(.3+.7*hot)*.85))*f,(body*.72+edge*.2)*f);
@@ -213,10 +213,10 @@ function stoneMaterial(hot = false) {
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRk; varying float vHot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRk = (instanceMatrix*vec4(position,1.)).xyz + position*.35;' + (hot ? 'vHot = 1.-position.y;' : ''));
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRk; varying float vHot;\n${NOISE}`).replace('#include <color_fragment>', `
-      float rn=fbm(vRk.xy*2.6)*.5+fbm(vRk.zy*2.6+7.)*.5, bed=vn(vec2(vRk.y*7.+rn*3.,2.)), grit=vn(vRk.xz*26.+vRk.y*19.), gap=smoothstep(.93,.985,1.-abs(fbm(vRk.xz*1.9+vRk.y*1.6)*2.-1.));
+      float rn=fbm(vRk.xy*2.6)*.5+fbm(vRk.zy*2.6+7.)*.5, bed=vn(vec2(vRk.y*7.+rn*3.,2.)), grit=vn(vRk.xz*26.+vRk.y*19.), gap=smoothstep(.93,.985,1.-abs(fbm(vRk.xy*1.5+3.)+fbm(vRk.zy*1.5+9.)-1.));
       diffuseColor.rgb*=(.45+.75*rn)*(.72+.45*bed)*(.8+.35*grit)*(1.-.4*gap);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.062,.043)*(.6+.8*grit),smoothstep(.55,.35,rn)*.7);`);
-    if (hot) shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat vein=smoothstep(.92,.985,1.-abs(fbm(vRk.xz*2.3+vRk.y*1.9)*2.-1.)), root=smoothstep(.55,1.,vHot+rn*.3-.15); diffuseColor.rgb*=.6; totalEmissiveRadiance+=vec3(1.5,.32,.03)*(vein*smoothstep(-.7,.7,vHot)*1.1+root*root*(.15+.4*grit));');
+    if (hot) shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat vein=smoothstep(.92,.985,1.-abs(fbm(vRk.xy*2.1)+fbm(vRk.zy*2.1+5.)-1.)), root=smoothstep(.55,1.,vHot+rn*.3-.15); diffuseColor.rgb*=.6; totalEmissiveRadiance+=vec3(1.5,.32,.03)*(vein*smoothstep(-.7,.7,vHot)*1.1+root*root*(.15+.4*grit));');
   };
   m.customProgramCacheKey = () => `bar-stone-${hot}`;
   return m;

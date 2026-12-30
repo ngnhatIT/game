@@ -118,7 +118,7 @@ function bash(g, p) {
   const { k } = numsOf(p, SMASH);
   wind(g, p, 'fury', ['attack', 0.17, 0.25, 'upper'], { radius: 2 }, () => {
     const { x, z, yaw } = p, tip = ahead(p, yaw, 1.9), struck = hit(g, p, { type: 'cone', x, z, yaw, radius: BASH.radius, arc: BASH.arc }, BASH.hit * k, { launch: 6 });
-    cleave(g, x, z, yaw, { radius: BASH.radius * 1.12, arc: 2.7, tilt: -0.5, pitch: -0.22, y: 1.15, color: 0xffd9a8, body: 0x3a261a, duration: 0.34 });
+    cleave(g, x, z, yaw, { radius: BASH.radius * 1.12, arc: 2.7, tilt: -0.5, pitch: -0.22, y: 1.15, color: 0xffd9a8, body: 0x3a261a, duration: 0.42 });
     g.decals?.add(tip.x, tip.z, { kind: 'crack', radius: 1.7, color: FORGE, life: 3, yaw });
     g.audio.play('slash3', p);
     dust(g, tip.x, tip.z, 0.7, 22, 7);
@@ -147,7 +147,7 @@ function frenzy(g, p) {
     for (let i = 0; i < 2; i++) later(g, p, i * 0.09, () => {
       const { x, z, yaw } = p, struck = hit(g, p, { type: 'cone', x, z, yaw, radius: FRENZY.radius, arc: FRENZY.arc }, FRENZY.hit * k, { knock: 0.15 });
       const side = (i ? 1 : -1) * (left ? 1 : -1); // hai nhát bắt chéo hình chữ X, càng say càng dài
-      cleave(g, x, z, yaw, { radius: FRENZY.radius * (1.02 + 0.03 * stack), arc: 2.5, tilt: side * 0.72, y: 1.2, dir: side, color: i ? 0xffb060 : 0xf4e2c4, body: i ? 0x4a1c0a : 0x2c2622, duration: 0.24 });
+      cleave(g, x, z, yaw, { radius: FRENZY.radius * (1.02 + 0.03 * stack), arc: 2.5, tilt: side * 0.72, y: 1.2, dir: side, color: i ? 0xffb060 : 0xf4e2c4, body: i ? 0x4a1c0a : 0x2c2622, duration: 0.32 });
       g.audio.play(i ? 'slash2' : 'slash', p);
       for (const m of struck.slice(0, 3)) gore(g, m.x, m.z, 5);
       if (struck.length && !any && up(p, 'bar_frenzy_feast')) g.combat.heal(p, p.maxHp * 0.012);
@@ -257,7 +257,7 @@ function berserk(g, p, aim) {
       if (!m.alive || dist(m, p) > 4.5 + m.r) return;
       one(g, p, m, mult);
       // Nhát bổ dọc từ trên đầu xuống, máu phun ngược thành quạt, rãnh máu kéo dài theo hướng bổ.
-      cleave(g, p.x, p.z, p.yaw, { radius: 4.3, arc: 3.3, tilt: Math.PI / 2, y: 1.1, dir: 1, color: 0xffe6c2, body: 0x5a0a06, duration: 0.42 });
+      cleave(g, p.x, p.z, p.yaw, { radius: 4.3, arc: 3.3, tilt: Math.PI / 2, y: 1.1, dir: 1, color: 0xffe6c2, body: 0x5a0a06, duration: 0.5 });
       cleave(g, p.x, p.z, p.yaw, { radius: 3.5, arc: 2.6, tilt: Math.PI / 2 - 0.35, y: 1.1, dir: 1, color: 0xe08a4a, body: 0x3a0604, duration: 0.34 });
       crush(g, x, z, 2, { weight: 0.7, color: 0xc8703a, rocks: 'gash', yaw: p.yaw });
       gore(g, x, z, 60);
