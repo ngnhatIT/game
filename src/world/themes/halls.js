@@ -294,9 +294,9 @@ export function hallLights(d) {
  * Vật mốc giữa một vách xa của phòng cuối, gần tâm phòng nhất để lọt khung hình: {x, z} chân vách (world), `yaw` quay ra phòng, `cells` ba ô vách nó che.
  * Ba ô vách phải đặc hai lớp, trước mặt trống, không đuốc, xa cổng; null nếu phòng không còn chỗ.
  */
-export function markSite(d) {
-  // Hầm Mộ không có phòng chủ hầm: lấy phòng boss, hoặc phòng có lối xuống.
-  const e = d.exits?.at(-1), r = d.end ?? d.boss ?? (HALLS[d.region]?.mark && d.rooms.find((q) => q.cx === e.x && q.cz === e.z)), spots = [], runs = channels(d);
+export function markSite(d, room = null) {
+  // Hầm Mộ không có phòng chủ hầm: lấy phòng boss, hoặc phòng có lối xuống. `room`: tìm trong phòng khác.
+  const e = d.exits?.at(-1), r = room ?? d.end ?? d.boss ?? (HALLS[d.region]?.mark && d.rooms.find((q) => q.cx === e.x && q.cz === e.z)), spots = [], runs = channels(d);
   if (!r) return null;
   for (const [nx, nz] of [[0, 1], [1, 0]]) for (let k = 1; k < (nz ? r.w : r.h) - 1; k++) {
     const x = nz ? r.x + k : r.x - 1, z = nz ? r.z - 1 : r.z + k, cells = [-1, 0, 1].map((i) => ({ x: x + i * nz, z: z + i * nx }));

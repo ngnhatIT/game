@@ -13,6 +13,7 @@ import { ForkSign } from './forkSign.js';
 import { HazardView } from './hazardView.js';
 import { Heart } from './heart.js';
 import { Keepsakes } from './keepsakes.js';
+import { Landmark, hasLandmark, landmarkAt } from './landmarks.js';
 import { Nooks } from './nooks.js';
 import { Portal, build, solid } from './portal.js';
 import { Secrets } from './secretDoor.js';
@@ -40,6 +41,7 @@ export class Wild {
     this.parts.push(this.folk);
     if (secretOf(map.region)) this.parts.push(new Secrets(game, record));
     if (map.region === 'wild') this.parts.push(new Graves(game, record), new Vigil(game, record), new ForkSign(game, record));
+    if (hasLandmark(map.region) && landmarkAt(map)) this.parts.push(new Landmark(game, record));
     if (map.region === 'ferry') this.parts.push(new Moored(game, record));
     if (map.region === 'crypt3') this.parts.push(new Heart(game, record));
     if (map.arena) this.parts.push(new ArenaRing(game, record));
