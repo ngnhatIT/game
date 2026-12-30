@@ -219,14 +219,14 @@ def rubble():
 
 
 random.seed(5)
-add_('cliff_block0', pillars([(0.75, -0.95, -0.05, 1.3), (1.15, 0, 0.1, 1.9), (0.62, -0.4, 0.2, 0.9), (0.6, -1.25, 0.0, 1.5)], 0.1), 900, back=False, seed=1)
-add_('cliff_block1', pillars([(1.25, -0.12, 0.05, 1.3), (0.6, -1.05, 0.28, 1.0), (0.95, 0, -0.1, 2.1)], -0.13), 900, back=False, seed=2)
-add_('cliff_block2', pillars([(0.6, -0.5, 0.05, 1.0), (0.6, -1.3, 0.25, 1.2), (0.7, -0.25, 0.0, 1.6), (0.9, 0, -0.1, 1.1)], 0.05), 900, back=False, seed=3)
-add_('cliff_block3', shelves(), 900, back=False, seed=4)
-add_('cliff_rubble', rubble(), 520, voxel=0.035, amp=0.6, seed=5)
+add_('cliff_block0', pillars([(0.75, -0.95, -0.05, 1.3), (1.15, 0, 0.1, 1.9), (0.62, -0.4, 0.2, 0.9), (0.6, -1.25, 0.0, 1.5)], 0.1), 700, back=False, seed=1)
+add_('cliff_block1', pillars([(1.25, -0.12, 0.05, 1.3), (0.6, -1.05, 0.28, 1.0), (0.95, 0, -0.1, 2.1)], -0.13), 700, back=False, seed=2)
+add_('cliff_block2', pillars([(0.6, -0.5, 0.05, 1.0), (0.6, -1.3, 0.25, 1.2), (0.7, -0.25, 0.0, 1.6), (0.9, 0, -0.1, 1.1)], 0.05), 700, back=False, seed=3)
+add_('cliff_block3', shelves(), 700, back=False, seed=4)
+add_('cliff_rubble', rubble(), 380, voxel=0.035, amp=0.6, seed=5)
 # Đá men theo mép đất: bán kính chừng 1, game thu nhỏ.
 for k in range(2):
-    add_('da_cuoi%d' % k, [chunk((0, 0.5, 0), (2.1 - k * 0.3, 1.5, 1.8), 11, deep=0.6), chunk((0.5 - k, 0.3, 0.4), (0.9, 0.8, 0.9), 7)], 190, voxel=0.06, amp=0.8, soft=3, seed=20 + k)
+    add_('da_cuoi%d' % k, [chunk((0, 0.5, 0), (2.1 - k * 0.3, 1.5, 1.8), 11, deep=0.6), chunk((0.5 - k, 0.3, 0.4), (0.9, 0.8, 0.9), 7)], 130, voxel=0.06, amp=0.8, soft=3, seed=20 + k)
 
 
 # ---------- trụ Tu Viện: đường chân trời trên vách ----------
@@ -295,29 +295,31 @@ add_('da_cua', window(), 1900, voxel=0.045, amp=0.24, soft=1, seed=8)
 
 def giant_head():
     e = lambda p, r, rot=None: ball(p, r, STONE_, 16, 11, rot)
-    out = [e((0, 0.35, -0.1), (0.92, 1.0, 1.0)), e((0, -0.35, 0.28), (0.66, 0.62, 0.62)), e((0, 0.52, 0.62), (0.78, 0.2, 0.34), (0.2, 0, 0)), e((0, 0.02, 0.86), (0.17, 0.42, 0.26), (-0.2, 0, 0)), e((0, -0.22, 0.98), (0.24, 0.14, 0.18))]
-    out += [e((s * 0.52, -0.1, 0.62), (0.26, 0.2, 0.26)) for s in (-1, 1)] + [e((s * 0.9, 0.1, -0.05), (0.12, 0.3, 0.2)) for s in (-1, 1)]
-    out += [e((0, -0.5, 0.8), (0.34, 0.09, 0.14)), e((0, -0.68, 0.78), (0.3, 0.1, 0.16)), e((0, -0.92, 0.55), (0.36, 0.26, 0.34))]
+    out = [e((0, 0.35, -0.1), (0.9, 1.0, 0.95)), box((0, -0.38, 0.3), (1.15, 0.75, 1.0), STONE_, b=0.2), box((0, 0.5, 0.72), (1.5, 0.3, 0.55), STONE_, (0.25, 0, 0), b=0.08)]
+    out += [prism((0, 0.05, 1.0), (0.42, 0.85, 0.55), STONE_, (-0.25, 0, 0)), box((0, -0.24, 1.1), (0.5, 0.2, 0.36), STONE_, b=0.07)]
+    out += [box((s * 0.6, -0.06, 0.66), (0.42, 0.32, 0.5), STONE_, (0, s * 0.5, s * 0.3), b=0.1) for s in (-1, 1)] + [e((s * 0.92, 0.1, -0.05), (0.14, 0.34, 0.22)) for s in (-1, 1)]
+    out += [box((0, -0.48, 0.88), (0.72, 0.13, 0.26), STONE_, b=0.05), box((0, -0.76, 0.86), (0.62, 0.16, 0.3), STONE_, b=0.05), box((0, -1.0, 0.62), (0.7, 0.4, 0.55), STONE_, b=0.12)]
     for i in range(9):  # râu tết thành lọn
-        a = (i - 4) * 0.24
-        out.append(tube([(math.sin(a) * 0.55, -0.75, 0.35 + math.cos(a) * 0.3), (math.sin(a) * 0.62, -1.15, 0.42 + math.cos(a) * 0.32), (math.sin(a) * 0.5, -1.5 - 0.2 * math.cos(a * 2), 0.4 + math.cos(a) * 0.25)], [0.16, 0.13, 0.04], STONE_, seg=8, n=6))
-    out.append(lathe([(0.98, 0), (1.06, 0.06), (1.04, 0.3), (0.96, 0.34)], STONE_, (0, 0.78, -0.1), 20))
-    for i in range(11):  # miện gai
-        a = i / 11 * 2 * PI + 0.2
-        h = 0.35 if i in (3, 8) else ri(0.75, 1.1)
-        out.append(lathe([(0.17, 0), (0.12, h * 0.55), (0.03 if h > 0.5 else 0.12, h)], STONE_, (math.cos(a) * 0.98, 1.05, -0.1 + math.sin(a) * 0.98), 6, R(math.sin(a) * 0.22, 0, -math.cos(a) * 0.22)))
-    cut = [ball((s * 0.36, 0.2, 0.93), (0.21, 0.085, 0.24), STONE_, 10, 7) for s in (-1, 1)] + [ball((0, -0.59, 0.98), (0.27, 0.03, 0.2), STONE_, 10, 6)]
+        a = (i - 4) * 0.27
+        out.append(tube([(math.sin(a) * 0.62, -0.85, 0.35 + math.cos(a) * 0.36), (math.sin(a) * 0.72, -1.3, 0.42 + math.cos(a) * 0.4), (math.sin(a) * 0.58, -1.75 - 0.25 * math.cos(a * 2), 0.42 + math.cos(a) * 0.3)], [0.17, 0.15, 0.06], STONE_, seg=8, n=6))
+    out += [lathe([(0.8, -0.1), (1.12, -0.06), (1.16, 0.2), (1.08, 0.4), (0.8, 0.42)], STONE_, (0, 0.78, -0.1), 20)]
+    for i in range(9):  # miện gai
+        a = i / 9 * 2 * PI + 0.2
+        h = 0.45 if i in (3, 7) else ri(0.95, 1.25)
+        out.append(lathe([(0.26, -0.15), (0.19, h * 0.55), (0.07 if h > 0.5 else 0.17, h)], STONE_, (math.cos(a) * 1.0, 1.15, -0.1 + math.sin(a) * 1.0), 6, R(math.sin(a) * 0.22, 0, -math.cos(a) * 0.22)))
+    cut = [ball((s * 0.38, 0.2, 1.0), (0.25, 0.13, 0.36), STONE_, 10, 7) for s in (-1, 1)] + [ball((0, -0.62, 1.08), (0.32, 0.06, 0.3), STONE_, 10, 6)]
     return out, cut
 
 
 def giant_chest():
     e = lambda p, r, rot=None: ball(p, r, STONE_, 16, 11, rot)
-    out = [e((0, 0.2, -0.15), (1.35, 1.15, 0.75)), e((0, -0.75, -0.1), (0.95, 0.9, 0.62))] + [e((s * 0.55, 0.45, 0.4), (0.62, 0.45, 0.36)) for s in (-1, 1)] + [e((s * 1.45, 0.72, -0.05), (0.62, 0.58, 0.58)) for s in (-1, 1)]
-    out += [e((s * 0.26, -0.35 - i * 0.36, 0.42), (0.27, 0.2, 0.2)) for s in (-1, 1) for i in range(3)] + [e((0, 1.0, -0.05), (0.5, 0.5, 0.45))]
-    for s in (-1, 1):  # đai chéo và vành vai
-        out += [tube([(s * -0.9, -0.7, 0.35), (0, 0.0, 0.72), (s * 1.0, 0.85, 0.45)], [0.09] * 3, STONE_, seg=6, n=8, flat=0.6)] if s > 0 else []
-        out += [lathe([(0.68, 0), (0.74, 0.07), (0.68, 0.15)], STONE_, (s * 1.45, 0.6, -0.05), 16, R(0, 0, -s * 0.6))]
-        out += [lathe([(0.16, 0), (0.1, 0.35), (0.02, 0.62)], STONE_, (s * (1.5 + i * 0.28), 1.2 - abs(i) * 0.1, -0.05), 6, R(0, 0, -s * i * 0.45)) for i in (-1, 0, 1)]
+    out = [e((0, 0.2, -0.15), (1.3, 1.1, 0.7)), e((0, -0.75, -0.1), (0.92, 0.9, 0.6))] + [box((s * 0.55, 0.42, 0.45), (0.98, 0.78, 0.5), STONE_, (0.1, s * 0.25, s * 0.08), b=0.16) for s in (-1, 1)]
+    out += [box((s * 0.27, -0.28 - i * 0.38, 0.46), (0.46, 0.32, 0.34), STONE_, (0, s * 0.15, 0), b=0.09) for s in (-1, 1) for i in range(3)] + [e((0, 1.0, -0.05), (0.5, 0.5, 0.45))]
+    out += [tube([(-1.0, -0.8, 0.42), (-0.1, 0.0, 0.86), (1.05, 0.95, 0.55)], [0.2] * 3, STONE_, seg=6, n=8, flat=0.5)]
+    for s in (-1, 1):  # vai giáp ba lớp và gai
+        for i in range(3):
+            out.append(lathe([(0.5 - i * 0.02, -0.02), (0.78 - i * 0.12, 0), (0.7 - i * 0.14, 0.24), (0.3, 0.3)], STONE_, (s * (1.45 + i * 0.05), 0.42 + i * 0.25, -0.05), 12, R(0, 0, -s * 0.45)))
+        out += [lathe([(0.2, -0.1), (0.14, 0.4), (0.05, 0.8)], STONE_, (s * (1.45 + i * 0.32), 1.1 - abs(i) * 0.12, -0.05), 6, R(0, 0, -s * (0.2 + i * 0.5))) for i in (-1, 0, 1)]
     return out, None
 
 
@@ -334,12 +336,12 @@ def giant_hand():
 def carve(name, made, tris, amp, seed):
     pieces, cut = made
     if cut:
-        pieces = [sculpt(pieces, STONE_, voxel=0.035, smooth=2, tris=60000, cut=cut)]
-    add_(name, pieces, tris, voxel=0.035, amp=amp, soft=2, seed=seed)
+        pieces = [sculpt(pieces, STONE_, voxel=0.03, smooth=0, tris=90000, cut=cut)]
+    add_(name, pieces, tris, voxel=0.03, amp=amp, soft=1, seed=seed)
 
 
-carve('da_dau', giant_head(), 2600, 0.35, 9)
-carve('da_nguc', giant_chest(), 1500, 0.5, 10)
+carve('da_dau', giant_head(), 3400, 0.4, 9)
+carve('da_nguc', giant_chest(), 2200, 0.55, 10)
 carve('da_tay', giant_hand(), 1300, 0.35, 11)
 
 
