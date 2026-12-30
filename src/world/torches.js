@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { toWorld } from './dungeon.js';
-import { HALLS, hallLights } from './themes/halls.js';
+import { HALLS, hallLights, riftFire } from './themes/halls.js';
 import { landmarkSite } from './wildProps.js';
 
 // `theme.landmark.lights`: [phải, cao, trước, cỡ, thêm] theo hướng nhìn của camera.
@@ -20,7 +20,7 @@ export function flameSources(dungeon) {
     ...(dungeon.lights ?? []).map((l) => (dungeon.wild && l.nz ? { ...l, ...dungeon.theme.gate?.light } : l)),
     ...landmarkLights(dungeon),
     ...(hall ? hallLights(dungeon) : []),
-  ].map((s, i) => ({ ...hall?.fire, ...s, phase: (i * 2.399) % 6.283 }));
+  ].map((s, i) => ({ ...hall?.fire, ...riftFire(dungeon), ...s, phase: (i * 2.399) % 6.283 }));
 }
 
 // Phải khớp hàm GLSL bên dưới để ánh sáng và quầng nhấp nháy cùng nhịp.

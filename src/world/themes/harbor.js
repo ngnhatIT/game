@@ -183,6 +183,7 @@ export default {
     fallen: baked(fallen, ['harbor_bell0'], { spin: 0.4 }), bollard: baked(bollard, ['harbor_bollard0'], { spin: 3.14 }), shed: baked(shed, ['harbor_shed0'], { spin: 0.04, k: [1, 1] }),
     pierLamp: baked(pierLamp, ['harbor_lamp0'], { spin: 0, k: [1, 1] }), stormLamp: baked(stormLamp, ['harbor_storm0'], { spin: 0.5, k: [1, 1] }),
   },
+  moss: [0.05, 0.085, 0.05, 0.75],
   pebble: 'harbor_pebble',
   scatter,
   finish,

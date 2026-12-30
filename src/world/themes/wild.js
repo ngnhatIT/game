@@ -1,4 +1,4 @@
-import { DECOR, sarcophagus, EMBER, IRON, SHAPE, SOCKET } from '../props.js';
+import { Builder, DECOR, sarcophagus, EMBER, IRON, SHAPE, SOCKET } from '../props.js';
 import { ROPE, SPIRE, sheet, sub, tone } from '../townProps.js';
 import { LEAF, WILD, baked, meadow, braid, branch, flakes, fungus, headstone, limb, plume, pose, roots, skullOn } from '../wildProps.js';
 
@@ -127,6 +127,7 @@ export default {
     redTent: baked(WILD.redTent, ['wild_tent0'], { spin: 0.15, k: [1, 1] }), stake: baked(WILD.stake, ['wild_scare0', 'wild_scare1', 'wild_scare1'], { spin: 0.5, plus: (b, rng, extra) => sub(b, extra, 0.2, 0.7, 0, () => DECOR.bones(b, rng)) }),
   }, // hàm vẽ vật cản riêng của chủ đề: kind -> (b, rng, extra, o)
   scatter: { leaves, fern, plume: (b, rng) => plume(b, rng, [0.6, 0.62, 0.42], [1.05, 1, 0.8]) }, // hàm vẽ vật nhỏ riêng: kind -> (b, rng, extra)
+  moss: [0.1, 0.13, 0.035, 0.75], // rêu trên mặt ngửa của vách: màu, độ phủ
   pebble: 'wild_pebble', // đá vụn men mép vách: tên đạo cụ, chưa có số
   dress: meadow,
   // Đúng ba miền, xếp từ gần cổng ra xa.
@@ -146,7 +147,7 @@ export default {
       soil: [0.66, 0.68, 0.74], cliff: [0.82, 0.86, 0.95], straw: [0.62, 0.66, 0.6],
       lush: 0.5, plants: [['tall', STRAW], ['tuft', [0.42, 0.43, 0.3]], ['thorn', [0.24, 0.19, 0.17]], ['tuft', STRAW]],
       litter: 0.32, small: ['leaves', 'leaves', 'rubble', 'bones', 'stone', 'candles'],
-      rimChance: 0.3, rim: (b, rng) => { if (rng.chance(0.5)) headstone(b, rng, 0, 0, 1.5); else deadTree(b, rng, null, { size: rng.range(0.8, 1.35) }); },
+      rimChance: 0.3, rim: (b, rng, steep) => { if (rng.chance(0.5)) headstone(steep ? new Builder() : b, rng, 0, 0, 1.5); /* bia không đứng được trên sườn dốc */ else deadTree(b, rng, null, { size: rng.range(0.8, 1.35) }); },
     },
     cult: {
       names: ['Trại Cờ Máu', 'Vòng Tế Tro', 'Giàn Thiêu Tím', 'Đàn Khải Huyết'], label: '#d79a8a',

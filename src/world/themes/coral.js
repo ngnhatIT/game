@@ -143,6 +143,7 @@ export default {
     fan: baked(fan, ['coral_fan0', 'coral_fan1'], { spin: 0.9 }), brain: baked(brain, ['coral_brain0'], { spin: 3.14 }), tubes: baked(tubes, ['coral_tube0'], { spin: 3.14 }), arch: baked(arch, ['coral_arch0'], { spin: 0.1, k: [1, 1] }),
     luggage: baked(luggage, ['coral_bag0'], { spin: 0.4 }), clam: baked(clam, ['coral_clam0'], { spin: 0.3, k: [1, 1] }),
   },
+  moss: [0.09, 0.13, 0.17, 0.7],
   pebble: 'coral_pebble',
   scatter,
   finish,

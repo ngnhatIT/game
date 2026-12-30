@@ -145,6 +145,73 @@ export const HALLS = {
   den: { stone: [0.66, 0.46, 0.3], arch: [0.8, 0.66, 0.5], tint: [1, 1, 1] },
 };
 
+// Khung cổng theo nhóm: tàu gỗ, băng, lò rèn, xương, đám cưới, hư không. Hầm không có tên ở đây giữ vòm đá.
+const GATE = { wreck: 'tau', ferry: 'tau', icehall: 'bang', foundry: 'sat', mine: 'sat', ossuary: 'xuong', den: 'xuong', bridal: 'cuoi', rift: 'vuc' };
+/** Khung quanh cổng của hầm; false thì nơi gọi vẽ vòm cũ. */
+export const hallRing = (d, b) => b.prop(`canh_cong_${GATE[d.region]}`) || b.prop(`hall_${d.region}_arch`);
+
+// Phòng rộng mà trống: thêm cụm vật cản chắn tầm nhìn, mỗi cụm một ngọn sáng khác màu lửa của hầm. `plain` là vật cũ của chính hầm đó, đứng xen kẽ.
+const FILL = {
+  wreck: { kind: 'canh_hang', plain: 'sarcophagus', light: { y: 1.5, scale: 0.7, color: 0x3fc8c0 } },
+  icehall: { kind: 'canh_bang', plain: 'canh_bang', light: { y: 1.2, scale: 0.8, color: 0x9c7cff } },
+  rift: { kind: 'canh_vun', plain: 'pillar', light: { y: 1.3, scale: 1, color: 0x9a3cff } },
+};
+const CLUMPS = [[[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]]];
+const VOID = { witch: true, color: 0xa050ff }; // lửa của Khe Nứt
+
+/**
+ * Bày thêm vật cản vào phòng trống. Chạy sau khi sinh bản đồ, chuỗi ngẫu nhiên riêng: hình phòng, lối đi, cổng, đuốc, vật cũ giữ nguyên.
+ * Quanh cả cụm luôn còn một vòng sàn trống nên không chia cắt bản đồ mà thành lối vòng.
+ */
+export function furnish(d) {
+  const fill = !d.wild && FILL[d.region];
+  if (!fill) return d;
+  const mark = markSite(d), keep = [...d.exits, d.waypoint, d.chest, d.shrine, ...(d.shrines ?? []), mark && { x: mark.cells[1].x, z: mark.cells[1].z }].filter(Boolean);
+  const lights = (d.lights ??= []);
+  for (const r of d.rooms) {
+    const rng = hash(r.x, r.z, 21), big = r.w * r.h;
+    for (let want = r === d.start ? 2 : Math.round(big / 34), tries = 0; want > 0 && tries < 60; tries++) {
+      const clump = rng.pick(CLUMPS), x = rng.int(r.x + 1, r.x + r.w - 2), z = rng.int(r.z + 1, r.z + r.h - 2), cells = clump.map(([i, j]) => ({ x: x + i, z: z + j }));
+      const fits = cells.every((c) => {
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (cellAt(d, c.x + i, c.z + j) !== 1) return false;
+        return Math.max(Math.abs(c.x - r.cx), Math.abs(c.z - r.cz)) > (r === d.end ? 4 : r === d.start ? 2 : 1) && keep.every((k) => Math.hypot(k.x - c.x, k.z - c.z) > 3) && !d.track?.some((t) => t.x === c.x && t.z === c.z);
+      });
+      if (!fits) continue;
+      cells.forEach((c, i) => {
+        d.cells[c.z * d.size + c.x] = 2;
+        d.obstacles.push({ x: c.x, z: c.z, kind: i ? fill.plain : fill.kind });
+      });
+      if (want % 2) lights.push({ x: toWorld(x), z: toWorld(z) + 0.9, nx: 0, nz: 0, flame: false, ...fill.light });
+      want--;
+    }
+  }
+  return d;
+}
+
+/** Vực quanh hầm: màu biển sương dưới chân vách, [tối, sáng]. */
+export function abyss(d) {
+  const { mood, mist } = HALLS[d.region] ?? { mood: { fog: 0x12081c }, mist: [0.13, 0.05, 0.2] }, fog = new THREE.Color(mood?.fog ?? 0x140c08).toArray();
+  return [fog.map((v) => v * 0.7), (mist ?? [0.1, 0.06, 0.035]).slice(0, 3).map((v, i) => Math.min(v * 0.75, 0.11) + fog[i])];
+}
+
+/** Nền đá dưới chân tường ngoài, trụ đá và mảnh vỡ nhô lên từ vực: đỉnh thấp hơn sàn nên không che gì. */
+export function chasm(d, chunkAt, wallHeight) {
+  const kind = { rift: 'canh_vun', icehall: 'canh_bang' }[d.region], tint = (HALLS[d.region]?.stone ?? [0.42, 0.34, 0.6]).map((v) => Math.min(v, 0.8));
+  for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
+    if (wallHeight(d, x, z) > 0) for (const [nx, nz] of [[1, 0], [0, 1]]) if (wallHeight(d, x + nx, z + nz) < 0) { // chỉ hai mặt quay về máy quay
+      const r = hash(x * 2 + nx, z * 2 + nz, 25);
+      chunkAt(x, z).trim.at(toWorld(x) + nx * 0.75, 0, toWorld(z) + nz * 0.75, Math.atan2(nx, nz) + r.range(-0.2, 0.2)).prop(`cliff_block${r.int(0, 2)}`, [0, r.range(-0.5, 0.1), 0], 0, r.range(0.85, 1.15), tint);
+    }
+    let gap = 9;
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (cellAt(d, x + i, z + j)) gap = Math.min(gap, Math.max(Math.abs(i), Math.abs(j)));
+    const r = hash(x, z, 23);
+    if (gap < 2 || gap > 3 || !r.chance(0.3)) continue;
+    const b = chunkAt(x, z).trim.at(toWorld(x) + r.range(-0.6, 0.6), 0, toWorld(z) + r.range(-0.6, 0.6), r.range(0, 6.28)), k = r.range(0.9, 1.5);
+    if (kind) b.prop(kind, [0, -5.2 - r.next(), 0], 0, k * 1.3);
+    else b.prop(`cliff_block${r.int(0, 2)}`, [0, r.range(-2.6, -0.9), 0], 0, k, tint);
+  }
+}
+
 const hash = (x, z, k = 0) => makeRng(x * 7919 + z * 104729 + k * 31 + 11);
 
 const NAMES = {};
@@ -160,6 +227,7 @@ function models(id, role) {
 
 /** Vẽ vật cản theo chủ đề; false thì nơi gọi vẽ vật cũ. */
 export function hallProp(d, b, o, flames) {
+  if (o.kind.startsWith('canh_')) { const r = hash(o.x, o.z); return b.at(o.wx, 0, o.wz).prop(o.kind, undefined, r.range(0, 6.28), r.range(0.88, 1.12)); }
   if (!HALLS[d.region]) return false;
   const list = models(d.region, o.kind), r = hash(o.x, o.z);
   if (!list.length) return false;
@@ -327,6 +395,7 @@ export function dressHall(d, chunkAt, wallHeight, flames) {
 }
 
 const RIVER = -0.55;
+export const riftFire = (d) => (d.region === 'rift' && !d.wild ? VOID : null);
 
 const ISLES = new WeakMap();
 /** Nền của một ô Bến Đò: 'deck' là sàn đò ở phòng cuối, 'floor' là đảo đá, còn lại là bè ván. */
