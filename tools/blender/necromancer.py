@@ -203,11 +203,17 @@ for x in (-0.09, 0.1):
 
 
 # ---------- giáp Huyền Thoại: Tấm Liệm Vua Chết ----------
+# Vải tẩm liệm: nếp sâu, viền kim tuyến răng cưa, gấu ố bùn mộ.
+muddy(braid(braid(creased(LINING, 13, (0.022, 0.004, 0.008), 1.35), 0.47, 0.009, (0.5, 0.33, 0.1), 26, 0.03), 0.4, 0.006, (0.5, 0.33, 0.1)), 0.34, (0.04, 0.028, 0.022), 0.22)
+muddy(braid(creased(CLOTH_K, 15, (0.004, 0.022, 0.022), 0.95), 0.36, 0.008, (0.45, 0.32, 0.12), 30, 0.03), 0.3, (0.035, 0.03, 0.022), 0.2)
 armor3 = [torso(CLOTH_K), cowl(CLOTH_K, 0.25, 1.36), *drape(CLOTH_K, hem=GOLD, peak=0.05), sash(CLOTH_K, 0.016)]
 armor3 += [curve([(math.sin(a) * 0.204, math.cos(a) * 0.171, z + 0.006 * math.sin(a * 2)) for a in [i / 14 * TAU for i in range(15)]], [0.013, 0.013], GOLD, 'hips', seg=5, n=16, flat=0.6) for z in (1.085, 1.025)]
-armor3 += coat(CLOTH_K, 26, 176, 0.12, 0.2, 0.026, trim=GOLD) + coat(CLOTH_K, 184, 334, 0.12, 0.2, 0.026, trim=GOLD)
+armor3 += pleat(coat(CLOTH_K, 26, 176, 0.12, 0.2, 0.026, trim=GOLD) + coat(CLOTH_K, 184, 334, 0.12, 0.2, 0.026, trim=GOLD), 15, 0.018, 0.95)
 armor3 += coat(LINING, -20, 20, 0.34, 0.06, 0.014, nu=8, nv=8, trim=GOLD)
-armor3 += cape(LINING, 0.1, 0.24, 1.25, trim=GOLD)
+_cape = pleat(cape(LINING, 0.1, 0.24, 1.25, nu=34, trim=GOLD), 13, 0.034, 1.35)
+# Dấu vua chết thêu giữa áo choàng: sọ đội mũ ba chấu.
+armor3 += _cape + sewn(_cape[0], ([(math.sin(a) * 0.075, 0.98 + math.cos(a) * 0.085) for a in [i / 10 * TAU for i in range(11)]], [(-0.095, 1.09), (-0.085, 1.19), (-0.04, 1.11), (0, 1.23), (0.04, 1.11), (0.085, 1.19), (0.095, 1.09), (-0.095, 1.09)],
+                                  [(-0.05, 1.0), (-0.02, 0.965)], [(0.05, 1.0), (0.02, 0.965)], [(-0.035, 0.87), (0.035, 0.87)], [(0, 0.85), (0, 0.7)]), 0.0095, GOLD)
 armor3 += rib_cage(BONE, 'chest', grow=0.012)
 armor3 += [ball((0, 0.135, 1.34), (0.05, 0.04, 0.07), GLOW, 'chest', seg=10, rings=8)]
 armor3 += skull((0, 0.16, 1.055), 0.062, 'hips', tris=420, horns=True)
@@ -276,4 +282,4 @@ weapon3 += skull((0.625, 0.055, 2.12), 0.1, 'weapon', tris=600, horns=True)
 weapon3 += [spike((0.625, 0.12 + i * 0.2, 2.33 + 0.07 * math.sin(i * 1.1)), (0.625, 0.02 + i * 0.2, 2.5 + 0.05 * math.sin(i * 1.1)), 0.024, BONE, 'weapon') for i in range(4)]
 weapon3 += [shaft([(0, -0.02, -0.98), (0, 0.0, -1.1), (0, -0.02, -1.3)], [0.034, 0.03, 0.003], GOLD, seg=6, n=4)]
 
-finish({'body': body, 'armor0': armor0, 'armor3': armor3, 'weapon0': weapon0, 'weapon3': weapon3}, make_clips)
+finish({'body': body, 'armor0': armor0, 'armor3': armor3, 'weapon0': weapon0, 'weapon3': weapon3}, make_clips, 84)

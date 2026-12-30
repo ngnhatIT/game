@@ -312,7 +312,7 @@ def blade(outer, inner, thick, mat, n=16, edge=None, jag=0.0):
     return [part] + out
 
 
-def finish(meshes, clips):
+def finish(meshes, clips, quality=88):
     """meshes: {tên: [Part]}, tên là body, armor0, armor3, weapon0, weapon3; clips(arm) đặt khung khóa."""
     objs = {n: new_obj(n, p, arm) for n, p in meshes.items()}
     for o in objs.values():
@@ -324,11 +324,11 @@ def finish(meshes, clips):
         hide = {o: [objs[x] for x in other.get(n, []) if x in objs] for n, o in objs.items()}
         lib.pack_atlas(list(objs.values()), lib.bake(list(objs.values()), SIZE, hide))
     clips(arm)
-    lib.export(OUT)
+    lib.export(OUT, quality)
     print('XONG', OUT, os.path.getsize(OUT) // 1024, 'KB')
 
 
-def finish_outfit(armor, weapon):
+def finish_outfit(armor, weapon, quality=88):
     """Trang phục rời của Tử Linh Sư: chỉ xuất `armorX` và `weaponX` trên đúng bộ xương gốc; thân chỉ có mặt để đổ bóng lúc nướng."""
     objs = [new_obj(n, p, arm) for n, p in (('armorX', armor), ('weaponX', weapon))]  # có chữ X vì xương đã tên là weapon
     body = new_obj('body', legs() + arms() + skull((0, 0.045, 1.725), 0.128, 'head', tris=900), arm)
@@ -338,5 +338,5 @@ def finish_outfit(armor, weapon):
     if SIZE:
         lib.pack_atlas(objs, lib.bake(objs, SIZE, {}))
     bpy.data.objects.remove(body)
-    lib.export(OUT)
+    lib.export(OUT, quality)
     print('XONG', OUT, os.path.getsize(OUT) // 1024, 'KB')
