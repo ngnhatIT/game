@@ -81,6 +81,7 @@ export class BossCore extends Actor {
     this.byPlayer = false;
     this.act = this.rush = this.target = null;
     this.next = this.beats = this.tetherAt = 0;
+    this.fed = false;
     this.recover();
     this.last = '';
     this.slowUntil = this.weakUntil = 0;
@@ -124,7 +125,7 @@ export class BossCore extends Actor {
   // Sắp ra khỏi tầm thì nhắc một câu, kẻo người chơi lùi thêm vài bước là boss hồi đầy máu mà không hiểu vì sao.
   #recall() {
     const p = this.game.player, far = Math.hypot(p.x - this.homeX, p.z - this.homeZ) > this.def.leash - 6;
-    if (far && !this.strayed) this.game.ui.toast(`Đi xa nữa là ${this.def.name} bỏ trận và hồi đầy máu!`, '#ffb060');
+    if (far && !this.strayed) this.game.ui.toast(`Đi xa nữa là ${this.def.name} bỏ trận và hồi đầy máu!`, '#ffb060', undefined, 'stray');
     this.strayed = far;
   }
 
@@ -141,9 +142,10 @@ export class BossCore extends Actor {
   get warded() { return this.engaged && !this.open && this.def.ward < 1; }
 
   /** Luật của trùm, một câu, treo dưới thanh máu suốt trận. */
-  get rule() { return this.open ? 'Nó đã gục: dồn sát thương!' : this.def.rules?.[this.phase] ?? this.def.sub; }
+  get rule() { return this.open && !this.warded ? 'Nó đã gục: dồn sát thương!' : (this.fed ? 'Da nó dày lên rồi! ' : '') + (this.def.rules?.[this.phase] ?? this.def.sub); }
 
-  parry(source, force) { return this.warded ? Math.max(1, Math.round(force * (this.def.ward ?? 1))) : force; }
+  // `fed`: người chơi mặc kệ luật trọn một lượt thì da nó dày hẳn, tới lần gục kế tiếp mới thôi.
+  parry(source, force) { return this.warded ? Math.max(1, Math.round(force * (this.def.ward ?? 1) * (this.fed ? 0.35 : 1))) : force; }
 
   // Người chơi bỏ qua luật: trùm hồi máu, nhưng không quá đầu pha đang đánh.
   mend(share) {
@@ -173,13 +175,14 @@ export class BossCore extends Actor {
     this.tiredUntil = g.time + seconds;
     this.next = this.tiredUntil + 0.8;
     this.open = vulnerable > 0;
+    if (this.open) this.fed = false;
     this.vulnerable = vulnerable || 1;
     this.opening.visible = this.open;
     this.rig.setGlow(0.2);
     if (this.open) g.effects.shockwave(this.x, this.z, { radius: 5, color: 0x3dffb0, duration: 0.6 });
     g.particles.emit({ x: this.x, y: 2.4, z: this.z, count: 50, color: 0x8a94a0, color2: 0x14181c, blend: 'normal', radius: 1, spread: 0.6, dir: [0, 1, 0], speed: 2.5, gravity: -0.5, drag: 1, size: 0.6, life: 1.6 });
     g.audio.play('slam', this);
-    if (!this.open) return;
+    if (!this.open || this.warded) return; // Malgrath còn đinh thì chỉ mệt chứ hồn chưa tuột ra
     if (!this.hinted) g.ui.toast(this.def.hint, '#6affc8');
     this.hinted = true;
   }
@@ -312,7 +315,7 @@ const LET_GO = 0.35; // máu còn chừng này thì ông buông tay
 const STROKES = { n: 3, gap: 1.25, warn: 1.05 }; // ba nhát búa đóng đinh, mỗi nhát một vòng chấn động
 
 // Đinh hòm hắn đóng quanh bãi: mỗi lúc một chiếc cháy, chỉ chiếc cháy mới phá được, nên phải chạy đủ ba nơi.
-export const NAILS = { n: 3, life: 13, rest: 10, share: 0.01, open: 3.4, soft: 1.15, far: 6, mend: 0.16, pain: 0.13, near: 4.5, slack: 0.2 }; // `near`: phải đứng gần chừng này đinh mới chịu vỡ, đạn lạc từ xa chỉ sứt; `slack`: giây hắn chậm tay thêm khi còn bận giữ đinh
+export const NAILS = { n: 3, life: 16, rest: 10, share: 0.01, open: 3.4, soft: 1.15, far: 6, mend: 0.16, pain: 0.13, near: 4.5, slack: 0.2 }; // `near`: phải đứng gần chừng này đinh mới chịu vỡ, đạn lạc từ xa chỉ sứt; `slack`: giây hắn chậm tay thêm khi còn bận giữ đinh
 const NAIL_SHAPE = (() => {
   const k = new Kit(), IRON = mat(0x6e685c, 0.45, 0.55), HOT = mat(0x3a0c04, 0, 0.5, 1);
   k.add(cyl(0.3, 0.06, 2.6, 4), IRON, [0, 1.25, 0], [0, Math.PI / 4, 0], 1, true);
@@ -418,7 +421,7 @@ export class Boss extends BossCore {
       }
       this.nailedUntil = g.time + NAILS.life;
       this.brood[0].kindle(NAILS.life);
-      g.ui.toast('Ba chiếc đinh giữ hồn Malgrath. Tới tận nơi phá chiếc đang cháy!', '#ffb060');
+      g.ui.toast('Ba chiếc đinh giữ hồn Malgrath. Tới tận nơi phá chiếc đang cháy!', '#ffb060', undefined, 'boss');
     }, 'slam');
     this.next = g.time + 1.9;
   }

@@ -147,8 +147,9 @@ export class Matron extends BossCore {
       e.view.ripe += (Math.min(1, (time - e.born) / EGG.ripen) - e.view.ripe) * 0.1;
       if (time - e.born < EGG.ripen) continue;
       this.hatched = true;
+      this.fed ||= this.brood.length === this.laid; // không phá nổi một quả nào
       e.hatch();
-      if (this.brood.every((o) => !o.alive)) g.ui.toast('Trứng nở rồi, Mẹ Đầm Lầy hồi máu!', '#ff8a6a');
+      if (this.brood.every((o) => !o.alive)) g.ui.toast('Trứng nở rồi, Mẹ Đầm Lầy hồi máu! Phá hết ổ sau để mẹ quỵ!', '#ff8a6a');
     }
     if (this.brood.length) this.brood = this.brood.filter((e) => e.alive);
     this.pools = this.pools.filter((p) => p.until > time);
@@ -301,8 +302,9 @@ export class Matron extends BossCore {
           break;
         }
       }
+      this.laid = this.brood.length;
       g.audio.play('gamble', this);
-      g.ui.toast(`${this.brood.length} quả trứng độc sắp nở. Phá hết thì mẹ quỵ, để nở thì mẹ hồi máu!`, '#c79aff');
+      g.ui.toast(`${this.brood.length} quả trứng độc sắp nở. Phá hết thì mẹ quỵ, để nở thì mẹ hồi máu!`, '#c79aff', undefined, 'trứng');
     }, 'lay');
   }
 
@@ -328,7 +330,7 @@ export class Matron extends BossCore {
     this.fx.flood(this.homeX, this.homeZ, R, isles, TIDE.warn, TIDE.life);
     this.tide = { isles, wet: 0, from: g.time + TIDE.warn, until: g.time + TIDE.life - 0.4 };
     this.perform('cast', 1.2, TIDE.life - 1.2, () => { g.audio.play('roar', this); g.camera.shake(0.5); }, 'lay');
-    g.ui.toast('Triều độc dâng! Lên mô đất sáng viền trắng!', '#e8e070');
+    g.ui.toast('Triều độc dâng! Lên mô đất sáng viền trắng!', '#e8e070', undefined, 'triều');
     // Xúc tu lần lượt nhắm chỗ người chơi: không ở lì một mô được.
     for (let i = 0; i < 3; i++) g.combat.after(TIDE.warn + 0.5 + i * 1.5, () => this.erupt(g.player.x, g.player.z, 0.95, 0.6, false), this);
   }

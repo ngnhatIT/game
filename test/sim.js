@@ -146,7 +146,8 @@ function shelter({ boss, player: p, dungeon }) {
   const errand = boss.errand?.(p); // đèn hiệu phải thắp, đồng xu phải nhặt
   if (errand) return errand;
   if (boss.sight && boss.pillars.length) {
-    const c = boss.pillars.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), l = dist(c, boss) || 1, at = { x: c.x + ((c.x - boss.x) / l) * 2.6, z: c.z + ((c.z - boss.z) / l) * 2.6 };
+    const far = boss.pillars.filter((c) => dist(c, boss) > 5); // cột sát nó thì cú húc chưa đủ đà
+    const c = (far.length ? far : boss.pillars).reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), l = dist(c, boss) || 1, at = { x: c.x + ((c.x - boss.x) / l) * 2.6, z: c.z + ((c.z - boss.z) / l) * 2.6 };
     return dist(at, p) > 0.6 ? at : null;
   }
   if (!boss.peril?.(p)) return boss.type !== 'boss' && Math.hypot(p.x - boss.homeX, p.z - boss.homeZ) > ARENA ? { x: boss.homeX, z: boss.homeZ } : null;
@@ -179,7 +180,7 @@ function pilot(g, order) {
   const refuge = !g.still && shelter(g);
   if (refuge) { aim(refuge); mouse.down = true; return; }
   // Oan Hồn đang mờ thì không đánh trúng: người chơi đánh con khác, hết con khác thì đợi nó hiện.
-  const foes = g.enemyList.filter((m) => m.alive && !(m.type === 'wraith' && m.invulnerable) && (!g.still || m === g.boss) && dist(m, p) < 18 && lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.2));
+  const foes = g.enemyList.filter((m) => m.alive && !(m.type === 'wraith' && m.invulnerable) && !(g.still && g.boss.brood.includes(m)) && dist(m, p) < 18 && lineClear(g.dungeon, p.x, p.z, m.x, m.z, 0.2));
   if (!foes.length) return g.wander?.(aim);
   if (!p.act?.skill) {
     const view = { g, p, foes };

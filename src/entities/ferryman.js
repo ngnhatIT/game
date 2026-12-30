@@ -150,7 +150,7 @@ export class Ferryman extends BossCore {
       const at = this.spot(turn + (i / FARE.coins) * TAU, this.reach * 0.62);
       this.coins.push({ ...at, taken: false, view: this.fx.coin(at.x, at.z) });
     }
-    g.ui.toast('Ngồi vào chỗ trống sáng đèn trước mỗi tiếng sào. Đủ ba đồng xu thì khỏi phải đếm.', '#ffe0a0');
+    g.ui.toast('Ngồi vào chỗ trống sáng đèn trước mỗi tiếng sào. Đủ ba đồng xu thì khỏi phải đếm.', '#ffe0a0', undefined, 'ghế');
   }
 
   // Chỗ đứng được gần nhất trong bãi, cách cột và chậu lửa một quãng.
@@ -340,7 +340,7 @@ export class Ferryman extends BossCore {
         for (let i = -2; i < 3; i++) g.projectiles.fire({ x, z, y: 1, yaw: yaw + i * 0.4 + 0.2, speed: 5.4, color: PAPER, size: 0.44, damage: 15 * this.power, owner: this, life: 4 });
       }, this);
     }, 'haul');
-    g.ui.toast('Đò kéo khách lại. Chạy ngược dòng!', '#ffe0a0');
+    g.ui.toast('Đò kéo khách lại. Chạy ngược dòng!', '#ffe0a0', undefined, 'kéo');
   }
 
   tow(dt) {

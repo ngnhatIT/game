@@ -294,7 +294,7 @@ export class Abbess extends BossCore {
       }
       this.brood.push(...this.shades.slice(0, n));
       this.mirror = { key: this.shades[real], until: g.time + MIRROR.life - 0.2, gazeAt: g.time + 1.1, weepAt: 0, poolAt: 0, turn: 0 };
-      g.ui.toast('Hồn nàng trong gương rơi lệ vàng. Đập đúng tấm đó, đập nhầm thì gương nổ!', '#ffd980');
+      g.ui.toast('Hồn nàng trong gương rơi lệ vàng. Đập đúng tấm đó, đập nhầm thì gương nổ!', '#ffd980', undefined, 'gương');
     }, 'pray');
   }
 

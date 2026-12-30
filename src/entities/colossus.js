@@ -5,7 +5,7 @@ import { canStand } from '../world/pathfinding.js';
 
 export const SHELL = { cold: 0.14, hot: 0.35, cool: 6, mend: 0.2 }; // phần sát thương lọt qua giáp: vừa đúc xong còn mềm, nguội dần thì cứng
 export const PILLAR = { max: 5, life: 26, r: 1.15 };
-const RAM = { run: 4, track: 1.1, lock: 0.75, speed: 27, width: 3.4, far: 20, pain: 0.26 }; // `run`: cột gần hơn chừng này thì nó chưa đủ đà để vỡ giáp; `pain`: phần máu tối đa mất khi bị húc trúng
+const RAM = { run: 4, track: 1.35, lock: 0.75, speed: 27, width: 3.4, far: 20, pain: 0.26 }; // `run`: cột gần hơn chừng này thì nó chưa đủ đà để vỡ giáp; `pain`: phần máu tối đa mất khi bị húc trúng
 const OPEN = { seconds: 6.5, vulnerable: BARE };
 const PHASES = [
   null, null,
@@ -14,7 +14,7 @@ const PHASES = [
 ];
 
 export const COLOSSUS = {
-  type: 'colossus', name: 'Khổng Lồ Tro', radius: 1.3, tier: 2.2, rank: 2.2, hp: 5500, debut: { hp: 3.6, power: 1.5 }, leash: 26, color: 0xff6a1a, dying: 4.6,
+  type: 'colossus', name: 'Khổng Lồ Tro', radius: 1.3, tier: 2.2, rank: 2.2, hp: 6400, debut: { hp: 3.4, power: 1.5 }, leash: 26, color: 0xff6a1a, dying: 4.6,
   phases: [0.6, 0.25], rules: { 3: 'Giáp đã tan. Né cú lao rồi dồn đòn!' }, title: 'KHỔNG LỒ TRO', sub: 'Đứng sau cột than, dụ nó tự lao vỡ giáp', hint: 'Giáp đã vỡ, lõi hở! Dồn sát thương ngay!',
   aggro: 'Khổng Lồ Tro: AI... ĐÁNH THỨC... LÒ NUNG?', fall: 'Khổng Lồ Tro nguội hẳn. Gió cuốn phần còn lại đi.',
 };
@@ -251,20 +251,20 @@ export class Colossus extends BossCore {
   // Cú lao đi tới đâu theo hướng `yaw`, và có đâm vào cột nào không.
   course(yaw) {
     const g = this.game, sin = Math.sin(yaw), cos = Math.cos(yaw);
-    let length = 3, hit = null;
+    let length = 3, hit = null, short = false;
     while (length < RAM.far && canStand(g.dungeon, this.x + sin * length, this.z + cos * length, this.r) && (length < 6 || this.contains({ x: this.x + sin * length, z: this.z + cos * length }))) length += 0.5;
     for (const p of this.pillars) {
       const dx = p.x - this.x, dz = p.z - this.z, along = dx * sin + dz * cos, side = Math.abs(dx * cos - dz * sin);
-      if (along > 0 && along < length + PILLAR.r && side < RAM.width / 2 + PILLAR.r * 0.5) { length = Math.max(1, along - PILLAR.r * 0.6); hit = along > RAM.run ? p : null; }
+      if (along > 0 && along < length + PILLAR.r && side < RAM.width / 2 + PILLAR.r * 0.5) { length = Math.max(1, along - PILLAR.r * 0.6); hit = p; short = along <= RAM.run; }
     }
-    return { length, hit };
+    return { length, hit, short };
   }
 
   track(dt) {
     if (!this.sight) return;
     const g = this.game;
     turn(this, yawTo(this, g.player), 7, dt);
-    const { length, hit } = this.course(this.yaw);
+    const { length, hit, short } = this.course(this.yaw);
     this.fx.point(this.sight, this.x, this.z, this.yaw, length, Boolean(hit));
     if (g.time < this.sightUntil) return;
     this.fx.drop(this.sight);
@@ -276,12 +276,12 @@ export class Colossus extends BossCore {
       const caught = g.player.alive && inShape(lane, g.player.x, g.player.z, g.player.r * 0.6);
       g.audio.play('slam', this);
       g.camera.shake(0.6);
-      this.rush = { speed: RAM.speed, time: length / RAM.speed, end: () => this.crash(hit, caught) };
+      this.rush = { speed: RAM.speed, time: length / RAM.speed, end: () => this.crash(hit, caught, short) };
     });
   }
 
   // `caught`: húc trúng người trước thì hết đà, cột chỉ đổ chứ giáp không vỡ. Phải nấp sau cột chứ không đứng chắn trước nó.
-  crash(pillar, caught = false) {
+  crash(pillar, caught = false, short = false) {
     const g = this.game, i = this.pillars.indexOf(pillar);
     g.camera.shake(i < 0 ? 0.4 : 1);
     g.audio.play('slam', this);
@@ -291,7 +291,8 @@ export class Colossus extends BossCore {
     }
     if (i < 0) return this.exhaust(1.6); // húc hụt: chỉ dừng lại lấy hơi
     this.topple(i);
-    if (caught) return this.exhaust(1.6); // khựng lại chứ giáp vẫn nguyên
+    if (short && !caught && this.shell) g.ui.toast('Cột gần quá, nó chưa đủ đà. Chọn cột xa hơn!', '#ffd08a', undefined, 'short');
+    if (caught || short) return this.exhaust(1.6); // khựng lại chứ giáp vẫn nguyên
     g.combat.hitStop(0.12, true);
     this.act = null;
     if (this.shell) this.crackShell();

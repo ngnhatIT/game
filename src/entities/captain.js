@@ -288,7 +288,7 @@ export class Captain extends BossCore {
       this.vulnerable = MIST.armor;
       g.audio.play('shipHorn', this);
       this.spray(this, 60);
-      g.ui.toast('Sương lên! Đứng cạnh từng đèn hiệu ở mép bãi để thắp, đủ ba đèn trước khi tàu nã pháo!', '#ffe0a0');
+      g.ui.toast('Sương lên! Đứng cạnh từng đèn hiệu ở mép bãi để thắp, đủ ba đèn trước khi tàu nã pháo!', '#ffe0a0', undefined, 'đèn');
     }, 'fog');
   }
 
@@ -342,6 +342,7 @@ export class Captain extends BossCore {
     g.audio.play('shipHorn', this);
     g.ui.toast(`Còn ${n} đèn chưa thắp: tàu nã pháo vào bến, Vorr hồi máu!`, '#ff8a6a');
     this.mend(MIST.mend * n);
+    this.fed ||= n === this.lamps.length;
     for (let i = 0; i < n; i++) g.combat.after(0.35 + i * 0.4, () => {
       for (const h of g.heroes) if (h.alive && this.contains(h)) this.smite(h, MIST.gun);
       for (let k = 0; k < 4; k++) {
