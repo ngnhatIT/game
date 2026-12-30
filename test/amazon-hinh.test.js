@@ -125,3 +125,17 @@ test('tên và lao thật: đủ hình, bị giữ trong trần, tự tan hoặc
   fx.clear();
   assert.equal(fx.missiles.active.length, 0);
 });
+
+test('rãnh đất nằm lại lâu nhưng có trần, vết sắp tắt nhường chỗ, không làm mờ chiêu khác; đổi vùng là sạch', () => {
+  const fx = new HuntFx(new Scene(), quiet());
+  for (let i = 0; i < 40; i++) fx.furrow(i, 0, 0, 3, 0.4, { color: 1 });
+  assert.equal(fx.scars.active.length, 30);
+  assert.ok(!fx.kinds.includes(fx.scars), 'calm.js không được đếm rãnh đất');
+  run(fx, 0, 6);
+  assert.equal(fx.scars.active.length, 30, 'sáu giây sau vẫn còn');
+  run(fx, 6, 8);
+  assert.equal(fx.scars.active.length, 0);
+  fx.furrow(0, 0, 0, 3, 0.4, { color: 1 });
+  fx.clear();
+  assert.equal(fx.scars.active.length, 0);
+});
