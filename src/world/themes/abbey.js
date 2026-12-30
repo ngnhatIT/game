@@ -193,6 +193,10 @@ function relic(b, rng, extra) {
 function skyline(b, rng) {
   const [x, y, z] = b.frame.elements.slice(12), kind = rng.int(0, 2), c = tone(LIME, 0.72);
   b.at(x, y - 0.6, z, Math.PI / 4 + rng.range(-0.12, 0.12));
+  if (b.prop(['da_cua', 'da_tru1', 'da_tru0'][kind], [0, 0, 0], 0, [1, 1, 1], tone(LIME, 1.15))) {
+    b.prop('cliff_block3', [0, 0.25, 0.1], 0, [kind ? 0.8 : 1.5, 1.2, 1], tone(LIME, 0.85)); // móng ăn vào vách, không hở chân chỗ dốc
+    return;
+  }
   // Móng cắm sâu vào sườn vách để không hở chân chỗ dốc.
   if (kind === 1) for (const s of [-1, 1]) b.add(DRUM, [s * 1.1, -2, 0], [0.55, 4.2, 0.55], c, null, false);
   else b.add(SHAPE.box, [0, -1.8, 0], [kind ? 2 : 3.4, 3.8, kind ? 2 : 0.8], c, null, false);

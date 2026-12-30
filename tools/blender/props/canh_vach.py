@@ -1,6 +1,5 @@
-"""Khối vách đá cho mọi vùng ngoài trời, chuông Tu Viện, khung cổng theo nhóm hầm và vật cản của xác tàu, hầm băng, Khe Nứt.
+"""Chuông Tu Viện, khung cổng theo nhóm hầm và vật cản của xác tàu, hầm băng, Khe Nứt. Khối vách đá ở canh_da.py.
 
-Khối vách: gốc ở mép trên, thân thòng xuống y = -3,4, mặt nứt quay +Z; đá xám trung tính để level tô màu vùng.
 Khung cổng: lòng trống ít nhất |x| = 1,6 và cao 4,15 cho vòng xoáy, chân y = 0.
 """
 import os
@@ -9,7 +8,6 @@ sys.path.insert(0, os.path.dirname(__file__))
 import bmesh
 from _halls import *
 
-CRAG = material('crag', (0.3, 0.29, 0.28), (0.17, 0.165, 0.165), 'slate', 0.92, edge=(0.56, 0.54, 0.51), wear=0.75, crack=0.28, bump=0.075, vary=0.55, grime=0.0, radius=0.06, scale=0.75)
 BRONZE = material('bellbronze', (0.2, 0.125, 0.05), (0.09, 0.06, 0.03), 'metal', 0.42, 0.65, edge=(0.72, 0.5, 0.22), wear=0.9, bump=0.006, radius=0.02, grime=0.35)
 PATINA = material('patina', (0.1, 0.2, 0.155), (0.13, 0.1, 0.05), 'metal', 0.7, 0.3, edge=(0.6, 0.44, 0.22), wear=0.7, bump=0.01, radius=0.02, grime=0.4)
 HULL = material('archhull', (0.24, 0.15, 0.085), (0.1, 0.062, 0.038), 'wood', 0.75, edge=(0.46, 0.33, 0.2), wear=0.6, bump=0.016, vary=0.6)
@@ -40,30 +38,6 @@ def chunk(c, s, mat, cuts=5, rot=None, deep=0.8, back=True):
     r = rot or R(ri(-0.07, 0.07), ri(-0.16, 0.16), ri(-0.06, 0.06))
     out = Piece([V(c) + r @ V((v.co.x * s[0], v.co.y * s[1], v.co.z * s[2])) for v in m.verts], [tuple(v.index for v in f.verts) for f in m.faces if back or keep(r @ f.normal)], mat)
     m.free()
-    return out
-
-
-def cliff(k):
-    """Vách nứt dọc: vài trụ đá cao thấp thụt thò, tảng cạnh lấn vào nhau; thớ đá nghiêng cùng một chiều. Hai bên thấp dần để khối nọ lồng vào khối kia."""
-    lean, out, x = (0.1, -0.13, 0.05)[k], [], -1.45
-    for w, top, z, cut in [[(0.75, -0.95, -0.05, 1.3), (1.15, 0, 0.1, 1.9), (0.62, -0.4, 0.2, 0.9), (0.6, -1.25, 0.0, 1.5)], [(1.25, -0.12, 0.05, 1.3), (0.6, -1.05, 0.28, 1.0), (0.95, 0, -0.1, 2.1)], [(0.6, -0.5, 0.05, 1.0), (0.6, -1.3, 0.25, 1.2), (0.7, -0.25, 0.0, 1.6), (0.9, 0, -0.1, 1.1)]][k]:
-        y, n = top, 0
-        while y > -3.3:
-            h = min(cut * ri(0.8, 1.25), y + 3.6)
-            c = V((x + w / 2 + lean * (y - h / 2) * -0.4, y - h / 2, z + n * 0.16 + ri(-0.08, 0.14) - 0.1))
-            out.append(chunk(c, (w * ri(1.12, 1.35), h * 1.08, ri(1.05, 1.4)), CRAG, 7, R(ri(-0.06, 0.1), ri(-0.35, 0.35), lean + ri(-0.07, 0.07)), 0.62, False))
-            y, n = y - h, n + 1
-        x += w
-    # Phiến mỏng tróc ra trước mặt, mảnh vỡ kẹt trên bậc
-    out += [chunk((ri(-1.1, 1.1), ri(-2.4, -1.2), ri(0.62, 0.78)), (ri(0.35, 0.6), ri(0.9, 1.5), 0.34), CRAG, 5, R(0.12, ri(-0.3, 0.3), lean), 0.6, False) for _ in range(2)]
-    return out + [chunk((ri(-1.1, 1.1), ri(-1.5, -0.5), ri(0.5, 0.72)), [ri(0.18, 0.4) for _ in range(3)], CRAG, 4, R(ri(0, 3), ri(0, 3), 0), 0.6) for _ in range(3)]
-
-
-def rubble():
-    """Đống đá lở dưới chân vách: to ở trong, vụn ở ngoài."""
-    out = []
-    for x, z, s in ((-0.55, -0.25, 0.62), (0.2, -0.35, 0.78), (0.8, -0.1, 0.5), (-0.1, 0.2, 0.42), (-0.95, 0.15, 0.32), (0.5, 0.38, 0.3), (-0.5, 0.48, 0.24), (0.95, 0.42, 0.2), (0.1, 0.62, 0.18)):
-        out.append(chunk((x, s * 0.3, z), (s * 1.2, s * 0.85, s), CRAG, 5 if s > 0.3 else 3, R(ri(-0.4, 0.4), ri(0, 3), ri(-0.4, 0.4))))
     return out
 
 
@@ -235,9 +209,6 @@ def shards():
     return out + [chunk((x, y, z), (s, s * 1.3, s), RIFT, 4, R(ri(0, 2), ri(0, 2), 0)) for x, y, z, s in ((-0.35, 2.3, 0.1, 0.2), (0.3, 2.75, -0.05, 0.24), (0.0, 3.05, 0.1, 0.13))]
 
 
-for k in range(3):
-    add('cliff_block%d' % k, cliff(k), 0.62)
-add('cliff_rubble', rubble(), 0.6)
 add('canh_bell', bell(), 0.8)
 for name, draw in (('tau', ship), ('bang', frozen), ('sat', forge), ('xuong', bones), ('cuoi', wedding), ('vuc', tear)):
     add('canh_cong_' + name, draw(), 0.62)

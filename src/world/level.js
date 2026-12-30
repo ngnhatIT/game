@@ -6,9 +6,10 @@ import { lookOf } from '../fx/looks.js';
 import { MOON_DIR } from './lighting.js';
 import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch, wallDecor } from './props.js';
 import { TOWN, paving, postern } from './townProps.js';
-import { CRAG, cullProps, instanceProps } from './propModels.js';
+import { cragMaterial, cullProps, instanceProps } from './propModels.js';
 import { WILD, buildBorder, landmarkSite, scatterWild, sigil } from './wildProps.js';
 import { HALLS, abyss, chasm, dressHall, ferryFloor, hallCap, hallHalos, hallLitter, hallProp, hallRing, dryCells, pourHall } from './themes/halls.js';
+import { beams, deepen } from './themes/hallDepth.js';
 import { GROUND, GROUND_SPAN, SURFACES, TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flameSources } from './torches.js';
 
@@ -80,18 +81,18 @@ const CUTAWAY = /* glsl */`
   }`;
 
 /** Tường, cột, đá rời: vân sinh bằng code, thêm vệt nước, bùn ở chân và lớp phủ mặt ngửa. */
-function stoneMaterial(maps, relief, uniforms, cliff = false) {
+function stoneMaterial(maps, relief, uniforms) {
   const m = new THREE.MeshStandardMaterial({ ...maps, vertexColors: true, metalness: 0 });
   m.normalScale.setScalar(relief);
-  m.customProgramCacheKey = () => (cliff ? 'cliff' : 'stone');
+  m.customProgramCacheKey = () => 'stone';
   m.onBeforeCompile = (s) => {
-    for (const k of ['uBake', 'uNoise', 'uSpan', 'uFocus', 'uWater', 'uDirt', 'uDust', 'uMoss']) s.uniforms[k] = uniforms[k];
+    for (const k of ['uBake', 'uNoise', 'uSpan', 'uFocus', 'uWater', 'uDirt', 'uDust']) s.uniforms[k] = uniforms[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFace;')
       // Hình học tĩnh đã ở tọa độ world.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position; vFace = normal;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWorld; varying vec3 vFace; uniform sampler2D uBake, uNoise; uniform float uSpan; uniform vec3 uFocus, uWater; uniform vec4 uDirt, uDust, uMoss;`)
+        varying vec3 vWorld; varying vec3 vFace; uniform sampler2D uBake, uNoise; uniform float uSpan; uniform vec3 uFocus, uWater; uniform vec4 uDirt, uDust;`)
       .replace('#include <color_fragment>', `float relief = diffuseColor.a; diffuseColor.a = 1.0;
         ${CUTAWAY}
         #include <color_fragment>
@@ -105,7 +106,6 @@ function stoneMaterial(maps, relief, uniforms, cliff = false) {
         diffuseColor.rgb = mix(diffuseColor.rgb, uDirt.rgb * (0.6 + macro.g) * shade, side * uDirt.a * smoothstep(1.25, 0.1, vWorld.y + (macro.g - 0.5) * 1.8));
         // Tro hoặc tuyết phủ mặt ngửa lên trời.
         float dust = uDust.a * smoothstep(0.6, 0.92, vFace.y) * smoothstep(0.42, 0.7, macro.a * 0.5 + macro.g * 0.35 + (1.0 - relief) * 0.2);
-        ${cliff ? CRAG : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, uDust.rgb * (0.7 + relief * 0.5) * shade, dust);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5, side * (1.0 - streak) * uWater.y);')
       .replace('#include <lights_fragment_maps>', '') // không ăn môi trường phản chiếu: chỉ để cho giáp và vũ khí
@@ -442,7 +442,7 @@ export function buildLevel(scene, dungeon, rng) {
   const brick = d.wild ? null : stone('wall'), rock = stone('rock');
   const materials = {
     floor: groundMaterial(hall?.floor ?? SURFACES[look.replace('rift:', '')] ?? (soil ? SURFACES.wild : SURFACES.crypt1), soil, uniforms),
-    wall: brick ? stoneMaterial(brick, 1, uniforms) : stoneMaterial(rock, 0.55, uniforms, true),
+    wall: brick ? stoneMaterial(brick, 1, uniforms) : cragMaterial(uniforms),
     trim: stoneMaterial(rock, 0.55, uniforms),
   };
   if (hall?.deck) (materials.deck = groundMaterial([hall.deck, 'mud'], soil, uniforms)).color.setRGB(...hall.plank);
@@ -537,13 +537,14 @@ export function buildLevel(scene, dungeon, rng) {
 
   const panes = hall && dressHall(d, chunkAt, wallHeight, flames);
   if (!d.wild && !d.town && !hall?.pier) chasm(d, chunkAt, wallHeight);
+  if (hall) deepen(scene, d, chunkAt, wallHeight, uniforms);
   if (!hall || d.region === 'den') wallDecor(d, chunkAt, flames);
   instanceProps(scene, chunks.flatMap(({ trim }) => trim.props), uniforms);
 
   const mist = fogPlane(uniforms, d), sea = d.wild ? mistSea(uniforms, d.theme.sea) : !d.town && !hall?.pier && mistSea(uniforms, abyss(d));
   scene.add(mist);
   if (sea) scene.add(sea);
-  if (shafts.length) scene.add(moonShafts(shafts, uniforms, moonlight));
+  if (shafts.length) scene.add(moonShafts(hall ? [...shafts, ...beams(d)] : shafts, uniforms, moonlight));
   const river = hall && pourHall(scene, d, uniforms, panes);
   scene.add(createHalos([...sources.filter((s) => s.halo !== false), ...(hall ? hallHalos(d) : [])], uniforms), createFlames(flames, uniforms));
   if (d.town || d.wild) {

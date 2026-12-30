@@ -1,4 +1,4 @@
-"""Khổng Lồ Tro: vượn đá chống nắm đấm, lưng mọc trụ bazan, lõi nung trong lồng ngực. Chạy: npm run models -- colossus
+"""Khổng Lồ Tro: vượn đá chống nắm đấm, đầu sừng ngẩng khỏi vai, sống lưng một hàng gai bazan, lõi nung trong lồng ngực. Chạy: npm run models -- colossus
 
 armor0 là lớp giáp than vỡ được: ẩn đi thì thân dung nham và lõi lộ ra.
 """
@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import giant
 
 SHAPE = {'hips': ((0, -0.02, 0.58), (0, -0.02, 0.74)), 'spine': ((0, -0.02, 0.74), (0, 0, 0.93)), 'chest': ((0, 0, 0.93), (0, 0.05, 1.42)),
-         'neck': ((0, 0.16, 1.34), (0, 0.28, 1.37)), 'head': ((0, 0.28, 1.37), (0, 0.5, 1.38)), 'weapon': ((0.73, 0.08, 0.4), (0.74, 0.12, 0.14))}
-EXTRA = {'core': ('chest', (0, 0.17, 1.12), (0, 0.3, 1.12)), 'jaw': ('head', (0, 0.32, 1.31), (0, 0.5, 1.24))}
+         'neck': ((0, 0.12, 1.36), (0, 0.27, 1.53)), 'head': ((0, 0.27, 1.53), (0, 0.55, 1.58)), 'weapon': ((0.73, 0.08, 0.4), (0.74, 0.12, 0.14))}
+EXTRA = {'core': ('chest', (0, 0.17, 1.12), (0, 0.3, 1.12)), 'jaw': ('head', (0, 0.34, 1.47), (0, 0.55, 1.4))}
 for s, k in (('R', 1), ('L', -1)):
     SHAPE |= {f'clav_{s}': ((0.16 * k, 0.02, 1.34), (0.46 * k, 0.02, 1.38)), f'arm_{s}': ((0.46 * k, 0.02, 1.38), (0.68 * k, -0.06, 0.94)),
               f'fore_{s}': ((0.68 * k, -0.06, 0.94), (0.73 * k, 0.08, 0.42)), f'hand_{s}': ((0.73 * k, 0.08, 0.42), (0.74 * k, 0.12, 0.16)),
@@ -79,7 +79,7 @@ def column(base, tip, r, w, mat=BASALT, cap=None):
 W_BODY = seg_weights(arm, SEGS, ['hips', 'spine', 'chest', 'neck'], 6)
 # ---------- thân dung nham ----------
 torso = [curve([(0, -0.02, 0.6), (0, -0.02, 0.78), (0, 0, 1.0), (0, 0.02, 1.24), (0, 0.04, 1.38)], [0.24, 0.2, 0.31, 0.38, 0.24], MAGMA, 'hips', seg=16, n=10),
-         curve([(0, 0.02, 1.32), (0, 0.18, 1.35), (0, 0.3, 1.37)], [0.2, 0.13, 0.1], MAGMA, 'neck', seg=12, n=4), ball((0, -0.03, 0.62), (0.27, 0.2, 0.16), MAGMA, 'hips')]
+         curve([(0, 0.0, 1.3), (0, 0.13, 1.42), (0, 0.29, 1.54)], [0.24, 0.17, 0.13], MAGMA, 'neck', seg=12, n=4), ball((0, -0.03, 0.62), (0.27, 0.2, 0.16), MAGMA, 'hips')]
 torso += both([ball((0.3, 0.02, 1.33), (0.22, 0.2, 0.17), MAGMA, 'chest')])
 body = [blob(torso, MAGMA, W_BODY, voxel=0.025, smooth=4, tris=2200, cut=[ball((0, 0.4, 1.12), (0.17, 0.24, 0.19), MAGMA, 'chest')])]
 body += [ball((0, 0.2, 1.12), (0.15, 0.12, 0.17), CORE, 'core', seg=14, rings=9)]
@@ -89,24 +89,38 @@ for i in range(7):  # lưỡi lửa quanh lõi
     body.append(curve([(x * 0.1, 0.26, 1.12 + y * 0.11), (x * 0.2, 0.33, 1.12 + y * 0.22), (x * 0.17, 0.4, 1.12 + y * 0.2)], [0.035, 0.03, 0.003], HOT, 'core', seg=5, n=4))
 body += both([curve([(0.19 - 0.02 * (i % 3), 0.35, 1.31 - i * 0.12), (0.26, 0.34, 1.3 - i * 0.12), (0.36, 0.2, 1.31 - i * 0.12), (0.33, 0.0, 1.34 - i * 0.12)], [0.012, 0.04, 0.05, 0.03], ROCK, 'chest', seg=5, n=6) for i in range(4)])
 
-# Lưng: rừng trụ bazan, miệng trụ còn đỏ. Nhìn từ camera là nhận ra ngay.
-for i in range(19):
-    a, q = i * 2.4, math.sqrt((i + 0.5) / 19)
-    x, y = math.cos(a) * q * 0.38, math.sin(a) * q * 0.2 - 0.17
-    h = 0.62 * (1 - 0.72 * q) + rnd.uniform(-0.05, 0.08)
-    body += column((x, y, 1.18 - abs(x) * 0.2), (x * 1.35, y * 1.25 - 0.1 - h * 0.25, 1.4 + h), rnd.uniform(0.07, 0.1), 'chest', cap=HOT if i % 3 == 0 else None)
-for i in range(5):
-    body.append(boulder((0, -0.2 - 0.02 * i, 0.7 + i * 0.1), (0.13, 0.09, 0.07), 'hips' if i < 1 else 'spine' if i < 3 else 'chest', turn=i * 40))
+# Lưng: hai bả vai đá ôm lấy sống lưng nứt đỏ, một hàng gai chạy từ gáy xuống hông. Nhìn từ sau thấy rõ vai, eo, sống lưng.
+def plate(c, size, w, yaw=0, pitch=0, roll=0, mat=ROCK):
+    """Mảng cơ đá: khối dẹt cạnh tròn, mặt đẽo."""
+    p = ellipsoid(C(c), size, mat, w, seg=12, rings=7, rot=rot('Z', -yaw) @ rot('X', pitch) @ rot('Y', -roll))
+    mid = C(c)
+    for i, v in enumerate(p.verts):
+        d = v - mid
+        n = math.sin(v.x * 23 + v.z * 9) * math.sin(v.y * 19 + v.z * 27)
+        p.verts[i] = mid + d * (1 + 0.1 * n)
+    return p
+
+
+body += both([plate((0.2, -0.17, 1.26), (0.2, 0.13, 0.2), 'chest', yaw=-14, pitch=-12), plate((0.17, -0.2, 1.0), (0.15, 0.1, 0.16), 'chest', yaw=-10), plate((0.33, -0.08, 1.06), (0.12, 0.14, 0.2), 'chest', roll=-10),
+              plate((0.12, -0.19, 0.8), (0.11, 0.08, 0.11), 'spine', yaw=-8)])
+for i, (y, z, h, r) in enumerate(((-0.02, 1.42, 0.3, 0.075), (-0.15, 1.36, 0.42, 0.09), (-0.24, 1.22, 0.4, 0.085), (-0.27, 1.06, 0.32, 0.075), (-0.25, 0.9, 0.24, 0.065), (-0.22, 0.75, 0.17, 0.055))):
+    body += column((0, y + 0.06, z - 0.04), (0, y - h * 0.62, z + h * 0.72), r, 'chest' if z > 1 else 'spine' if z > 0.78 else 'hips', cap=HOT if i in (1, 3) else None)
 for i in range(9):  # hông
     a = i / 9 * 2 * math.pi
     body.append(boulder((math.sin(a) * 0.24, math.cos(a) * 0.17 - 0.02, 0.6 + 0.04 * (i % 2)), (0.1, 0.075, 0.11), 'hips', turn=math.degrees(a)))
 
-# ---------- đầu: nhỏ, thụt giữa hai vai, hàm như lò ----------
-skull_core = [ball((0, 0.33, 1.4), (0.13, 0.14, 0.11), ROCK, 'head'), ball((0, 0.44, 1.43), (0.125, 0.07, 0.04), ROCK, 'head'), ball((0, 0.44, 1.35), (0.085, 0.08, 0.05), ROCK, 'head')]
-body.append(blob(skull_core, ROCK, 'head', voxel=0.014, smooth=2, tris=620, cut=[ball((k * 0.055, 0.51, 1.395), (0.034, 0.05, 0.017), ROCK, 'head') for k in (1, -1)]))
-body += both([ball((0.055, 0.47, 1.395), (0.03, 0.02, 0.014), CORE, 'head', seg=7, rings=5)])
-body += [boulder((0, 0.42, 1.27), (0.12, 0.13, 0.055), 'jaw', rough=0.1), ball((0, 0.42, 1.315), (0.085, 0.1, 0.02), HOT, 'jaw', seg=9, rings=5)]
-body += both([spike((0.03 + i * 0.032, 0.53 - i * 0.03, 1.29), (0.032 + i * 0.034, 0.545 - i * 0.03, 1.355), 0.016, CRUST, 'jaw', seg=4, n=2) for i in range(2)])
+# ---------- đầu: ngẩng hẳn khỏi vai, hai sừng cong, hàm như lò ----------
+H = lambda x, y, z: (x * 1.5, 0.3 + (y - 0.3) * 1.45, 1.58 + (z - 1.39) * 1.5)
+K = lambda *r: tuple(v * 1.48 for v in r)
+skull_core = [ball(H(0, 0.33, 1.4), K(0.13, 0.14, 0.11), ROCK, 'head'), ball(H(0, 0.44, 1.43), K(0.125, 0.07, 0.04), ROCK, 'head'), ball(H(0, 0.44, 1.35), K(0.085, 0.08, 0.05), ROCK, 'head')]
+skull_core += both([ball(H(0.1, 0.37, 1.36), K(0.045, 0.08, 0.06), ROCK, 'head')])
+body.append(blob(skull_core, ROCK, 'head', voxel=0.02, smooth=2, tris=760, cut=[ball(H(k * 0.055, 0.51, 1.395), K(0.036, 0.05, 0.019), ROCK, 'head') for k in (1, -1)]))
+body += both([ball(H(0.055, 0.47, 1.395), K(0.032, 0.02, 0.016), CORE, 'head', seg=7, rings=5)])
+body += [boulder(H(0, 0.42, 1.27), K(0.12, 0.13, 0.055), 'jaw', rough=0.1), ball(H(0, 0.42, 1.315), K(0.085, 0.1, 0.02), HOT, 'jaw', seg=9, rings=5)]
+body += both([spike(H(0.03 + i * 0.032, 0.53 - i * 0.03, 1.29), H(0.032 + i * 0.034, 0.545 - i * 0.03, 1.355), 0.024, CRUST, 'jaw', seg=4, n=2) for i in range(2)])
+# Sừng vươn ngang rồi cong lên, đầu sừng còn đỏ: nhìn từ hướng nào cũng biết đâu là đầu.
+body += both([curve([H(0.09, 0.32, 1.45), H(0.2, 0.28, 1.5), H(0.29, 0.29, 1.62), H(0.27, 0.36, 1.75)], [0.085, 0.07, 0.048, 0.012], BASALT, 'head', seg=7, n=9), curve([H(0.285, 0.31, 1.68), H(0.268, 0.365, 1.765)], [0.03, 0.006], HOT, 'head', seg=6, n=2)])
+body += [curve([H(0, 0.36, 1.52), H(0.012, 0.28, 1.51), H(-0.01, 0.2, 1.44)], [0.012, 0.024, 0.01], HOT, 'head', seg=5, n=5)]  # vết nứt đỏ chạy qua đỉnh sọ
 
 
 def limbs():
@@ -161,11 +175,11 @@ def slab(c, size, w, yaw=0, pitch=0, roll=0, mat=CRUST):
 
 armor0 = [slab((0, 0.47, 1.04), (0.3, 0.1, 0.26), 'chest', pitch=-14), slab((0, 0.45, 1.24), (0.26, 0.1, 0.16), 'chest', pitch=14)]
 half = [slab((0.24, 0.41, 1.15), (0.27, 0.12, 0.38), 'chest', yaw=30), slab((0.4, 0.23, 1.12), (0.24, 0.12, 0.34), 'chest', yaw=66), slab((0.17, 0.3, 0.87), (0.26, 0.11, 0.17), 'spine', yaw=24, pitch=-16),
-        slab((0.2, 0.33, 1.44), (0.2, 0.13, 0.2), 'chest', yaw=30, pitch=20), slab((0.13, 0.2, 0.68), (0.2, 0.1, 0.22), 'hips', yaw=18)]
-# Vai: bệ đá đội cụm trụ bazan, nở ngang hẳn ra.
-half += [boulder((0.55, 0.0, 1.45), (0.27, 0.27, 0.19), 'clav_R', CRUST, seg=11, rings=7, rough=0.08), slab((0.66, 0.05, 1.33), (0.14, 0.36, 0.26), 'clav_R', roll=-24)]
-for x, y, h, r in ((0.5, -0.06, 0.36, 0.085), (0.62, -0.1, 0.28, 0.08), (0.56, 0.08, 0.24, 0.08), (0.42, 0.08, 0.2, 0.07), (0.7, 0.04, 0.17, 0.07), (0.45, -0.19, 0.26, 0.07)):
-    half += column((x, y, 1.45), (x * 1.18, y * 1.2 - 0.04, 1.5 + h), r, 'clav_R', cap=HOT if h > 0.25 else None)
+        slab((0.24, 0.31, 1.38), (0.2, 0.12, 0.16), 'chest', yaw=30, pitch=20), slab((0.13, 0.2, 0.68), (0.2, 0.1, 0.22), 'hips', yaw=18)]
+# Vai: tảng tròn lớn tách hẳn khỏi đầu, ba gai ngắn mọc ra ngoài.
+half += [boulder((0.57, 0.0, 1.43), (0.25, 0.27, 0.2), 'clav_R', CRUST, seg=13, rings=8, rough=0.06), slab((0.69, 0.05, 1.29), (0.13, 0.36, 0.26), 'clav_R', roll=-24)]
+for x, y, h, r in ((0.66, -0.12, 0.26, 0.075), (0.72, 0.04, 0.22, 0.07), (0.6, -0.2, 0.18, 0.06)):
+    half += column((x, y, 1.47), (x + h * 0.75, y * 1.25 - 0.02, 1.5 + h * 0.8), r, 'clav_R', cap=HOT if h > 0.25 else None)
 # Bao tay và giáp chân.
 for i, th in enumerate((-70, -15, 40, 95, 150)):
     a = math.radians(th)
@@ -174,7 +188,7 @@ half += [spike((0.82, -0.08, 0.86), (0.98, -0.2, 1.06), 0.07, BASALT, 'fore_R', 
 armor0 += both(half)
 for i in range(5):  # gờ trán che đầu
     x = (i - 2) * 0.075
-    armor0.append(slab((x, 0.41 - abs(x) * 0.4, 1.51 - abs(x) * 0.3), (0.085, 0.2, 0.07), 'head', pitch=-12, yaw=x * 140, mat=BASALT))
+    armor0.append(slab(H(x, 0.43 - abs(x) * 0.4, 1.49 - abs(x) * 0.3), K(0.085, 0.17, 0.05), 'head', pitch=-12, yaw=x * 140, mat=BASALT))
 # Than còn đỏ lọt qua khe giáp ngực: chỗ yếu luôn đoán được.
 armor0 += [curve([(0.0, 0.525, 1.16 + 0.1), (0.02, 0.535, 1.16), (-0.015, 0.53, 1.02)], [0.012, 0.02, 0.008], HOT, 'chest', seg=5, n=5)]
 

@@ -56,7 +56,7 @@ function finish(data, size, colorSpace) {
 /** Vân mặt đất nướng từ Blender (tools/blender/ground.py): `map` là màu kèm độ cao ở alpha, `detail` là pháp tuyến x, y và độ nhám. Dùng chung mọi vùng nên không được hủy theo vùng. */
 export const GROUND = {};
 /** Một lần lặp phủ bao nhiêu đơn vị world, theo `span` trong ground.py. */
-export const GROUND_SPAN = { soil: 6, flag: 8, ash: 7, mud: 7, snow: 8, tile: 8, paver: 8, knuckle: 8, ice: 8, deck: 6, slate: 8, salt: 8, quay: 7, pier: 6, reef: 7, parish: 8, sluice: 8, marrow: 8, raft: 8, brine: 8, herring: 7 };
+export const GROUND_SPAN = { soil: 6, flag: 8, ash: 7, mud: 7, snow: 8, tile: 8, paver: 8, knuckle: 8, ice: 8, deck: 6, slate: 8, salt: 8, quay: 7, pier: 6, reef: 7, parish: 8, sluice: 8, marrow: 8, raft: 8, brine: 8, herring: 7, crag: 4 };
 /** Hai chất của mỗi vùng: nền chính, và chất tràn lên theo mảng (màu lấy từ `dust`, không có thì `dirt` trong looks.js). */
 export const SURFACES = {
   town: ['flag', 'soil'], wild: ['soil', 'mud'], swamp: ['mud', 'soil'], ash: ['ash', 'ash'], abbey: ['flag', 'snow'], frost: ['snow', 'snow'],
