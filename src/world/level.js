@@ -279,12 +279,12 @@ function buildWall(wall, trim, art, d, x, z, h, rng, torchCells) {
   for (const i of [-1, 1]) for (const j of [-1, 1]) {
     if (rng.chance(0.06)) continue;
     const ox = wallHeight(d, x + i, z) < h ? 0.09 : 0, oz = wallHeight(d, x, z + j) < h ? 0.09 : 0;
-    const px = wx + i * (0.5 + ox / 2), pz = wz + j * (0.5 + oz / 2), light = fade(px, pz) * rng.range(0.8, 1.1);
-    if (light < 0.03) continue;
-    const lift = rng.range(0, 0.07);
-    if (hallCap(d, trim, wx + i * 0.5, h - 0.12 + lift, wz + j * 0.5, light)) { for (let k = 0; k < 3; k++) rng.next(); continue; } // giữ nhịp chuỗi của hang cũ
+    const px = wx + i * (0.5 + ox / 2), pz = wz + j * (0.5 + oz / 2), shade = rng.range(0.8, 1.1), light = fade(px, pz) * shade;
+    // Phiến ở xa trước đây chìm hẳn trong tối nên bị bỏ: giờ hiện mờ, bốc số từ chuỗi riêng để mọi vật rải phía sau không đổi chỗ.
+    const far = !bare && (1 - smooth(0.4, 1.9, nearest(d, px, pz, true))) * shade < 0.03, r = far ? makeRng(x * 7919 + z * 104729 + i + 3 * j) : rng, lift = r.range(0, 0.07);
+    if (hallCap(d, trim, wx + i * 0.5, h - 0.12 + lift, wz + j * 0.5, light)) { for (let k = 0; k < 3; k++) r.next(); continue; } // giữ nhịp chuỗi của hang cũ
     trim.at(px, 0, pz).add(SHAPE.box, [0, h - 0.12 + lift, 0], [0.97 + ox, 0.24, 0.97 + oz], STONE.map((c) => c * light),
-      [rng.range(-0.02, 0.02), rng.range(-0.02, 0.02), rng.range(-0.02, 0.02)], false);
+      [r.range(-0.02, 0.02), r.range(-0.02, 0.02), r.range(-0.02, 0.02)], false);
   }
   if (!d.town) return;
   // Răng tường thành ở mép ngoài; phía gần camera thấp hơn để không che.

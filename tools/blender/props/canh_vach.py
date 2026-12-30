@@ -242,4 +242,4 @@ for name, draw in (('tau', ship), ('bang', frozen), ('sat', forge), ('xuong', bo
 add('canh_hang', cargo(), 0.75)
 add('canh_bang', crystals(), 0.65)
 add('canh_vun', shards(), 0.65)
-done(68)  # gói chung nhiều vùng: nén mạnh hơn cho nhẹ
+done(48)  # gói chung nhiều vùng: nén mạnh hơn cho nhẹ
