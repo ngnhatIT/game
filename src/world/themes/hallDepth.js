@@ -90,7 +90,7 @@ const DEEP = { // đáy nhìn qua lưới: [màu tối, màu sáng, tốc độ 
   foundry: [[0.25, 0.03, 0.005], [2.1, 0.62, 0.08], 0.05], sunken: [[0.004, 0.03, 0.03], [0.06, 0.42, 0.34], 0.03], icehall: [[0.01, 0.05, 0.1], [0.14, 0.5, 0.8], 0.004],
   ossuary: [[0.03, 0.02, 0.012], [0.62, 0.34, 0.12], 0.006], bridal: [[0.01, 0.02, 0.03], [0.34, 0.2, 0.22], 0.012], wreck: [[0.004, 0.025, 0.03], [0.05, 0.36, 0.4], 0.04], mine: [[0.03, 0.016, 0.014], [0.6, 0.3, 0.16], 0.004],
 };
-function grate(uniforms, list, [low, high, flow], stone) {
+function grate(uniforms, list, [low, high, flow], stone, plank) {
   const p = [], r = [], ix = [];
   list.forEach(([a, b, c, e], n) => {
     p.push(a, 0.022, b, c, 0.022, b, a, 0.022, e, c, 0.022, e);
@@ -102,11 +102,11 @@ function grate(uniforms, list, [low, high, flow], stone) {
   g.setAttribute('aRect', new THREE.Float32BufferAttribute(r, 4));
   g.setIndex(ix);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { uNoise: uniforms.uNoise, uBake: uniforms.uBake, uSpan: uniforms.uSpan, uTime: uniforms.uTime, uLow: { value: new THREE.Vector3(...low) }, uHigh: { value: new THREE.Vector3(...high) }, uStone: { value: new THREE.Vector3(...stone) }, uFlow: { value: flow } },
+    uniforms: { uNoise: uniforms.uNoise, uBake: uniforms.uBake, uSpan: uniforms.uSpan, uTime: uniforms.uTime, uLow: { value: new THREE.Vector3(...low) }, uHigh: { value: new THREE.Vector3(...high) }, uStone: { value: new THREE.Vector3(...stone) }, uFlow: { value: flow }, uPlank: { value: plank ? 1 : 0 } },
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     vertexShader: 'attribute vec4 aRect; varying vec4 vRect; varying vec3 vWorld; void main() { vRect = aRect; vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise, uBake; uniform float uSpan, uTime, uFlow; uniform vec3 uLow, uHigh, uStone; varying vec4 vRect; varying vec3 vWorld;
+      uniform sampler2D uNoise, uBake; uniform float uSpan, uTime, uFlow, uPlank; uniform vec3 uLow, uHigh, uStone; varying vec4 vRect; varying vec3 vWorld;
       void main() {
         vec3 eye = normalize(vWorld - cameraPosition), fire = texture2D(uBake, vWorld.xz / uSpan).rgb;
         // Tia nhìn đi tiếp xuống hố: chạm đáy hay vách trước thì lấy màu ở đó, nên hố có chiều sâu thật khi người chơi di chuyển.
@@ -117,7 +117,7 @@ function grate(uniforms, list, [low, high, flow], stone) {
         if (down > 0.98) c = mix(uLow, uHigh, pow(smoothstep(0.3, 0.75, n.r * 0.6 + f.g * 0.4), 2.0));
         else {
           vec2 uv = vec2(wall.x < wall.y ? hit.z : hit.x, hit.y) * vec2(1.4, 2.4); float row = floor(uv.y); vec2 b = fract(vec2(uv.x + row * 0.5, uv.y));
-          float joint = smoothstep(0.0, 0.06, min(b.x, 1.0 - b.x)) * smoothstep(0.0, 0.1, min(b.y, 1.0 - b.y));
+          float joint = max(uPlank, smoothstep(0.0, 0.06, min(b.x, 1.0 - b.x))) * smoothstep(0.0, 0.1, min(b.y, 1.0 - b.y));
           c = uStone * (0.35 + 0.65 * joint) * (0.5 + n.g) * (fire * (1.0 - down) * 0.5 + vec3(0.05) * (1.0 - down) + uHigh * down * down * 0.55);
         }
         // Thanh sắt và khung viền nằm ở mặt sàn.
@@ -166,5 +166,5 @@ export function deepen(scene, d, chunkAt, wallHeight, uniforms) {
     if (name) b.prop(name, [0, o.top - topOf(name) * 1.35 * o.k, 0], 0, [o.k, 1.35 * o.k, o.k], dim(0.7));
   }
   const holes = pits(d);
-  if (holes.length) scene.add(grate(uniforms, holes, DEEP[id] ?? [[0.01, 0.012, 0.02], hall.shaft.map((v) => v * 0.45), 0.01], hall.stone));
+  if (holes.length) scene.add(grate(uniforms, holes, DEEP[id] ?? [[0.01, 0.012, 0.02], hall.shaft.map((v) => v * 0.45), 0.01], hall.stone, id === 'wreck')); // hố trong tàu ốp ván, không xây gạch
 }
