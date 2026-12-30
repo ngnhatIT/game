@@ -90,7 +90,8 @@ export function cragMaterial(uniforms, carved = false) {
         FACE(part.y, SY, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0))
         FACE(part.z, SZ, vec3(turn.z, 0.0, 0.0), vec3(0.0, 1.0, 0.0))
         lie = normalize(lie); grain /= part.x + part.y + part.z;
-        vec4 macro = texture2D(uNoise, vWorld.xz * 0.021 + vWorld.y * 0.013), tight = texture2D(uNoise, vWorld.xz * 0.19 + vWorld.y * 0.11);
+        vec2 flatAt = vWorld.xz - vWorld.y; // chiếu theo hướng nhìn của máy quay nên mặt nào thấy được cũng không giãn
+        vec4 macro = texture2D(uNoise, flatAt * 0.021), tight = texture2D(uNoise, flatAt * 0.19);
         float relief = stone.a, shade = min(dot(vColor.rgb, vec3(0.3333)) * 1.6, 1.0) * vCarve.x, side = 1.0 - smoothstep(0.35, 0.75, abs(up.y));
         diffuseColor.rgb *= stone.rgb * 1.25 * (0.72 + macro.r * 0.56) * (0.8 + 0.4 * tight.g);
         // Mép lồi bạc vì gió mưa, chỗ lõm bám bụi tối.
