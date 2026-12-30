@@ -200,8 +200,8 @@ const FS_MIST = /* glsl */`
     float n=fbm(q*2.7+vL*.5+vec2(0.,uTime*.25)), f=fbm(q*6.1-vL*.9+uTime*.3), lump=n*.72+f*.34, cut=.36+.36*vL;
     float d=smoothstep(cut,cut+.13,lump+.1*r);
     float shape=smoothstep(1.,.84,r+(f-.5)*.16)*mix(smoothstep(.08,.62,r),1.,.22); // thưa ở giữa để còn thấy người
-    float a=d*shape*uK*.5;
-    vec3 col=mix(vec3(.01,.002,.006),vec3(.15,.035,.06),clamp(vL*1.1+(f-.5)*1.1,0.,1.)); // tím rượu đục: đỏ tươi là màu báo đòn của quái
+    float a=d*shape*uK*.72;
+    vec3 col=mix(vec3(.012,.001,.004),vec3(.2,.022,.05),clamp(vL*1.1+(f-.5)*1.1,0.,1.)); // tím rượu đục: đỏ tươi là màu báo đòn của quái
     col+=vec3(.13,.09,.1)*smoothstep(.62,.8,f)*vL;
     float rim=vL<.01?exp(-pow(abs((r-.955)*34.),2.))*(.4+.8*n)*uK:0.;
     gl_FragColor=vec4(col*a+vec3(.17,.1,.11)*rim*.6,a+rim*.55*(1.-a));
@@ -219,7 +219,9 @@ const VS_WAVE = /* glsl */`${NOISE}
     lag+=smoothstep(.6,.95,position.y)*.75*(1.-vn(vec2(x*3.+uSeed,uTime*3.))); // ngọn sóng vươn ra thành ngón, không vượt mũi
     lag+=smoothstep(.45,1.,side)*(1.1+1.5*vn(vec2(x*2.3+uSeed,uTime*2.))); // hai bên lùi lại thành cánh cung, mũi vẫn đúng mép trúng đòn
     float slope=(crest(x+.1)-crest(x-.1))*5.*uH*e;
-    float z=max(position.z*mix(.55,1.,uH)-lag+uFront,0.);
+    float born=smoothstep(0.,3.2,uFront); // vừa rời tay thì cả con sóng còn nhỏ: ép lại quanh người thay vì cắt phẳng ở vạch xuất phát
+    float z=uFront+max((position.z*mix(.55,1.,uH)-lag)*mix(.18,1.,born),-uFront*.96);
+    x*=mix(.3,1.,born); h*=mix(.45,1.,born);
     vN=normalize(mat3(modelMatrix)*vec3(-slope*position.y*${WAVE_H}*normal.y,normal.y,normal.z*max(h,.3)));
     vec4 w=modelMatrix*vec4(x,.05+position.y*h*${WAVE_H},z,1.);
     vW=w.xyz; vI=vec4(x,uv.y,position.y*h,uFront);
@@ -247,8 +249,9 @@ const FS_TRACK = /* glsl */`
   uniform float uW, uLen, uFront, uFade, uSeed; varying vec2 vP;
   void main(){
     vec2 p=vec2(vP.x*uW*.5,(vP.y*.5+.5)*uLen); float back=uFront-.35-p.y-.5*vn(vec2(p.x*1.7,uSeed)); if (back<0.) discard;
+    float half1=uW*.5*(1.-.85*exp(-p.y*.9)); // vệt máu xòe ra từ chân người tung, không bắt đầu bằng một vạch ngang
     float n=fbm(vec2(p.x*1.7,p.y*.45)+uSeed), n2=fbm(p*2.6+uSeed);
-    float edge=smoothstep(0.,.35,uW*.5-abs(p.x)-(n2-.2)*.9-.9*vn(vec2(p.y*1.1,uSeed+sign(p.x)*5.)))*smoothstep(0.,.5,p.y+n2*.4);
+    float edge=smoothstep(0.,.35,half1-abs(p.x)-(n2-.2)*.9-.9*vn(vec2(p.y*1.1,uSeed+sign(p.x)*5.)))*smoothstep(.2,1.6,p.y+n2*.8)*smoothstep(0.,.5,back);
     float dry=.26+back*.022+(1.-uFade)*.55, body=smoothstep(dry,dry+.12,n*.6+n2*.4)*edge;
     vec3 c=mix(vec3(.016,.001,.001),vec3(.07,.003,.003),n2)+vec3(.12,.03,.022)*smoothstep(.66,.74,n2)*smoothstep(.8,.72,n2)*.4;
     gl_FragColor=vec4(c,.88)*body*smoothstep(0.,.35,uFade);
@@ -301,7 +304,7 @@ const VS_VEIN = /* glsl */`
   void main(){
     float t=uGone+(uGrow-uGone)*position.x, l=length(uTo-uFrom), lump=pow(max(.5+.5*sin(t*l*1.9-uTime*13.+uSeed+position.z*1.7),0.),4.);
     vec3 P=path(t,position.z), T=normalize(path(t+.01,position.z)-path(t-.01,position.z)), S=normalize(cross(T,vec3(.02,1.,.03))), B=cross(T,S);
-    float w=(.055+.13*lump)*smoothstep(0.,.05,position.x)*smoothstep(1.,.95,position.x)*(position.z>.5?.7:1.);
+    float w=(.075+.13*lump)*smoothstep(0.,.05,position.x)*smoothstep(1.,.95,position.x)*(position.z>.5?.5:1.);
     vN=S*cos(position.y)+B*sin(position.y); vW=P+vN*w; vI=vec2(t*l,lump);
     gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
   }`;
@@ -309,7 +312,9 @@ const FS_VEIN = /* glsl */`${WET}
   uniform float uTime; varying vec3 vN, vW; varying vec2 vI;
   void main(){
     float n=fbm(vec2(vI.x*5.-uTime*7.,vW.y*6.));
-    gl_FragColor=vec4(wet(normalize(vN),vW,mix(vec3(.09,.006,.02),vec3(.34,.03,.07),n*.6+vI.y*.5),1.2),1.);
+    vec3 c=wet(normalize(vN),vW,mix(vec3(.12,.006,.02),vec3(.42,.03,.06),n*.6+vI.y*.5),1.4);
+    float face=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
+    gl_FragColor=vec4((c+vec3(.3,.02,.035)*vI.y*n)*(.3+.7*face),1.); // rìa sậm lại cho mạch máu ra khối tròn
   }`;
 
 // ---- Thân Huyết Quỷ: từng khối thịt gắn vào một xương của người chơi, dựng ngay trong tư thế nghỉ của khung xương.

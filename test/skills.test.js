@@ -192,6 +192,26 @@ test('vệt vũ khí không có NaN', () => {
   assert.ok(trail.pos.array.every(Number.isFinite));
 });
 
+test('vệt vũ khí: vung nhanh thì cong theo cung và tan hẳn ở đuôi, đưa chậm hay dừng hình thì không để vệt', () => {
+  const swing = (turn, frames, dt = DT) => {
+    const trail = new WeaponTrail(new THREE.Scene(), 0xffffff), base = new THREE.Object3D(), tip = new THREE.Object3D();
+    for (let i = 0; i < frames; i++) {
+      base.position.set(Math.sin(i * turn), 1, Math.cos(i * turn));
+      tip.position.copy(base.position).setX(base.position.x * 2.5).setZ(base.position.z * 2.5);
+      for (const o of [base, tip]) o.updateMatrixWorld();
+      trail.update(dt, base, tip, true);
+    }
+    const end = trail.mesh.geometry.drawRange.count / 24 * 5 + 5, uv = [...trail.uv.array.slice(0, end * 2)], P = trail.pos.array;
+    const ages = uv.filter((_, i) => i % 10 === 0), rim = ages.map((_, r) => Math.hypot(P[r * 15 + 12], P[r * 15 + 14]));
+    return { ages, rim };
+  };
+  const fast = swing(0.4, 6);
+  assert.ok(fast.rim.every((r) => Math.abs(r - 2.5) < 0.06), `mép lệch cung: ${Math.min(...fast.rim)}..${Math.max(...fast.rim)}`);
+  assert.ok(fast.ages[0] < 0.01 && fast.ages.at(-1) >= 0.999);
+  for (let i = 1; i < fast.ages.length; i++) assert.ok(fast.ages[i] >= fast.ages[i - 1] - 1e-6 && fast.ages[i] - fast.ages[i - 1] < 0.25, `đứt ở hàng ${i}`);
+  assert.ok(swing(0.02, 12).ages.every((a) => a >= 0.999), 'đưa chậm mà vẫn có vệt');
+});
+
 test('bộ Canh Mộ: xác nổ lan từng nhịp, không nổ lại con đã chết', () => {
   const g = world(null, [[0, 0], [2, 0, { hp: 5 }], [4, 0, { hp: 5 }], [9, 0, { hp: 5 }]]);
   for (const m of g.list) m.die = () => { m.alive = false; g.combat.corpseBurst(m); };
