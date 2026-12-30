@@ -10,7 +10,8 @@ const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
 
 const DOWN = /* glsl */`
 uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uThreshold; varying vec2 vUv;
-vec3 tap(vec2 o) { return min(texture2D(tSrc, vUv + o * uTexel).rgb, vec3(24.0)); }
+// Điểm hỏng (NaN) từ một shader chiêu mà lọt vào đây thì loang thành mảng trắng: bỏ nó đi.
+vec3 tap(vec2 o) { vec3 c = texture2D(tSrc, vUv + o * uTexel).rgb; return c.r + c.g + c.b >= 0.0 ? min(c, vec3(24.0)) : vec3(0.0); }
 void main() {
   vec3 c = tap(vec2(0.0)) * 0.5 + (tap(vec2(-1.0)) + tap(vec2(1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0))) * 0.125;
   if (uThreshold > 0.0) {
