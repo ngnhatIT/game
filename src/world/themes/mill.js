@@ -296,6 +296,7 @@ export default {
     hay: baked(hay, ['mill_hay0'], { spin: 0.4, k: [0.94, 1.01] }), stook: baked(stook, ['mill_hay1'], { spin: 3.14 }), scare: baked(scare, ['mill_scare0', 'mill_scare1'], { spin: 0.15, k: [0.96, 1.04] }),
     cart: baked(cart, ['mill_cart0'], { spin: 0.1 }), barn: baked(barn, ['mill_barn0'], { spin: 0.08, k: [0.98, 1.04] }), millstone: baked(stones, ['mill_stone0'], { spin: 0.6 }), sacks: baked(sacks, ['mill_sack0'], { spin: 0.6 }), shock: baked(shock, ['mill_shock0'], { spin: 3.14 }),
   },
+  moss: [0.2, 0.15, 0.05, 0.6],
   pebble: 'mill_pebble',
   scatter,
   finish,

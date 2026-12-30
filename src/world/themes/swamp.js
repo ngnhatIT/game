@@ -390,6 +390,7 @@ export default {
     hut: baked(hut, ['swamp_hut0'], { spin: 0, k: [1, 1], plus(b, rng, extra) { water(b, rng, extra, 1.85); extra.glow.add(SHAPE.box, [0.3, 1.2, 0.625], [0.12, 0.4, 0.01], [1.5, 0.55, 0.12], null, false); } }),
     hollow: baked(hollow, ['swamp_hollow0'], { spin: 0.3, k: [1, 1] }), rotLight: baked(rotLight, ['swamp_rotten0'], { spin: 3.14 }),
   },
+  moss: [0.06, 0.12, 0.03, 1],
   pebble: 'swamp_pebble',
   dress: meadow,
   scatter: {
