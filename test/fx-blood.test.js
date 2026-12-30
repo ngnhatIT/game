@@ -144,6 +144,23 @@ test('Sương Máu: người ẩn trong bóng sương, hiện lại đủ đồ 
   }
 });
 
+test('Sương Máu khi đang là Huyết Quỷ: không giấu thân quỷ; hết quỷ giữa chừng thì tan thành sương', () => {
+  const rig = { wanted: {}, parts: { body: { visible: true } }, setOutfit() {} }, me = { x: 0, z: 0, rig, demon: {} }, s = stage();
+  let on = true;
+  s.fx.mist(me, { duration: 60, valid: () => on });
+  s.run(0.3);
+  assert.equal(rig.parts.body.visible, true);
+  me.demon = null;
+  s.run(0.1);
+  assert.equal(rig.parts.body.visible, false);
+  me.demon = {}; // hóa quỷ giữa sương thì hiện lại ngay
+  s.run(0.1);
+  assert.equal(rig.parts.body.visible, true);
+  on = false;
+  s.run(0.3);
+  assert.equal(s.live(), 0);
+});
+
 test('mạch máu Hút Máu nối đúng hai người đang đi và buông tham chiếu khi hết giờ', () => {
   const s = stage(), foe = { x: 4, z: 0 }, me = { x: 0, z: 0 };
   s.fx.vein(foe, me, { duration: 0.5 });

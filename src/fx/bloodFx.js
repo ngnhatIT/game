@@ -601,7 +601,6 @@ export class BloodFx {
     Object.assign(o, { target, valid, r: radius, out: 0, rig: target.rig?.parts && target.rig.wanted ? target.rig : null });
     o.fog.scale.set(radius, 1, radius);
     o.wu.uLag.value.set(0, 0);
-    o.wraith.visible = Boolean(o.rig);
     this.stepMist(o, 0);
   }
 
@@ -614,8 +613,10 @@ export class BloodFx {
     obj.position.x = a.x; obj.position.z = a.z;
     const k = o.u.uK.value = o.wu.uK.value = clamp01(o.t / 0.18) * (1 - clamp01(o.out / 0.25));
     o.wu.uYaw.value = a.yaw ?? 0;
-    // Thay đồ giữa chừng sẽ bật áo lại nên ẩn mỗi khung.
-    if (o.rig && k > 0.45) for (const part of Object.values(o.rig.parts)) part.visible = false;
+    // Thay đồ giữa chừng sẽ bật áo lại nên ẩn mỗi khung. Đang là Huyết Quỷ thì giữ nguyên thân quỷ trong sương.
+    const melt = o.rig && !a.demon;
+    o.wraith.visible = Boolean(melt);
+    if (melt && k > 0.45) for (const part of Object.values(o.rig.parts)) part.visible = false;
     else this.gather(o);
     if (o.out >= 0.25) { o.target = o.valid = null; return true; }
     if (o.out > 0) return false;
