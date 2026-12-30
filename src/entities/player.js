@@ -78,6 +78,7 @@ export class Player extends Actor {
     this.dest = null;
     this.visit = null; // NPC hoặc cổng đang đi tới
     this.deniedAt = -9;
+    this.rooted = 0;
     this.stepAt = 0;
     this.aim = { x: 0, z: 0 };
     this.refreshStats();
@@ -146,8 +147,8 @@ export class Player extends Actor {
     let k = 1 + tree.sacrifice + (this.blessing?.might ?? 0) + this.sum('might') + (this.cls.might?.(this, m) ?? 0);
     if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
     if (m.elite) k += this.stats?.elite ?? 0;
-    if (this.sets?.marrow >= 4 && (m.slowUntil > g.time || m.stunUntil > g.time)) k += 0.15;
-    if (this.hp < this.maxHp / 2) k += 0.07 * tree.rank('blood_rage');
+    if (this.sets?.marrow >= 4 && this.rooted >= 1) k += 0.3;
+    if (this.hp < this.maxHp / 2) k += (this.sets?.blood >= 3 ? 0.25 : 0) + 0.07 * tree.rank('blood_rage');
     if (tree.has('grave_call')) k += 0.01 * tree.rank('grave_call') * Math.min(8, g.minions.active.filter((x) => x.alive).length);
     return k;
   }
@@ -269,11 +270,13 @@ export class Player extends Actor {
     return { ...this.wardrobe.look(equipment, this.sets), ring: equipment.ring?.rarity ?? null };
   }
 
-  deny(text) {
+  // `spot`: ô trên thanh dưới bị từ chối. Ô ấy tự giật và đỏ viền mỗi lần bấm, còn chữ chỉ nhắc thưa thớt.
+  deny(text, spot) {
     if (this.game.time - this.deniedAt < 0.6) return;
     this.deniedAt = this.game.time;
     this.game.audio.play('deny');
-    this.game.ui.toast(text, '#ffd08a');
+    this.game.ui.toast(text, '#ffd08a', undefined, spot === undefined ? undefined : text);
+    if (spot !== undefined) this.game.ui.hud?.balk(spot);
   }
 
   earn(xp) {
@@ -304,9 +307,9 @@ export class Player extends Actor {
   }
 
   drink() {
-    if (this.potion.cd > 0) return this.deny('Bình máu đang hồi');
-    if (!this.potions) return this.deny('Hết bình máu, hãy mua ở Thương Nhân');
-    if (this.hp >= this.maxHp) return this.deny('Máu đang đầy');
+    if (this.potion.cd > 0) return this.deny('Bình máu đang hồi', 'potion');
+    if (!this.potions) return this.deny('Hết bình máu, hãy mua ở Thương Nhân', 'potion');
+    if (this.hp >= this.maxHp) return this.deny('Máu đang đầy', 'potion');
     this.potions--;
     this.potion.cd = this.potion.cooldown;
     this.game.combat.heal(this, this.maxHp * POTION_HEAL);
@@ -315,10 +318,10 @@ export class Player extends Actor {
   }
 
   drinkEnergy() {
-    if (this.parched) return this.deny('Khát Hồn: không uống được bình năng lượng');
-    if (this.energyPotion.cd > 0) return this.deny('Bình năng lượng đang hồi');
-    if (!this.energyPotions) return this.deny('Hết bình năng lượng, hãy mua ở Thương Nhân');
-    if (this.energy >= this.maxEnergy) return this.deny('Năng lượng đang đầy');
+    if (this.parched) return this.deny('Khát Hồn: không uống được bình năng lượng', 'ether');
+    if (this.energyPotion.cd > 0) return this.deny('Bình năng lượng đang hồi', 'ether');
+    if (!this.energyPotions) return this.deny('Hết bình năng lượng, hãy mua ở Thương Nhân', 'ether');
+    if (this.energy >= this.maxEnergy) return this.deny('Năng lượng đang đầy', 'ether');
     this.energyPotions--;
     this.energyPotion.cd = this.energyPotion.cooldown;
     this.energy = Math.min(this.maxEnergy, this.energy + this.maxEnergy * POTION_HEAL);
@@ -329,20 +332,20 @@ export class Player extends Actor {
   tryCast(i, justPressed) {
     const s = this.skills[i];
     if (!s) {
-      if (justPressed) this.deny('Ô kỹ năng trống, bấm K để học chiêu');
+      if (justPressed) this.deny('Ô kỹ năng trống, bấm K để học chiêu', i);
       return;
     }
     if (this.game.time < this.mistUntil) return;
     // Huyết Ước: phần năng lượng thiếu trả bằng máu, luôn chừa lại đường sống.
     const short = Math.max(0, s.cost - this.energy), toll = short * 0.004 * this.maxHp;
     if (s.cd > 0 || (short && !(this.tree.has('blood_key') && this.hp > toll + 1))) {
-      if (justPressed) this.deny(s.cd > 0 ? 'Kỹ năng đang hồi' : 'Không đủ năng lượng');
+      if (justPressed) this.deny(s.cd > 0 ? 'Kỹ năng đang hồi' : 'Không đủ năng lượng', i);
       return;
     }
     this.yaw = yawTo(this, this.aim);
     const reason = s.cast(this.game, this, this.aim);
     if (reason) {
-      if (justPressed) this.deny(reason);
+      if (justPressed) this.deny(reason, i);
       return;
     }
     Object.assign(this.act, { skill: s, energy: s.cost - short, toll });
@@ -508,7 +511,9 @@ export class Player extends Actor {
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.008 * dt);
       for (const s of this.skillset) s.tick?.(g, this, dt);
       this.readInput();
+      const { x, z } = this;
       this.move(dt);
+      this.rooted = x === this.x && z === this.z ? this.rooted + dt : 0; // giây đứng yên
     } else this.anim.t = Math.min(1, this.anim.t + dt / 1.2);
     this.syncForm(dt);
     this.syncChill();

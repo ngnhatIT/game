@@ -209,9 +209,15 @@ test('bán món có ngọc: ngọc về túi, vàng đúng giá', () => {
   assert.equal(p.mats.topaz1, 1);
 });
 
-test('sát thương tinh anh chỉ tính lên tinh anh; Tủy Lạnh 4 món làm chậm rồi mới gây thêm', () => {
-  const p = Object.assign(Object.create(Player.prototype), { game: { time: 1 }, tree: new SkillTree(), paragon: new Paragon(), hp: 9, maxHp: 9, boon: null, stats: { elite: 0.2 }, sets: { marrow: 4 } }), m = { slowUntil: 0 };
+test('sát thương tinh anh chỉ tính lên tinh anh; Tủy Lạnh 4 món làm chậm và thưởng người đứng yên, Huyết Nguyệt thưởng người dưới nửa máu', () => {
+  const p = Object.assign(Object.create(Player.prototype), { game: { time: 1 }, tree: new SkillTree(), paragon: new Paragon(), hp: 9, maxHp: 9, boon: null, stats: { elite: 0.2 }, sets: { marrow: 4 }, rooted: 0 }), m = { slowUntil: 0 };
   assert.deepEqual([p.might(m), p.might({ elite: true }), p.might({ boss: true })], [1, 1.2, 1]);
   p.struck(m);
-  assert.deepEqual([m.slowUntil, p.might(m)], [2.5, 1.15]);
+  assert.deepEqual([m.slowUntil, p.might(m)], [2.5, 1]);
+  p.rooted = 1;
+  assert.equal(p.might(m), 1.3);
+  p.sets = { blood: 3 };
+  assert.equal(p.might(m), 1);
+  p.hp = 4;
+  assert.equal(p.might(m), 1.25);
 });

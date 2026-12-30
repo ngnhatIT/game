@@ -114,7 +114,7 @@ export class Drops {
   pickUp(d) {
     const g = this.game, { item } = d;
     if (!g.player.inventory.add(item)) {
-      g.ui.toast('Túi đồ đã đầy. Mở túi bán bớt đồ rác.', '#ff8a6a');
+      g.ui.toast('Túi đồ đã đầy. Mở túi bán bớt đồ rác.', '#ff8a6a', undefined, 'bag');
       return false;
     }
     this.remove(d);

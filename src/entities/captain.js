@@ -1,17 +1,17 @@
-import { BossCore } from './boss.js';
+import { BossCore, OPEN } from './boss.js';
 import { turn, yawTo } from './actor.js';
 import { moveCircle, nearestFree } from '../world/pathfinding.js';
 
 const TAU = Math.PI * 2, CHAIN = 4;
 const LAMP = 0xffd98a, FOAM = 0xcfe9e4, DEEP = 0x0e3a44;
-export const DOCK = { lanes: 4, warn: 1.75, pass: 1.15, bow: 2.6, damage: 60, over: 9 }; // `bow`: nửa chiều dài mũi tàu; `over`: tàu chạy quá mép bãi bao xa
-export const MIST = { life: 16, near: 2.1, light: 0.75, armor: 0.45, reward: 6, last: 0.7 }; // `light`: giây đứng cạnh để thắp; `last`: đòn trong sương nghỉ lâu hơn chừng này
+export const DOCK = { lanes: 4, warn: 1.75, pass: 1.15, bow: 2.6, damage: 60, over: 9, reward: 4.5, mend: 0.2 }; // `bow`: nửa chiều dài mũi tàu; `over`: tàu chạy quá mép bãi bao xa
+export const MIST = { life: 16, near: 2.1, light: 0.75, armor: 0.45, reward: 6.5, last: 0.7, mend: 0.09, gun: 0.16 }; // `gun`: phần máu mất vì một loạt pháo, mỗi đèn chưa thắp là một loạt; `light`: giây đứng cạnh để thắp; `last`: đòn trong sương nghỉ lâu hơn chừng này
 export const CREW = { count: 5, apart: 4.5, width: 2.5, warn: 2.1, frail: 0.01, damage: 34 };
 const PHASE2 = { title: 'CHUÔNG LÊN BOONG', sub: 'Thủy thủ đoàn đã vào vị trí', text: 'Ysmay Vorr: Tất cả lên boong! Ba trăm mười hai người đang đợi xuống tàu!' };
 
 export const CAPTAIN = {
-  type: 'captain', name: 'Thuyền Trưởng Ysmay Vorr', radius: 0.95, tier: 4.5, rank: 4.5, hp: 7400, late: 1, debut: { hp: 3, power: 1.8 }, leash: 25, color: 0x3fc6c0, dying: 4.4,
-  phases: [0.55], title: 'THUYỀN TRƯỞNG YSMAY VORR', sub: 'Đứng sang luồng có đèn', hint: 'Vorr nhìn thấy đèn trên bờ! Dồn sát thương ngay!',
+  type: 'captain', name: 'Thuyền Trưởng Ysmay Vorr', radius: 0.95, tier: 4.5, rank: 4.5, hp: 5400, late: 1, debut: { hp: 3, power: 1.8 }, leash: 25, color: 0x3fc6c0, dying: 4.4,
+  phases: [0.55], ward: 0.55, title: 'THUYỀN TRƯỞNG YSMAY VORR', sub: 'Thắp đủ ba đèn hiệu, đèn nào tắt là ăn pháo', hint: 'Vorr nhìn thấy đèn trên bờ! Dồn sát thương ngay!',
   aggro: 'Ysmay Vorr: Tránh khỏi cầu tàu. Tàu tôi đang vào.', fall: 'Ngoài khơi có một tiếng còi đáp lại. Đèn trên cầu tàu số chín vẫn sáng.',
 };
 
@@ -82,7 +82,7 @@ export class Captain extends BossCore {
   tidy() {
     for (const s of this.crew) if (s.alive) s.vanish();
     this.brood.length = this.ships.length = 0;
-    this.mist = null;
+    this.mist = this.run = null;
     this.fx.clear();
     // Ba đèn hiệu là đồ của bãi: lúc nào cũng đứng đó, tắt.
     for (const l of this.lamps) {
@@ -93,7 +93,7 @@ export class Captain extends BossCore {
 
   reset() {
     this.done = false;
-    this.rite = '';
+    this.rite = 'dock';
     super.reset();
   }
 
@@ -109,7 +109,7 @@ export class Captain extends BossCore {
     this.facing = g.time + 1; // từ lúc này bà mới quay lại
     this.next = g.time + 3.1;
     this.callAt = g.time + 12;
-    this.beats = 2; // nghi lễ đầu tới sớm để ai cũng kịp thấy bài học
+    this.beats = CHAIN; // mở trận bằng ngay sương mù để ai cũng kịp thấy bài học
     this.yaw = yawTo(g.player, this);
     this.perform('spawn', 1, 1.7, () => {
       g.camera.shake(0.7);
@@ -190,7 +190,7 @@ export class Captain extends BossCore {
       return;
     }
     if (this.beats >= CHAIN) {
-      if (this.done) return this.exhaust(2.6);
+      if (this.done) return this.exhaust(1.6);
       this.done = true;
       this.last = this.rite = this.rite === 'dock' ? 'fog' : 'dock';
     } else {
@@ -208,6 +208,7 @@ export class Captain extends BossCore {
     const g = this.game, n = this.phase === 2 ? 3 : 2, every = DOCK.warn * k + DOCK.pass; // đợt trước chạy hết mới báo đợt sau, vạch không chồng nhau
     this.perform('cast', 0.7, (n - 1) * every + DOCK.warn * k + DOCK.pass - 0.4, () => g.audio.play('shipBell', this), 'hail');
     g.audio.play('shipHorn', this);
+    this.run = { left: n, hits: 0 };
     let yaw = this.yaw + g.rng.pick([-1, 1]) * Math.PI / 2;
     for (let i = 0; i < n; i++) {
       const way = yaw;
@@ -252,11 +253,20 @@ export class Captain extends BossCore {
       for (const h of g.heroes) {
         if (!h.alive || w.seen.has(h) || Math.abs(this.laneOf(w, h).along - front) > DOCK.bow || this.spared(w, h)) continue;
         w.seen.add(h);
+        if (h === g.player && this.run) this.run.hits++;
         g.combat.hurtHero(h, DOCK.damage * this.power * (h.owner ? 0.5 : 1), this);
         this.spray(h, 30);
       }
     }
-    if (this.ships[0] && g.time > this.ships[0].at + DOCK.pass) this.ships.shift();
+    if (!this.ships[0] || g.time <= this.ships[0].at + DOCK.pass) return;
+    this.ships.shift();
+    if (!this.run || --this.run.left > 0) return;
+    // Đợt tàu cuối đã qua: tránh được cả thì bà mất đà, dính một lần thì thôi, dính nữa thì bà lấy lại sức.
+    const { hits } = this.run;
+    this.run = null;
+    if (hits) return hits > 1 ? this.mend(DOCK.mend) : undefined;
+    this.act = null;
+    this.exhaust(DOCK.reward, OPEN);
   }
 
   // Đứng yên ở đây thì có sắp mất máu không: đang ở luồng có tàu mà tàu chưa qua.
@@ -278,13 +288,17 @@ export class Captain extends BossCore {
       this.vulnerable = MIST.armor;
       g.audio.play('shipHorn', this);
       this.spray(this, 60);
-      g.ui.toast(this.fogged ? 'Sương lên. Thắp ba đèn hiệu!' : 'Bà không còn thấy bến. Đứng cạnh ba đèn hiệu ở mép bãi để thắp!', '#ffe0a0');
-      this.fogged = true;
+      g.ui.toast('Sương lên! Đứng cạnh từng đèn hiệu ở mép bãi để thắp, đủ ba đèn trước khi tàu nã pháo!', '#ffe0a0', undefined, 'đèn');
     }, 'fog');
   }
 
-  // Ngọn đèn chưa thắp gần nhất, cho đồng đội và người chơi máy biết phải đi đâu.
+  // Cho người chơi máy biết phải đi đâu: giữa luồng trống khi tàu đang vào, ngọn đèn chưa thắp gần nhất khi có sương.
   errand(e) {
+    const [w] = this.ships;
+    if (w) {
+      const { across, wide } = this.laneOf(w, e), need = (w.free + 0.5) * wide - w.far - across;
+      return Math.abs(need) > wide * 0.25 ? { x: e.x + w.cos * need, z: e.z - w.sin * need } : null;
+    }
     if (!this.mist) return null;
     let best = null;
     for (const l of this.lamps) if (!l.lit && (!best || Math.hypot(l.x - e.x, l.z - e.z) < Math.hypot(best.x - e.x, best.z - e.z))) best = l;
@@ -310,7 +324,7 @@ export class Captain extends BossCore {
       this.fx.kindle(l.view, l.k, l.lit, m.view, i, l.x, l.z);
     }
     if (lit === this.lamps.length) return this.guided();
-    if (g.time > m.until) this.lift(false);
+    if (g.time > m.until) { this.lift(false); this.barrage(this.lamps.length - lit); }
   }
 
   lift(lit) {
@@ -320,6 +334,25 @@ export class Captain extends BossCore {
     if (lit) return;
     // Hết sương mà chưa thắp đủ: đèn tắt lại, trận đi tiếp với khoảng hở ngắn thường lệ.
     for (const [i, l] of this.lamps.entries()) { Object.assign(l, { k: 0, lit: false }); this.fx.kindle(l.view, 0, false, null, i, l.x, l.z); }
+  }
+
+  // Tàu ngoài khơi không thấy bến nên nã pháo: thiếu bao nhiêu đèn là bấy nhiêu loạt.
+  barrage(n) {
+    const g = this.game;
+    g.audio.play('shipHorn', this);
+    g.ui.toast(`Còn ${n} đèn chưa thắp: tàu nã pháo vào bến, Vorr hồi máu!`, '#ff8a6a');
+    this.mend(MIST.mend * n);
+    this.fed ||= n === this.lamps.length;
+    for (let i = 0; i < n; i++) g.combat.after(0.35 + i * 0.4, () => {
+      for (const h of g.heroes) if (h.alive && this.contains(h)) this.smite(h, MIST.gun);
+      for (let k = 0; k < 4; k++) {
+        const a = i * 2 + k * 1.571, r = k ? 3 + k : 0, x = g.player.x + Math.sin(a) * r, z = g.player.z + Math.cos(a) * r;
+        g.effects.shockwave(x, z, { radius: 4, color: LAMP, duration: 0.4 });
+        g.particles.emit({ x, y: 0.4, z, count: 40, color: 0xffb060, color2: 0x2a1408, radius: 0.8, spread: 0.9, speed: 9, up: 4, gravity: 11, size: 0.32, life: 0.9 });
+      }
+      g.audio.play('explosion', g.player);
+      g.camera.shake(0.7);
+    }, this);
   }
 
   guided() {
@@ -332,7 +365,7 @@ export class Captain extends BossCore {
     g.audio.play('shipHorn', this);
     g.combat.hitStop(0.1, true);
     g.ui.toast('Đèn bến đã sáng! Vorr khựng lại!', '#6affc8');
-    this.exhaust(MIST.reward, 1.6);
+    this.exhaust(MIST.reward, OPEN);
     g.combat.after(MIST.reward, () => { for (const [i, l] of this.lamps.entries()) { Object.assign(l, { k: 0, lit: false }); this.fx.kindle(l.view, 0, false, null, i, l.x, l.z); } }, this);
   }
 

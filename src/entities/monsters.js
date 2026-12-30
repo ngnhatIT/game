@@ -73,7 +73,9 @@ export const menace = (depth) => ramp((depth - 2) / 2) + 2 * ramp((depth - 12) /
 const DIRE = { hp: 0.8, damage: 1.6, haste: 0.35 }; // phần cộng khi dữ hết mức: máu, sát thương; `haste` là phần bớt của giờ nghỉ giữa hai đòn
 // Hai vòng đầu bầy thường vẫn hiền, riêng tinh anh đánh đau thêm chừng này để phải né và uống bình. Bậc 1 sát thành thì chưa, Hồi Hai và từ vòng 4 thì đã có `menace` lo.
 const SHARP = 1.2;
-export const sharp = (level, dire) => 1 + SHARP * ramp((level - 1) * 1.5) * ramp(4.6 - level) * (1 - ramp(dire));
+export const sharp = (level, dire, far = false) => 1 + SHARP * ramp((level - 1) * 1.5) * Math.max(far ? 0.3 : 0, ramp(4.6 - level)) * (1 - ramp(dire));
+// Từ Tro Tàn trở đi đòn có báo trước nặng tay hơn chừng này: đã thấy vùng đỏ mà không tránh thì phải trả giá. Vùng bậc thấp hơn và Khe Nứt giữ nguyên.
+const BRUNT = 0.7, FAR = 1.7; // `FAR`: bậc vùng. Tầng đáy Hầm Mộ (1.8) đến sau Tro Tàn trong truyện nên cũng tính
 // Số quái cận chiến được cùng lúc áp sát người chơi.
 export const meleeLimit = (depth) => Math.min(6, 3 + Math.floor((depth - 1) / 2));
 export const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
@@ -133,7 +135,8 @@ class Monster extends Actor {
     this.rig.group.scale.setScalar((champion ? 1.36 : 0.92 + 0.16 * lot) * (def.elite ? 1.04 : 1));
     this.r = def.r * (champion ? 1.3 : 1);
     this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1) * (1 + DIRE.hp * dire));
-    this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (this.elite ? sharp(level, dire) : 1) * (1 + DIRE.damage * dire);
+    this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (this.elite ? sharp(level, dire, this.far) : 1) * (1 + DIRE.damage * dire);
+    this.brunt = this.far ? 1 + BRUNT * (1 - ramp(dire)) : 1;
     this.pause = 1 - DIRE.haste * Math.min(1, dire);
     this.affixes = affixes?.length ? [...affixes] : this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
     this.armor = def.armor + (this.has('iron') ? 60 : 0);
@@ -985,6 +988,7 @@ export class Monsters {
     const m = this.pools[type].acquire();
     m.dire = this.dire;
     m.region = this.map.region;
+    m.far = this.map.region !== 'rift' && (this.map.tier ?? 1) >= FAR;
     m.spawn(x, z, room, level, opts);
     this.active.push(m);
     if (room) {

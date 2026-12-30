@@ -118,7 +118,7 @@ export class Combat {
     if (!silent) this.game.audio.play('telegraph', shape);
     this.after(delay, () => {
       this.strikes.splice(this.strikes.indexOf(s), 1);
-      if (damage) for (const h of this.game.heroes) if (h.alive && inShape(shape, h.x, h.z, h.r * 0.6)) this.hurtHero(h, damage, owner);
+      if (damage) for (const h of this.game.heroes) if (h.alive && inShape(shape, h.x, h.z, h.r * 0.6)) this.hurtHero(h, damage * (owner?.brunt ?? 1), owner);
       onImpact?.();
     }, owner);
   }

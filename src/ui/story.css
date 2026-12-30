@@ -86,7 +86,7 @@ body:has(.modal.tale) #overlay { visibility: hidden; }
 .saying.on { opacity: 1; }
 .saying b { display: block; font-weight: normal; font-size: .95rem; line-height: 1.3; color: #e08a5a; }
 .saying > span { font-size: 1.45rem; line-height: 1.3; font-style: italic; color: #f3e6d0; }
-#ui:has(.saying.on) .toasts { bottom: 12.8rem; }
+#ui:has(.saying.on) .toasts { bottom: 15rem; transition: none; } /* trên cả lời thoại dài hai dòng */
 #ui:has(.saying.on) .hint { opacity: 0; }
 
 .track.tale-track { border-right-color: var(--tale); }

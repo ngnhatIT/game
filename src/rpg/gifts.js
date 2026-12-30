@@ -17,7 +17,7 @@ export const hand = (p, item) => { if (!p.inventory.add(item)) (p.owed ??= []).p
 export function handOver({ player: p, ui }) {
   const owed = p.owed ?? [], had = owed.length;
   while (owed.length && p.inventory.add(owed[0])) ui.toast(`Đã nhận phần thưởng còn chờ: ${owed.shift().name}`, '#ffd98a');
-  if (owed.length > (p.owedTold ?? 0)) ui.toast(`Túi đầy: ${owed.length} món thưởng đang chờ, có ô trống là tự vào túi`, '#ff8a6a');
+  if (owed.length > (p.owedTold ?? 0)) ui.toast(`Túi đầy: ${owed.length} món thưởng đang chờ, có ô trống là tự vào túi`, '#ff8a6a', undefined, 'bag');
   p.owedTold = owed.length;
   if (had > owed.length) ui.inventory.refresh();
 }

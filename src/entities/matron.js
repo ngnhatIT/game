@@ -4,18 +4,19 @@ import { canStand } from '../world/pathfinding.js';
 
 const TAU = Math.PI * 2, CHAIN = 4;
 export const POOL = { radius: 2.6, life: 9, max: 6, tick: 0.5, damage: 9 };
-export const EGG = { ripen: 9, share: 0.03, rest: 15, reward: 4.2, brood: 2 };
+const WEAK = 2; // mẹ quỵ thì ăn đòn gấp chừng này
+export const EGG = { ripen: 12, share: 0.02, rest: 5, reward: 6, brood: 2, mend: 0.12 };
 const LIMB = { radius: 1.5, touch: 1.05, hold: 1.5, warn: 0.95 };
-const TIDE = { warn: 2.1, life: 7.4, isle: 2.7, damage: 11 };
+const TIDE = { warn: 2.1, life: 7.4, isle: 2.7, damage: 0.06, spare: 2, reward: 5 }; // `damage`: phần máu tối đa mất mỗi nhịp; dính không quá `spare` nhịp thì coi như qua triều
 const PHASES = [
   null, null,
-  { title: 'GIAI ĐOẠN II', sub: 'Mẹ bắt đầu đẻ. Phá trứng trước khi chúng nở!', text: 'Mẹ Đầm Lầy: Con ta... sẽ ăn ngươi trước.', tint: null },
+  { title: 'GIAI ĐOẠN II', sub: 'Ổ trứng đông hơn, xúc tu quây thành lồng!', text: 'Mẹ Đầm Lầy: Con ta... sẽ ăn ngươi trước.', tint: null },
   { title: 'GIAI ĐOẠN III', sub: 'Triều độc dâng. Chạy lên mô đất khô!', text: 'Mẹ Đầm Lầy: Cả đầm này là dạ dày của ta!', tint: 0xff9a2a },
 ];
 
 export const MATRON = {
-  type: 'matron', name: 'Mẹ Đầm Lầy', radius: 1.25, tier: 1.6, rank: 1.6, hp: 6500, debut: { hp: 2.5, power: 1.35 }, leash: 24, color: 0xd2c81e, dying: 4.2,
-  phases: [0.66, 0.33], title: 'MẸ ĐẦM LẦY', sub: 'Đừng đứng yên một chỗ', hint: 'Mẹ Đầm Lầy kiệt sức! Dồn sát thương ngay!',
+  type: 'matron', name: 'Mẹ Đầm Lầy', radius: 1.25, tier: 1.6, rank: 1.6, hp: 5400, debut: { hp: 2.5, power: 2.7 }, leash: 24, color: 0xd2c81e, dying: 4.2,
+  phases: [0.66, 0.33], rules: { 3: 'Triều độc dâng thì lên mô đất khô. Vẫn phải phá trứng!' }, ward: 0.45, title: 'MẸ ĐẦM LẦY', sub: 'Trứng nở là mẹ hồi máu. Phá hết trứng trước đã!', hint: 'Mẹ Đầm Lầy kiệt sức! Dồn sát thương ngay!',
   aggro: 'Mẹ Đầm Lầy: Lại gần đây... bùn còn ấm lắm.', fall: 'Mẹ Đầm Lầy chìm xuống bùn. Mặt nước lặng trở lại.',
 };
 
@@ -56,6 +57,7 @@ class Egg {
     g.audio.play('roar', { x, z, volume: 0.6 });
     for (let i = 0; i < EGG.brood; i++) g.monsters.summon(x + (i - 0.5) * 1.4, z, mother.packLevel);
     mother.puddle(x, z);
+    mother.mend(EGG.mend);
   }
 }
 
@@ -129,7 +131,8 @@ export class Matron extends BossCore {
     this.tide = null;
     g.audio.play('roar', this);
     g.ui.toast('Ổ trứng đã vỡ, Mẹ Đầm Lầy quỵ xuống!', '#6affc8');
-    this.exhaust(EGG.reward, 1.6);
+    this.broodAt = g.time + EGG.reward + EGG.rest;
+    this.exhaust(EGG.reward, WEAK);
   }
 
   fight(dt) {
@@ -144,25 +147,40 @@ export class Matron extends BossCore {
       e.view.ripe += (Math.min(1, (time - e.born) / EGG.ripen) - e.view.ripe) * 0.1;
       if (time - e.born < EGG.ripen) continue;
       this.hatched = true;
+      this.fed ||= this.brood.length === this.laid; // không phá nổi một quả nào
       e.hatch();
+      if (this.brood.every((o) => !o.alive)) g.ui.toast('Trứng nở rồi, Mẹ Đầm Lầy hồi máu! Phá hết ổ sau để mẹ quỵ!', '#ff8a6a');
     }
     if (this.brood.length) this.brood = this.brood.filter((e) => e.alive);
     this.pools = this.pools.filter((p) => p.until > time);
     this.limbs = this.limbs.filter((p) => p.until > time);
-    if (this.tide?.until <= time) this.tide = null;
+    if (this.brood.length) this.tether(this.brood);
+    if (this.tide?.until <= time) this.ebb();
     if (time < this.burnAt) return;
     this.burnAt = time + POOL.tick;
     for (const h of g.heroes) if (h.alive && !h.invulnerable) { // lướt qua vũng không phải là né sát nút
       const hurt = this.peril(h);
-      if (hurt) g.combat.hurtHero(h, hurt * this.power * (h.owner ? 0.5 : 1), this);
+      if (!hurt) continue;
+      if (hurt === TIDE) { this.smite(h, TIDE.damage); if (h === g.player) this.tide.wet++; }
+      else g.combat.hurtHero(h, hurt * this.power * (h.owner ? 0.5 : 1), this);
     }
   }
 
   peril(h) {
     const { time } = this.game, on = (p, r) => time >= p.from && Math.hypot(p.x - h.x, p.z - h.z) < r + h.r * 0.3;
     if (this.limbs.some((p) => on(p, LIMB.touch))) return 14;
-    if (this.tide && time >= this.tide.from && this.contains(h) && !this.tide.isles.some((i) => Math.hypot(i.x - h.x, i.z - h.z) < i.r + h.r * 0.5)) return TIDE.damage;
+    if (this.tide && time >= this.tide.from && this.contains(h) && !this.tide.isles.some((i) => Math.hypot(i.x - h.x, i.z - h.z) < i.r + h.r * 0.5)) return TIDE;
     return this.pools.some((p) => on(p, p.r)) ? POOL.damage : 0;
+  }
+
+  // Triều rút: ai đứng được trên mô đất thì mẹ đuối sức, ai ngâm trong nước thì nuôi mẹ.
+  ebb() {
+    const g = this.game, dry = this.tide.wet <= TIDE.spare;
+    this.tide = null;
+    if (!dry) { g.ui.toast('Ngươi ngâm trong triều, Mẹ Đầm Lầy hồi máu!', '#ff8a6a'); return this.mend(0.2); }
+    g.combat.cancelOwner(this);
+    this.act = null;
+    this.exhaust(TIDE.reward, WEAK);
   }
 
   puddle(x, z) {
@@ -183,7 +201,7 @@ export class Matron extends BossCore {
       this.beats = CHAIN; // hết triều là kiệt sức
       this.last = 'flood';
       this.flood();
-    } else if (this.phase >= 2 && !this.brood.length && g.time >= this.broodAt) {
+    } else if (!this.brood.length && g.time >= this.broodAt) {
       this.last = 'lay';
       this.lay();
     } else {
@@ -284,9 +302,21 @@ export class Matron extends BossCore {
           break;
         }
       }
+      this.laid = this.brood.length;
       g.audio.play('gamble', this);
-      g.ui.toast(`${this.brood.length} quả trứng độc sắp nở. Phá hết thì Mẹ quỵ xuống!`, '#c79aff');
+      g.ui.toast(`${this.brood.length} quả trứng độc sắp nở. Phá hết thì mẹ quỵ, để nở thì mẹ hồi máu!`, '#c79aff', undefined, 'trứng');
     }, 'lay');
+  }
+
+  // Người chơi máy: tới quả trứng gần nhất, triều dâng thì lên mô đất.
+  errand(e) {
+    if (this.tide) { // triều đang dâng: lên mô gần nhất
+      const isle = this.tide.isles.reduce((a, b) => (dist(b, e) < dist(a, e) ? b : a));
+      return dist(isle, e) > isle.r * 0.6 ? isle : null;
+    }
+    let best = null;
+    for (const o of this.brood) if (o.alive && (!best || dist(o, e) < dist(best, e))) best = o;
+    return best && dist(best, e) > 2.4 && !this.peril(best) ? best : null;
   }
 
   // Bán kính dùng được của bãi, phòng chữ nhật thì lấy cạnh ngắn.
@@ -298,9 +328,9 @@ export class Matron extends BossCore {
     this.pools.length = 0;
     this.fx.clear();
     this.fx.flood(this.homeX, this.homeZ, R, isles, TIDE.warn, TIDE.life);
-    this.tide = { isles, from: g.time + TIDE.warn, until: g.time + TIDE.life - 0.4 };
+    this.tide = { isles, wet: 0, from: g.time + TIDE.warn, until: g.time + TIDE.life - 0.4 };
     this.perform('cast', 1.2, TIDE.life - 1.2, () => { g.audio.play('roar', this); g.camera.shake(0.5); }, 'lay');
-    g.ui.toast('Triều độc dâng! Lên mô đất sáng viền trắng!', '#e8e070');
+    g.ui.toast('Triều độc dâng! Lên mô đất sáng viền trắng!', '#e8e070', undefined, 'triều');
     // Xúc tu lần lượt nhắm chỗ người chơi: không ở lì một mô được.
     for (let i = 0; i < 3; i++) g.combat.after(TIDE.warn + 0.5 + i * 1.5, () => this.erupt(g.player.x, g.player.z, 0.95, 0.6, false), this);
   }
