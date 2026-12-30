@@ -44,6 +44,7 @@ function journey(game, to) {
 }
 
 export function lead(game, region, ways) {
+  if (region === 'rift' && game.zones.inTown) return { kind: 'rift', at: game.town.tear, region: 'town' };
   const { stone, home } = journey(game, region);
   if (stone) return { kind: 'stone', at: game.town.stone.targets[0], to: stone, region, home };
   const { zones, waypoints } = game, post = zones.current?.map?.waypoint;
@@ -106,10 +107,7 @@ function forTale(game, ways) {
   // Malgrath của vòng này đã ngã: hầm mới chỉ mở khi bước vào lại từ thành.
   const aim = story.region ?? (talk ? 'town' : c.aim.region);
   const region = !talk && aim === 'crypt3' && CRYPTS.includes(here) && game.boss?.alive === false ? 'town' : aim;
-  if (here !== region) {
-    if (zones.inTown && region === 'rift') return { kind: 'rift', at: story.mark(ways), region: 'town' };
-    return lead(game, region, ways);
-  }
+  if (here !== region) return lead(game, region, ways);
   if (talk) return { kind: 'npc', at: story.mark(ways), npc: c.giver, region, tale: true };
   if (story.digging) return { kind: 'stage', at: story.mark(ways), region };
   const boss = bosses?.here, lair = boss ? boss.alive && boss.room : zones.current?.map.arena;

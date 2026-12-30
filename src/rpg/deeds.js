@@ -14,6 +14,7 @@ import { CRYPTS } from '../world/regions.js';
 import { CHAPTER_STEPS } from './story2.js';
 
 const TAU = Math.PI * 2, GROWN = 5; // từ cấp này thì bầy đông hơn
+const DIG = [0.42, 0.3]; // một xẻng đất: vung, thu
 const NEAR = 2.8, DRAIN = 0.7; // đứng trong khoảng này thì vật được giữ; rời ra thì tụt, mỗi giây chừng này
 const ARRIVE = 4, PITY = 3; // tới nơi; bao nhiêu con không rơi thì con kế chắc chắn rơi
 const GUARD = { ring: [13, 17], far: 22, grace: 6, rest: 3, every: 0.9, gap: 30, hp: 100, hit: 3, hunters: 3 }; // hunters: cứ ba con thì một con tìm người chơi
@@ -32,7 +33,7 @@ const fresh = () => ({ hit: new Set(), have: 0, dry: 0, hold: null, foe: null, s
 const resume = (s, half) => {
   const n = s?.n ?? 1, run = fresh(), int = (v, most) => Math.max(0, Math.min(most, Math.trunc(v) || 0));
   if (s?.do === 'use' && Array.isArray(half?.hit)) run.hit = new Set(half.hit.filter((i) => Number.isInteger(i) && i >= 0 && i < n));
-  if (s?.do === 'gather') run.have = int(half?.have, n - 1);
+  if (['gather', 'dig'].includes(s?.do)) run.have = int(half?.have, n - 1);
   if (['guard', 'moor'].includes(s?.do)) run.wave = int(half?.wave, s.waves ?? 1);
   return run;
 };
@@ -93,7 +94,7 @@ export class Deeds {
     if (s.do === 'boss' && this.game.nail?.live && this.#here(j)) return `Rút chiếc đinh khỏi tim thành: ${Math.floor(this.game.nail.k * 100)}%`;
     if (run.hold) return `${s.text}: ${Math.floor(run.hold.k * 100)}%`;
     const n = s.n ?? 1, have = s.do === 'use' ? run.hit.size : run.have;
-    if (['use', 'gather'].includes(s.do) && n > 1) return `${s.text}: ${have}/${n}`;
+    if (['use', 'gather', 'dig'].includes(s.do) && n > 1) return `${s.text}: ${have}/${n}`;
     if (s.do === 'clear' && this.#here(j)) return `${s.text}: còn ${this.#left().length} con`;
     return j.steps[at].text;
   }
@@ -183,9 +184,17 @@ export class Deeds {
   #syncTale() {
     const { chapter: c, phase } = this.game.story, steps = c && this.stepsOf(c.id);
     if (!steps || phase === 'open') { if (this.tale) { this.tale = null; this.rev++; } return; }
-    if (this.tale?.id === c.id) return;
+    if (this.tale?.id === c.id) { if (!this.tale.fit) this.#fit(this.tale); return; } // nạp ván thì việc vào trước truyện, lúc này mới biết phán quyết
     this.tale = { id: c.id, tale: true, key: `tale:${c.id}`, def: c, steps, at: phase === 'close' ? steps.length : 0, run: fresh() };
+    this.#fit(this.tale);
     this.#begin(this.tale);
+  }
+
+  /** Bước có `turn: [theo gì, {ngả: phần thay}]` thì đổi theo phán quyết ở chương Món Nợ ('verdict') hoặc theo cách đã khép một việc phụ. */
+  #fit(j) {
+    const { closed, choice, game: { story } } = this;
+    j.fit = true;
+    j.steps = j.steps.map((s) => (s.turn ? { ...s, ...s.turn[1][s.turn[0] === 'verdict' ? story.choice ?? 'keeper' : closed.includes(s.turn[0]) ? choice[s.turn[0]] ?? 'done' : ''] } : s));
   }
 
   /** Chương `id` có bước: đã đi hết chưa. Null là chương này không dùng bước. */
@@ -236,13 +245,13 @@ export class Deeds {
       const j = this.jobs.find((o) => o.key === key), tale = key.startsWith('tale:');
       const done = tale ? story.at > CHAPTERS.findIndex((c) => `tale:${c.id}` === key) : this.closed.includes(key);
       steps.forEach((s, i) => {
-        if (s.region !== zones.id || !(['use', 'guard', 'moor'].includes(s.do) || (s.do === 'reach' && s.prop)) || !(this.lingers.has(`${key}:${i}`) || (done ? s.keep : j && (j.at === i || (j.at > i && s.keep))))) return;
+        if (s.region !== zones.id || !(['use', 'guard', 'moor', 'dig'].includes(s.do) || (s.do === 'reach' && s.prop)) || !(this.lingers.has(`${key}:${i}`) || (done ? s.keep : j && (j.at === i || (j.at > i && s.keep))))) return;
         (this.places.steps[`${key}:${i}`] ?? []).forEach((at, k) => {
           const now = !done && j.at === i, spent = now && j.run.hit.has(k);
           if (spent && s.keep === false) return;
           const state = !now || s.do === 'reach' ? 'kept' : spent ? 'spent' : 'on';
           const id = `${key}:${s.prop}:${at.x},${at.z}`; // lắp đèn rồi giữ đèn là cùng một cái đèn, bước sau thế bước trước
-          out.set(id, { id, prop: s.prop, name: s.name ?? 'Đồ vật', ...at, state, job: j, i: k, use: () => this.use(j, k), ...(s.do === 'moor' && { rope: () => (state === 'kept' ? 1 : this.held?.job === j ? this.held.ropes[k].t : 0) }) });
+          out.set(id, { id, prop: s.prop, name: s.names ? `${s.name} ${s.names[k]}` : s.name ?? 'Đồ vật', ...at, state, job: j, i: k, use: () => this.use(j, k), ...(s.do === 'dig' && { fill: () => (state === 'kept' ? 1 : j.run.have / s.n) }), ...(s.do === 'moor' && { rope: () => (state === 'kept' ? 1 : this.held?.job === j ? this.held.ropes[k].t : 0) }) });
         });
       });
     }
@@ -276,6 +285,7 @@ export class Deeds {
     if (!s || !this.ready(j, i)) return;
     if (s.do === 'guard') return this.#watch(j);
     if (s.do === 'moor') return this.#tie(j, i);
+    if (s.do === 'dig') return this.#dig(j, s);
     const at = this.spots(j)[i];
     if (s.hold) {
       if (run.hold) run.hold = null;
@@ -287,6 +297,20 @@ export class Deeds {
     this.#take(j, i, () => this.#ambush(j, at));
   }
 
+  // Mỗi lần bấm F là một xẻng.
+  #dig(j, s) {
+    const { player: p, audio } = this.game, { at } = j, [spot] = this.spots(j);
+    if (p.act) return;
+    p.yaw = yawTo(p, spot);
+    p.perform('attack', ...DIG, () => {
+      if (!this.jobs.includes(j) || j.at !== at || this.#here(j) !== s) return;
+      audio.play('slam', spot);
+      const said = s.say?.[++j.run.have];
+      if (said) this.say(...said);
+      if (j.run.have >= s.n) this.#pass(j);
+    });
+  }
+
   // Vật đã xong: nghe lời của nó rồi mới tới chuyện sau đó.
   #take(j, i, then = () => {}) {
     const s = this.#now(j), { ui, audio, zones } = this.game, order = j.run.hit.size, at = zones.id;
@@ -294,6 +318,7 @@ export class Deeds {
     j.run.hold = null;
     this.rev++;
     audio.play('equip', this.spots(j)[i]);
+    if (s.names) { this.say(s.names[i], s.say[i]); return then(); } // gọi đúng người thì người ấy đáp, trận vẫn chạy
     const say = s.say?.[order]; // câu theo thứ tự chạm, không theo chỗ đặt, để chuyện luôn kể đúng mạch
     if (say) ui.tale.play(lines(say), () => { if (zones.id === at) then(); });
     else then();
@@ -661,7 +686,7 @@ export class Deeds {
     if (h) { const foes = this.foes(), raps = foes.filter((m) => m.raider && dist(m, h) < NEAR + 1); return to('foe', near(raps.length ? raps : foes)) ?? to('wait', h, { text: 'Đợi đợt kế' }); }
     if (npc && s?.do !== 'guard') return to('npc', this.target(npc), { npc, tale: true });
     if (s.do === 'use') return j.run.hold ? to('wait', spots[j.run.hold.i], { text: 'Đứng yên ở đây' }) : to('stage', near(spots.filter((_, i) => !j.run.hit.has(i))));
-    if (s.do === 'guard') return to('stage', spots[0]);
+    if (['guard', 'dig'].includes(s.do)) return to('stage', spots[0]);
     if (s.do === 'moor') return to('stage', near(spots));
     if (s.do === 'slay') return j.run.foe?.alive ? to('foe', j.run.foe) : to('camp', spots[0]);
     if (s.do === 'reach') return to('camp', spots[0]);

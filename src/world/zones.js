@@ -215,10 +215,10 @@ export class Zones {
 }
 
 /** Bản đồ một lượt Khe Nứt: hầm, hoặc đất ngoài trời mặc chủ đề của vùng `look`. Chỉ có một lối về thành, không trụ, không rương. */
-export function riftMap({ seed, look, tier, depth }) {
+export function riftMap({ seed, look, tier, depth, story }) {
   const { rooms, size, links, respawn } = REGIONS.rift, opts = { region: 'rift', tier, links };
   const map = REGIONS[look]?.gen === 'wild' ? generateWild(seed, { ...opts, theme: REGIONS[look].theme }) : generateDungeon(seed, { ...opts, rooms, size });
-  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: `rift:${look === 'crypt' ? 'crypt2' : look}` });
+  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: `rift:${look === 'crypt' ? 'crypt2' : look}`, ...(story && { story, cleared: true, shrines: [] }) }); // `story`: nghĩa địa của chương Món Nợ, không có bầy săn
 }
 
 /** Chỗ đặt chân cách cổng hoặc trụ vài bước, về phía trong vùng. */

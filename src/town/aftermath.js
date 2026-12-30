@@ -37,7 +37,7 @@ export function plotsOf(map) {
   return spots.map(({ x, z }) => ({ x: toWorld(x), z: toWorld(z) }));
 }
 
-const mound = (k) => {
+export const mound = (k) => {
   k.add(heap(), LOAM, [0, -0.09, 0.1], [0, 0.3, 0], [0.56, 0.36, 1.02], true);
   k.add(heap(), DUST, [0.05, -0.1, 0.12], [0, 2, 0], [0.92, 0.13, 0.74], true); // đất vãi quanh, mới xúc
   for (let i = 0; i < 9; i++) k.add(rock(0.05 + hash(i) * 0.07), i % 3 ? LOAM : PEBBLE, [Math.sin(i * 2.4) * (0.55 + hash(i + 3) * 0.3), 0.03, 0.1 + Math.cos(i * 2.4) * (0.85 + hash(i + 5) * 0.35)], [i, i * 2, 0], 1, true);

@@ -23,6 +23,13 @@ const bellShape = (k, m, y, s) => {
   k.add(ring(0.1 * s, 0.035 * s, 12), m, [0, y + 1.0 * s, 0]);
 };
 
+// Đất đầy dần: k từ 0 (huyệt trống) tới 1 (nấm mồ vun tròn).
+const filled = (s) => (k) => {
+  k.add(ball(1, 20, 10), LOAM, [0, 0, 0], [0, 0, 0], [0.62 * s, 0.4 * s, 1.08 * s], true);
+  for (let i = 0; i < 12; i++) k.add(rock(0.1 + hash(i) * 0.07), i % 3 ? LOAM : DARK, [Math.sin(i * 2.4) * 0.5 * s, 0.1 + hash(i + 4) * 0.12, Math.cos(i * 2.4) * 0.9 * s], [i, i * 2, 0], 1, true);
+};
+const heapUp = (m, k) => { m.visible = k > 0.03; m.scale.set(0.6 + 0.4 * k, Math.max(0.02, k), 0.6 + 0.4 * k); };
+
 const steps = (k) => {
   for (const [x, z, a] of [[-0.2, 0.62, 0.1], [0.22, 0.08, -0.05], [-0.18, -0.48, 0.12]]) { // sâu và cách nhau ngắn: người vác nặng
     k.add(ball(1, 14, 8), PIT, [x, 0.02, z], [0, a, 0], [0.15, 0.022, 0.23]);
@@ -168,6 +175,31 @@ export const DEED_PROPS = {
       k.add(tube([[-0.95, 0.04, 0.9], [-0.62, 0.5, 0.45], [-0.45, 0.95, 0.12]], [0.03, 0.03, 0.026], 6), WOOD);
       k.add(box(0.22, 0.32, 0.035), IRON, [-1.02, 0.12, 1.02], [1.1, 0.5, 0], 1, true);
     },
+  },
+  namedGrave: { // huyệt trống có bia; gọi đúng tên thì đất tự đầy lại
+    color: 0x9ff0dc, halo: 1.1,
+    make(k) {
+      k.add(box(1.0, 0.03, 1.9), PIT, [0, 0.05, 0.2]);
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; k.add(rock(0.16 + hash(i) * 0.1), i % 5 ? LOAM : STONE, [Math.sin(a) * 0.72, 0.07, 0.2 + Math.cos(a) * 1.14], [i, i * 3, 0], [1.2, 0.7, 1.1], true); }
+      k.add(box(1.0, 1.25, 0.2), PALE, [0, 0.62, -1.15], [-0.08, 0, 0], 1, true);
+      k.add(cyl(0.5, 0.5, 0.2, 18), PALE, [0, 1.24, -1.2], [HALF - 0.08, 0, 0], 1, true);
+      for (let i = 0; i < 4; i++) k.add(box(0.6 - (i % 2) * 0.16, 0.055, 0.02), LIT, [0, 1.22 - i * 0.19, -1.09 + i * 0.015], [-0.08, 0, 0]);
+    },
+    move: { at: [0, 0, 0.2], make: filled(1), pose: heapUp },
+  },
+  smallGrave: { // huyệt trẻ con, bia trơn, cái xẻng dựng cạnh
+    color: 0xffd9a0, halo: 0.9,
+    make(k) {
+      k.add(box(0.72, 0.03, 1.25), PIT, [0, 0.05, 0.1]);
+      for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; k.add(rock(0.13 + hash(i) * 0.08), i % 5 ? LOAM : STONE, [Math.sin(a) * 0.55, 0.06, 0.1 + Math.cos(a) * 0.8], [i, i * 3, 0], [1.2, 0.7, 1.1], true); }
+      for (let i = 0; i < 9; i++) k.add(rock(0.2 + hash(i + 40) * 0.13), LOAM, [1.0 + hash(i) * 0.35, 0.1 + (i % 3) * 0.1, -0.4 + i * 0.12], [i, i * 2, 1], [1, 0.8, 1], true);
+      k.add(box(0.62, 0.7, 0.14), PALE, [0, 0.34, -0.82], [-0.08, 0, 0.03], 1, true);
+      k.add(cyl(0.31, 0.31, 0.14, 16), PALE, [0, 0.68, -0.85], [HALF - 0.08, 0, 0], 1, true);
+      k.add(tube([[-0.85, 0.3, -0.5], [-0.8, 0.95, -0.55], [-0.75, 1.55, -0.62]], [0.035, 0.035, 0.03], 6), WOOD); // xẻng cắm đứng
+      k.add(box(0.27, 0.36, 0.04), IRON, [-0.87, 0.2, -0.49], [-0.1, 0.2, 0.05], 1, true);
+      k.add(box(0.28, 0.05, 0.05), WOOD, [-0.75, 1.56, -0.62], [0, 0.2, 0], 1, true);
+    },
+    move: { at: [0, 0, 0.1], make: filled(0.68), pose: heapUp },
   },
   footprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, make: steps },
   snowprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, snow: true, make: steps }, // trên một vạt tuyết còn sót
@@ -444,7 +476,7 @@ class DeedProp extends Relic {
 
   update(dt, near) {
     const { def, thing: { job, i, state }, game: { deeds, player: p, running } } = this, { held } = deeds, holding = state === 'on' && job?.run.hold?.i === i, guarding = held?.prop && held.job === job && state === 'on';
-    const tight = this.thing.rope?.(), goal = tight ?? Number(this.used || Boolean(def.lamp && guarding));
+    const tight = this.thing.rope?.(), goal = tight ?? this.thing.fill?.() ?? Number(this.used || Boolean(def.lamp && guarding));
     this.k = this.snap ? goal : this.k + (goal - this.k) * (1 - Math.exp(-dt * 5));
     this.snap = false;
     this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);

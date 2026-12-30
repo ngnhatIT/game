@@ -250,6 +250,10 @@ export const ACT2 = [
   },
 ];
 
+// Hai mươi bốn mùa đông, năm cụm huyệt; mỗi cụm một người đã gặp dưới hầm, trên cao nguyên hay qua tay Pell.
+const SLEEPERS = ['Hanna', 'Thầy Corvin', 'Rusk', 'Berta', 'Osric'];
+const REST_WELL = ['Ba đồng xu còn nguyên dưới đáy. Thôi, cô ngủ đây.', 'Có người khắc xin lỗi thầy ba lần. Thầy đọc rồi. Đúng chính tả.', 'Lò nguội rồi à? Vậy thì tôi nằm.', 'Bảo Gorrim khỏi thắp đèn nữa. Mẹ về tới nơi rồi.'];
+
 /** Các bước ngoài bãi của chương. `ever`: boss hồi một có thể đã ngã từ trước khi nghe chuyện, lần ấy vẫn tính, không thì phải đợi cả vòng. */
 export const CHAPTER_STEPS = {
   kiln: [
@@ -281,6 +285,13 @@ export const CHAPTER_STEPS = {
       'Berta, mẹ thợ rèn Gorrim. Người lấy mộ có để lại một cây nến. Loại rẻ, nhưng còn mới. Hằng năm có người tới thay.',
     ] },
     { do: 'boss', region: 'crypt3', text: 'Hạ Malgrath, nhìn tay ông trước', boss: 'boss' },
+  ],
+  debt: [
+    { do: 'use', region: 'rift', text: 'Gọi tên người mất chỗ nằm', prop: 'namedGrave', name: 'Huyệt của', names: SLEEPERS, n: 5, hold: 1.6, rim: true, say: [...REST_WELL, 'Tôi thuộc da cả đời. Nằm đây không ai chê tay tôi hôi.'],
+      turn: ['rings', { give: { say: [...REST_WELL, 'Nhẫn của tôi có đứa nhỏ nào đeo rồi à? Quấn thêm chỉ cho nó.'] }, bury: { say: [...REST_WELL, 'Nhẫn của tôi nằm đợi sẵn dưới này. Ai đem trả thế? Tử tế quá.'] } }] },
+    { do: 'dig', region: 'rift', text: 'Lấp cái huyệt nhỏ không có tên', prop: 'smallGrave', name: 'Huyệt nhỏ, bia không tên', n: 10, at: 'far', say: {
+      2: ['Hanna', 'Cái này nhỏ quá. Con nhà ai thế?'], 5: ['Thầy Corvin', 'Ta dạy nó viết tên nó rồi. Nó viết ngược.'], 8: ['Berta', 'Lấp đi cháu. Đất dày thì ấm.'],
+    } },
   ],
   winter: [
     { do: 'use', region: 'wild', text: 'Lần theo dấu chân từ cổng thành', prop: 'snowprint', name: 'Dấu chân sâu', n: 3, say: [

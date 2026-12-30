@@ -9,7 +9,7 @@ import { CHAPTERS, FOLK, VERDICTS } from '../src/rpg/story.js';
 import { ACT2, CHAPTER_STEPS, FATE_ASK, FATES, WEAVE2 } from '../src/rpg/story2.js';
 import { REGIONS } from '../src/world/regions.js';
 
-const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman scare mooring'.split(' ');
+const PROPS = 'coinheap lens beacon ledger bunk shoe cage bell openGrave footprint snowprint shavings lantern crate altar statue well chest bones herb wreckage nameplate grave bowls stakes saltman scare mooring namedGrave smallGrave'.split(' ');
 const FOES = [...Object.keys(TYPES), 'drowned', 'salter', 'siren'];
 const LAIRS = { boss: 'crypt3', ...Object.fromEntries(Object.values(REGIONS).filter((r) => r.lair).map((r) => [r.lair.boss, r.id])) };
 // Người của truyện chính khai ở town/settlers.js; ai không có vùng là khách chỉ tới khi một bước mời.
@@ -18,7 +18,7 @@ const CAST = { ...FOLK, ...Object.fromEntries(Object.entries(SETTLERS).map(([id,
 const SIDES = ['sunken', 'foundry', 'ossuary', 'icehall', 'wreck'];
 const NEEDS = {
   use: ['prop', 'name', 'n'], slay: ['name', 'type'], gather: ['item', 'n'], guard: ['prop', 'name', 'waves', 'foes', 'size'], moor: ['prop', 'name', 'n', 'waves', 'foes', 'size'], escort: ['npc', 'to', 'foes'],
-  talk: ['npc', 'lines'], reach: [], boss: ['boss'], clear: [], choose: ['npc', 'lines', 'options'],
+  talk: ['npc', 'lines'], reach: [], boss: ['boss'], clear: [], choose: ['npc', 'lines', 'options'], dig: ['prop', 'name', 'n'],
 };
 const chapterIds = [...CHAPTERS, ...ACT2].map((c) => c.id);
 
@@ -44,6 +44,13 @@ function stepOk(s, where) {
   if (s.do === 'clear') assert.ok(REGIONS[s.region].side, where);
   // Người đứng ngoài bãi chỉ nói chuyện ở chỗ mình đứng; ai không có chỗ thì hiện ra tại bước.
   if (s.npc) assert.ok([undefined, s.region].includes(SETTLERS[s.npc].region), `${where}: ${s.npc} không đứng ở ${s.region}`);
+  if (s.names) assert.ok(s.names.length === s.n && s.names.every((n) => n.length < 20), where);
+  if (s.do === 'dig') { for (const k in s.say) { assert.ok(k > 0 && k < s.n, where); lineOk(s.say[k][1]); } return; }
+  if (s.calls) assert.equal(s.calls.length, s.waves, where);
+  if (s.turn) { // phần thay theo lựa chọn vẫn phải là một bước đúng hợp đồng, cùng chỗ và cùng kiểu
+    const [by, ways] = s.turn, picks = by === 'verdict' ? Object.keys(VERDICTS) : DEEDS.find((d) => d.id === by).steps.find((o) => o.do === 'choose')?.options.map((o) => o.id) ?? ['done'];
+    for (const id in ways) { assert.ok(picks.includes(id), `${where}: ${id}`); assert.ok(!['do', 'region', 'n', 'prop'].some((k) => k in ways[id]), where); stepOk({ ...s, ...ways[id], turn: null }, `${where} ${id}`); }
+  }
   for (const line of [].concat(s.say ?? [], s.lines ?? [], ...(s.options ?? []).map((o) => o.lines ?? []))) lineOk(line);
   for (const o of s.options ?? []) { assert.ok(o.id && o.name && o.sub && o.reward, where); assert.ok(!o.reward.gift, `${where}: quà vĩnh viễn không nằm ở lựa chọn`); mats(o.reward); }
 }
