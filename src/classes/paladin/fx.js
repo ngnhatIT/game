@@ -753,7 +753,7 @@ export class HolyFx {
     this.stepFaller(o, 0);
   }
 
-  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 0.5, scale: 1.45, from: 9, sink: 0.12, color: 0x6aa0ff }); }
+  fist(at, { fall = 0.22, valid = null } = {}) { this.#fall(this.fists, at, { fall, valid, stay: 1, scale: 1.45, from: 9, sink: 0.12, color: 0x6aa0ff }); }
   /** Cán cân hiện lơ lửng trên chỗ phán xét từ lúc lấy đà, tới hạn mới sập xuống. */
   verdict(at, { fall = 1, stay = 2.3, valid = null } = {}) { this.#fall(this.verdicts, at, { fall, stay, valid, scale: 1.15, from: 2.2, ease: 7, sink: 0.5, color: 0xffe0a0 }); }
   lancet(x, z, { fall = 0.18, stay = 1.7 } = {}) { this.#fall(this.lancets, { x, z }, { fall, stay, from: 8, sink: 0.22, color: 0xffe0a0 }); }
