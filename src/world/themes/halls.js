@@ -73,11 +73,12 @@ export const HALLS = {
       ground: { pool: 0, wet: 0.5, dirt: [[0.03, 0.03, 0.04], 0.5], dust: NONE, sky: [0, 0, 0], rain: 0 },
     },
     mood: { fog: 0x07060b, density: 0.0165, sky: 0x9d9cb8, ground: 0x37323c, ambient: 0.82, moon: 0xc6c4e4, moonPower: 1.7, lamp: 320 },
-    mist: [0.085, 0.08, 0.105, 0.9], shaft: [0.5, 0.48, 0.66], arch: [0.4, 0.4, 0.48],
+    mist: [0.13, 0.125, 0.165, 1.15], shaft: [0.5, 0.48, 0.66], arch: [0.4, 0.4, 0.48],
     floor: ['slate', 'slate'], tint: [1.05, 1.05, 1.15], stone: [0.36, 0.36, 0.43],
     glow: 0xffb050, mark: { scale: 0.95, y: -0.75, out: -2.7 }, // đò đậu ngoài bờ
-    open: true, // bờ thấp quanh sông, không có tường cao
+    open: true, pier: true, // không tường: sàn dựng trên cọc giữa sông, mép nào cũng thấy nước
     deck: 'deck', plank: [0.8, 0.72, 0.66], // phòng cuối là sàn đò
+    raft: 'raft', // bè ván ghép hở, nhìn xuống thấy sông
     fire: { color: 0xffc070, flame: false }, brazier: { y: 1.3, scale: 0.9 }, litter: ['pebbles', 'pebbles', 'reeds', 'reeds', 'candles'], loose: 0.03,
   },
   // Hang cũ: đất đá thay gạch. Vật rải, bàn thờ, quan tài và mọi chuỗi ngẫu nhiên giữ nguyên.
@@ -152,6 +153,7 @@ export function dryCells(d, free) {
 export function hallLights(d) {
   const out = [];
   for (const c of channels(d)) for (let k = 0; k < c.len; k += 3) out.push({ x: toWorld(c.x), y: k ? 0.25 : 1.1, z: c.z * CELL + 0.6 + k * CELL, nx: 0, nz: 0, scale: k ? 0.55 : 1.1, color: 0xff7a22, flame: false });
+  for (const c of crossings(d)) out.push({ ...c.lamp, nx: 0, nz: 0, scale: 0.8, color: 0xff8a30, flame: false });
   const site = HALLS[d.region]?.glow && markSite(d); // vật mốc có ánh sáng riêng
   if (site) out.push({ x: site.x + site.nx * 1.5, y: 1.9, z: site.z + site.nz * 1.5, nx: 0, nz: 0, scale: 1.2, color: HALLS[d.region].glow, flame: false });
   return out;
@@ -199,7 +201,7 @@ export function dressHall(d, chunkAt, wallHeight) {
   let bag = [];
   for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
     const h = wallHeight(d, x, z);
-    if (h <= 0) continue;
+    if (h <= 0 || hall.pier) continue;
     for (const [nx, nz] of [[1, 0], [0, 1], ...(hall.open ? [[-1, 0], [0, -1]] : [])]) {
       const beside = wallHeight(d, x + nx, z + nz);
       if (h >= 2 && beside > 0 && beside < 2 && walls.length) { // vách cao ló lên sau vách thấp, không giáp sàn
@@ -226,17 +228,80 @@ export function dressHall(d, chunkAt, wallHeight) {
   }
   const trough = models(id, 'trough');
   if (trough.length) for (const c of runs) for (let k = 0; k < c.len; k++) chunkAt(c.x, c.z + k).trim.at(toWorld(c.x), 0, toWorld(c.z + k)).prop(trough[k % 3 === 2 ? trough.length - 1 : 0]);
-  for (const f of drifters(d)) chunkAt(Math.min(d.size - 1, Math.max(0, f.cx)), Math.min(d.size - 1, Math.max(0, f.cz))).trim.at(f.x, RIVER, f.z, f.yaw).prop('hall_ferry_float');
+  const at = (x, z) => chunkAt(Math.min(d.size - 1, Math.max(0, x)), Math.min(d.size - 1, Math.max(0, z))).trim;
+  for (const f of drifters(d)) at(f.cx, f.cz).at(f.x, RIVER, f.z, f.yaw).prop('hall_ferry_float');
+  if (hall.pier) {
+    banks(d, chunkAt);
+    for (const c of crossings(d)) at(c.cx, c.cz).at(c.x, RIVER, c.z, c.yaw).prop('hall_ferry_shade', undefined, 0, c.scale);
+    for (const s of stumps(d)) at(s.x, s.z).at(toWorld(s.x), RIVER, toWorld(s.z), s.yaw).prop('hall_ferry_posts', undefined, 0, s.k);
+  }
   return panes;
 }
 
 const RIVER = -0.55;
+
+const ISLES = new WeakMap();
+/** Nền của một ô Bến Đò: 'deck' là sàn đò ở phòng cuối, 'floor' là đảo đá, còn lại là bè ván. */
+export function ferryFloor(d, x, z) {
+  const inside = (r) => x >= r.x && z >= r.z && x < r.x + r.w && z < r.z + r.h;
+  if (inside(d.end)) return 'deck';
+  if (!ISLES.has(d)) ISLES.set(d, d.rooms.filter((r) => r !== d.start && r !== d.end && hash(r.x, r.z, 9).chance(0.35)));
+  return ISLES.get(d).some(inside) ? 'floor' : 'raft';
+}
+
+/** Mép sàn quanh Bến Đò, một ô sông cạnh ô đi được: ván và cọc cho bè, bờ đá cho đảo. */
+function banks(d, chunkAt) {
+  const piers = models(d.region, 'pier'), shores = models(d.region, 'shore');
+  for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) if (!cellAt(d, x, z)) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!cellAt(d, x + nx, z + nz)) continue;
+    const list = ferryFloor(d, x + nx, z + nz) === 'floor' ? shores : piers;
+    if (list.length) chunkAt(x + nx, z + nz).trim.at(toWorld(x) + nx, 0, toWorld(z) + nz, Math.atan2(-nx, -nz)).prop(hash(x * 2 + nx, z * 2 + nz, 1).pick(list));
+  }
+}
+
+const CROSSINGS = new WeakMap();
+/** Bóng con đò ngoài sông cạnh mỗi phòng: đậu ngoài vách xa cho lọt khung hình; càng gần phòng cuối càng sát bờ và càng lớn. */
+export function crossings(d) {
+  if (d.region !== 'ferry') return [];
+  if (CROSSINGS.has(d)) return CROSSINGS.get(d);
+  const out = [], whole = Math.hypot(d.start.cx - d.end.cx, d.start.cz - d.end.cz);
+  for (const r of d.rooms) {
+    if (r === d.end) continue; // ở đó con đò thật đang đậu
+    // Phòng đầu đò áp sát mép và lệch về phía máy quay cho người vừa vào đã thấy.
+    const near = 1 - Math.min(1, Math.hypot(r.cx - d.end.cx, r.cz - d.end.cz) / whole), first = r === d.start, want = first ? 2 : 4 - near * 2, spots = [];
+    for (const [nx, nz] of [[1, 0], [0, 1]]) for (let deep = 2; deep <= 5; deep++) for (let k = -4; k <= 4; k++) {
+      const x = nx ? r.x - deep : r.cx + k, z = nz ? r.z - deep : r.cz + k;
+      let clear = true;
+      for (let i = -2; clear && i <= 2; i++) for (let j = -1; j <= 1; j++) if (cellAt(d, x + (nz ? i : j), z + (nz ? j : i))) clear = false;
+      if (clear) spots.push({ cx: x, cz: z, yaw: nx ? Math.PI / 2 : 0, far: Math.abs(k - (first ? 2 : 1)) + Math.abs(deep - want) * 1.5 });
+    }
+    const s = spots.sort((p, q) => p.far - q.far)[0];
+    if (!s || out.some((o) => Math.hypot(o.cx - s.cx, o.cz - s.cz) < 6)) continue;
+    const turn = hash(r.x, r.z, 4), scale = 0.8 + near * 0.4, yaw = s.yaw + (turn.chance(0.5) ? Math.PI : 0) + turn.range(-0.18, 0.18), x = toWorld(s.cx), z = toWorld(s.cz);
+    out.push({ ...s, x, z, yaw, scale, lamp: { x: x + Math.cos(yaw) * 2.8 * scale, y: RIVER + 1.75 * scale, z: z - Math.sin(yaw) * 2.8 * scale } });
+  }
+  CROSSINGS.set(d, out);
+  return out;
+}
+
+/** Cọc gãy của cây cầu cũ, đứng dưới nước gần mép sàn. */
+function stumps(d) {
+  const out = [], rng = makeRng(d.start.cx * 57 + d.start.cz * 23 + 3), boats = crossings(d);
+  for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
+    if (!rng.chance(0.09) || boats.some((b) => Math.hypot(b.cx - x, b.cz - z) < 4)) continue;
+    let gap = 9;
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (cellAt(d, x + i, z + j)) gap = Math.min(gap, Math.max(Math.abs(i), Math.abs(j)));
+    if (gap === 2 || gap === 3) out.push({ x, z, yaw: rng.range(0, 6.28), k: rng.range(0.8, 1.3) });
+  }
+  return out;
+}
 /** Đèn giấy trôi trên sông, cách bờ vài ô. */
 export function drifters(d) {
   if (d.region !== 'ferry') return [];
   const out = [], rng = makeRng(d.start.cx * 131 + d.start.cz * 17 + 5), near = (x, z, k) => { for (let j = -k; j <= k; j++) for (let i = -k; i <= k; i++) if (cellAt(d, x + i, z + j)) return true; return false; };
   for (let z = -4; z < d.size + 4; z++) for (let x = -4; x < d.size + 4; x++) {
-    if (!rng.chance(0.075) || near(x, z, 2) || !near(x, z, 6)) continue;
+    // Đèn dày dần về phía đò đậu.
+    if (!rng.chance(0.05 + 0.1 * Math.max(0, 1 - Math.hypot(x - d.end.cx, z - d.end.cz) / 30)) || near(x, z, 1) || !near(x, z, 6)) continue;
     out.push({ cx: x, cz: z, x: toWorld(x) + rng.range(-0.8, 0.8), z: toWorld(z) + rng.range(-0.8, 0.8), yaw: rng.range(0, 6.28) });
   }
   return out;
@@ -244,20 +309,20 @@ export function drifters(d) {
 /** Quầng quanh đèn trôi: chỉ là hình, không tranh chỗ với đèn thật. */
 export const hallHalos = (d) => drifters(d).map((f, i) => ({ x: f.x, y: RIVER + 0.1, z: f.z, nx: 0, nz: 0, scale: 0.7, color: 0xb86a2a, phase: i * 1.7 }));
 
-/** Một chương trình cho mọi mặt lỏng: nước ngập, sông câm, kim loại chảy, băng trong. `flow` theo world/giây, `mirror` là độ soi ánh lửa, `fade` là màu chìm vào ở xa. */
-function liquid(uniforms, { low, high, cut, scale, flow = [0, 0], alpha = 1, mirror = 0, fade = null, order = -1 }) {
+/** Một chương trình cho mọi mặt lỏng: nước ngập, sông câm, kim loại chảy, băng trong. `flow` theo world/giây, `mirror` là độ soi ánh lửa, `glint` thay mảng loang bằng gợn mảnh lấp lánh, `fade` là màu chìm vào ở xa. */
+function liquid(uniforms, { low, high, cut, scale, flow = [0, 0], alpha = 1, mirror = 0, glint = 0, fade = null, order = -1 }) {
   const m = new THREE.ShaderMaterial({
     transparent: alpha < 1, depthWrite: alpha === 1, side: THREE.DoubleSide,
     uniforms: {
       uTime: uniforms.uTime, uNoise: uniforms.uNoise, uBake: uniforms.uBake, uSpan: uniforms.uSpan, uFocus: uniforms.uFocus,
       uLow: { value: new THREE.Vector3(...low) }, uHigh: { value: new THREE.Vector3(...high) }, uCut: { value: new THREE.Vector2(...cut) }, uFlow: { value: new THREE.Vector2(...flow) },
-      uKind: { value: new THREE.Vector4(scale, alpha, mirror, fade ? 1 : 0) }, uFade: { value: new THREE.Color(fade ?? 0) },
+      uKind: { value: new THREE.Vector4(scale, alpha, mirror, fade ? 1 : 0) }, uGlint: { value: glint }, uFade: { value: new THREE.Color(fade ?? 0) },
     },
     vertexShader: /* glsl */`
       varying vec3 vWorld;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise, uBake; uniform float uTime, uSpan; uniform vec3 uFocus, uLow, uHigh, uFade; uniform vec2 uCut, uFlow; uniform vec4 uKind; varying vec3 vWorld;
+      uniform sampler2D uNoise, uBake; uniform float uTime, uSpan, uGlint; uniform vec3 uFocus, uLow, uHigh, uFade; uniform vec2 uCut, uFlow; uniform vec4 uKind; varying vec3 vWorld;
       void main() {
         vec2 at = (vWorld.xz + vWorld.y * vec2(0.7, -0.4)) * uKind.x, go = uFlow * uTime * uKind.x;
         vec2 bend = texture2D(uNoise, at * 0.7 - go * 0.6).rg - 0.5;
@@ -269,7 +334,15 @@ function liquid(uniforms, { low, high, cut, scale, flow = [0, 0], alpha = 1, mir
           vec2 wave = (texture2D(uNoise, vWorld.xz * 0.23 + uTime * 0.017).rg - texture2D(uNoise, vWorld.xz * 0.19 - uTime * 0.013).gr) * 1.5;
           vec2 ray = eye.xz / max(-eye.y, 0.2);
           vec3 fire = texture2D(uBake, (vWorld.xz + ray * 1.1 + wave) / uSpan).rgb + texture2D(uBake, (vWorld.xz + ray * 2.4 + wave * 1.7) / uSpan).rgb;
-          c += fire * uKind.z * (0.35 + 1.3 * smoothstep(0.42, 0.62, n));
+          float lit = 0.35 + 1.3 * smoothstep(0.42, 0.62, n);
+          if (uGlint > 0.0) {
+            // Nước tối: gợn nằm ngang màn hình, sóng nào hắt đúng góc mới lóe lên thành vệt.
+            vec2 lie = vec2(vWorld.x - vWorld.z, vWorld.x + vWorld.z) * vec2(0.09, 0.46), drift = uFlow * uTime * 0.09;
+            float crest = texture2D(uNoise, lie + drift + bend * 0.25).r * 0.55 + texture2D(uNoise, lie * 2.1 - drift * 1.4 + bend * 0.3).g * 0.45, line = smoothstep(0.52, 0.76, crest);
+            c += uHigh * line * 1.6;
+            lit = mix(lit, 0.12 + 1.9 * line, uGlint);
+          }
+          c += fire * uKind.z * lit;
         }
         c = mix(c, uFade, uKind.w * smoothstep(13.0, 30.0, length(vWorld.xz - uFocus.xz)));
         gl_FragColor = vec4(c, clamp(uKind.y * (0.8 + rim * 0.5), 0.0, 1.0));
@@ -336,7 +409,7 @@ export function pourHall(scene, d, uniforms, panes) {
     liquid(uniforms, { low: [0.2, 0.03, 0.008], high: [1.7, 0.6, 0.1], cut: [0.42, 0.7], scale: 0.24, flow: [0, 0.75] })));
   if (panes?.length) scene.add(clearIce(panes, uniforms));
   if (!hall?.open) return null;
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.008, 0.009, 0.016], high: [0.045, 0.05, 0.08], cut: [0.5, 0.74], scale: 0.05, flow: [0.5, 0.35], fade: hall.mood.fog }));
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), liquid(uniforms, { low: [0.006, 0.009, 0.017], high: [0.035, 0.046, 0.075], cut: [0.47, 0.76], scale: 0.05, flow: [0.5, 0.35], mirror: 0.42, glint: 1, fade: hall.mood.fog }));
   river.position.y = RIVER;
   river.frustumCulled = false;
   scene.add(river);

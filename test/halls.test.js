@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { makeRng } from '../src/core/rng.js';
 import { LOOKS } from '../src/fx/looks.js';
 import { LAYERS } from '../src/fx/weather.js';
-import { cellAt, generateDungeon } from '../src/world/dungeon.js';
+import { cellAt, generateDungeon, toCell } from '../src/world/dungeon.js';
 import { buildLevel } from '../src/world/level.js';
 import { MOODS } from '../src/world/lighting.js';
 import { REGIONS } from '../src/world/regions.js';
 import { GROUND_SPAN } from '../src/world/textures.js';
-import { HALLS, channels, chestSite, drifters, markSite } from '../src/world/themes/halls.js';
+import { HALLS, channels, chestSite, crossings, drifters, ferryFloor, markSite } from '../src/world/themes/halls.js';
 
 const make = (id, seed) => generateDungeon(seed, { ...REGIONS[id], region: id });
 const build = (id, seed) => { const scene = new THREE.Group(), d = make(id, seed); return { scene, d, level: buildLevel(scene, d, makeRng(seed + 2)) }; };
@@ -34,7 +34,7 @@ test('hầm phụ nào cũng có chủ đề đủ màu, đèn và nền', () =>
   for (const [id, h] of Object.entries(HALLS)) if (id !== 'den') {
     assert.ok(LOOKS[id] === h.look && h.look.weather.every((w) => LAYERS[w]) && Boolean(h.look.ground.rain) === h.look.weather.includes('rain'), id);
     assert.deepEqual(Object.keys(h.mood).sort(), Object.keys(MOODS.dungeon).sort(), id);
-    for (const g of [...h.floor, h.deck ?? 'mud']) assert.ok(GROUND_SPAN[g], `${id}: ${g}`);
+    for (const g of [...h.floor, h.deck ?? 'mud', h.raft ?? 'mud']) assert.ok(GROUND_SPAN[g], `${id}: ${g}`);
   }
 });
 
@@ -77,4 +77,17 @@ test('máng kim loại chạy trên sàn trống từ vách xa tới mép gần,
 
 test('đèn giấy trôi nằm hẳn dưới sông', () => {
   for (const seed of SEEDS) { const d = make('ferry', seed); assert.ok(drifters(d).length > 8); for (const f of drifters(d)) assert.equal(cellAt(d, f.cx, f.cz), 0); }
+});
+
+test('Bến Đò: phòng đầu là bè ván trên sông, bóng đò đậu hẳn dưới nước và lớn dần về phía bãi boss', () => {
+  for (const seed of SEEDS) {
+    const d = make('ferry', seed), boats = crossings(d), far = (b) => Math.hypot(b.cx - d.end.cx, b.cz - d.end.cz);
+    assert.equal(ferryFloor(d, d.start.cx, d.start.cz), 'raft');
+    assert.equal(ferryFloor(d, d.end.cx, d.end.cz), 'deck');
+    assert.ok(boats.length >= 4, `${seed}: ${boats.length} bóng đò`);
+    assert.ok(boats.some((b) => Math.hypot(b.cx - d.start.cx, b.cz - d.start.cz) < 11), `${seed}: phòng đầu không thấy đò`);
+    const [near, last] = [...boats].sort((a, b) => far(a) - far(b)).filter((_, i, all) => !i || i === all.length - 1);
+    assert.ok(near.scale > last.scale, `${seed}`);
+    for (const b of boats) for (let k = -1.6; k <= 1.6; k += 0.4) assert.equal(cellAt(d, toCell(b.x + Math.cos(b.yaw) * k * 2 * b.scale), toCell(b.z - Math.sin(b.yaw) * k * 2 * b.scale)), 0, `${seed}: đò mắc cạn`);
+  }
 });
