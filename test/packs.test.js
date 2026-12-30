@@ -636,7 +636,7 @@ test('tên tinh anh: vùng nào cũng có bảng riêng, hết bảng mới gặ
 });
 
 test('từ Tro Tàn đòn báo trước mới nặng tay; vùng đầu và Khe Nứt giữ nguyên; từ vòng 4 để độ dữ lo', () => {
-  for (const [region, depth, hard] of [['wild', 1, false], ['swamp', 2, false], ['crypt3', 1, false], ['rift', 1, false], ['ash', 1, true], ['harbor', 2, true], ['ash', 4, false]]) {
+  for (const [region, depth, hard] of [['wild', 1, false], ['swamp', 2, false], ['crypt2', 1, false], ['crypt3', 1, true], ['rift', 1, false], ['ash', 1, true], ['harbor', 2, true], ['ash', 4, false]]) {
     const g = makeGame(5, depth), map = { ...g.dungeon, region, tier: region === 'rift' ? 5 : REGIONS[region].tier }, m = new Monsters(g, makeRig, { map, depth }).spawn('ghoul', 0, 0, null, 3);
     assert.equal(m.brunt > 1, hard, region);
     const { x, z } = g.player, hits = [];

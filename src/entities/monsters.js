@@ -75,7 +75,7 @@ const DIRE = { hp: 0.8, damage: 1.6, haste: 0.35 }; // phần cộng khi dữ h�
 const SHARP = 1.2;
 export const sharp = (level, dire, far = false) => 1 + SHARP * ramp((level - 1) * 1.5) * Math.max(far ? 0.3 : 0, ramp(4.6 - level)) * (1 - ramp(dire));
 // Từ Tro Tàn trở đi đòn có báo trước nặng tay hơn chừng này: đã thấy vùng đỏ mà không tránh thì phải trả giá. Vùng bậc thấp hơn và Khe Nứt giữ nguyên.
-const BRUNT = 0.7, FAR = 2;
+const BRUNT = 0.7, FAR = 1.7; // `FAR`: bậc vùng. Tầng đáy Hầm Mộ (1.8) đến sau Tro Tàn trong truyện nên cũng tính
 // Số quái cận chiến được cùng lúc áp sát người chơi.
 export const meleeLimit = (depth) => Math.min(6, 3 + Math.floor((depth - 1) / 2));
 export const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
