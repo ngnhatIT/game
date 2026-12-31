@@ -9,6 +9,8 @@ ROCK = material('rock', (0.05, 0.045, 0.046), (0.024, 0.022, 0.025), 0.9, bump='
 VEIN = cracks(material('vein', (0.046, 0.041, 0.042), (0.022, 0.02, 0.023), 0.9, bump='crack', scale=14, strength=0.7, edge=(0.18, 0.15, 0.145), edge_amt=0.6), 7.5, 0.045, HOT, 0.95, bare=0.47)
 SOOT = material('soot', (0.13, 0.12, 0.12), (0.07, 0.06, 0.06), 0.5, 0.85, bump='hammer', scale=38, strength=0.35, edge=(0.55, 0.47, 0.4), edge_amt=0.9)
 COPPER = material('copper', (0.5, 0.2, 0.08), (0.28, 0.1, 0.045), 0.42, 0.9, bump='hammer', scale=45, strength=0.3, edge=(0.95, 0.55, 0.28), edge_amt=0.8)
+scuffed(SOOT, (0.42, 0.36, 0.3), (0.03, 0.026, 0.026))
+scuffed(COPPER, (0.8, 0.42, 0.2), (0.07, 0.09, 0.075), 0.8)  # đồng lò: xước sáng, ten xanh xám
 CHAR = fade(material('char', (0.055, 0.032, 0.026), (0.028, 0.018, 0.017), 0.95, bump='weave', scale=42, strength=0.5, edge=(0.25, 0.13, 0.08), edge_amt=0.6), 'Z', 0.36, 0.1, (0.8, 0.2, 0.03), 0.42)
 HORN = fade(material('horn', (0.12, 0.09, 0.075), (0.06, 0.045, 0.04), 0.5, bump='crack', scale=20, strength=0.6, edge=(0.4, 0.3, 0.22), edge_amt=0.7), 'Z', 2.08, 2.34, HOT, 0.85)
 MOLTEN = cracks(material('molten', (1.0, 0.3, 0.04), (0.9, 0.2, 0.02), 0.6, strength=0.1, glow=0.9), 11, 0.12, (0.12, 0.03, 0.02), 0.12)

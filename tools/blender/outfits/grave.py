@@ -15,6 +15,8 @@ FELT = patches(material('felt', (0.06, 0.042, 0.028), (0.035, 0.026, 0.019), 0.9
 ROPEY = material('ropey', (0.4, 0.33, 0.21), (0.28, 0.22, 0.13), 0.95, strength=0.2)
 RUST = material('rust', (0.17, 0.13, 0.1), (0.13, 0.065, 0.03), 0.6, 0.75, bump='hammer', scale=40, strength=0.4, edge=(0.5, 0.42, 0.34), edge_amt=0.8)
 SPADE = material('spade', (0.36, 0.37, 0.36), (0.2, 0.19, 0.17), 0.36, 0.95, bump='crack', scale=18, strength=0.25, edge=(0.8, 0.82, 0.78), edge_amt=0.8)
+scuffed(RUST, (0.4, 0.35, 0.28), (0.12, 0.05, 0.022), 0.9)
+scuffed(SPADE, (0.6, 0.6, 0.57), (0.13, 0.085, 0.05), 0.8)
 ASHWOOD = material('ashwood', (0.36, 0.26, 0.16), (0.22, 0.15, 0.09), 0.8, bump='crack', scale=20, strength=0.5)
 SOUL = material('soul', (0.6, 0.9, 0.4), (0.5, 0.8, 0.3), 0.4, strength=0.0, glow=1.0)
 WAX = material('wax', (0.62, 0.58, 0.42), (0.5, 0.45, 0.3), 0.5, strength=0.1)

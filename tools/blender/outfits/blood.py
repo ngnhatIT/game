@@ -1,10 +1,11 @@
 """Huyết Nguyệt: quý tộc máu, cổ áo quạt dựng cao, trăng lưỡi liềm treo sau lưng, hái trăng khuyết."""
 import os
 import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-from kit import *
+sys.path.insert(0, os.path.dirname(__file__))
+from _a import *
 
 CRIMSON = material('crimson', (0.3, 0.008, 0.016), (0.17, 0.004, 0.012), 0.72, bump='weave', scale=50, strength=0.25, edge=(0.6, 0.06, 0.06), edge_amt=0.5)
+creased(CRIMSON, 14, (0.05, 0.002, 0.006), 1.35)
 WINE = material('wine', (0.05, 0.004, 0.01), (0.03, 0.003, 0.008), 0.8, bump='weave', scale=50, strength=0.25, edge=(0.2, 0.02, 0.03), edge_amt=0.5)
 PLATE = material('plate', (0.1, 0.012, 0.02), (0.05, 0.008, 0.014), 0.3, 0.85, bump='hammer', scale=40, strength=0.12, edge=(0.7, 0.2, 0.16), edge_amt=0.8)
 OLDGOLD = material('oldgold', (0.6, 0.33, 0.1), (0.34, 0.16, 0.045), 0.36, 1.0, bump='hammer', scale=50, strength=0.22, edge=(1, 0.75, 0.4), edge_amt=0.7)
@@ -12,6 +13,16 @@ HAIR = material('hair', (0.17, 0.155, 0.17), (0.08, 0.07, 0.08), 0.55, bump='cra
 MOON = material('moon', (0.6, 0.014, 0.018), (0.32, 0.005, 0.012), 0.55, 0.9, bump='crack', scale=14, strength=0.6, glow=0.24)  # kim loại để thuốc nhuộm không ăn vào trăng
 BLOODSTEEL = material('bloodsteel', (0.27, 0.02, 0.03), (0.12, 0.008, 0.016), 0.34, 1.0, bump='crack', scale=22, strength=0.15, edge=(0.9, 0.5, 0.45), edge_amt=0.7, rough2=0.38)
 RIM = material('rim', (0.9, 0.08, 0.06), (0.9, 0.08, 0.06), 0.4, strength=0.0, glow=1.0)
+
+scuffed(PLATE, (0.26, 0.07, 0.06), (0.012, 0.006, 0.008), 0.7)
+for _z in (1.38, 1.22):
+    plated(PLATE, _z, (0.012, 0.002, 0.004), (0.5, 0.28, 0.1), 9)
+panels(CRIMSON, 0.205, (0.045, 0.003, 0.009))  # hai tà ngoài màu rượu, đường may chỉ vàng
+_trang = [[(0.15 * math.sin(a), 0.93 - 0.15 * math.cos(a)) for a in [math.radians(x) for x in range(-130, 131, 13)]], [(0.12 * math.sin(a), 0.97 - 0.125 * math.cos(a)) for a in [math.radians(x) for x in range(-120, 121, 12)]], [(0, 1.02), (-0.03, 0.95), (0, 0.915), (0.03, 0.95), (0, 1.02)]]
+_trang += [[(s * 0.02 * k, 0.74 - 0.075 * k), (s * (0.02 * k + 0.05), 0.72 - 0.075 * k), (s * (0.02 * k + 0.035), 0.75 - 0.075 * k)] for s in (1, -1) for k in range(4)] + [[(0, 0.76), (0, 0.38)]]
+stitched(CRIMSON, _trang, 0.006, (0.55, 0.3, 0.08), (-0.2, 0.2), (0.3, 1.15))
+muddy(CRIMSON, 0.34, (0.035, 0.014, 0.012), 0.25)
+muddy(creased(WINE, 11, (0.008, 0.001, 0.002), 1.0), 0.3, (0.045, 0.028, 0.022), 0.25)
 
 
 def crescent(at, R, r, d, thick, mat, w, n=28, rim=RIM):
@@ -42,6 +53,7 @@ def cloak(hem, points, width, mat, trim):
     for k, p in enumerate(c.verts):
         u, v = (k % (nu + 1)) / nu, (k // (nu + 1)) / nv
         p.z += 0.13 * abs(math.sin(u * math.pi * points)) ** 0.8 * v ** 3
+        p.y += 0.03 * v ** 0.7 * math.cos(u * math.pi * points * 2)  # sống mỗi cánh nổi thành nếp
         p.y += 0.05 * v * math.cos(u * math.pi * points * 2)
         p.y -= 0.1 * abs(u * 2 - 1) ** 3 * v  # hai mép ôm về trước
     last = nv * (nu + 1)

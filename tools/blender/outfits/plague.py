@@ -11,6 +11,8 @@ BLACK = material('blackhide', (0.02, 0.016, 0.014), (0.011, 0.009, 0.009), 0.45,
 BEAK = material('beak', (0.4, 0.29, 0.17), (0.22, 0.14, 0.08), 0.55, bump='hammer', scale=55, strength=0.3, edge=(0.62, 0.45, 0.26), edge_amt=0.8)
 OCHRE = material('ochre', (0.3, 0.165, 0.025), (0.17, 0.085, 0.015), 0.92, bump='weave', scale=55, strength=0.4, edge=(0.5, 0.32, 0.1), edge_amt=0.5)
 BRASS = material('brass', (0.52, 0.33, 0.1), (0.24, 0.17, 0.07), 0.4, 1.0, bump='hammer', scale=50, strength=0.25, edge=(0.95, 0.75, 0.4), edge_amt=0.7)
+scuffed(BRASS, (0.8, 0.6, 0.3), (0.075, 0.085, 0.05), 0.8)
+scuffed(BEAK, (0.55, 0.42, 0.26), (0.13, 0.085, 0.05), 0.7)
 SERUM = material('serum', (0.5, 0.19, 0.012), (0.3, 0.09, 0.006), 0.12, bump='crack', scale=20, strength=0.1, glow=0.24)
 GLASS = material('glass', (0.09, 0.06, 0.03), (0.05, 0.035, 0.02), 0.1, bump='crack', scale=20, strength=0.1, edge=(0.6, 0.45, 0.25), edge_amt=0.8)
 LENS = material('lens', (1.0, 0.6, 0.12), (1.0, 0.6, 0.12), 0.2, strength=0.0, glow=1.0)

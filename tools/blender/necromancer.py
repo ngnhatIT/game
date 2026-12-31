@@ -6,7 +6,41 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'outfits'))
 from _a import *
 from necromancer_clips import make_clips
 
-body = legs() + arms() + skull((0, 0.045, 1.725), 0.128, 'head', tris=900)
+
+# ---------- thân riêng của lớp ----------
+def bone_hand():
+    """Tay xương nắm quanh trục hướng trước; cổ tay quấn băng nối liền cẳng tay với bàn tay nên không hở khi gập."""
+    w0, w1 = SEGS['hand_R']
+    y, ax = (w1 - w0).normalized(), C((0, 1, 0))
+    side, grip = y.cross(ax).normalized(), w0 + y * 0.055
+    back = (w0 - SEGS['fore_R'][0]).normalized()
+    out = [tube([w0 - back * 0.075, w0 - back * 0.03, w0 + y * 0.004, w0 + y * 0.03], [0.041, 0.034, 0.03, 0.026], WRAP, lambda u, v, p: {'fore_R': max(0.0, 1 - v * 1.5) + 1e-6, 'hand_R': min(1.0, v * 1.5) + 1e-6}, seg=8, n=5)]
+    out += outward(ellipsoid(w0 + y * 0.03 - side * 0.012, (0.024, 0.04, 0.026), BONE, 'hand_R', seg=8, rings=6))
+    for i in range(4):  # đốt ngón phình ở khớp, thắt ở giữa
+        f = grip + ax * ((i - 1.5) * 0.024)
+        ring = [f + (y * math.cos(a) - side * math.sin(a)) * 0.034 for a in (2.6, 1.9, 1.2, 0.2, -1.0, -2.1)]
+        out.append(tube(ring, [0.0095, 0.0085, 0.0145, 0.0088, 0.0138, 0.0085, 0.012, 0.007], BONE, 'hand_R', seg=5, n=10))
+    out.append(tube([w0 + y * 0.015 + ax * 0.026, grip + ax * 0.055 + side * 0.012, grip + ax * 0.03 + side * 0.036 + y * 0.014], [0.012, 0.0085, 0.0145, 0.009, 0.008], BONE, 'hand_R', seg=5, n=6))
+    return out
+
+
+BREECH = material('breech', (0.05, 0.04, 0.05), (0.03, 0.024, 0.032), 0.94, bump='weave', scale=55, strength=0.45, edge=(0.16, 0.13, 0.16), edge_amt=0.6)
+
+
+PUTTEE = material('puttee', (0.17, 0.135, 0.1), (0.1, 0.078, 0.058), 0.94, bump='weave', scale=60, strength=0.5, edge=(0.3, 0.25, 0.18), edge_amt=0.6)
+for _i in range(7):  # xà cạp quấn sát chân: mép từng vòng vẽ vào vải, khỏi tốn lưới
+    braid(PUTTEE, 0.17 + _i * 0.045, 0.006, (0.03, 0.022, 0.016), 2, 0.012)
+fade(muddy(PUTTEE, 0.3, (0.05, 0.038, 0.026), 0.2), 'Z', 0.15, 0.135, (0.07, 0.04, 0.025), 0.0)
+
+
+def shanks():
+    """Chân dưới áo dài: quần vải dệt, ống chân quấn xà cạp, không đinh gối vì váy phủ ngang đó."""
+    trousers, boot = legs()[:2]
+    trousers.mat, boot.mat = BREECH, PUTTEE
+    return [trousers] + both([boot])
+
+
+body = shanks() + both(arms()[:7] + bone_hand()) + skull((0, 0.045, 1.725), 0.128, 'head', tris=900)
 W_BODY = lambda u, v, p: W_TORSO(p)
 TAU = 2 * math.pi
 
@@ -58,7 +92,7 @@ def rags(at_edge, count, size, mat, w, seed=0.0, lean=0.0):
     return out
 
 
-def bell(mat, end=0.62, r0=0.1, r1=0.098, torn=0.05, nu=14, nv=9):
+def bell(mat, end=0.62, r0=0.1, r1=0.098, torn=0.05, nu=18, nv=11):
     """Tay áo rộng: nhăn dồn ở khuỷu, miệng loe võng xuống và rách."""
     path = lib.bezier([C(p) for p in ((0.155, -0.01, 1.478), (0.285, -0.015, 1.385), (0.405, -0.02, 1.27), (0.5, 0.0, 1.17), (0.585, 0.01, 1.09))], 40)
 
@@ -70,7 +104,7 @@ def bell(mat, end=0.62, r0=0.1, r1=0.098, torn=0.05, nu=14, nv=9):
         p, d = path[i].lerp(path[i + 1], t * 40 - i), (path[i + 1] - path[i]).normalized()
         side = d.cross(V((0, 0, 1))).normalized()
         up = side.cross(d)
-        crease = 0.006 * math.sin(v * 27 + 1.6 * math.sin(a * 2)) * math.exp(-((v - 0.68) / 0.24) ** 2) + 0.004 * math.sin(a * 6 + v * 3)
+        crease = 0.0095 * math.sin(v * 27 + 1.6 * math.sin(a * 2)) * math.exp(-((v - 0.66) / 0.26) ** 2) + 0.0065 * math.sin(a * 6 + v * 3) * min(1, v * 3)
         r = r0 + (0.084 - r0) * min(1, v * 1.8) + (r1 - 0.084) * max(0, v - 0.55) / 0.45 + crease
         return p + side * math.sin(a) * r + up * math.cos(a) * r - V((0, 0, 0.17 * low * max(0, v - 0.5) ** 1.3))
     return [grid(nu, nv, fn, mat, W_ARM, closed=True)]
@@ -206,14 +240,17 @@ for x in (-0.09, 0.1):
 # Vải tẩm liệm: nếp sâu, viền kim tuyến răng cưa, gấu ố bùn mộ.
 muddy(braid(braid(creased(LINING, 13, (0.022, 0.004, 0.008), 1.35), 0.47, 0.009, (0.5, 0.33, 0.1), 26, 0.03), 0.4, 0.006, (0.5, 0.33, 0.1)), 0.34, (0.04, 0.028, 0.022), 0.22)
 muddy(braid(creased(CLOTH_K, 15, (0.004, 0.022, 0.022), 0.95), 0.36, 0.008, (0.45, 0.32, 0.12), 30, 0.03), 0.3, (0.035, 0.03, 0.022), 0.2)
+# Dấu vua chết giữa áo choàng: sọ đội mũ ba chấu trên sống lưng xương. Thêu thẳng vào màu vải nên theo trọn mọi nếp.
+_ring = lambda cx, cz, rx, rz, n=14: [(cx + math.sin(i / n * TAU) * rx, cz + math.cos(i / n * TAU) * rz) for i in range(n + 1)]
+stitched(LINING, [_ring(0, 0.98, 0.075, 0.085), [(-0.095, 1.09), (-0.085, 1.19), (-0.04, 1.11), (0, 1.23), (0.04, 1.11), (0.085, 1.19), (0.095, 1.09), (-0.095, 1.09)],
+                  _ring(0.03, 0.99, 0.015, 0.02, 8), _ring(-0.03, 0.99, 0.015, 0.02, 8), [(0, 0.965), (0, 0.94)], [(-0.04, 0.88), (0.04, 0.88), (0.03, 0.85), (-0.03, 0.85), (-0.04, 0.88)], [(-0.013, 0.88), (-0.013, 0.85)], [(0.013, 0.88), (0.013, 0.85)],
+                  [(0, 0.83), (0, 0.62)], *[[(0, z), (k * 0.05, z + 0.012), (k * 0.085, z + 0.05)] for z in (0.79, 0.73, 0.67) for k in (1, -1)]], 0.0075, (0.62, 0.41, 0.12))
 armor3 = [torso(CLOTH_K), cowl(CLOTH_K, 0.25, 1.36), *drape(CLOTH_K, hem=GOLD, peak=0.05), sash(CLOTH_K, 0.016)]
 armor3 += [curve([(math.sin(a) * 0.204, math.cos(a) * 0.171, z + 0.006 * math.sin(a * 2)) for a in [i / 14 * TAU for i in range(15)]], [0.013, 0.013], GOLD, 'hips', seg=5, n=16, flat=0.6) for z in (1.085, 1.025)]
 armor3 += pleat(coat(CLOTH_K, 26, 176, 0.12, 0.2, 0.026, trim=GOLD) + coat(CLOTH_K, 184, 334, 0.12, 0.2, 0.026, trim=GOLD), 15, 0.018, 0.95)
 armor3 += coat(LINING, -20, 20, 0.34, 0.06, 0.014, nu=8, nv=8, trim=GOLD)
 _cape = pleat(cape(LINING, 0.1, 0.24, 1.25, nu=27, nv=9, trim=GOLD), 13, 0.034, 1.35)
-# Dấu vua chết thêu giữa áo choàng: sọ đội mũ ba chấu.
-armor3 += _cape + sewn(_cape[0], ([(math.sin(a) * 0.075, 0.98 + math.cos(a) * 0.085) for a in [i / 10 * TAU for i in range(11)]], [(-0.095, 1.09), (-0.085, 1.19), (-0.04, 1.11), (0, 1.23), (0.04, 1.11), (0.085, 1.19), (0.095, 1.09), (-0.095, 1.09)],
-                                  [(-0.05, 1.0), (-0.02, 0.965)], [(0.05, 1.0), (0.02, 0.965)], [(-0.035, 0.87), (0.035, 0.87)], [(0, 0.85), (0, 0.7)]), 0.0095, GOLD)
+armor3 += _cape + both([curve([(0.16, -0.01, 1.475), (0.28, -0.015, 1.385), (0.41, -0.02, 1.262)], [0.102, 0.088, 0.08], CLOTH_K, W_ARM, seg=10, n=4)])
 armor3 += rib_cage(BONE, 'chest', grow=0.012)
 armor3 += [ball((0, 0.135, 1.34), (0.05, 0.04, 0.07), GLOW, 'chest', seg=10, rings=8)]
 armor3 += skull((0, 0.16, 1.055), 0.062, 'hips', tris=420, horns=True)
