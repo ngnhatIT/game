@@ -1,5 +1,6 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
+import { dress, pledge } from './regalia.js';
 import { Pool } from '../core/pool.js';
 import { inShape } from '../combat/shapes.js';
 import { BONE, SOUL, SOUL_DEEP, growth } from '../combat/skills/shared.js';
@@ -28,6 +29,7 @@ const area = { type: 'circle', x: 0, z: 0, radius: 0 };
 class Minion extends Actor {
   constructor(game, type, makeRig) {
     super(game, makeRig(TYPES[type].rig ?? type), TYPES[type].r);
+    dress(this.rig, type);
     this.type = type;
     this.def = TYPES[type];
     this.name = this.def.name;
@@ -42,6 +44,10 @@ class Minion extends Actor {
     if (this.def.tint) {
       this.rig.setTint(this.def.tint);
       this.rig.dye?.(0x6ad8a4);
+    }
+    if (!this.def.dust) { // nữ thần và hình nhân của Nữ Chiến Binh giữ màu riêng
+      pledge(this.rig);
+      this.rig.material?.userData.edge?.value.set(SOUL).multiplyScalar(0.8); // viền ngọc: giữa bầy hai chục con vẫn biết ai là phe mình
     }
     this.alive = true;
     this.timed = life > 0;

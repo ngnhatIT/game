@@ -114,12 +114,12 @@ export class Drops {
   pickUp(d) {
     const g = this.game, { item } = d;
     if (!g.player.inventory.add(item)) {
-      g.ui.toast('Túi đồ đã đầy. Mở túi bán bớt đồ rác.', '#ff8a6a');
+      g.ui.toast('Túi đồ đã đầy. Mở túi bán bớt đồ rác.', '#ff8a6a', undefined, 'bag');
       return false;
     }
     this.remove(d);
     g.audio.play('equip', g.player);
-    g.ui.toast(`Nhặt được: ${item.name}`, RARITIES[item.rarity].color);
+    g.ui.gained(`+1 ${item.name}`, RARITIES[item.rarity].color);
     if (item.rarity >= 3) g.ui.chat.event('legendary', { who: 'Bạn', item });
     g.ui.inventory.refresh();
     return true;

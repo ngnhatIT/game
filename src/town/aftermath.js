@@ -6,7 +6,7 @@ import { FERRY_GUESTS, ferryBoat } from '../fx/bossFx.js';
 import { fxMaterial } from '../fx/particles.js';
 import { spotsOf } from '../rpg/pages.js';
 import { cellAt, toCell, toWorld } from '../world/dungeon.js';
-import { nearestFree } from '../world/pathfinding.js';
+import { canStand, nearestFree } from '../world/pathfinding.js';
 import { heap } from './keepsakes.js';
 import { build, solid } from './portal.js';
 import { Settler } from './settlers.js';
@@ -14,8 +14,8 @@ import { Settler } from './settlers.js';
 const WOOD = mat(0x5a4028, 0, 0.95), LOAM = mat(0x5e412a, 0, 1), DUST = mat(0x44301f, 0, 1), PEBBLE = mat(0x6f6a62, 0, 0.95), BRICK = mat(0x74747c, 0, 0.92), COPE = mat(0x8c8a86, 0, 0.9), IRON = mat(0x6d7078, 0.9, 0.42), WAX = mat(0xd8c89c, 0, 0.8), FLAME = mat(0x3a1c06, 0, 0.5, 1), CLOTH = mat(0xb8b0a4, 0, 0.95), SHADE = mat(0x8e867c, 0, 0.95), SKIN = mat(0xc9966f, 0, 0.6), PIT = mat(0x0c0806, 0, 1);
 const GRAVES = 24, LAMPS = 40;
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
-const hash = (i) => { const s = Math.sin(i * 91.7 + 4.1) * 43758.5453; return s - Math.floor(s); };
-const place = (mesh, i, x, y, z, yaw, tilt, s) => mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromEuler(E.set(tilt, yaw, 0, 'YXZ')), S.setScalar(s)));
+export const hash = (i) => { const s = Math.sin(i * 91.7 + 4.1) * 43758.5453; return s - Math.floor(s); };
+export const place = (mesh, i, x, y, z, yaw, tilt, s) => mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromEuler(E.set(tilt, yaw, 0, 'YXZ')), S.setScalar(s)));
 
 /** Hai mươi bốn nấm mồ ngoài cổng: ba hàng tám, dời dần quanh cổng tới chỗ chứa được nhiều nhất; ô nào vướng thì nấm ấy sang ô trống gần nhất. */
 export function plotsOf(map) {
@@ -37,7 +37,7 @@ export function plotsOf(map) {
   return spots.map(({ x, z }) => ({ x: toWorld(x), z: toWorld(z) }));
 }
 
-const mound = (k) => {
+export const mound = (k) => {
   k.add(heap(), LOAM, [0, -0.09, 0.1], [0, 0.3, 0], [0.56, 0.36, 1.02], true);
   k.add(heap(), DUST, [0.05, -0.1, 0.12], [0, 2, 0], [0.92, 0.13, 0.74], true); // đất vãi quanh, mới xúc
   for (let i = 0; i < 9; i++) k.add(rock(0.05 + hash(i) * 0.07), i % 3 ? LOAM : PEBBLE, [Math.sin(i * 2.4) * (0.55 + hash(i + 3) * 0.3), 0.03, 0.1 + Math.cos(i * 2.4) * (0.85 + hash(i + 5) * 0.35)], [i, i * 2, 0], 1, true);
@@ -49,7 +49,7 @@ const taper = (k) => { // nến của người gác: chỉ sáng khi giấu chu�
 };
 
 /** Vệt sáng trên đất dưới mỗi ngọn đèn: một lưới cho cả hàng, không thêm đèn thật. */
-function pools(count, color, size) {
+export function pools(count, color, size) {
   const u = { uColor: { value: new THREE.Color(color) }, uPower: { value: 1 }, uTime: { value: 0 } };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), fxMaterial(u,
     'varying vec2 vP; varying float vI; void main(){ vP = uv*2.-1.; vI = float(gl_InstanceID); gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.); }',
@@ -99,7 +99,7 @@ export class Graves {
   }
 }
 
-const bearer = (k) => { // một người khoác áo trùm, tay phải giơ đèn lồng
+export const bearer = (k) => { // một người khoác áo trùm, tay phải giơ đèn lồng
   k.add(robe([[1.36, 0.1, 0.1], [1.2, 0.26, 0.19], [0.85, 0.25, 0.22], [0.4, 0.33, 0.31], [0.04, 0.42, 0.4]], { depth: 0.1, tatter: 0.05, folds: 8, sway: 0.2, seg: 18, rows: 8 }), CLOTH);
   k.add(robe([[1.4, 0.11, 0.11], [1.26, 0.29, 0.22], [1.0, 0.33, 0.27]], { gap: 0.7, tatter: 0.06, folds: 6, seg: 16, rows: 4 }), SHADE);
   k.add(ball(1, 10, 8), SKIN, [0, 1.52, 0.05], [0, 0, 0], [0.1, 0.13, 0.11]);
@@ -226,7 +226,7 @@ export class Moored {
   constructor(game, record) { Object.assign(this, { game, group: record.group, map: record.map, root: null, time: 0 }); }
 
   get targets() { return []; }
-  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (!story?.fate && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'guard')))); }
+  get on() { const { story, deeds, zones } = this.game; return zones.id === 'ferry' && (story?.fate === 'ferry' || (!story?.fate && story?.chapter?.id === 'crossing' && Boolean(deeds?.passed('crossing', 'moor')))); }
 
   #make() {
     const { game: g, group, map } = this, { x, z } = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`][0], at = nearestFree(map, x - 0.8, z - 0.8); // cảnh mở khi người chơi còn cách chỗ này vài bước, đò phải nằm giữa khung
@@ -265,5 +265,63 @@ export class Moored {
     this.root.position.y = 0.04 + Math.sin(this.time * 1.1) * 0.05;
     this.root.rotation.z = Math.sin(this.time * 0.8) * 0.02;
     this.mat.userData.u.uTime.value = this.cold.userData.u.uTime.value = this.pool.userData.u.uTime.value = this.time;
+  }
+}
+
+const LINE = 9, STAND = [[-3.4, 1.2], [3.6, -1.4], [-1.6, 3.8], [4.4, 1.8]]; // số người giữ dây của phố; chỗ đứng của người ra tiễn, quanh chỗ nhìn vào lòng đò
+/** Bến Đò lúc Sang Sông. Đã treo chuông thì cả phố ra giữ dây đầu tiên, xong đứng lại quanh đò. Người của việc phụ ra tiễn khi đò đã vào, ai tới do `deeds.farewell`. */
+export class Farewell {
+  constructor(game, record, folk) { Object.assign(this, { game, group: record.group, map: record.map, folk, targets: [], people: null, crew: null, time: 0 }); }
+
+  get #job() { const { deeds, story, zones } = this.game, { tale } = deeds ?? {}; return zones.id === 'ferry' && story?.chapter?.id === 'crossing' && !story.fate && tale?.id === 'crossing' ? tale : null; }
+
+  #line() {
+    const { game: g, group, map } = this, [post] = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'moor')}`];
+    // Hàng người kéo về phía đất rộng nhất.
+    const run = (a) => { let l = 1; while (l < 12 && canStand(map, post.x + Math.sin(a) * l, post.z + Math.cos(a) * l, 0.5)) l += 0.5; return l; };
+    const a = Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2).reduce((p, q) => (run(q) > run(p) + 0.1 ? q : p));
+    this.mat = makeMaterial(0xffb45a);
+    this.crew = new THREE.InstancedMesh(build(bearer), this.mat, LINE);
+    this.pool = pools(LINE, 0xffa040, 4.2);
+    const c = new THREE.Color();
+    this.row = Array.from({ length: LINE }, (_, i) => {
+      this.crew.setColorAt(i, c.set(TINTS[i % TINTS.length]).multiplyScalar(1.5 + hash(i) * 0.5));
+      const l = 1.7 + i * 0.85, side = i % 2 ? 0.42 : -0.42, at = nearestFree(map, post.x + Math.sin(a) * l + Math.cos(a) * side, post.z + Math.cos(a) * l - Math.sin(a) * side);
+      return { ...at, yaw: a + Math.PI, size: 1.0 + hash(i + 3) * 0.16 };
+    });
+    this.crew.castShadow = true;
+    for (const m of [this.crew, this.pool]) { m.frustumCulled = false; group.add(m); }
+  }
+
+  #call() {
+    const { game: g, map } = this, [spot] = g.deeds.places.steps[`tale:crossing:${g.deeds.stepsOf('crossing').findIndex((s) => s.do === 'reach')}`];
+    for (const p of this.people ?? []) p.rig.group.removeFromParent();
+    this.rev = g.deeds.rev; // khép thêm một việc phụ rồi quay lại thì có thêm người ra
+    this.people = g.deeds.farewell.filter((o) => o.npc).map(({ npc }, i) => {
+      const p = new Settler(g, this.group, npc, nearestFree(map, spot.x + STAND[i][0], spot.z + STAND[i][1]));
+      p.home.yaw = yawTo(p, { x: spot.x - 0.8, z: spot.z - 0.8 }); // mặt quay về phía đò
+      return p;
+    });
+    this.folk.extra = this.people;
+    this.folk.rev = -1;
+  }
+
+  update(dt) {
+    const j = this.#job, g = this.game, step = j?.steps[j.at], crewed = Boolean(j && j.steps.some((s) => s.crew) && (step?.do === 'moor' || g.deeds.passed('crossing', 'moor')));
+    this.time += dt;
+    if (crewed && !this.crew) this.#line();
+    if (this.crew) this.crew.visible = this.pool.visible = crewed;
+    if (crewed) {
+      const pull = g.deeds.held?.ropes, tired = pull && pull[0].t < 0.35;
+      this.row.forEach((f, i) => {
+        const beat = pull ? Math.sin(this.time * (tired ? 7 : 2.6) + i * 0.12) : 0, back = pull ? 0.16 + beat * 0.13 : 0; // cùng ngả người theo một nhịp
+        place(this.crew, i, f.x - Math.sin(f.yaw) * back, 0, f.z - Math.cos(f.yaw) * back, f.yaw, -back * 1.3, f.size);
+        place(this.pool, i, f.x, 0.06, f.z, 0, 0, 1);
+      });
+      this.crew.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true;
+      this.mat.userData.u.uTime.value = this.pool.userData.u.uTime.value = this.time;
+    }
+    if (j && g.deeds.passed('crossing', 'moor') && this.rev !== g.deeds.rev) this.#call();
+    for (const p of this.people ?? []) p.update(dt, g.time, null);
   }
 }

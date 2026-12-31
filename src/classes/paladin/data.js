@@ -4,7 +4,30 @@ export default {
   id: 'paladin', name: 'Thánh Kỵ Sĩ', rig: 'paladin', role: 'Khiên và hào quang',
   blurb: 'Đức tin là một tấm khiên. Khi khiên vỡ thì còn cây búa.',
   base: { damage: 22, armor: 60, crit: 0.1, critDamage: 1.8, maxHp: 290 },
-  speed: 7.2, reach: 2.6, hits: HITS, gleam: 0xffb648, dash: [0xffc870, 0x4a3208, 0x9a7a2a],
+  /* Đòn thường: số đo như đòn chung, chỉ khác hình. Nhịp 1 khiên nện tóe lửa và khựng hình, nhịp 2 mũi đâm trắng xanh, nhịp 3 bổ nứt đất. */
+  strike(g, p, { mult, radius, arc, knock, heavy, bash }) {
+    const { x, z, yaw } = p, sin = Math.sin(yaw), cos = Math.cos(yaw), hit = g.combat.sweep(p, { type: 'cone', x, z, yaw, radius, arc }, mult, { knock });
+    if (hit) p.energy = Math.min(p.maxEnergy, p.energy + (heavy ? 11 : 7));
+    const at = { x: x + sin * 1.7, z: z + cos * 1.7 }, dust = (count, speed) => g.particles.emit({ ...at, y: 0.2, count, color: 0x8a7e6c, color2: 0x201c18, blend: 'normal', radius: 0.5, spread: 0.7, dir: [sin * 0.6, 0.7, cos * 0.6], speed, drag: 2, gravity: 3, size: 0.5, life: 0.7 });
+    if (bash) {
+      g.holyFx?.clang(at.x, 1.35, at.z, { radius: hit ? 1.7 : 1.05, duration: 0.26 });
+      dust(9, 4);
+      if (!hit) return;
+      g.particles.emit({ ...at, y: 1.3, count: 16, color: 0xffd890, color2: 0x6a3408, dir: [sin, 0.35, cos], spread: 0.6, speed: 9, gravity: 9, drag: 2.4, size: 0.12, life: 0.45, radius: 0.25 });
+      g.combat.hitStop(0.045);
+      g.camera.shake(0.16);
+      return;
+    }
+    if (!heavy) return g.effects.slash(x, z, yaw, { radius: radius * 1.12, arc: 0.5, color: 0xd4e4ff, duration: 0.2 });
+    g.effects.slash(x, z, yaw, { radius, arc: arc + 0.2, color: p.gleam, duration: 0.24 });
+    g.holyFx?.crater(at.x, at.z, { radius: 1.2, last: 6, height: 0.4, yaw });
+    g.decals?.add(at.x, at.z, { kind: 'crack', radius: 1.6, color: p.gleam, life: 6, yaw });
+    g.debris?.burst(at.x, 0.2, at.z, { kind: 'stone', count: 6, speed: 3.6, up: 4, color: 0x6a5c48 });
+    dust(20, 5);
+    g.audio.play('slam', { ...at, volume: 0.5 });
+    g.camera.shake(0.28);
+  },
+  speed: 7.2, reach: 2.6, hits: HITS.map((h, i) => (i ? h : { ...h, sound: 'shield', bash: true })), gleam: 0xffb648, dash: [0xffc870, 0x4a3208, 0x9a7a2a],
   free: 'pal_smite', peak: 'Đại Thánh Kỵ Sĩ',
   branches: { zeal: 'Thánh Chiến', wrath: 'Hào Quang Phạt', ward: 'Hào Quang Hộ' },
   colors: { zeal: '#ffd45a', wrath: '#ff8f5a', ward: '#9fc4ff' },

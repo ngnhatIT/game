@@ -4,8 +4,10 @@ import { activeBoss } from '../entities/boss.js';
 import { Drops, isPrecious } from '../loot/drops.js';
 import { generateDungeon, toWorld } from './dungeon.js';
 import { buildLevel } from './level.js';
+import { doorOf } from './nooks.js';
 import { findPath } from './pathfinding.js';
 import { CRYPTS, REGIONS } from './regions.js';
+import { furnish } from './themes/halls.js';
 import { generateTown } from './town.js';
 import { generateWild } from './wild.js';
 
@@ -36,10 +38,10 @@ export class Zones {
   }
 
   #generate(id) {
-    if (id === 'rift') return riftMap(this.riftPlan);
+    if (id === 'rift') return furnish(riftMap(this.riftPlan));
     const def = REGIONS[id], opts = { ...def, region: id, caves: def.links.filter((to) => REGIONS[to].side) };
     if (def.gen === 'town') return generateTown();
-    return def.gen === 'wild' ? generateWild(this.#seedOf(id), opts) : generateDungeon(this.#seedOf(id), opts);
+    return def.gen === 'wild' ? generateWild(this.#seedOf(id), opts) : furnish(generateDungeon(this.#seedOf(id), opts));
   }
 
   // Tầng hầm đổi theo vòng, vùng ngoài trời và hang giữ nguyên cả ván.
@@ -118,7 +120,7 @@ export class Zones {
   /** Vùng này đã có cảnh sẵn, vào là tới ngay. */
   mounted(id) { return this[REGIONS[id].slot] === this.records[id]; }
 
-  // `arrive`: 'start' điểm xuất phát, 'back' đúng chỗ đã rời, 'gate' lối nối với vùng vừa rời, 'waypoint' cạnh trụ.
+  // `arrive`: 'start' điểm xuất phát, 'back' đúng chỗ đã rời, 'gate' lối nối với vùng vừa rời, 'waypoint' cạnh trụ, 'secret' cửa giấu.
   enter(id, arrive = 'start') {
     const g = this.game, p = g.player, from = this.id, fresh = !this.mounted(id);
     if (!this.inTown) this.current.back = { x: p.x, z: p.z };
@@ -137,7 +139,7 @@ export class Zones {
     p.dest = p.target = p.loot = p.visit = p.act = null;
     p.place(at.x, at.z);
     // Cầu thang nằm giữa bãi quái, mà vùng dựng lại là quái đầy lại: chừa chỗ đặt chân. Hang thì không: dọn mất con cuối là hết cách hoàn thành.
-    if (fresh && arrive === 'gate' && !REGIONS[id].side) g.monsters?.dismiss((m) => !m.quest && Math.hypot(m.x - at.x, m.z - at.z) < 12);
+    if (fresh && ['gate', 'secret'].includes(arrive) && !REGIONS[id].side) g.monsters?.dismiss((m) => !m.quest && Math.hypot(m.x - at.x, m.z - at.z) < 12);
     if (fresh && this.name === 'dungeon') for (const b of g.bots) if (b.alive) { b.act = null; b.warp(); }
     g.minions?.regroup();
     g.audio.setMusic(this.inTown ? 'town' : 'explore');
@@ -146,7 +148,7 @@ export class Zones {
 
   #arrival(arrive, from) {
     const { map, back } = this.current;
-    const cell = arrive === 'gate' ? map.exits.find((e) => e.to === from) : arrive === 'waypoint' ? map.waypoint : null;
+    const cell = arrive === 'gate' ? map.exits.find((e) => e.to === from) : arrive === 'waypoint' ? map.waypoint : arrive === 'secret' ? doorOf(map, this.id, this.game.deeds.plan)?.cell : null;
     if (cell) return landing(map, cell);
     return (arrive === 'back' && back) || { x: toWorld(map.start.cx), z: toWorld(map.start.cz) };
   }
@@ -214,10 +216,10 @@ export class Zones {
 }
 
 /** Bản đồ một lượt Khe Nứt: hầm, hoặc đất ngoài trời mặc chủ đề của vùng `look`. Chỉ có một lối về thành, không trụ, không rương. */
-export function riftMap({ seed, look, tier, depth }) {
+export function riftMap({ seed, look, tier, depth, story }) {
   const { rooms, size, links, respawn } = REGIONS.rift, opts = { region: 'rift', tier, links };
   const map = REGIONS[look]?.gen === 'wild' ? generateWild(seed, { ...opts, theme: REGIONS[look].theme }) : generateDungeon(seed, { ...opts, rooms, size });
-  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: `rift:${look === 'crypt' ? 'crypt2' : look}` });
+  return Object.assign(map, { depth, respawn, waypoint: null, chest: null, look: `rift:${look === 'crypt' ? 'crypt2' : look}`, ...(story && { story, cleared: true, respawn: Infinity, shrines: [] }) }); // `story`: nghĩa địa của chương Món Nợ, không có bầy săn
 }
 
 /** Chỗ đặt chân cách cổng hoặc trụ vài bước, về phía trong vùng. */

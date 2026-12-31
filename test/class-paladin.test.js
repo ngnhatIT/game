@@ -2,8 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Scene } from 'three';
 import { DEFS } from '../src/entities/defs/index.js';
+import look from '../src/entities/defs/paladin.js';
 import { HITS } from '../src/combat/combo.js';
+import { KINDS, tread } from '../src/classes/paladin/auras.js';
 import { HolyFx } from '../src/classes/paladin/fx.js';
 import { auraOf, auraRadius } from '../src/classes/paladin/skills.js';
 import { hero } from './hero.js';
@@ -17,6 +20,30 @@ const pal = (ranks, spots = [], slots = Object.keys(ranks).slice(0, 6), powers =
   h.cast = (id, wait = 0.7) => { h.p.tree.slots[0] = id; h.p.book[id].cd = 0; h.p.energy = 100; h.p.tryCast(0, true); assert.equal(h.p.act?.skill?.id, id); h.tick(wait); };
   return h;
 };
+
+test('hào quang: tám cái là tám mặt đất và tám vật khác nhau', () => {
+  assert.deepEqual(Object.keys(KINDS).sort(), [...AURAS].sort());
+  for (const part of ['make', 'step', 'ground']) assert.equal(new Set(AURAS.map((id) => KINDS[id][part])).size, 8, part);
+});
+
+test('mỗi bộ trang phục trỏ vào một hình giáp và vũ khí có thật trong GLB', () => {
+  const buf = readFileSync(new URL('../public/models/paladin.glb', import.meta.url)), { nodes } = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12))), names = new Set(nodes.map((n) => n.name));
+  const { suits, blades, bits } = look; // sim.js gỡ hình lớp khỏi DEFS
+  assert.equal(new Set(Object.values(suits)).size, 4);
+  for (const n of Object.values(suits)) assert.ok(blades[n] && names.has(`armor${n}`) && names.has(`weapon${n}`), `hình ${n}`);
+  // Mười bộ là mười dáng: hai bộ chung khung thì phải khác mảnh rời, và mảnh nào cũng có thật.
+  const shapes = Object.keys(suits).map((id) => `${suits[id]}:${bits[id] ?? ''}`);
+  assert.equal(new Set(shapes).size, shapes.length);
+  for (const x of Object.values(bits).flat()) assert.ok(names.has(`armorbit_${x}`) && names.has(`weaponbit_${x}`), `mảnh ${x}`);
+});
+
+test('hào quang hiện từ lúc lấy đà rồi nhận lại chính vật đó, không dựng cái thứ hai', () => {
+  const p = {}, other = {}, early = { target: p, out: 0 }, pool = { active: [{ target: other, out: 0 }, early] };
+  assert.equal(HolyFx.prototype.adopt(pool, p, { r: 9 }), early);
+  assert.equal(early.r, 9);
+  early.out = 0.1; // đang tắt thì phải dựng cái mới
+  assert.ok(!HolyFx.prototype.adopt(pool, p, { r: 5 }));
+});
 
 test('hào quang: bật cái nào chỉ còn cái đó, bấm lại thì tắt và chỉ số về như cũ', () => {
   const { p, cast } = pal(Object.fromEntries(AURAS.map((id) => [id, 3])));
@@ -222,3 +249,36 @@ for (const level of [6, 12, 30]) {
     assert.deepEqual(off, []);
   });
 }
+
+test('Dấu chân Cường Kiện: đứng yên có sẵn sau lưng, đi thì in thêm, dịch chuyển thì rải lại', () => {
+  const a = { x: 0, z: 0, yaw: 0 }, first = tread(null, a), n = first.length;
+  assert.ok(first.every((s) => s[5] < 0), 'cả hàng nằm sau lưng');
+  assert.equal(tread(first, a), first, 'đứng yên không in thêm');
+  let trail = first;
+  for (let i = 0; i < 200; i++) { a.z += 0.1; trail = tread(trail, a); assert.equal(trail.length, n); }
+  for (let i = 1; i < n; i++) {
+    const gap = trail[i - 1][5] - trail[i][5];
+    assert.ok(gap > 0.6 && gap < 2, `bước đều, đây là ${gap}`);
+    assert.notEqual(trail[i][3], trail[i - 1][3], 'hai chân thay phiên');
+  }
+  a.x = 50;
+  assert.ok(tread(trail, a).every((s) => Math.abs(s[0] - 50) < 1), 'tới chỗ mới thì rải lại từ đầu');
+});
+
+test('dấu đất: có trần số lượng, tan hết hạn, và không tính vào số chiêu đang hiện', () => {
+  const game = { particles: { emit() {} }, dungeon: {}, player: { x: 0, z: 0 } };
+  const fx = new HolyFx(game, new Scene());
+  const rock = { x: 0, z: 0 };
+  for (let i = 0; i < 40; i++) { fx.crater(i, 0, { last: 3 }); fx.furrow(rock); rock.x += 1; fx.update(0.016, i * 0.016); }
+  const trail = fx.furrows.active[0], P = trail.obj.geometry.attributes.position; // đầu rãnh không được nối về gốc bản đồ
+  assert.equal(P.getX(trail.n * 2), trail.px);
+  assert.ok(fx.craters.active.length <= 14 && fx.craters.active.length > 5);
+  assert.ok(fx.furrows.active.length <= 5);
+  assert.ok(fx.kinds.every((k) => !fx.marks.includes(k)));
+  for (let i = 0; i < 40; i++) fx.update(0.1, 1 + i * 0.1);
+  assert.equal(fx.craters.active.length, 0);
+  fx.crater(0, 0);
+  game.dungeon = {}; // sang vùng khác thì dấu cũ phải sạch
+  fx.update(0.016, 6);
+  assert.equal(fx.craters.active.length + fx.furrows.active.length, 0);
+});

@@ -1,5 +1,7 @@
 import { stopText, nextStop, waysOf } from '../rpg/guide.js';
+import { FOLK } from '../rpg/errands.js';
 import { MATERIALS } from '../rpg/materials.js';
+import { REGIONS } from '../world/regions.js';
 import { clock, el, flag, num, panelKey, put, questLine, rebuild, rewardList } from './dom.js';
 import { nameOf, whereIs } from '../rpg/story.js';
 import { ICONS } from './icons.js';
@@ -11,13 +13,15 @@ const TICK = 0.2, ROWS = 3, TALES = 2; // TALES: số chuyện dọc đường h
 export function questCard(parent, q, giver, offer = false) {
   const card = el('article', q.done ? 'errand done' : 'errand', parent), info = el('div', 'info', card);
   el('h4', '', info, q.title);
+  const who = FOLK[q.by];
+  if (who) el('small', 'asker', info, `${who.name}, ${who.trade}, ${who.place}`);
   if (q.desc) el('p', '', info, q.desc);
   if (!offer) {
     el('div', 'aim', info, questLine(q, giver));
     const track = el('div', 'errand-bar', info);
     track.setAttribute('aria-hidden', 'true');
     el('i', '', track).style.setProperty('--v', Math.min(1, q.have / q.goal));
-  } else if (q.goal > 1) el('div', 'aim', info, `Mục tiêu: ${q.goal}`);
+  } else if (q.goal > 1) el('div', 'aim', info, `Mục tiêu: ${q.goal}${q.camp ? `, quanh ${q.camp.name}, ${REGIONS[q.camp.region].name}` : ''}`);
   const chips = el('div', 'chips', info);
   for (const r of rewardList(q.reward)) el('span', '', chips, r.text).style.color = r.color;
   return card;

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { ball, box, cyl, mat, ring, robe, rock, surf, tube } from '../entities/models/kit.js';
+import { ball, box, cyl, makeMaterial, mat, ring, robe, rock, surf, tube } from '../entities/models/kit.js';
 import { ribs, rune, skull } from '../entities/models/parts.js';
 import { fxMaterial } from '../fx/particles.js';
 import { toCell } from '../world/dungeon.js';
+import { canStand } from '../world/pathfinding.js';
 import { build, solid } from './portal.js';
 import { Relic } from './shrines.js';
 
@@ -21,6 +22,24 @@ const bellShape = (k, m, y, s) => {
   k.add(ring(0.5 * s, 0.022 * s, 24), LIT, [0, y + 0.17 * s, 0], FLAT);
   k.add(ring(0.1 * s, 0.035 * s, 12), m, [0, y + 1.0 * s, 0]);
 };
+
+const lampShape = (k, y, s = 1, x = 0, z = 0) => {
+  for (const [h, r] of [[0, 0.17], [0.36, 0.08]]) k.add(cyl(r * s, 0.18 * s, 0.08 * s, 6), IRON, [x, y + h * s, z], [0, 0, 0], 1, true);
+  for (let i = 0; i < 6; i++) k.add(cyl(0.013 * s, 0.013 * s, 0.32 * s, 4), IRON, [x + Math.sin(i * 1.047) * 0.15 * s, y + 0.18 * s, z + Math.cos(i * 1.047) * 0.15 * s]);
+  k.add(ball(0.1 * s, 10, 8), LIT, [x, y + 0.17 * s, z], [0, 0, 0], [1, 1.4, 1]);
+  k.add(ring(0.1 * s, 0.014 * s, 14), IRON, [x, y + 0.5 * s, z]);
+};
+const sackShape = (k, x, y, z, a) => {
+  k.add(ball(1, 14, 10), LINEN, [x, y + 0.29, z], [0, a, 0.08], [0.36, 0.33, 0.27], true);
+  k.add(cyl(0.12, 0.08, 0.16, 9), LINEN, [x + 0.05, y + 0.64, z], [0, a, 0.2]); k.add(ring(0.085, 0.022, 10), ROPE, [x + 0.04, y + 0.58, z], [HALF, 0.2, 0]);
+};
+
+// Đất đầy dần: k từ 0 (huyệt trống) tới 1 (nấm mồ vun tròn).
+const filled = (s) => (k) => {
+  for (let i = 0; i < 9; i++) k.add(rock(0.46 * s), i % 4 ? LOAM : DARK, [(hash(i + 60) - 0.5) * 0.42 * s, 0.02 + hash(i + 30) * 0.1, (i / 8 - 0.5) * 1.5 * s], [i * 1.7, i * 2.3, i], [1.05, 0.72, 0.9], true); // từng cục đất chồng lên nhau, không tròn như cái khiên
+  for (let i = 0; i < 12; i++) k.add(rock(0.1 + hash(i) * 0.07), i % 3 ? LOAM : DARK, [Math.sin(i * 2.4) * 0.5 * s, 0.1 + hash(i + 4) * 0.12, Math.cos(i * 2.4) * 0.9 * s], [i, i * 2, 0], 1, true);
+};
+const heapUp = (m, k) => { m.visible = k > 0.03; m.scale.set(0.6 + 0.4 * k, Math.max(0.02, k), 0.6 + 0.4 * k); };
 
 const steps = (k) => {
   for (const [x, z, a] of [[-0.2, 0.62, 0.1], [0.22, 0.08, -0.05], [-0.18, -0.48, 0.12]]) { // sâu và cách nhau ngắn: người vác nặng
@@ -168,6 +187,53 @@ export const DEED_PROPS = {
       k.add(box(0.22, 0.32, 0.035), IRON, [-1.02, 0.12, 1.02], [1.1, 0.5, 0], 1, true);
     },
   },
+  namedGrave: { // huyệt trống có bia; gọi đúng tên thì đất tự đầy lại
+    color: 0x9ff0dc, halo: 1.1,
+    make(k) {
+      k.add(box(1.0, 0.03, 1.9), PIT, [0, 0.05, 0.2]);
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; k.add(rock(0.16 + hash(i) * 0.1), i % 5 ? LOAM : STONE, [Math.sin(a) * 0.72, 0.07, 0.2 + Math.cos(a) * 1.14], [i, i * 3, 0], [1.2, 0.7, 1.1], true); }
+      k.add(box(1.0, 1.25, 0.2), PALE, [0, 0.62, -1.15], [-0.08, 0, 0], 1, true);
+      k.add(cyl(0.5, 0.5, 0.2, 18), PALE, [0, 1.24, -1.2], [HALF - 0.08, 0, 0], 1, true);
+      for (let i = 0; i < 4; i++) k.add(box(0.6 - (i % 2) * 0.16, 0.055, 0.02), LIT, [0, 1.22 - i * 0.19, -1.09 + i * 0.015], [-0.08, 0, 0]);
+    },
+    move: { at: [0, 0, 0.2], make: filled(1), pose: heapUp },
+  },
+  smallGrave: { // huyệt trẻ con, bia trơn, cái xẻng dựng cạnh
+    color: 0x9a7f58, halo: 0.6,
+    make(k) {
+      k.add(box(0.72, 0.03, 1.25), PIT, [0, 0.05, 0.1]);
+      for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; k.add(rock(0.13 + hash(i) * 0.08), i % 5 ? LOAM : STONE, [Math.sin(a) * 0.55, 0.06, 0.1 + Math.cos(a) * 0.8], [i, i * 3, 0], [1.2, 0.7, 1.1], true); }
+      for (let i = 0; i < 9; i++) k.add(rock(0.2 + hash(i + 40) * 0.13), LOAM, [1.0 + hash(i) * 0.35, 0.1 + (i % 3) * 0.1, -0.4 + i * 0.12], [i, i * 2, 1], [1, 0.8, 1], true);
+      k.add(box(0.62, 0.7, 0.14), PALE, [0, 0.34, -0.82], [-0.08, 0, 0.03], 1, true);
+      k.add(cyl(0.31, 0.31, 0.14, 16), PALE, [0, 0.68, -0.85], [HALF - 0.08, 0, 0], 1, true);
+      k.add(tube([[-0.85, 0.3, -0.5], [-0.8, 0.95, -0.55], [-0.75, 1.55, -0.62]], [0.035, 0.035, 0.03], 6), WOOD); // xẻng cắm đứng
+      k.add(box(0.27, 0.36, 0.04), IRON, [-0.87, 0.2, -0.49], [-0.1, 0.2, 0.05], 1, true);
+      k.add(box(0.28, 0.05, 0.05), WOOD, [-0.75, 1.56, -0.62], [0, 0.2, 0], 1, true);
+    },
+    move: { at: [0, 0, 0.1], make: filled(0.68), pose: heapUp },
+  },
+  hatch: { // cửa ngăn nước của tàu: nắp tròn mở hé, quay tay lái thì sập kín
+    color: 0x7fd8ff, halo: 1.2,
+    make(k) {
+      for (const s of [-1, 1]) k.add(box(0.26, 2.2, 0.3), RUST, [s * 0.95, 1.1, -0.1], [0, 0, 0], 1, true);
+      k.add(box(2.16, 0.26, 0.3), RUST, [0, 2.2, -0.1], [0, 0, 0], 1, true);
+      k.add(box(2.1, 0.16, 0.5), IRON, [0, 0.08, 0], [0, 0, 0], 1, true);
+      k.add(box(1.66, 1.9, 0.06), PIT, [0, 1.1, -0.2]);
+      for (let i = 0; i < 12; i++) k.add(ball(0.045, 7, 5), IRON, [(i % 2 ? 1 : -1) * 0.95, 0.25 + Math.floor(i / 2) * 0.35, 0.07]);
+      for (let i = 0; i < 7; i++) k.add(ball(1, 10, 6), WATER, [Math.sin(i * 2.4) * 0.8, 0.03, 0.55 + hash(i) * 0.7], [0, i, 0], [0.4 + hash(i + 2) * 0.3, 0.03, 0.3]);
+    },
+    move: {
+      at: [-0.82, 1.1, 0.02],
+      make(k) {
+        k.add(box(1.64, 1.86, 0.1), IRON, [0.82, 0, 0], [0, 0, 0], 1, true);
+        for (const y of [-0.7, 0.7]) k.add(box(1.5, 0.12, 0.05), RUST, [0.82, y, 0.07], [0, 0, 0], 1, true);
+        k.add(ring(0.42, 0.05, 24), LIT, [0.82, 0, 0.18]);
+        for (const a of [0, 1.05, 2.1]) k.add(box(0.8, 0.06, 0.05), BRASS, [0.82, 0, 0.16], [0, 0, a], 1, true);
+      },
+      pose(m, k) { m.rotation.y = -1.15 * (1 - k); },
+    },
+    spray: true,
+  },
   footprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, make: steps },
   snowprint: { color: 0xc7b8ff, halo: 0.4, bare: true, size: 1.35, snow: true, make: steps }, // trên một vạt tuyết còn sót
   shavings: { // vụn gỗ thông và một mảnh ván hòm gãy
@@ -292,6 +358,23 @@ export const DEED_PROPS = {
       k.add(ring(0.2, 0.05, 16), ROPE, [0.85, 0.1, 0.3], FLAT); k.add(ball(0.07), LIT, [0.02, 0.26, 0.05]);
     },
   },
+  mooring: { // cọc bến to, dây căng ra phía nước; chùng thì võng xuống đất
+    color: 0x9fe8dc, halo: 1.5,
+    make(k) {
+      pebbles(k, 7, 0.62);
+      k.add(cyl(0.2, 0.27, 1.5, 9), DARKWOOD, [0, 0.75, 0], [0.04, 0, -0.05], 1, true);
+      k.add(cyl(0.27, 0.23, 0.14, 9), IRON, [0, 1.5, 0], [0.04, 0, -0.05], 1, true);
+      k.add(cyl(0.06, 0.06, 0.9, 7), IRON, [0, 1.12, 0], [HALF, 0, 0]);
+      for (let i = 0; i < 4; i++) k.add(ring(0.27, 0.055, 16), ROPE, [0, 0.72 + i * 0.1, 0], [HALF + (i % 2 ? 0.08 : -0.08), 0, 0]);
+      k.add(ring(0.34, 0.05, 18), ROPE, [0.5, 0.07, 0.42], FLAT); k.add(ring(0.26, 0.05, 16), ROPE, [0.52, 0.15, 0.4], FLAT);
+      k.add(ball(0.07), LIT, [0, 1.6, 0]);
+    },
+    move: {
+      at: [0, 0.9, 0],
+      make(k) { k.add(tube([[0, 0, 0.2], [0, 0.55, 1.6], [0, 0.72, 3.2], [0, 0.55, 4.8], [0, 0, 6.4]], [0.05, 0.05, 0.05, 0.05, 0.05], 6), ROPE); k.add(ball(0.1), LIT, [0, 0.72, 3.2]); }, // cong lên trong hình, `pose` lật xuống thành võng
+      pose(m, k, t) { m.scale.y = -0.06 - (1 - k) * 1.1; m.rotation.x = 0.1 + (k > 0.05 ? Math.sin(t * 9) * 0.008 * k : 0); },
+    },
+  },
   grave: { // mộ có người chăm: đất vun gọn, bia gỗ khắc tên, một ngọn nến
     color: 0xffd9a0, halo: 0.9,
     make(k) {
@@ -327,6 +410,26 @@ export const DEED_PROPS = {
       k.add(tube([[-1.6, 0.85, 0], [-0.8, 0.7, 0.3], [0, 0.82, 0.1], [0.8, 0.68, -0.25], [1.6, 0.86, 0]], [0.014, 0.014, 0.014, 0.014, 0.014], 5), ROPE);
     },
   },
+  scare: { // bù nhìn mặc áo thợ gặt: cọc chữ thập, bao tải nhồi rơm, nón rộng vành
+    color: 0xffd98a, halo: 1.2,
+    make(k) {
+      const COAT = mat(0x5f5a4c, 0, 0.95), STRAW = mat(0xc79a4c, 0, 0.95);
+      pebbles(k, 6, 0.4, LOAM);
+      k.add(cyl(0.05, 0.07, 2, 7), WOOD, [0, 1, 0], [0, 0, 0.05], 1, true);
+      k.add(cyl(0.04, 0.05, 1.7, 7), WOOD, [0, 1.42, 0], [0, 0, HALF + 0.09], 1, true);
+      k.add(cyl(0.24, 0.42, 0.95, 9), COAT, [0, 1.08, 0], [0, 0, 0.05], [1, 1, 0.6], true);
+      for (const s of [-1, 1]) {
+        k.add(cyl(0.1, 0.17, 0.62, 8), COAT, [s * 0.44, 1.4 - s * 0.03, 0], [0, 0, HALF * s + 0.1], [1, 1, 0.8], true);
+        for (let i = 0; i < 5; i++) k.add(cyl(0.008, 0.016, 0.3, 4), STRAW, [s * 0.86, 1.38 + (i - 2) * 0.025, (i % 3 - 1) * 0.05], [0, 0, HALF * s + (i - 2) * 0.16]);
+      }
+      for (let i = 0; i < 9; i++) k.add(cyl(0.012, 0.02, 0.3, 4), STRAW, [Math.sin(i * 0.7) * 0.36, 0.52, Math.cos(i * 0.7) * 0.22], [hash(i) - 0.5, 0, hash(i + 5) - 0.5]);
+      k.add(ball(0.21, 12, 9), LINEN, [0, 1.8, 0.02], [0, 0, 0.12], [1, 1.12, 0.95], true);
+      for (const s of [-1, 1]) k.add(ball(0.025, 6, 4), PIT, [s * 0.08, 1.83, 0.21]);
+      k.add(cyl(0.16, 0.2, 0.2, 10), STRAW, [0, 2.06, 0], [0, 0, 0.12], 1, true);
+      k.add(cyl(0.44, 0.47, 0.035, 14), STRAW, [0, 1.97, 0], [0, 0, 0.12], 1, true);
+      k.add(box(0.16, 0.12, 0.02), LIT, [0.12, 1.22, 0.26], [-0.1, 0, 0.05]); // mảnh vải thêu tên trên ngực
+    },
+  },
   saltman: { // người hóa muối đang khom lưng kéo thừng
     color: 0xffe2d8, halo: 1.3,
     make(k) {
@@ -340,6 +443,55 @@ export const DEED_PROPS = {
       for (const s of [-1, 1]) k.add(tube([[s * 0.27, 1.42, 0.36], [s * 0.34, 1.12, 0.5], [s * 0.1, 1.22, 0.72]], [0.09, 0.08, 0.06], 8), SALT, [0, 0, 0], [0, 0, 0], 1, true);
       k.add(tube([[0.06, 1.18, 0.76], [0.2, 1.52, 0.3], [0.05, 1.1, -0.35], [0, 0.35, -1.2], [0.05, 0.05, -1.7]], [0.03, 0.035, 0.035, 0.03, 0.03], 6), ROPE);
       k.add(ball(0.045), LIT, [0.1, 1.22, 0.74]);
+    },
+  },
+  handlamp: { // đèn xách tay đặt trên tảng đá, chờ người cầm đi
+    color: 0xffb45a, halo: 0.9,
+    make(k) { k.add(rock(0.42), STONE, [0, 0.16, 0], [0.4, 0.8, 0], [1.2, 0.8, 1.1], true); pebbles(k, 5, 0.6); lampShape(k, 0.52, 1.25); },
+  },
+  sack: {
+    color: 0xffe0a8, halo: 0.8,
+    make(k) { sackShape(k, 0, 0, 0, 0.1); sackShape(k, 0.55, 0, 0.3, 1.2); sackShape(k, 0.2, 0.52, 0.12, 2.2); k.add(ball(0.05), LIT, [0.2, 1.2, 0.12]); },
+  },
+  valve: { // bánh cống: trụ đá, vô lăng sắt quay theo mức mở
+    color: 0x7fd8e8, halo: 1.3,
+    make(k) {
+      slab(k, 1.5, 1.2); k.add(box(0.95, 0.5, 0.62), STONE, [0, 0.37, -0.1], [0, 0, 0], 1, true);
+      k.add(box(0.6, 0.8, 0.4), DARK, [0, 0.95, -0.14], [0, 0, 0], 1, true);
+      for (const s of [-1, 1]) { k.add(cyl(0.12, 0.12, 1.5, 10), RUST, [s * 0.62, 0.75, -0.3], [0, 0, 0], 1, true); k.add(ring(0.14, 0.04, 14), IRON, [s * 0.62, 0.5, -0.3], FLAT); k.add(ring(0.14, 0.04, 14), IRON, [s * 0.62, 1.2, -0.3], FLAT); }
+      k.add(tube([[-0.62, 1.5, -0.3], [0, 1.62, -0.3], [0.62, 1.5, -0.3]], [0.12, 0.12, 0.12], 8), RUST);
+    },
+    move: {
+      at: [0, 1.05, 0.12],
+      make(k) { k.add(ring(0.52, 0.055, 26), BRASS, [0, 0, 0.12]); for (let i = 0; i < 3; i++) k.add(cyl(0.03, 0.03, 1.0, 6), IRON, [0, 0, 0.12], [0, 0, i * 1.047]); k.add(ball(0.11), IRON, [0, 0, 0.14]); k.add(cyl(0.06, 0.06, 0.3, 8), IRON, [0, 0, 0], FLAT); k.add(ball(0.06), LIT, [0, 0.52, 0.14]); },
+      pose(m, k) { m.rotation.z = -k * 7.5; },
+    },
+  },
+  forge: { // lò đỏ, giữa miệng lò là cái khuôn ngực đang nung
+    color: 0xff7a2a, halo: 1.5,
+    make(k) {
+      const HOT = mat(0x2a0d04, 0, 0.5, 1);
+      for (let i = 0; i < 11; i++) { const a = 0.6 + i * 0.5; k.add(box(0.62, 0.7, 0.42), i % 3 ? DARK : STONE, [Math.sin(a) * 1.15, 0.35, Math.cos(a) * 1.15], [0, a, 0], [1, 0.9 + hash(i) * 0.35, 1], true); }
+      k.add(cyl(0.98, 1.05, 0.12, 18), PIT, [0, 0.3, 0]);
+      for (let i = 0; i < 20; i++) { const a = i * 2.4, l = Math.sqrt(i / 20) * 0.88; k.add(rock(0.12 + hash(i) * 0.07), i % 3 ? HOT : LIT, [Math.sin(a) * l, 0.38, Math.cos(a) * l], [i, i * 2, 0]); }
+      k.add(surf(10, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return [x * 0.52 * (1 - Math.max(0, -y) * 0.28), 0.62 + y * 0.42, 0.24 * Math.sqrt(Math.max(0, 1 - x * x)) - 0.1, 0.05]; }, true), IRON, [0, 0.35, -0.1], [-0.25, 0, 0]);
+      for (const y of [0.85, 1.02, 1.18]) k.add(box(0.5, 0.035, 0.03), LIT, [0, y, 0.12 - (y - 0.85) * 0.25], [-0.25, 0, 0]);
+      k.add(box(0.5, 1.7, 0.5), DARK, [-0.95, 0.85, -0.95], [0, 0.78, 0], 1, true); k.add(cyl(0.16, 0.26, 0.8, 8), RUST, [-0.95, 2.0, -0.95], [0, 0, 0], 1, true);
+    },
+  },
+  stall: { // sạp dựng vội: vải dầu căng trên bốn cọc, hàng bày trên hai cái hòm úp
+    color: 0xffb86a, halo: 1.7,
+    make(k) {
+      const CLOTH = mat(0x6a3a34, 0, 0.95), PATCH = mat(0x4a5648, 0, 0.95);
+      for (const [x, z, h] of [[-1.1, -0.6, 2.1], [1.1, -0.6, 2.1], [-1.1, 0.7, 1.65], [1.1, 0.7, 1.65]]) k.add(cyl(0.045, 0.06, h, 6), WOOD, [x, h / 2, z], [0, 0, x * 0.03], 1, true);
+      k.add(surf(14, 8, (u, v) => [(u - 0.5) * 2.6, 2.12 - v * 0.48 - 0.16 * Math.sin(u * Math.PI) * (0.4 + 0.6 * Math.sin(v * Math.PI)), -0.72 + v * 1.62], true), CLOTH);
+      k.add(box(0.5, 0.02, 0.42), PATCH, [-0.45, 1.79, 0.1], [0.3, 0.2, 0]);
+      for (const s of [-1, 1]) k.add(box(0.95, 0.62, 0.7), PLANK, [s * 0.5, 0.31, 0.1], [0, s * 0.06, 0], 1, true);
+      k.add(box(2.2, 0.03, 0.85), LINEN, [0, 0.65, 0.12]);
+      for (let i = 0; i < 4; i++) { k.add(cyl(0.07, 0.09, 0.2, 9), mat(0x7a1a16, 0.1, 0.25), [-0.85 + i * 0.2, 0.77, 0.05 + (i % 2) * 0.2]); k.add(cyl(0.03, 0.03, 0.08, 7), BONE, [-0.85 + i * 0.2, 0.9, 0.05 + (i % 2) * 0.2]); }
+      for (let i = 0; i < 7; i++) k.add(ring(0.055, 0.018, 12), i % 3 ? COIN : LIT, [0.2 + (i % 4) * 0.17, 0.69, 0.05 + Math.floor(i / 4) * 0.2], FLAT);
+      k.add(ball(1, 10, 7), LEATHER, [0.85, 0.74, 0.3], [0, 0, 0], [0.16, 0.12, 0.13]);
+      lampShape(k, 1.32, 1, 0.9, 0.75);
     },
   },
   nameplate: {
@@ -392,33 +544,127 @@ class DeedProp extends Relic {
       this.beam.position.set(0, def.move.at[1], 0);
       this.root.add(this.beam);
     }
+    if (thing.rope && id === 'mooring') { // dây chĩa ra chỗ không đi được gần nhất, tức là mặt nước
+      const { map } = record, off = (a) => { let l = 1; while (l < 12 && canStand(map, thing.x + Math.sin(a) * l, thing.z + Math.cos(a) * l, 0.2)) l++; return l; };
+      const ways = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
+      this.part.rotation.order = 'YXZ';
+      this.part.rotation.y = ways.reduce((a, b) => (off(b) < off(a) ? b : a)) - this.root.rotation.y;
+    }
     this.snap = true;
   }
 
-  get used() { return this.thing.state !== 'on'; }
+  get used() { return !['on', 'wait'].includes(this.thing.state); } // 'wait': chưa tới lượt, còn tối
   get active() { const { job, i, state, say } = this.thing; return state === 'on' ? this.game.deeds.ready(job, i) : Boolean(say) && !this.game.deeds.held; }
 
   update(dt, near) {
+    this.target.name = this.thing.name;
+    this.target.verb = this.thing.verb?.();
     const { def, thing: { job, i, state }, game: { deeds, player: p, running } } = this, { held } = deeds, holding = state === 'on' && job?.run.hold?.i === i, guarding = held?.prop && held.job === job && state === 'on';
-    const goal = Number(this.used || Boolean(def.lamp && guarding));
+    const tight = this.thing.rope?.(), goal = tight ?? this.thing.fill?.() ?? Number(this.used || Boolean(def.lamp && guarding));
     this.k = this.snap ? goal : this.k + (goal - this.k) * (1 - Math.exp(-dt * 5));
     this.snap = false;
-    this.glow(dt, def.lamp ? !(state === 'on') || guarding || this.active : !this.used || Boolean(this.thing.say), holding || guarding || near === this.target);
+    this.glow(dt, def.lamp && this.thing.fill ? this.k > 0.5 : def.lamp ? !['on', 'wait'].includes(state) || guarding || this.active : state === 'on' || Boolean(this.thing.say) || (state === 'kept' && this.thing.prop === 'forge'), holding || guarding || near === this.target);
     this.aura.scale.multiplyScalar(def.wide ?? 0.62); // vật nhỏ: vòng sáng chỉ được viền quanh, không được át hình
     if (def.bare) this.aura.visible = false; // vòng phép trên đất phủ đúng lên dấu
     this.halo.scale.setScalar(def.wide ? 1 : 0.6);
     this.halo.visible &&= !def.bare && !(def.take && this.used) && !this.thing.say && !this.game.ui.hasModal; // vật nằm sát đất, vật để đọc lại, hay đang xem cảnh: có quầng thì hình và chữ chìm mất
+    if (def.spray && this.k < 0.6 && running && Math.hypot(p.x - this.target.x, p.z - this.target.z) < 26 && Math.random() < dt * 40) this.game.particles.emit({ x: this.target.x, y: 0.9, z: this.target.z + 0.3, count: 3, color: 0x9fe4f0, color2: 0x123844, radius: 0.35, spread: 0.45, dir: [0.4, 0.5, 1], speed: 5, gravity: 10, drag: 0.6, size: 0.2, life: 0.7 });
     this.root.visible = !(def.take && this.used && this.k > 0.97);
     if (def.take) this.body.scale.setScalar(1 - this.k * 0.98);
     def.move?.pose(this.part, this.k, this.time);
-    this.ring.visible = holding;
-    if (holding) this.uRing.uK.value = job.run.hold.k;
+    this.ring.visible = holding || (tight !== undefined && held?.ropes !== undefined);
+    const hold = holding ? job.run.hold : null; // đúng nhịp thì vòng vàng rực, đất động thì vòng đỏ
+    if (hold && tight === undefined) this.uRing.uColor.value.set(hold.open ? 0xffc23a : hold.noise > 0.65 ? 0xff5a3c : def.color).multiplyScalar(hold.open ? 2.6 : hold.beat ? 0.6 : 1);
+    this.ring.scale.setScalar(hold?.beat ? 1 + (1 - hold.k) * 0.9 : 1); // vòng rộng khép dần vào vật, vàng lên là lúc bấm
+    if (tight !== undefined) this.uRing.uColor.value.set(!holding && tight < 0.35 ? 0xff5a3c : def.color);
+    if (this.ring.visible) this.uRing.uK.value = holding ? job.run.hold.k : tight;
     if (this.beam) {
       this.beam.rotation.y = this.time * 0.7;
       this.beam.rotation.x = 0.13;
       this.uBeam.uPower.value = this.k;
       this.beam.visible = this.k > 0.02 && (!running || Math.hypot(p.x - this.target.x, p.z - this.target.z) < 40);
     }
+  }
+}
+
+// Vật đang mang trên người: đèn lơ lửng bên vai với quầng sáng dưới chân, bao trên lưng, thuyền trượt sau lưng.
+const POOL = new THREE.PlaneGeometry(12, 12).rotateX(-HALF);
+const CARRIED = { lamp: (k) => { k.add(tube([[0, -1.5, -0.1], [0, 0.6, -0.12], [0, 1.02, 0.1], [0, 1.0, 0.4]], [0.045, 0.04, 0.035, 0.03], 6), WOOD); lampShape(k, -0.02, 1.7, 0, 0.42); }, sack: (k) => sackShape(k, 0, 0, 0, 0), boat: (k) => { DEED_PROPS.wreckage.make(k); k.add(tube([[-0.9, 0.5, 0], [-1.7, 0.62, 0], [-2.5, 1.1, 0]], [0.035, 0.035, 0.035], 6), ROPE); } };
+class Burden {
+  constructor(game, group, held) {
+    Object.assign(this, { game, held, time: 0, k: 1 });
+    this.root = new THREE.Group();
+    group.add(this.root);
+    this.mat = makeMaterial(0xffb45a);
+    this.body = solid(shape(held.bear, 'carried', CARRIED[held.bear]), this.mat, this.root);
+    if (held.bear !== 'lamp') return;
+    this.u = { uTime: { value: 0 }, uK: { value: 1 } }; // quầng đèn trên đất: sáng ấm, mép run theo ngọn lửa, đèn tắt thì tối hẳn
+    this.glow = new THREE.Mesh(POOL, fxMaterial(this.u, 'varying vec2 vP; void main(){ vP = position.xz/6.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      'uniform float uTime, uK; varying vec2 vP; void main(){ float r = length(vP)*(1.+.05*sin(uTime*11.)+.12*(fbm(vP*4.+uTime*.6)-.5)), l = pow(max(0., 1.-r), 1.7); gl_FragColor = vec4(vec3(1., .56, .2)*l*.85*uK, 0.); }'));
+    this.glow.position.y = 0.09;
+    this.root.add(this.glow);
+  }
+
+  update(dt) {
+    const { held: h, game: { player: p }, body, root } = this, { u } = this.mat.userData;
+    this.time += dt;
+    this.k += ((h.out ? h.hp / 250 : 1) - this.k) * (1 - Math.exp(-dt * 9));
+    u.uTime.value = this.time;
+    u.uGlow.value = this.k * (0.92 + Math.sin(this.time * 13) * 0.08);
+    root.visible = !h.down;
+    if (h.bear === 'boat') { root.position.set(h.tail.x, 0, h.tail.z); root.rotation.y = h.tail.yaw + HALF; return; }
+    root.position.set(p.x, 0, p.z);
+    if (this.glow) { this.u.uTime.value = this.time; this.u.uK.value = this.k; body.position.set(Math.sin(p.yaw + 1.2) * 0.7, 1.5 + Math.sin(this.time * 2.4) * 0.04, Math.cos(p.yaw + 1.2) * 0.7); body.rotation.set(0.12, p.yaw, Math.sin(this.time * 3.1) * 0.05, 'YXZ'); }
+    else { body.position.set(-Math.sin(p.yaw) * 0.42, 1.05, -Math.cos(p.yaw) * 0.42); body.rotation.set(0.35, p.yaw, 0, 'YXZ'); }
+  }
+
+  drop() { this.root.removeFromParent(); this.mat.dispose(); this.glow?.material.dispose(); }
+}
+
+// Giọt sáp hay nét phấn trên đất: chấm đã qua thì mờ, chấm kế thì to và rực, lệch nét thì ngả đỏ.
+const DOT = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-HALF);
+class Trace {
+  constructor(group, held) {
+    const { pts } = held.trace;
+    this.held = held;
+    this.u = { uAt: { value: -1 }, uTime: { value: 0 }, uBad: { value: 0 }, uGain: { value: held.job.steps[held.job.at].path ? 1.25 : 1.5 }, uColor: { value: new THREE.Color(held.job.steps[held.job.at].path ? 0xffc46a : 0xffd8e4) } };
+    this.geo = DOT.clone();
+    this.geo.setAttribute('aI', new THREE.InstancedBufferAttribute(Float32Array.from(pts, (_, i) => i), 1));
+    this.mesh = new THREE.InstancedMesh(this.geo, fxMaterial(this.u, 'attribute float aI; varying vec2 vP; varying float vI; void main(){ vP = position.xz/.75; vI = aI; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.); }',
+      'uniform float uAt, uTime, uBad, uGain; uniform vec3 uColor; varying vec2 vP; varying float vI; void main(){ float d = vI-uAt, next = smoothstep(1.5, .5, abs(d-1.)), n = fbm(vP*3.+vI*5.7), r = length(vP)+(n-.5)*.35; float core = smoothstep(.3+next*.16, .1, r), rim = next*smoothstep(.12, .0, abs(length(vP)-.55-.2*sin(uTime*5.)*.5)); float p = (d < .5 ? .28 : .75+next*1.1)*core+rim*.8+exp(-r*r*5.)*.18; vec3 c = mix(uColor, vec3(1., .25, .12), uBad); gl_FragColor = vec4(c*p*uGain, core*.5); }'), pts.length);
+    const m = new THREE.Matrix4();
+    pts.forEach((p, i) => this.mesh.setMatrixAt(i, m.makeTranslation(p.x, 0.07, p.z)));
+    this.mesh.frustumCulled = false;
+    group.add(this.mesh);
+  }
+
+  update(dt) { const { uAt, uTime, uBad } = this.u; uAt.value = this.held.trace.at; uTime.value += dt; uBad.value = Math.min(1, this.held.sink); }
+  drop() { this.mesh.removeFromParent(); this.mesh.material.dispose(); this.geo.dispose(); this.mesh.dispose(); }
+}
+
+// Nước dâng quanh ba cọc buộc đò: đò càng vào gần thì nước càng cao và càng rộng.
+const TIDE = 26, SHEET = new THREE.PlaneGeometry(TIDE * 2, TIDE * 2).rotateX(-HALF);
+class Tide {
+  constructor({ group }) {
+    this.u = { uTime: { value: 0 }, uRise: { value: 0 } };
+    this.mesh = new THREE.Mesh(SHEET, fxMaterial(this.u, 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', `uniform float uTime, uRise; varying vec2 vP;
+      void main(){
+        float r = length(vP), n = fbm(vP*.35+vec2(uTime*.12, -uTime*.2)), m = fbm(vP*1.1-vec2(uTime*.25, uTime*.1)), front = ${TIDE}.*(1.-uRise);
+        float wet = smoothstep(front-2., front+2., r+(n-.5)*9.)*smoothstep(${TIDE}., ${TIDE - 7}., r), crest = exp(-abs(r+(n-.5)*9.-front)*1.1);
+        vec3 col = vec3(.02,.1,.12)*(.5+n)+vec3(.4,.72,.7)*(pow(1.-abs(m*2.-1.), 9.)*.17+crest*.24);
+        gl_FragColor = vec4(col*wet, .5*wet);
+      }`));
+    this.mesh.renderOrder = 1;
+    group.add(this.mesh);
+  }
+
+  update(dt, held) {
+    const on = held?.ropes, { uRise, uTime } = this.u;
+    uTime.value += dt;
+    uRise.value += ((on ? (held.drain ? 0.95 - held.pull * 0.6 : 0.35 + held.pull * 0.6) : 0) - uRise.value) * (1 - Math.exp(-dt * 0.9));
+    this.mesh.visible = uRise.value > 0.02;
+    if (on) this.mesh.position.set(held.x, 0, held.z);
+    this.mesh.position.y = 0.05 + uRise.value * 0.22;
   }
 }
 
@@ -443,5 +689,12 @@ export class DeedProps {
       }
     }
     for (const o of list.values()) o.update(dt, near);
+    const h = g.zones.current === this.record ? deeds.held : null;
+    if (this.aid && this.aid.held !== h) { this.aid.drop(); this.aid = null; }
+    if (h?.bear) this.aid ??= new Burden(g, this.record.group, h);
+    if (h?.trace) this.aid ??= new Trace(this.record.group, h);
+    this.aid?.update(dt);
+    if (deeds.held?.ropes) this.tide ??= new Tide(this.record);
+    this.tide?.update(dt, deeds.held);
   }
 }

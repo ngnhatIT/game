@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { makeRng } from '../src/core/rng.js';
 import { LOOKS } from '../src/fx/looks.js';
 import { LAYERS } from '../src/fx/weather.js';
-import { cellAt, generateDungeon } from '../src/world/dungeon.js';
+import { cellAt, generateDungeon, toCell } from '../src/world/dungeon.js';
 import { buildLevel } from '../src/world/level.js';
 import { MOODS } from '../src/world/lighting.js';
+import { DECOR } from '../src/world/props.js';
 import { REGIONS } from '../src/world/regions.js';
 import { GROUND_SPAN } from '../src/world/textures.js';
-import { HALLS, channels, chestSite, drifters, markSite } from '../src/world/themes/halls.js';
+import { HALLS, channels, chestSite, crossings, drifters, ferryFloor, markSite } from '../src/world/themes/halls.js';
 
 const make = (id, seed) => generateDungeon(seed, { ...REGIONS[id], region: id });
 const build = (id, seed) => { const scene = new THREE.Group(), d = make(id, seed); return { scene, d, level: buildLevel(scene, d, makeRng(seed + 2)) }; };
@@ -21,10 +23,20 @@ const hash = (scene) => {
   return h.digest('hex').slice(0, 12);
 };
 
-test('ba tầng Hầm Mộ giữ nguyên từng đỉnh hình', () => {
-  const found = {};
-  for (const id of ['crypt1', 'crypt2', 'crypt3']) for (const seed of [7, 33]) found[`${id}/${seed}`] = hash(build(id, seed).scene);
-  assert.deepEqual(found, { 'crypt1/7': '479ca9907eec', 'crypt1/33': 'feab3621b643', 'crypt2/7': 'c060eafae706', 'crypt2/33': '02bc5fbff8fa', 'crypt3/7': 'e175a3d589d8', 'crypt3/33': 'adbe3d5dcc19' });
+const meshes = (pack) => { const f = readFileSync(new URL(`../public/models/props/${pack}.glb`, import.meta.url)); return JSON.parse(f.subarray(20, 20 + f.readUInt32LE(12))).meshes.map((m) => m.name); };
+
+// Trước đây ba tầng bị khóa từng đỉnh hình vì dùng chung một bộ gạch. Nay mỗi tầng một bộ riêng; lưới đi lại vẫn do visuals.test.js canh.
+test('ba tầng Hầm Mộ: mỗi tầng một nền và đủ bộ hình riêng, lưới bản đồ không bị đụng', () => {
+  const packs = [...meshes('halls_crypt'), ...meshes('halls_malgrath')], tiers = ['crypt1', 'crypt2', 'crypt3'];
+  assert.equal(new Set(tiers.map((id) => HALLS[id].floor[0])).size, 3);
+  for (const id of tiers) {
+    for (const role of ['wall', 'art', 'cap', 'pillar', 'sarcophagus']) assert.ok(packs.includes(`hall_${id}_${role}0`) && packs.includes(`hall_${id}_${role}1`), `${id}: ${role}`);
+    for (const role of ['low', 'brazier', 'torch', 'mark', ...HALLS[id].litter.filter((k) => !DECOR[k])]) assert.ok(packs.includes(`hall_${id}_${role}`), `${id}: ${role}`);
+    for (const seed of [7, 33, 512]) assert.ok(markSite(make(id, seed)), `${id}/${seed}: không có chỗ cho vật mốc`);
+    const a = build(id, 7);
+    assert.deepEqual(a.d, make(id, 7), id);
+    assert.equal(hash(a.scene), hash(build(id, 7).scene), id);
+  }
 });
 
 const SIDE = Object.keys(REGIONS).filter((id) => REGIONS[id].side), SEEDS = [1, 7, 33, 512, 99991];
@@ -34,7 +46,7 @@ test('hầm phụ nào cũng có chủ đề đủ màu, đèn và nền', () =>
   for (const [id, h] of Object.entries(HALLS)) if (id !== 'den') {
     assert.ok(LOOKS[id] === h.look && h.look.weather.every((w) => LAYERS[w]) && Boolean(h.look.ground.rain) === h.look.weather.includes('rain'), id);
     assert.deepEqual(Object.keys(h.mood).sort(), Object.keys(MOODS.dungeon).sort(), id);
-    for (const g of [...h.floor, h.deck ?? 'mud']) assert.ok(GROUND_SPAN[g], `${id}: ${g}`);
+    for (const g of [...h.floor, h.deck ?? 'mud', h.raft ?? 'mud']) assert.ok(GROUND_SPAN[g], `${id}: ${g}`);
   }
 });
 
@@ -77,4 +89,17 @@ test('máng kim loại chạy trên sàn trống từ vách xa tới mép gần,
 
 test('đèn giấy trôi nằm hẳn dưới sông', () => {
   for (const seed of SEEDS) { const d = make('ferry', seed); assert.ok(drifters(d).length > 8); for (const f of drifters(d)) assert.equal(cellAt(d, f.cx, f.cz), 0); }
+});
+
+test('Bến Đò: phòng đầu là bè ván trên sông, bóng đò đậu hẳn dưới nước và lớn dần về phía bãi boss', () => {
+  for (const seed of SEEDS) {
+    const d = make('ferry', seed), boats = crossings(d), far = (b) => Math.hypot(b.cx - d.end.cx, b.cz - d.end.cz);
+    assert.equal(ferryFloor(d, d.start.cx, d.start.cz), 'raft');
+    assert.equal(ferryFloor(d, d.end.cx, d.end.cz), 'deck');
+    assert.ok(boats.length >= 4, `${seed}: ${boats.length} bóng đò`);
+    assert.ok(boats.some((b) => Math.hypot(b.cx - d.start.cx, b.cz - d.start.cz) < 11), `${seed}: phòng đầu không thấy đò`);
+    const [near, last] = [...boats].sort((a, b) => far(a) - far(b)).filter((_, i, all) => !i || i === all.length - 1);
+    assert.ok(near.scale > last.scale, `${seed}`);
+    for (const b of boats) for (let k = -1.6; k <= 1.6; k += 0.4) assert.equal(cellAt(d, toCell(b.x + Math.cos(b.yaw) * k * 2 * b.scale), toCell(b.z - Math.sin(b.yaw) * k * 2 * b.scale)), 0, `${seed}: đò mắc cạn`);
+  }
 });

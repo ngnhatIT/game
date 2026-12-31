@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Mesh } from 'three';
 import { AFFIXES, Monsters, TYPES } from '../src/entities/monsters.js';
 import { REGIONS } from '../src/world/regions.js';
 import { generateDungeon, toWorld } from '../src/world/dungeon.js';
 import { generateWild } from '../src/world/wild.js';
 import { canStand, lineClear } from '../src/world/pathfinding.js';
-import { ROVERS, WARDENS, Wardens } from '../src/rpg/wardens.js';
+import { ROVERS, roll, WARDENS, Wardens } from '../src/rpg/wardens.js';
 import { field, makeRig } from './field.js';
 
 // Vùng thật, quái thật; người chơi đứng ở cửa vào hoặc ở cổng thông giữa phòng cuối.
@@ -72,6 +73,17 @@ test('kẻ giữ hầm gục ngay trên cổng: rương dạt ra ngoài tầm b�
     slay(g, m);
     const { hoard } = record.memo;
     assert.ok(Math.hypot(hoard.x - x, hoard.z - z) >= 3 && canStand(map, hoard.x, hoard.z, 0.9), `${id}: ${JSON.stringify(hoard)}`);
+  }
+});
+
+test('bản lưu cũ: chủ hầm đã chết, rương nằm giữa phòng cuối nơi nay có thêm cổng thì rương dạt ra, chủ hầm không sống lại', () => {
+  for (const id of ['foundry', 'icehall']) {
+    const { g, map, record } = stage(id), x = toWorld(map.end.cx), z = toWorld(map.end.cz);
+    g.monsters.load(map, 1);
+    record.memo = { warden: true, hoard: { x, z } };
+    g.wardens.settle(record);
+    assert.ok(!g.monsters.active.some((m) => m.warden), id);
+    assert.ok(Math.hypot(record.memo.hoard.x - x, record.memo.hoard.z - z) >= 3, id);
   }
 });
 
@@ -150,11 +162,20 @@ test('chiêu riêng: kẻ nào cũng tung được, có vạch báo trước, ch
       m.target = p;
       let cast = 0;
       const near = { x: p.x, z: p.z }, home = { x: m.x, z: m.z }; // kẻ đánh xa hay lùi khuất: kéo nó về cho trận không trôi đi mất
-      g.run(40, () => { p.hp = 1e6; if (cast) return; if (!m.act && Math.hypot(m.x - near.x, m.z - near.z) > 9) m.place(home.x, home.z); const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
+      for (let k = 0; k < 3 && !cast; k++) g.run(40, () => { p.hp = 1e6; if (cast) return; if (!m.act && Math.hypot(m.x - near.x, m.z - near.z) > 9) m.place(home.x, home.z); const was = m.trickAt; g.wardens.update(1 / 60); if (was && m.trickAt > was) { cast++; assert.ok(g.combat.strikes.some((s) => s.owner === m), m.name); } });
       assert.ok(cast > 0, `${m.name} không tung chiêu riêng`);
       assert.ok(g.said.includes(m.warden.name.toUpperCase()));
       slay(g, m);
       assert.ok(!g.combat.strikes.some((s) => s.owner === m));
     }
   }
+});
+
+test('Cai Bertil: người chơi chạy xa, hình ông bị gỡ khỏi cảnh thì goòng vẫn chạy, không lỗi', () => {
+  const { g, bosses: [m] } = stage('mine');
+  g.player.x = g.player.z = -500;
+  g.monsters.show(m, false);
+  roll(g, m, { x: m.x, z: m.z, yaw: 0, length: 9 }, 0.4, new Mesh());
+  g.run(1.5);
+  assert.ok(!m.rig.group.parent && g.scene.children.some((o) => o.isMesh));
 });

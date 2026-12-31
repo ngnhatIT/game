@@ -7,7 +7,7 @@ import { tripTo } from '../src/ui/worldMap.js';
 import { REGIONS } from '../src/world/regions.js';
 import { toWorld } from '../src/world/dungeon.js';
 
-const PLACES = ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt2', 'frost', 'salt', 'harbor', 'coral'];
+const PLACES = ['town', 'wild', 'swamp', 'ash', 'abbey', 'crypt2', 'frost', 'salt', 'harbor', 'coral', 'mill'];
 
 function makeGame(at = 'town') {
   const log = [], g = {

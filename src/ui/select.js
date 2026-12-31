@@ -10,6 +10,7 @@ import { SKILLS } from '../combat/skills.js';
 import { setCounts } from '../rpg/sets.js';
 import { Wardrobe } from '../rpg/wardrobe.js';
 import { Builder } from '../world/props.js';
+import { instanceProps } from '../world/propModels.js';
 import { makeNoiseTexture, makeStoneTextures } from '../world/textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flicker } from '../world/torches.js';
 import { TOWN } from '../world/townProps.js';
@@ -60,10 +61,15 @@ export function createVeil() {
 }
 
 // ---- Cảnh lửa trại
-const FIRE = { x: 0, z: 1.75 }, RADIUS = 4.5, STEP = 0.355, DEPTH = 2.75; // cung đứng quanh lửa
-const EYE = new THREE.Vector3(0, 2.05, 10.6), LOOK = new THREE.Vector3(0, 1.62, 0), TALL = 5.9, WIDE = 11.6; // khung nhìn ở chỗ lửa: cao, rộng tối thiểu
-const ASIDE = 0.155; // phần bề ngang nhường cho bảng bên phải
+// Lửa ở thấp phía trước, lệch vào khe giữa người thứ hai và thứ ba: ngọn lửa nằm dưới hàng nhãn tên, không che ai.
+const FIRE = { x: 0.02, z: 3.1 };
+const SPOTS = [[-3.15, -0.5], [-1.36, -1.35], [0.1, -1.6], [1.6, -1.35], [2.95, -0.5]]; // cung đứng, khe giữa hai người đầu rộng hơn vì cây rìu chĩa sang
+const EYE = new THREE.Vector3(0, 2.45, 10.6), LOOK = new THREE.Vector3(0, 1.32, 0), TALL = 5.9, WIDE = 12.2; // khung nhìn ở chỗ lửa: cao, rộng tối thiểu
+const ASIDE = 0.125; // phần bề ngang nhường cho bảng bên phải
 const HORIZON = 0x101a29, STRIDE = 2.1;
+// Dáng đứng của người được chọn: giữ một khung đẹp của động tác có sẵn, nhịp thở nhẹ quanh khung đó.
+const POSES = { necromancer: ['drain', 0.2], barbarian: ['roar', 0.5], sorceress: ['cast', 0.36], paladin: ['bless', 0.5], amazon: ['shoot', 0.38] };
+const TURN = { barbarian: 0.6 }; // rìu vác ngang: xoay người cho lưỡi chĩa về phía trước, khỏi chồng lên người bên cạnh
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function sky(uniforms) {
@@ -74,7 +80,7 @@ function sky(uniforms) {
       uniform sampler2D uNoise; uniform float uTime; varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
       void main() {
-        vec3 d = normalize(vDir), moon = normalize(vec3(-0.3, 0.088, -1.0));
+        vec3 d = normalize(vDir), moon = normalize(vec3(-0.3, 0.032, -1.0));
         vec2 p = d.xy / max(-d.z, 0.05);
         float up = clamp(d.y * 2.6, 0.0, 1.0), off = length(p - moon.xy / -moon.z);
         vec3 c = mix(vec3(0.026, 0.044, 0.074), vec3(0.003, 0.006, 0.016), sqrt(up));
@@ -105,7 +111,7 @@ function mist(uniforms) {
         vec2 q = vec2(vWorld.x * 0.021 + vWorld.z * 0.37, vWorld.y * 0.055);
         float n = texture2D(uNoise, q + vec2(uTime * 0.006, uTime * 0.001)).r * 0.6 + texture2D(uNoise, q * 2.3 - vec2(uTime * 0.009, 0.0)).b * 0.4;
         float a = smoothstep(0.3, 0.72, n) * smoothstep(0.0, 0.16, vUv.y) * pow(max(1.0 - vUv.y, 0.0), 1.6) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-        float warm = exp(-length(vec2(vWorld.x, vWorld.z - 1.1)) * 0.3);
+        float warm = exp(-length(vec2(vWorld.x, vWorld.z - 2.4)) * 0.3);
         gl_FragColor = vec4(mix(vec3(0.05, 0.075, 0.115), vec3(0.3, 0.12, 0.045), warm), a * 0.72);
       }`,
   });
@@ -142,7 +148,7 @@ function graveyard(rng) {
     extra.glow.frame.copy(b.frame);
     draw(b, rng, extra, {});
   };
-  put(FIRE.x, FIRE.z, 0.3, TOWN.campfire, 0.95);
+  put(FIRE.x, FIRE.z, 0.3, TOWN.campfire, 0.42);
   put(-5.6, 1.9, 1.1, WILD.log, 0.8);
   for (const [x, z, yaw, k] of [[-6.4, -2.6, 0.5, 1.15], [-4.6, -5.1, 0.2, 1.3], [-1.9, -5.8, -0.1, 1.05], [1.1, -5.3, 0.1, 1.35], [3.9, -5.7, -0.25, 1.1], [6.2, -3.4, -0.45, 1.25], [8.3, -5.2, -0.5, 1.2], [-8.6, -5.2, 0.5, 1.2]]) put(x, z, yaw, WILD.tomb, k);
   for (let i = 0; i < 26; i++) put(rng.range(-19, 19), rng.range(-17, -8), rng.range(-0.4, 0.4), (o, r) => headstone(o, r, 0, 0, r.range(1, 1.7)));
@@ -177,13 +183,18 @@ class Camp {
     const { b, extra } = graveyard(rng);
     const stone = new THREE.MeshStandardMaterial({ ...makeStoneTextures({ size: 512, pattern: 'rock', seed: 7 }), vertexColors: true, metalness: 0 });
     stone.normalScale.setScalar(0.55);
+    // Đạo cụ nướng sẵn: ở đây không có ánh lửa nướng, bụi đất hay chỗ khoét che người chơi, nên các số ấy để trống. uFocus đặt ngay trước ống kính (xem place).
+    const dark = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    dark.needsUpdate = true;
+    Object.assign(this.uniforms, { uBake: { value: dark }, uSpan: { value: 1 }, uFocus: { value: new THREE.Vector3() }, uDirt: { value: new THREE.Vector4(0, 0, 0, 0) }, uDust: { value: new THREE.Vector4(0, 0, 0, 0) } });
+    instanceProps(scene, b.props, this.uniforms);
     const props = new THREE.Mesh(b.build(), stone), ground = new THREE.Mesh(earth(rng), stone);
     props.castShadow = props.receiveShadow = ground.receiveShadow = true;
     const glow = new THREE.Mesh(extra.glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true }));
-    const hearth = [[0, 0.12, 0, 1.2], [-0.3, 0.06, 0.1, 0.8], [0.31, 0.06, 0.06, 0.85]].map(([x, y, z, scale], i) => ({ x: FIRE.x + x, y, z: FIRE.z + z, nx: 0, nz: 0, scale, phase: i * 2.1 }));
+    const hearth = [[0, 0.11, 0, 0.6], [-0.13, 0.08, 0.05, 0.4], [0.14, 0.08, 0.03, 0.44]].map(([x, y, z, scale], i) => ({ x: FIRE.x + x, y, z: FIRE.z + z, nx: 0, nz: 0, scale, phase: i * 2.1 }));
     scene.add(sky(this.uniforms), ...mist(this.uniforms), ground, props, glow,
       createHalos([{ ...hearth[0], y: 0.55 }], this.uniforms), createFlames([...hearth, ...extra.flames], this.uniforms),
-      createSmoke([{ ...hearth[0], y: 1.3, scale: 0.8 }], this.uniforms), createEmbers(hearth, this.uniforms));
+      createSmoke([{ ...hearth[0], y: 1, scale: 0.55 }], this.uniforms), createEmbers(hearth, this.uniforms));
 
     const moon = new THREE.DirectionalLight(0x9fbcff, 2.1), fire = (this.fire = new THREE.PointLight(0xff8a40, 0, 26, 1.15));
     moon.position.set(-9, 13, -17);
@@ -199,10 +210,13 @@ class Camp {
     // Đèn phụ trước mặt: lửa ở dưới thấp, thiếu nó thì mặt chìm hẳn trong mũ trùm.
     const face = new THREE.DirectionalLight(0xffb27a, 0.55);
     face.position.set(2, 4, 9);
-    scene.add(new THREE.HemisphereLight(0x7d95c4, 0x4a3524, 0.5), moon, fire, face);
+    // Hai đèn đi theo người được chọn: đèn chính trung tính ấm chiếu chếch cho rõ da, vải, thép; đèn màu lớp chỉ hắt viền từ sau lưng.
+    this.key = new THREE.SpotLight(0xfff0dc, 0, 16, 0.2, 0.75, 1);
+    this.back = new THREE.PointLight(0xffffff, 0, 2.1, 1.2);
+    scene.add(new THREE.HemisphereLight(0x7d95c4, 0x4a3524, 0.5), moon, fire, face, this.key, this.key.target, this.back);
 
     this.particles = new Particles(scene);
-    this.heroes = cards.map((card, i) => this.#hero(card, (i - (cards.length - 1) / 2) * STEP));
+    this.heroes = cards.map((card, i) => this.#hero(card, SPOTS[i]));
     this.postfx = new PostFX(renderer, scene, this.camera);
     this.postfx.setRegion('wild', true);
     this.eye = EYE.clone();
@@ -212,8 +226,8 @@ class Camp {
     this.leaving = 0;
   }
 
-  #hero({ id, outfit }, angle) {
-    const cls = CLASSES[id], rig = createRig(cls.rig), x = Math.sin(angle) * RADIUS, z = DEPTH - Math.cos(angle) * RADIUS;
+  #hero({ id, outfit }, [x, z]) {
+    const cls = CLASSES[id], rig = createRig(cls.rig), facing = -x * 0.13 + (TURN[id] ?? 0);
     rig.setOutfit?.(outfit);
     // Quầng dưới chân người được chọn, màu của lớp.
     const mark = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloTexture(), color: cls.gleam, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, fog: false }));
@@ -222,7 +236,7 @@ class Camp {
     rig.group.position.set(x, 0, z);
     this.scene.add(rig.group);
     const edges = [rig.material, ...(rig.cloths ?? [])].flatMap((m) => m.userData.edge ?? []);
-    return { cls, rig, mark, edges, home: { x, z }, front: { x: x * 0.86, z: z + 1.25 }, facing: -angle * 0.55, yaw: -angle * 0.55, lit: 0, hot: false, act: -1, length: (rig.actions?.[rig.clips?.cast]?.getClip().duration ?? 1.1) * 1.15 };
+    return { cls, rig, mark, edges, home: { x, z }, front: { x: Math.max(-2.65, x * 0.93), z: z + 1.1 }, pose: POSES[id] ?? null, facing, yaw: facing, lit: 0, hot: false, act: -1, length: (rig.actions?.[rig.clips?.cast]?.getClip().duration ?? 1.1) * 1.15 };
   }
 
   resize(w, h) {
@@ -261,22 +275,41 @@ class Camp {
         this.particles.emit({ x: p.x, y: 0.25, z: p.z, count: 60, spread: 0.7, speed: 2.6, up: 2.2, drag: 1.6, size: 0.1, life: 1.4, radius: 0.8, color: h.cls.gleam, color2: h.cls.dash[1] });
       }
     }
+    if (anim.state === 'idle' && i === this.at && h.pose && rig.actions?.[h.pose[0]]) { // lớp thiếu động tác thì đứng nghỉ như thường
+      h.breath = (h.breath ?? 0) + dt;
+      Object.assign(anim, { state: 'cast', clip: h.pose[0], t: h.pose[1] + 0.012 * Math.sin(h.breath * 1.7) });
+    }
     h.yaw += Math.atan2(Math.sin(yaw - h.yaw), Math.cos(yaw - h.yaw)) * (1 - Math.exp(-dt * 9));
     rig.group.rotation.y = h.yaw;
     const k = 1 - Math.exp(-dt * 7);
-    h.lit += ((h.hot ? 1 : i === this.at ? 0.38 : 0) - h.lit) * k;
-    for (const e of h.edges) e.value.set(h.cls.gleam).multiplyScalar(h.lit * 2.2);
-    h.mark.material.opacity += ((i === this.at ? 0.3 : 0) - h.mark.material.opacity) * k;
+    // Viền rất mỏng: nhiều hơn nữa là phủ màu lên cả thân, mất hết chất liệu.
+    h.lit += ((h.hot ? 0.4 : i === this.at ? 0.12 : 0) - h.lit) * k;
+    for (const e of h.edges) e.value.set(h.cls.gleam).multiplyScalar(h.lit);
+    h.mark.material.opacity += ((i === this.at ? 0.42 : 0) - h.mark.material.opacity) * k;
+    if (i === this.at && Math.random() < dt * 14) this.particles.emit({ x: p.x, y: 0.08, z: p.z, color: h.cls.gleam, color2: h.cls.dash[1], spread: 0.35, speed: 0.5, up: 0.5, gravity: -0.35, drag: 0.6, size: 0.06, life: 1.9, radius: 0.95 });
     rig.update(dt, anim);
+  }
+
+  #light(h, dt) {
+    const { key, back } = this, p = h.rig.group.position, k = this.lamp ? 1 - Math.exp(-dt * 6) : 1;
+    this.lamp = true;
+    key.target.position.lerp(P.set(p.x, 1.15, p.z), k);
+    key.position.set(key.target.position.x - 2.6, 5.4, key.target.position.z + 6.2);
+    key.intensity = 24;
+    back.position.lerp(P.set(p.x + 0.25, 2.3, p.z - 1.2), k);
+    back.color.lerp(TINT.set(h.cls.gleam), k);
+    back.intensity = 10;
   }
 
   update(dt, time) {
     const { eye, look, camera, fire } = this;
     this.uniforms.uTime.value = time;
+    camera.getWorldDirection(this.uniforms.uFocus.value).multiplyScalar(0.1).add(camera.position); // sát ống kính: không đạo cụ nào nằm giữa để bị khoét
     this.heroes.forEach((h, i) => this.#walk(h, i, dt));
+    this.#light(this.heroes[this.at], dt);
     this.flare *= Math.exp(-dt * 2.2);
     // Lửa chao nhẹ nên bóng người trên mặt đất cũng lay theo.
-    fire.intensity = 25 * flicker(time, 0) * (1 + this.flare * 0.7) * (1 + 0.12 * Math.sin(time * 5.3) * Math.sin(time * 3.1));
+    fire.intensity = 38 * flicker(time, 0) * (1 + this.flare * 0.7) * (1 + 0.12 * Math.sin(time * 5.3) * Math.sin(time * 3.1));
     fire.position.set(FIRE.x + 0.05 * Math.sin(time * 7.3), 1.0 + 0.05 * Math.sin(time * 9.7), FIRE.z + 0.05 * Math.sin(time * 6.1));
     if (Math.random() < dt * 7) this.particles.emit({ x: FIRE.x, y: 0.8, z: FIRE.z, spread: 0.35, speed: 1.4, up: 1.3, gravity: -0.35, drag: 0.5, size: 0.055, life: 3.6, radius: 0.35, color: 0xffa040, color2: 0xff3a08 });
     this.particles.setPixelScale(this.renderer.domElement.height);
@@ -285,10 +318,10 @@ class Camp {
     // Máy quay nghiêng về người được chọn, đẩy vào một chút; lúc rời đi thì lao về phía người đó.
     const h = this.heroes[this.at], x = h.rig.group.position.x, slow = calm() ? 0 : 1, k = 1 - Math.exp(-dt * (this.leaving ? 2.6 : 2.4));
     const aside = ASIDE * TALL * Math.max(this.aspect, WIDE / TALL) * (this.leaving ? 0 : 1);
-    eye.x += (x * (this.leaving ? 0.9 : 0.2) + this.mouse.x * 0.35 * slow - eye.x) * k;
+    eye.x += (x * (this.leaving ? 0.9 : 0.12) + this.mouse.x * 0.35 * slow - eye.x) * k;
     eye.y += (EYE.y - 0.12 + this.mouse.y * 0.14 * slow - (this.leaving ? 0.4 : 0) - eye.y) * k;
     eye.z += (EYE.z - (this.leaving ? 5.2 : 0.9) - eye.z) * k;
-    look.x += (x * (this.leaving ? 0.95 : 0.09) - look.x) * k;
+    look.x += (x * (this.leaving ? 0.95 : 0.06) - look.x) * k;
     this.aside = (this.aside ?? aside) + (aside - (this.aside ?? aside)) * k;
     camera.position.set(eye.x + this.aside + slow * 0.06 * Math.sin(time * 0.31), eye.y + slow * 0.03 * Math.sin(time * 0.47), eye.z);
     camera.lookAt(look.x + this.aside, look.y, look.z);
@@ -316,11 +349,12 @@ class Camp {
       if (o.isLight) o.dispose();
     });
     this.uniforms.uNoise.value.dispose();
+    this.uniforms.uBake.value.dispose();
     for (const v of Object.values(this.postfx).flat()) if (v !== this.renderer) v?.dispose?.();
     this.renderer.renderLists.dispose();
   }
 }
-const P = new THREE.Vector3();
+const P = new THREE.Vector3(), TINT = new THREE.Color();
 
 // ---- Bảng bên phải
 const LOST = 'Không đọc được tiến trình cũ nên phải bắt đầu ván mới. Bản cũ vẫn được cất trong trình duyệt.';

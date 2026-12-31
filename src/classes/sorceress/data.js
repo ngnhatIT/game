@@ -2,8 +2,15 @@
 const HITS = [
   { clip: 'attack1', windup: 0.18, recover: 0.2, mult: 1.15, sound: 'shoot', bolt: { color: 0xff6a1a, size: 0.26, speed: 24 } },
   { clip: 'attack2', windup: 0.18, recover: 0.2, mult: 1.15, sound: 'shoot', bolt: { color: 0x3aa8ff, size: 0.26, speed: 24, slow: 1 } },
-  { clip: 'attack3', windup: 0.3, recover: 0.28, mult: 2.1, sound: 'boneSpear', heavy: true, bolt: { color: 0x8a5cff, size: 0.42, speed: 30 } },
+  { clip: 'attack3', windup: 0.3, recover: 0.28, mult: 2.1, sound: 'boneSpear', heavy: true, bolt: { color: 0x5a70ff, size: 0.42, speed: 30 } },
 ];
+
+// Dấu trúng của từng nhịp.
+const MARK = {
+  attack1: (fx, x, z) => fx?.boom(x, z, { radius: 1.15 }),
+  attack2: (fx, x, z, yaw) => fx?.burst(x, z, { radius: 1.25, yaw }),
+  attack3: (fx, x, z) => fx?.jolt(x, z),
+};
 
 export default {
   id: 'sorceress', name: 'Phù Thủy', rig: 'sorceress', role: 'Lửa, băng và sét',
@@ -110,11 +117,14 @@ export default {
     if (p.energy > p.maxEnergy / 2) k += 0.04 * tree.rank('sor_charge');
     return k;
   },
-  strike(g, p, { mult, heavy, bolt }) {
+  strike(g, p, { clip, mult, heavy, bolt }) {
     const x = p.x + Math.sin(p.yaw) * 0.7, z = p.z + Math.cos(p.yaw) * 0.7;
     g.projectiles.fire({
       ...bolt, x, z, y: 1.25, yaw: p.yaw, source: p, mult, life: 0.7, hit: { slow: bolt.slow ?? 0, knock: heavy ? 0.5 : 0.15, color: bolt.color },
-      onHit() { p.energy = Math.min(p.maxEnergy, p.energy + (heavy ? 11 : 7)); },
+      onHit(m) {
+        MARK[clip](g.sorFx, m.x, m.z, p.yaw);
+        p.energy = Math.min(p.maxEnergy, p.energy + (heavy ? 11 : 7));
+      },
     });
     g.particles.emit({ x, y: 1.25, z, count: heavy ? 14 : 8, color: bolt.color, color2: 0x100820, dir: [Math.sin(p.yaw), 0.1, Math.cos(p.yaw)], spread: 0.4, speed: 6, drag: 4, size: 0.13, life: 0.3 });
   },

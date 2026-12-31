@@ -11,7 +11,16 @@ const share = (k, v) => (PERCENT.includes(k) && v >= 1 ? v / 100 : v);
 const amount = (k, v) => (PERCENT.includes(k) ? `${Math.round(share(k, v) * 1000) / 10}%`.replace('.', ',') : `${v}`);
 export const giftLines = (gifts) => Object.keys(GIFTS).filter((k) => gifts?.[k]).map((k) => `+${amount(k, gifts[k])} ${GIFTS[k]}`);
 
-export const needsRoom = (reward) => Boolean(reward?.item || reward?.unique);
+/** Trao một món thưởng: túi đầy thì món ấy chờ ở `player.owed`, vào bản lưu cùng nhân vật. */
+export const hand = (p, item) => { if (!p.inventory.add(item)) (p.owed ??= []).push(item); };
+/** Túi vừa có ô trống thì món đang chờ tự vào. Gọi mỗi giây. */
+export function handOver({ player: p, ui }) {
+  const owed = p.owed ?? [], had = owed.length;
+  while (owed.length && p.inventory.add(owed[0])) ui.toast(`Đã nhận phần thưởng còn chờ: ${owed.shift().name}`, '#ffd98a');
+  if (owed.length > (p.owedTold ?? 0)) ui.toast(`Túi đầy: ${owed.length} món thưởng đang chờ, có ô trống là tự vào túi`, '#ff8a6a', undefined, 'bag');
+  p.owedTold = owed.length;
+  if (had > owed.length) ui.inventory.refresh();
+}
 
 /** Trả một phần thưởng `{gold, xp, mats, item, gift, unique}`. Kinh nghiệm cộng sau cùng vì lên cấp kéo theo hình và tiếng. */
 export function grant({ player: p, rng, zones }, reward, bonus = 0) {
@@ -19,10 +28,10 @@ export function grant({ player: p, rng, zones }, reward, bonus = 0) {
   const power = itemPower(zones.depth) + bonus, { gold = 0, xp = 0, mats, item, gift, unique } = reward;
   p.gold += gold;
   for (const id in mats) p.mats[id] = (p.mats[id] ?? 0) + mats[id];
-  if (item) p.inventory.add(generateItem(rng, power, item, { rarity: item }));
+  if (item) hand(p, generateItem(rng, power, item, { rarity: item }));
   if (unique) {
     const own = Object.values(UNIQUES).flat().find((u) => u.id === unique || u.name === unique);
-    p.inventory.add(own ? Object.assign(generateItem(rng, power, 0, { slot: own.slot, rarity: 3 }), own) : generateItem(rng, power, 3, { rarity: 3 }));
+    hand(p, own ? Object.assign(generateItem(rng, power, 0, { slot: own.slot, rarity: 3 }), own) : generateItem(rng, power, 3, { rarity: 3 }));
   }
   if (gift) {
     p.gifts ??= {};

@@ -9,6 +9,7 @@ import { canStand, findPath } from '../src/world/pathfinding.js';
 import { Particles } from '../src/fx/particles.js';
 import { Effects } from '../src/fx/effects.js';
 import { Town } from '../src/town/town.js';
+import { CRIES, SKY, Streets } from '../src/town/streets.js';
 import { nearestTarget, nextSpot, walkSpots } from '../src/town/folk.js';
 
 // Sân 20x20 ô, một khối nhà ở giữa và một hốc kín không đường vào.
@@ -136,4 +137,30 @@ test('chọn chuông: mỗi lần về thành chuông kêu đủ ba tiếng; ch�
     for (let i = 0; i < 480; i++) { g.time += 1 / 60; town.update(1 / 60); }
     assert.equal(heard.length, n, choice);
   }
+});
+
+test('hai lựa chọn lớn đổi dáng thành: bốn ngả bốn cảnh, lần đầu về thì mở ra đúng một lần', () => {
+  const seen = new Set();
+  for (const choice of ['keeper', 'bell']) for (const fate of [null, 'father', 'ferry']) {
+    const map = generateTown(), game = fakeGame(map), looks = [], said = [];
+    Object.assign(game.player, { hp: 1, maxHp: 90, energy: 0, maxEnergy: 100, potions: 0, energyPotions: 0 });
+    Object.assign(game, { story: { choice, fate }, shop: {}, look: (x, z, then) => { looks.push([x, z]); then(); }, scenes: { say: (n, t) => said.push(t) }, combat: { heal: (p, n) => { p.hp = Math.min(p.maxHp, p.hp + n); } } });
+    game.ui = { hasModal: true, toast() {}, tale: {} };
+    const s = new Streets(game, game.zones.town.group, map, { x: toWorld(map.start.cx), z: toWorld(map.start.cz) - 2 });
+    s.update(0.1, game.player);
+    assert.equal(map.mood, undefined, 'đang mở khung thoại thì phố chưa đổi');
+    game.ui.hasModal = false;
+    for (let i = 0; i < 4; i++) s.update(0.1, game.player);
+    assert.equal(looks.length, 1, 'chỉ mở ra một lần');
+    assert.equal(said[0], CRIES[fate ?? choice].text);
+    assert.equal(map.mood, SKY[choice]);
+    seen.add(`${map.mood.fog}:${s.targets[0]?.name}`);
+    assert.equal(game.shop.favor, choice === 'keeper' ? 0.9 : 1);
+    s.welcome();
+    assert.equal(game.player.potions, choice === 'bell' ? 3 : 0);
+    // Vật to giữa phố không chặn mất lối tới người bán hàng, cổng ra và cổng hầm.
+    for (const o of [map.exit, map.portal, map.rift]) assert.ok(findPath(map, toWorld(map.start.cx), toWorld(map.start.cz), toWorld(o.x), toWorld(o.z))?.length, `${choice} ${fate}: mất lối`);
+    if (fate === 'father') { s.targets[0].use(); assert.deepEqual([game.player.hp, game.player.energy, game.player.energyPotions], [90, 100, 3]); }
+  }
+  assert.equal(seen.size, 6);
 });

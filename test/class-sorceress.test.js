@@ -55,6 +55,16 @@ test('Băng: trúng lần đầu thì chậm, trúng tiếp thì đóng băng, t
   assert.ok(!g.combat.marked(big, 'frozen') && !g.combat.marked(big, 'thaw') && big.slowUntil > g.time);
 });
 
+test('Dẫn Hỏa: không con nào cháy thì tàn lửa xì tắt, có con cháy thì không', () => {
+  for (const [spot, hollow] of [[[0, 90], true], [[0, 3], false]]) {
+    const w = hero([], [spot], { sor_bolt: 1, sor_ignite: 1 }, ['sor_ignite'], 'sorceress'), seen = [];
+    w.g.sorFx = new Proxy({}, { get: (_, name) => () => { seen.push(name); } });
+    w.p.tryCast(0, true);
+    w.tick(0.6);
+    assert.equal(seen.includes('fizzle'), hollow, `quái ở ${spot}: ${seen}`);
+  }
+});
+
 test('Hỏa: Cầu Lửa đốt cháy; Bén Lửa rỉ máu rồi tắt; Dẫn Hỏa nổ xong thì hết cháy', () => {
   const { g, tick } = cast('sor_bolt', { ranks: { sor_ember: 3 } }), [m] = g.list, { hp } = m;
   assert.ok(g.combat.marked(m, 'burn'));

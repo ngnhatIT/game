@@ -2,15 +2,22 @@
 import os
 import random
 import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-from kit import *
+sys.path.insert(0, os.path.dirname(__file__))
+from _a import *
 
-VOID = material('void', (0.022, 0.009, 0.04), (0.011, 0.005, 0.022), 0.8, bump='weave', scale=45, strength=0.35, edge=(0.13, 0.05, 0.22), edge_amt=0.7)
+VOID = material('void', (0.085, 0.05, 0.155), (0.05, 0.028, 0.1), 0.8, bump='weave', scale=45, strength=0.35, edge=(0.26, 0.15, 0.4), edge_amt=0.8)
+creased(VOID, 13, (0.012, 0.005, 0.024), 1.35)
+cracks(VOID, 3.2, 0.012, (0.55, 0.2, 0.95), 0.55, 0.2, 0.5)
+for z, k in ((0.42, 0.009), (0.35, 0.005)):  # hai đường kim tuyến trên gấu
+    braid(VOID, z, k, (0.6, 0.42, 0.22), 24, 0.028)
+muddy(VOID, 0.26, (0.01, 0.006, 0.018), 0.2)
 LILAC = material('lilac', (0.17, 0.018, 0.34), (0.085, 0.008, 0.19), 0.78, bump='weave', scale=50, strength=0.3, edge=(0.4, 0.12, 0.62), edge_amt=0.5)
 SKIN = material('godskin', (0.035, 0.022, 0.055), (0.014, 0.009, 0.026), 0.28, 0.35, bump='crack', scale=12, strength=0.6, edge=(0.36, 0.25, 0.5), edge_amt=0.8)
 IVORY = material('ivory', (0.25, 0.19, 0.31), (0.11, 0.07, 0.165), 0.5, bump='crack', scale=16, strength=0.5, edge=(0.62, 0.5, 0.72), edge_amt=0.9)
 AURUM = material('aurum', (0.85, 0.62, 0.34), (0.52, 0.33, 0.16), 0.28, 1.0, bump='hammer', scale=50, strength=0.2, edge=(1, 0.9, 0.65), edge_amt=0.8)
 DARKSTEEL = material('darksteel', (0.13, 0.08, 0.2), (0.06, 0.035, 0.11), 0.26, 1.0, bump='crack', scale=20, strength=0.25, edge=(0.6, 0.45, 0.8), edge_amt=0.8, rough2=0.4)
+scuffed(DARKSTEEL, (0.42, 0.32, 0.55), (0.02, 0.012, 0.03), 0.8)
+scuffed(AURUM, (0.95, 0.78, 0.48), (0.16, 0.1, 0.06), 0.6)
 RIFT = material('rift', (0.75, 0.35, 1.0), (0.75, 0.35, 1.0), 0.4, strength=0.0, glow=1.0)
 EMBER = material('ember', (0.3, 0.08, 0.5), (0.16, 0.03, 0.3), 0.5, bump='crack', scale=16, strength=0.5, glow=0.3)
 R = random.Random(4)
@@ -76,6 +83,8 @@ for k, p in enumerate(cl.verts):  # mép rách dài ngắn thất thường, hai
     u, v = (k % (nu + 1)) / nu, (k // (nu + 1)) / nv
     p.z += v ** 4 * 0.34 * abs(math.cos(u * 6 * math.pi + math.sin(u * 2 * math.pi) * 1.5)) ** 1.6
     p.y -= 0.12 * abs(u * 2 - 1) ** 3 * v
+pleat([cl], 13, 0.036, 1.35)
+cl.faces = [tuple(reversed(f)) for f in cl.faces]  # mặt ngoài phải nhìn ra sau, để ngược thì bóng khe nướng đen cả tà
 inner = Part([v + V((0, -0.012, 0)) for v in cl.verts], [tuple(reversed(f)) for f in cl.faces], LILAC, cl.weights)
 armor += [cl, inner]
 for e in (0, nu):
@@ -148,15 +157,26 @@ armor.append(tube([face(x, y, 0.002) for x, y in ((0.5, 0.05), (0.52, 0.2), (0.4
 armor.append(tube([face(x, y, 0.002) for x, y in ((0.68, 0.5), (0.65, 0.63), (0.7, 0.74), (0.67, 0.86))], [0.008, 0.007, 0.006, 0.002], RIFT, H, seg=4, n=8))
 
 
+# Mũ trùm: vành ôm mặt đá, gáy phồng tròn, chóp dài rủ xuống lưng.
+#        trước  ngang  lên    xuống  tâm
+VEIL = [(0.045, 0.112, 0.13, 0.15, 1.735), (0.1, 0.13, 0.165, 0.19, 1.735), (0.105, 0.147, 0.18, 0.2, 1.735), (0.05, 0.162, 0.204, 0.21, 1.738), (-0.03, 0.172, 0.215, 0.21, 1.74), (-0.11, 0.163, 0.2, 0.2, 1.738),
+        (-0.18, 0.136, 0.165, 0.175, 1.73), (-0.235, 0.104, 0.125, 0.14, 1.705), (-0.275, 0.074, 0.088, 0.1, 1.665), (-0.3, 0.047, 0.054, 0.066, 1.61), (-0.315, 0.024, 0.026, 0.036, 1.55), (-0.32, 0.003, 0.003, 0.003, 1.49)]
+
+
 def veil(u, v):
-    a = math.radians(62 + 236 * u)
-    k = 0.118 + 0.075 * v ** 1.2
-    return C((math.sin(a) * k, 0.02 + math.cos(a) * (k + 0.012) - 0.045 * v, 1.915 - 0.42 * v + 0.012 * math.sin(a * 10) * v - 0.05 * v * abs(math.sin(u * 15))))
+    i = round(v * (len(VEIL) - 1))
+    f, rx, ru, rd, c = VEIL[i]
+    a = u * 2 * math.pi
+    s, k = math.sin(a), math.cos(a)
+    fold = 0.012 * math.sin(a * 7 + i * 0.6 + math.sin(a * 2)) * min(1, i / 4) * min(1, rx / 0.1)
+    return C((s * (rx + fold), f - 0.05 * abs(s) ** 1.5 * (i < 3), c + (ru * max(0, k) - rd * max(0, -k)) + fold * k + 0.02 * max(0, k) ** 6))
 
 
-W_VEIL = seg_weights(arm, SEGS, ['head', 'neck', 'chest'], 4)
-armor += [grid(26, 8, veil, VOID, lambda u, v, p: W_VEIL(p) if v > 0.45 else {'head': 1.0}), ball((0, 0.012, 1.84), (0.118, 0.128, 0.1), VOID, H, seg=16, rings=8)]
-rim = lambda a: (math.sin(a) * 0.128, 0.012 + math.cos(a) * 0.14, 1.885)
+_hood = grid(26, len(VEIL) - 1, veil, VOID, H, closed=True)
+armor += outward(_hood)
+armor += [tube([veil(i / 24, 1 / (len(VEIL) - 1)) for i in range(25)], [0.011, 0.011], AURUM, H, seg=5, n=30)]
+armor += [tube([veil(0.0, i / (len(VEIL) - 1)) + C((0, 0, 0.004)) for i in range(2, len(VEIL))], [0.012, 0.01, 0.004], AURUM, H, seg=5, n=16, flat=0.6)]  # sống mũ chạy tới chóp
+rim = lambda a: (math.sin(a) * 0.15, -0.02 + math.cos(a) * 0.155, 1.87)
 armor += [curve([rim(i / 16 * 2 * math.pi) for i in range(17)], [0.018, 0.018], AURUM, H, seg=6, n=28, flat=0.8)]
 for i in range(11):
     a = math.radians(-125 + i * 25)
@@ -197,4 +217,4 @@ weapon += [ellipsoid(wp(eye), (0.062, 0.062, 0.062), RIFT, 'weapon', seg=12, rin
 weapon += [shaft([(s * 0.05, eye[1] + math.cos(a) * 0.085, eye[2] + math.sin(a) * 0.085) for a in [math.radians(x) for x in range(20, 331, 31)]], [0.008, 0.017, 0.008], AURUM, seg=5, n=18) for s in (1, -1)]
 weapon += [shaft([(0, -0.05 + i * 0.2, 1.27 + 0.1 * math.sin(i * 1.2)), (0, -0.14 + i * 0.2, 1.42 + 0.09 * math.sin(i * 1.2))], [0.026, 0.002], AURUM, seg=4, n=2) for i in range(4)]
 weapon += [shaft([(0, -0.02, -0.98), (0, 0.0, -1.1), (0, -0.02, -1.32)], [0.034, 0.03, 0.002], AURUM, seg=4, n=4)]
-finish_outfit(armor, weapon)
+finish_outfit(armor, weapon, 82)

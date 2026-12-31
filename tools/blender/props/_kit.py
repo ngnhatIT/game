@@ -430,7 +430,8 @@ def add(name, pieces, texel=1.0, yaw=None, tris=None):
     vs, fs, mats, mi, loc, seed = [], [], [], [], [], []
     look = R(0, -yaw, 0) @ CAM if yaw is not None else None
     for p in pieces:
-        p.f = lib.outward(p.v, [tuple(f) for f in p.f])
+        if not getattr(p, 'open', False):  # tấm hở đã tự chọn mặt thì đừng đoán lại
+            p.f = lib.outward(p.v, [tuple(f) for f in p.f])
         if look:
             # Mảnh nhỏ gắn trên vật lớn: bỏ hẳn mặt quay lưng máy quay. Khối lớn giữ lại để đổ bóng.
             size = max(max(v[i] for v in p.v) - min(v[i] for v in p.v) for i in range(3))
@@ -583,13 +584,13 @@ def shrink(path):
         f.write(len(head).to_bytes(4, 'little') + b'JSON' + head + len(out).to_bytes(4, 'little') + b'BIN\0' + out)
 
 
-def finish():
+def finish(quality=82):
     counts = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o, _, _ in PROPS}
     print('TRIS', sum(counts.values()), counts)
     objs, images = bake()
     lib.pack_atlas(objs, images)
     bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_image_format='WEBP', export_image_quality=82,
+    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_image_format='WEBP', export_image_quality=quality,
                               export_tangents=False, export_extras=False, export_cameras=False, export_lights=False, export_attributes=False)
     pack(OUT)
     shrink(OUT)

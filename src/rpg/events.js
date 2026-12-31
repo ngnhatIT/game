@@ -53,9 +53,9 @@ export class WildEvents {
   // Điểm đứng được quanh người chơi, hoặc quanh `p`; vùng hoang thông nhau nên đứng được là tới được.
   spot(min, max, p = this.game.player) {
     const { rng, dungeon } = this.game;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 120; i++) { // nửa sau nhận chỗ hẹp: ngõ lúa ở Đồi Cối Xay chỉ rộng một ô
       const a = rng.range(0, TAU), r = rng.range(min, max), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
-      if (canStand(dungeon, x, z, 1)) return { x, z };
+      if (canStand(dungeon, x, z, i < 60 ? 1 : 0.6)) return { x, z };
     }
     return nearestFree(dungeon, p.x, p.z);
   }

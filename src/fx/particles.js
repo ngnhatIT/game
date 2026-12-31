@@ -70,7 +70,7 @@ export class Particles {
           gl_FragColor = vec4((vCol*(core*mix(1.3,3.,vK.w)+halo)+core*core*.9*vK.w)*min(1.,fade*2.5)*mix(.5,1.,uCalm), 0.);
         } else {
           float n = fbm(q*1.8+vK.z*91.+vK.x*.7);
-          float a = smoothstep(1.,.25,r+(n-.5)*.9)*smoothstep(0.,.5,fade)*.62*mix(.6,1.,uCalm);
+          float a = smoothstep(1.,.25,r+(n-.5)*.9)*smoothstep(0.,.5,fade)*.62*mix(.3,1.,uCalm);
           gl_FragColor = vec4(vCol*(.55+.8*n)*a, a);
         }
       }`);

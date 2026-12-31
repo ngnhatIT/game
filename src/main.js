@@ -43,6 +43,7 @@ import { Shop } from './town/shop.js';
 import { Town } from './town/town.js';
 import { Wild } from './town/wild.js';
 import { Quests } from './rpg/quests.js';
+import { Wayside } from './rpg/wayside.js';
 import { Patrol, WildEvents } from './rpg/events.js';
 import { Den } from './rpg/den.js';
 import { heed } from './world/omens.js';
@@ -59,8 +60,10 @@ import { Feats } from './rpg/feats.js';
 import { BloodMoon } from './rpg/bloodMoon.js';
 import { INTRO, Story } from './rpg/story.js';
 import { BERTH } from './rpg/story2.js';
+import { Debt } from './rpg/debt.js';
 import { Nail } from './rpg/nail.js';
-import { Guide, nextStop, stopText } from './rpg/guide.js';
+import { Guide, herd, nextStop, stopText } from './rpg/guide.js';
+import { handOver } from './rpg/gifts.js';
 import { Scenes } from './rpg/scenes.js';
 import { Deeds } from './rpg/deeds.js';
 import { BloodAltar } from './town/bloodAltar.js';
@@ -123,6 +126,7 @@ const game = {
   enemies: () => game.enemyList,
   enemyList: [],
   actShown: saved?.actShown,
+  marked: saved?.marked, // dáng thành đã mở ra cho người chơi xem, xem town/streets.js
   been: new Set(saved?.been), // vùng đã từng đặt chân tới, cho hải đồ
   settings,
 };
@@ -186,6 +190,9 @@ game.patrol = new Patrol(game, wild.map);
 game.scenes = new Scenes(game);
 game.deeds = new Deeds(game);
 game.nail = new Nail(game);
+game.debt = new Debt(game);
+game.wayside = new Wayside(game);
+game.look = (x, z, then) => (calm() || threatened() ? then() : rig.visit(x, z, then)); // ngắm một chỗ rồi về với nhân vật
 game.free = params.has('zone'); // vào thẳng một vùng để thử thì cổng khóa cũng mở
 // Săn trong vùng vừa lên cảnh: con mồi của việc đang dở phải được đặt lại vì bầy quái đã xếp mới.
 const placePrey = () => {
@@ -236,9 +243,15 @@ const gainMats = (mats) => {
   for (const id in mats) game.ui.gained(`+${mats[id]} ${MATERIALS[id].name}`, MATERIALS[id].color);
 };
 const advanced = (q) => {
+  if (q?.news) { // khúc ngoặt giữa chừng: kể ngay, kẻ mới phải săn mà ở vùng này thì thả ra luôn
+    game.scenes.say(q.title, q.news);
+    delete q.news;
+    if (!q.done) game.audio.play('reveal');
+    if (!q.done && q.camp.region === game.zones.wild.id) game.zones.wild.monsters.hunt(q);
+  }
   if (!q?.done) return;
   game.audio.play('reveal');
-  game.ui.toast(`${q.title}: xong, về gặp người giao việc`, '#ffd98a');
+  game.ui.toast(`${q.title}: xong, về gặp ${game.ui.quests.giver(q)}`, '#ffd98a');
 };
 game.onKill = (m) => {
   const { player, quests } = game;
@@ -323,7 +336,7 @@ game.actions = {
     if (game.scenes.bars(target) || game.deeds.bars(target)) return;
     if (target.kind === 'portal') actions.enterDungeon();
     else if (target.kind === 'exit') actions.travel(game.zones.outside, 'back');
-    else if (target.to) actions.travel(target.to, 'gate');
+    else if (target.to) actions.travel(target.to, target.arrive ?? 'gate');
     else if (target.use) target.use();
     else if (target.kind === 'chest') game.events.open();
     else if (!game.ui.tale.talk(target.id)) game.ui.shop.open(target.id);
@@ -356,8 +369,8 @@ game.actions = {
   quest: {
     accept(npc, i) {
       const r = game.quests.accept(npc, i);
-      if (r.ok && !game.guide.on) game.guide.id = r.quest.id; // việc vừa nhận là việc được dẫn đường
-      if (r.ok && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
+      if (r.ok && !game.guide.on && !game.story.chapter) game.guide.id = r.quest.id; // truyện còn dở thì V vẫn đi theo truyện
+      if (r.ok && r.quest.kind === 'hunt' && r.quest.camp?.region === game.zones.wild.id) game.zones.wild.monsters.hunt(r.quest);
       return r;
     },
     abandon(id) {
@@ -407,6 +420,7 @@ game.onZone = () => {
   const { id } = game.zones, { name } = REGIONS[id], sub = (id === 'ferry' && BERTH[game.story.fate]) || REGIONS[id].sub, { run } = game.rift, first = !game.been.has(id);
   game.been.add(id);
   if (run) game.ui.banner(`KHE NỨT BẬC ${run.tier}`, `${LOOK_NAMES[run.look]}. ${game.rift.mod.bad}.`);
+  else if (id === 'rift') return; // nghĩa địa của chương Món Nợ tự có biển riêng
   else if (first) {
     // Vật mốc cao thì nhìn quá ra sau lưng cho ngọn khỏi bị cắt; vật mốc hầm tựa vách thì đứng từ trong phòng nhìn vào.
     const { map } = game.zones.current, far = landmarkSite(map), wall = hallMark(map), sign = () => game.ui.arrival(id, sub);
@@ -415,7 +429,7 @@ game.onZone = () => {
     else if (far) rig.visit(far.x - 2.4, far.z - 2.4, sign);
     else rig.visit(wall.x + wall.nx * 3 + 0.8, wall.z + wall.nz * 3 + 0.8, sign);
   }
-  else game.ui.banner(name.toUpperCase(), game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}. ${sub}` : sub);
+  else game.ui.banner(name, game.zones.name === 'dungeon' ? `Vòng ${game.zones.depth}` : '', true);
 };
 game.input = new Input(canvas, () => game.ui.isTyping || game.ui.hasModal);
 
@@ -463,6 +477,7 @@ function handleGlobalKeys() {
   if (wheel) rig.zoom(wheel);
 }
 
+let choreAt = 0; // vài việc lặt vặt chỉ cần nhịp một giây
 function update(dt) {
   game.time += dt;
   game.enemyList.length = 0;
@@ -501,12 +516,18 @@ function update(dt) {
   game.moon.update(dt);
   game.scenes.update(dt);
   game.deeds.update(dt);
+  game.debt.update(dt);
   game.story.update(dt);
+  game.wayside.update(dt);
   game.feats.update(dt);
   game.combat.update();
   game.corpses.update();
   game.projectiles.update(dt);
   if (!game.zones.inTown) game.drops.update(dt);
+  if (game.time < choreAt) return;
+  choreAt = game.time + 1;
+  herd(game);
+  handOver(game);
 }
 
 const FADE = 180;

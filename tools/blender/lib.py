@@ -332,7 +332,7 @@ def bake(objs, size, hide_for):
     """Nướng mọi object vào chung một atlas. hide_for[o]: các object phải ẩn khi nướng o."""
     s = bpy.context.scene
     s.cycles.samples = 12
-    s.render.bake.margin = 6
+    s.render.bake.margin = 1  # lượt nướng sau được ghi đè lượt trước, nên lề phải nằm gọn trong khe 2 điểm ảnh giữa các mảnh
     for o in bpy.context.selected_objects:
         o.select_set(False)
     for o in objs:
@@ -341,10 +341,10 @@ def bake(objs, size, hide_for):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.002)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0)
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(rotate=True, margin=0.003)
+    bpy.ops.uv.pack_islands(rotate=True, margin=2 / size, margin_method='FRACTION')  # lề tính theo cỡ mảnh thì vài nghìn mảnh nhỏ nuốt hết 97% ảnh
     bpy.ops.object.mode_set(mode='OBJECT')
 
     images = {}
@@ -427,12 +427,12 @@ def pack_atlas(objs, images):
         o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
 
 
-def export(path):
+def export(path, quality=88):
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
         export_force_sampling=True, export_frame_range=False, export_optimize_animation_size=True,
-        export_image_format='JPEG', export_image_quality=88, export_tangents=False,
+        export_image_format='JPEG', export_image_quality=quality, export_tangents=False,
         export_influence_nb=4, export_def_bones=False, export_morph=False,
         export_extras=False, export_cameras=False, export_lights=False)
     pack(path)

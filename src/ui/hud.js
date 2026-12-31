@@ -51,6 +51,7 @@ export class Hud {
     this.treeHint = hint('K', '');
     this.essenceHint = hint('P', '');
     this.featHint = hint('B', '');
+    this.bagHint = hint('I', '');
     this.muteHint = hint('N', 'đang tắt tiếng');
     hint('Esc', 'phím tắt, cài đặt');
 
@@ -68,6 +69,7 @@ export class Hud {
     this.marks = [];
     this.bossHp = el('div', 'boss-hp', track);
     this.bossPhase = el('div', 'boss-phase', this.boss);
+    this.bossRule = el('div', 'boss-rule', this.boss);
 
     this.party = el('div', 'party', root);
     this.frames = [];
@@ -126,6 +128,14 @@ export class Hud {
     });
   }
 
+  /** Ô bị từ chối thì giật và đỏ viền: thấy ngay tại chỗ vừa bấm, không cần dòng chữ. */
+  balk(spot) {
+    const { slot } = this.skills[spot] ?? this[spot];
+    slot.classList.remove('balk');
+    void slot.offsetWidth;
+    slot.classList.add('balk');
+  }
+
   levelUp() {
     this.xp.classList.remove('up');
     void this.xp.offsetWidth; // chạy lại hoạt ảnh khi lên hai cấp liền
@@ -147,8 +157,13 @@ export class Hud {
 
   // Đang đánh: còn quái vừa trúng đòn quanh đây. Giữ thêm hai giây rưỡi để giao diện không chớp tắt giữa hai nhát.
   watchFight(g, p) {
-    let n = 0;
-    for (const m of g.enemyList ?? []) if (m.alive && g.time - m.lastHit < 3 && Math.abs(m.x - p.x) < 14 && Math.abs(m.z - p.z) < 14) n++;
+    let n = 0, chased = false;
+    for (const m of g.enemyList ?? []) {
+      if (m.alive && m.target === p && Math.abs(m.x - p.x) < 14 && Math.abs(m.z - p.z) < 14) chased = true;
+      if (m.alive && g.time - m.lastHit < 3 && Math.abs(m.x - p.x) < 14 && Math.abs(m.z - p.z) < 14) n++;
+    }
+    this.chased = chased;
+    flag(this.root, 'chased', chased); // có con đang đuổi: biển tên vùng nép lại
     if (n >= 3 || this.foe) this.fightUntil = g.time + 2.5;
     this.fighting = g.time < this.fightUntil;
     flag(this.root, 'fighting', this.fighting);
@@ -184,6 +199,9 @@ export class Hud {
     flag(this.essenceHint, 'fresh', p.paragon.points > 0);
     put(this.featHint.lastChild, `${g.feats?.ready ?? 0} phần thưởng thử thách`);
     flag(this.featHint, 'fresh', g.feats?.ready > 0);
+    const owed = p.owed?.length ?? 0, full = !p.inventory.bag.includes(null);
+    flag(this.bagHint, 'full', full);
+    if (full) put(this.bagHint.lastChild, owed ? `túi đầy, ${owed} món đang chờ` : 'túi đầy');
     flag(this.muteHint, 'on', Boolean(g.audio?.muted));
 
     const { skills } = p;
@@ -271,6 +289,8 @@ export class Hud {
     }
     this.marks.forEach((n, i) => flag(n, 'past', b.hp / b.maxHp <= phases[i]));
     put(this.bossPhase, b.phase ? `Giai đoạn ${ROMAN[b.phase] ?? b.phase}${phases.length ? ` / ${ROMAN[phases.length + 1]}` : ''}` : '');
+    put(this.bossRule, b.rule ?? '');
+    flag(this.bossRule, 'open', Boolean(b.opening?.visible));
     flag(this.boss, 'rage', phases.length > 0 && b.phase > phases.length);
   }
 }

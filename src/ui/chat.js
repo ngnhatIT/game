@@ -59,7 +59,7 @@ export class Chat {
       if (who === 'Bạn') this.system(`Nhặt được ${nameOf(data.item)}.`, RARITIES[data.item?.rarity ?? 3].color);
       return; // đồ của bạn đồng hành không phải chuyện để khoe
     }
-    if (type === 'bossAggro') this.system(data.text ?? 'Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#d98a72');
+    if (type === 'bossAggro' && !data.text) this.system('Mặt đất rung chuyển. Chúa Tể Hài Cốt đã thức giấc.', '#d98a72'); // boss vùng tự cất tiếng (voices.js), in thêm ở đây là lặp câu
     if (type === 'bossPhase') this.system(data.text ?? 'Chúa Tể Hài Cốt nổi cơn cuồng nộ!', '#d98a72');
     if (type === 'bossDead') this.system(data.text ?? 'Chúa Tể Hài Cốt đã gục ngã.', '#d8b45a');
     if (type.startsWith('boss') && data.text) return; // boss vùng đánh một mình, không có đồng đội bàn ra tán vào
@@ -75,7 +75,7 @@ export class Chat {
   rumor() {
     const g = this.game, p = g.player;
     if (!g.running || g.paused || g.scenes?.quiet || g.moon?.run || g.enemyList?.some((m) => m.alive && Math.hypot(m.x - p.x, m.z - p.z) < NEAR)) return false;
-    const line = rumorsOf(g.story?.chapter?.id).find((r) => !this.told.has(r[1]));
+    const line = rumorsOf(g.story?.chapter?.id, g.story?.choice, g.story?.fate).find((r) => !this.told.has(r[1]));
     if (!line) return true;
     this.told.add(line[1]);
     this.say(line[0], line[1], '#d8bf8c');

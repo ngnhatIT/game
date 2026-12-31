@@ -129,6 +129,25 @@ export const PACKS = {
       return { type: n % 5 === 4 ? 'cultist' : 'ghoul', x: n % 2 ? 0.9 : -0.9, z: 2.2 - (n >> 1) * 1.15, yaw: 0 };
     });
   },
+  // Ca làm: một thợ cả đi đầu, phu mỏ nối đuôi thành hàng đôi như đẩy goòng, Xác Muối bám hai bên.
+  shift(size, rng) {
+    const champion = rng.chance(0.4), salt = Math.round(size * 0.3);
+    return Array.from({ length: size }, (_, i) => {
+      if (!i) return { type: 'brute', elite: champion, x: 0, z: 3 };
+      if (i <= salt) return { type: 'salter', x: (i % 2 ? 1 : -1) * 3.2, z: 1.6 - ((i - 1) >> 1) * 1.6 };
+      const n = i - salt - 1;
+      return { type: 'ghoul', x: n % 2 ? 0.8 : -0.8, z: 1.2 - (n >> 1) * 1.3 };
+    });
+  },
+  // Thử khăn: cô dâu là Oan Hồn đứng giữa, thợ phụ quây vòng trong, khách tới xem đứng vòng ngoài.
+  fitting(size, rng) {
+    const maids = Math.max(3, Math.round(size * 0.3)), champion = rng.chance(0.45);
+    return Array.from({ length: size }, (_, i) => {
+      if (!i) return { type: 'wraith', elite: champion, x: 0, z: 0 };
+      const inner = i <= maids, n = inner ? i - 1 : i - maids - 1, a = (n / (inner ? maids : size - maids - 1)) * TAU, r = inner ? 2.1 : 4.1;
+      return { type: inner ? 'cultist' : n % 3 ? 'ghoul' : 'salter', x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a + Math.PI };
+    });
+  },
 };
 
 // Bầy của từng vùng; tên lặp lại là hay gặp hơn. Bãi xếp theo thứ tự này từ gần ra xa nên kiểu dễ đọc đứng trước.
@@ -149,8 +168,11 @@ export const MIX = {
   salt: ['brine', 'tide', 'hunt', 'brine', 'warband', 'tide'],
   harbor: ['crew', 'tide', 'volley', 'crew', 'brine', 'butchery'],
   coral: ['queue', 'choir', 'brine', 'choir', 'haunt', 'queue'],
+  mill: ['hunt', 'swarm', 'volley', 'hunt', 'warband'],
   wreck: ['crew', 'queue', 'swarm', 'crew'],
   ferry: ['queue', 'choir', 'crew', 'warband'],
+  mine: ['brine', 'shift', 'tide', 'shift'],
+  bridal: ['fitting', 'choir', 'haunt', 'fitting'],
   rift: ['swarm', 'volley', 'butchery', 'haunt', 'hunt', 'ritual', 'warband'], // khe trộn đủ mọi kiểu
 };
 const BASE = ['swarm', 'ritual', 'warband']; // bản đồ không thuộc vùng nào
@@ -158,12 +180,16 @@ export const mixOf = (region) => MIX[region] ?? BASE;
 
 // Hai loại quái của đợt tràn ngoài trời: đông, và xen kẽ.
 const RAIDS = { wild: ['hound', 'archer'], swamp: ['ghoul', 'wraith'], ash: ['ghoul', 'brute'], abbey: ['ghoul', 'archer'], frost: ['shard', 'revenant'],
-  salt: ['salter', 'hound'], harbor: ['ghoul', 'drowned'], coral: ['salter', 'siren'],
-  sunken: ['wraith', 'ghoul'], foundry: ['cultist', 'brute'], ossuary: ['archer', 'cultist'], icehall: ['shard', 'wraith'], wreck: ['salter', 'drowned'], ferry: ['drowned', 'siren'] };
+  salt: ['salter', 'hound'], harbor: ['ghoul', 'drowned'], coral: ['salter', 'siren'], mill: ['hound', 'ghoul'],
+  sunken: ['wraith', 'ghoul'], foundry: ['cultist', 'brute'], ossuary: ['archer', 'cultist'], icehall: ['shard', 'wraith'], wreck: ['salter', 'drowned'], ferry: ['drowned', 'siren'], mine: ['salter', 'brute'], bridal: ['wraith', 'siren'] };
 export const raidOf = (region) => RAIDS[region] ?? ['ghoul', 'cultist'];
+
+const plain = { chance: () => false }, typesOf = (kind) => PACKS[kind](12, plain).map((p) => p.type);
+/** Các kiểu bầy của vùng có loài `type`. */
+export const kindsWith = (region, type) => mixOf(region).filter((kind) => typesOf(kind).includes(type));
 
 /** Các loại quái chắc chắn gặp ở vùng này. */
 export function roster(region) {
-  const plain = { chance: () => false }, seen = new Set(mixOf(region).flatMap((kind) => PACKS[kind](12, plain).map((p) => p.type)));
+  const seen = new Set(mixOf(region).flatMap(typesOf));
   return Object.keys(TYPES).filter((type) => seen.has(type));
 }

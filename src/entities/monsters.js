@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, ConeGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
+import { BoxGeometry, Color, ConeGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshStandardMaterial, OctahedronGeometry, TetrahedronGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { CELL, GRID } from '../core/config.js';
@@ -8,6 +8,7 @@ import { lineClear, moveCircle, canStand } from '../world/pathfinding.js';
 import { toCell, toWorld } from '../world/dungeon.js';
 import { eliteName } from './eliteNames.js';
 import { PACKS, mixOf } from './packs.js';
+import { wearRegion } from './regionBits.js';
 import { TYPES } from './types.js';
 
 export { PACKS, TYPES };
@@ -28,8 +29,7 @@ export const AFFIXES = {
   rage: { name: 'Cuồng Nộ', color: 0xff3a00, geo: new DodecahedronGeometry(0.15) },
 };
 for (const a of Object.values(AFFIXES)) {
-  a.mat = new MeshBasicMaterial({ color: a.color });
-  a.mat.color.multiplyScalar(2); // vượt ngưỡng bloom để ấn tự sáng
+  a.mat = new MeshStandardMaterial({ color: a.color, emissive: a.color, emissiveIntensity: 0.3, roughness: 0.35, flatShading: true }); // khối có mặt sáng mặt tối, dưới ngưỡng lóa để không át chiêu
 }
 
 const TAU = Math.PI * 2, GOLDEN = 2.39996;
@@ -57,8 +57,9 @@ const HEX_RADIUS = 3, BURST_RADIUS = 3.6;
 export const HUES = {
   wild: [0xecd0a8, 0xaec496, 0x9a98a8], swamp: [0x8cd070, 0x5ea090, 0xdcd870], ash: [0xf49060, 0x807478, 0xf8c880], abbey: [0xb8a6ea, 0x88a0d8, 0xf0d4c8], frost: [0xacd6fa, 0xe0f0f8, 0x94b8e4],
   crypt1: [0xcccccc, 0xf0cc90, 0x909cac], crypt2: [0x98d4c4, 0x8098c8, 0xe8d8b0], crypt3: [0xf08878, 0xa87880, 0xe0ccb8], den: [0xf09058, 0xa88850, 0xdcb0a0], sunken: [0x78c8a0, 0xc8d8a0, 0x5c98a0], foundry: [0xffa868, 0xa08088, 0xe8d0a0], ossuary: [0xf0e4c0, 0xb0b0d8, 0xd8b8b0], icehall: [0x8ccaf4, 0xe8eef8, 0xb0a8e8],
+  mill: [0xecd488, 0xa8a488, 0xc89878],
   // Hồi Hai: nhạt màu để sắc riêng của muối, áo dầu và san hô không bị nhuộm mất.
-  salt: [0xf4d8cc, 0xe0dce4, 0xf0c8b0], harbor: [0xb4d8dc, 0xe0d4b8, 0x9cb8cc], coral: [0xe0c0ec, 0xb4e0e4, 0xf0c4d4], wreck: [0xc0b898, 0xa4c4c0, 0xd8c4a8], ferry: [0xc4c8d8, 0x9ca4bc, 0xe4d8b0], rift: [0xb496f4, 0x8c94e4, 0xeca8e4],
+  salt: [0xf4d8cc, 0xe0dce4, 0xf0c8b0], harbor: [0xb4d8dc, 0xe0d4b8, 0x9cb8cc], coral: [0xe0c0ec, 0xb4e0e4, 0xf0c4d4], wreck: [0xc0b898, 0xa4c4c0, 0xd8c4a8], ferry: [0xc4c8d8, 0x9ca4bc, 0xe4d8b0], mine: [0xf4d4c4, 0xd0c4c8, 0xe8b8a0], bridal: [0xf0e4e4, 0xd8b0b8, 0xb8d4d4], rift: [0xb496f4, 0x8c94e4, 0xeca8e4],
 };
 const TONE = new Color(), MARK = new Color(), SHINE = 1.8; // mắt và lõi tinh anh sáng hơn chừng này lần
 const scatter = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); }; // không đụng tới rng của trận
@@ -70,6 +71,11 @@ const ramp = (v) => Math.min(1, Math.max(0, v));
 // Độ dữ: 0 ở hai vòng đầu để tập chơi, lên 1 qua vòng 3 và 4, rồi lên 3 từ vòng 12 tới 24 khi người chơi đã kín đồ Huyền Thoại. Khác `roomLevel` ở chỗ không kéo theo thưởng.
 export const menace = (depth) => ramp((depth - 2) / 2) + 2 * ramp((depth - 12) / 12);
 const DIRE = { hp: 0.8, damage: 1.6, haste: 0.35 }; // phần cộng khi dữ hết mức: máu, sát thương; `haste` là phần bớt của giờ nghỉ giữa hai đòn
+// Hai vòng đầu bầy thường vẫn hiền, riêng tinh anh đánh đau thêm chừng này để phải né và uống bình. Bậc 1 sát thành thì chưa, Hồi Hai và từ vòng 4 thì đã có `menace` lo.
+const SHARP = 1.2;
+export const sharp = (level, dire, far = false) => 1 + SHARP * ramp((level - 1) * 1.5) * Math.max(far ? 0.3 : 0, ramp(4.6 - level)) * (1 - ramp(dire));
+// Từ Tro Tàn trở đi đòn có báo trước nặng tay hơn chừng này: đã thấy vùng đỏ mà không tránh thì phải trả giá. Vùng bậc thấp hơn và Khe Nứt giữ nguyên.
+const BRUNT = 0.7, FAR = 1.7; // `FAR`: bậc vùng. Tầng đáy Hầm Mộ (1.8) đến sau Tro Tàn trong truyện nên cũng tính
 // Số quái cận chiến được cùng lúc áp sát người chơi.
 export const meleeLimit = (depth) => Math.min(6, 3 + Math.floor((depth - 1) / 2));
 export const rangedLimit = (depth) => Math.min(4, 2 + Math.floor((depth - 1) / 3));
@@ -129,7 +135,8 @@ class Monster extends Actor {
     this.rig.group.scale.setScalar((champion ? 1.36 : 0.92 + 0.16 * lot) * (def.elite ? 1.04 : 1));
     this.r = def.r * (champion ? 1.3 : 1);
     this.maxHp = this.hp = Math.round(def.hp * level * (champion ? def.champ ?? 7 : 1) * (1 + DIRE.hp * dire));
-    this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (1 + DIRE.damage * dire);
+    this.damage = def.damage * (0.7 + 0.3 * level) * (champion ? 1.5 : 1) * (this.elite ? sharp(level, dire, this.far) : 1) * (1 + DIRE.damage * dire);
+    this.brunt = this.far ? 1 + BRUNT * (1 - ramp(dire)) : 1;
     this.pause = 1 - DIRE.haste * Math.min(1, dire);
     this.affixes = affixes?.length ? [...affixes] : this.elite ? rollAffixes(rng, this.game.zones.depth) : [];
     this.armor = def.armor + (this.has('iron') ? 60 : 0);
@@ -156,6 +163,7 @@ class Monster extends Actor {
     this.yaw = yaw;
     this.shine = this.elite ? SHINE : 1;
     this.dress((HUES[this.region] ?? HUES.crypt1)[Math.floor(lot * 97) % 3]);
+    wearRegion(this.rig, this.type, this.region);
     this.place(x, z);
     Object.assign(this.anim, { state: 'idle', clip: null, t: 0, speed: 1 });
     this.game.rift?.temper(this);
@@ -234,17 +242,18 @@ class Monster extends Actor {
     TONE.set(hue);
     if (this.def.vivid) TONE.lerp(WHITE, 0.65); // áo dầu, muối, san hô là dấu nhận ra: sắc vùng chỉ phớt qua
     if (mark != null) {
-      TONE.lerp(MARK.set(mark), 0.42);
+      TONE.lerp(MARK.set(mark), 0.1); // chỉ phớt: màu dấu ấn nằm ở viền và vài mảng (skinnedRig), thân giữ chất gốc
       this.rig.setTint(mark);
     }
     this.rig.dye?.(TONE);
-    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark != null ? 0.7 : this.def.vivid ? 0.25 : 0.5);
+    this.rig.setEdge?.(mark ?? this.def.tone ?? hue, mark != null ? 0.7 : this.def.vivid ? 0.25 : 0.5, this.elite);
     if (this.elite && !this.aura) {
       this.aura = this.game.effects.createAura(0xffffff, 1.6);
       group.add(this.aura);
     }
     while (this.sigils.length < this.affixes.length) {
       const m = new Mesh();
+      m.scale.setScalar(0.62);
       this.sigils.push(m);
       group.add(m);
     }
@@ -255,7 +264,7 @@ class Monster extends Actor {
     });
     if (!this.aura) return;
     this.aura.visible = this.elite;
-    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark).multiplyScalar(0.35); // vòng nhận mặt, không được sáng ngang vùng báo đòn
+    if (this.elite) this.aura.material?.uniforms.uColor.value.set(mark).multiplyScalar(0.16); // vòng nhận mặt, không được sáng ngang vùng báo đòn hay chiêu
   }
 
   hideMarks() {
@@ -489,7 +498,7 @@ class Monster extends Actor {
     this.chainAt = g.time + 0.4;
     for (const m of g.monsters.active) {
       if (m === this || !m.alive || m.room !== this.room || dist(m, this) > BOND.range) continue;
-      if (++n <= 3) g.effects.beam(m, this, { color: AFFIXES.bond.color, duration: 0.28 });
+      if (++n <= 3) g.effects.beam(m, this, { color: AFFIXES.bond.color, duration: 0.28, width: 0.16 }); // chỉ là dấu hiệu, không được át chiêu của người chơi
     }
     this.bonded = n > 0;
   }
@@ -809,7 +818,7 @@ class Monster extends Actor {
 
   bolt(t, front) {
     const g = this.game, { windup, recover, shot } = this.def, k = this.commit(t, front, windup, recover), shots = this.elite ? 1 : 0;
-    this.tell = g.effects.telegraph({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length: shot.length, width: 0.5 }, windup * k, shot.tell);
+    this.tell = g.effects.telegraph({ type: 'line', x: this.x, z: this.z, yaw: this.yaw, length: shot.length, width: 0.5 }, windup * k, shot.tell, true);
     this.perform('cast', windup * k, recover * k, () => {
       this.tell = null;
       for (let i = -shots; i <= shots; i++) g.projectiles.fire({ x: this.x, z: this.z, yaw: this.yaw + i * 0.26, speed: shot.speed, color: shot.color, damage: this.damage, owner: this });
@@ -981,6 +990,7 @@ export class Monsters {
     const m = this.pools[type].acquire();
     m.dire = this.dire;
     m.region = this.map.region;
+    m.far = this.map.region !== 'rift' && (this.map.tier ?? 1) >= FAR;
     m.spawn(x, z, room, level, opts);
     this.active.push(m);
     if (room) {

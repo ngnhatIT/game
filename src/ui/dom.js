@@ -34,9 +34,9 @@ export const fullName = (item) => (item.plus ? `${item.name} +${item.plus}` : it
 
 export const itemColor = (item) => SETS[item.set]?.color ?? RARITIES[item.rarity].color;
 
-const DEEDS = { kill: 'Đã diệt', hunt: 'Đã hạ', collect: 'Đã thu' };
+const DEEDS = { kill: 'Đã diệt', hunt: 'Đã hạ', collect: 'Đã thu', elite: 'Đã hạ tinh anh' };
 // Săn tinh anh chỉ có một con nên nói chỗ tìm, không đếm 0/1.
-export const questLine = (q, who) => (q.done ? `Về gặp ${who}` : q.kind === 'hunt' && q.camp ? `Tìm ở ${q.camp.name}${q.camp.region ? `, ${REGIONS[q.camp.region].name}` : ''}` : `${DEEDS[q.kind]} ${Math.min(q.have, q.goal)}/${q.goal}`);
+export const questLine = (q, who) => (q.done ? `Về gặp ${who}` : ['hunt', 'clear'].includes(q.kind) && q.camp ? `${q.kind === 'clear' ? 'Không chừa con nào ở' : 'Tìm ở'} ${q.camp.name}${q.camp.region ? `, ${REGIONS[q.camp.region].name}` : ''}` : `${DEEDS[q.kind]} ${Math.min(q.have, q.goal)}/${q.goal}${q.camp ? `, quanh ${q.camp.name}` : ''}`);
 
 export function rewardList(reward = {}) {
   const out = [];
@@ -142,4 +142,11 @@ export class Tooltip {
     this.anchor = null;
     this.node.classList.remove('on');
   }
+}
+
+/** Những dòng phải nhường khi thêm `text` vào chồng nhiều nhất `max` dòng: dòng trùng lời hoặc cùng `slot`, rồi tới dòng có `slot`, rồi dòng cũ nhất. */
+export function crowdedOut(rows, text, slot, max) {
+  const twin = (r) => (text !== undefined && r.said === text) || (slot !== undefined && r.slot === slot), out = rows.filter(twin), rest = rows.filter((r) => !twin(r));
+  while (rest.length >= max) out.push(...rest.splice(Math.max(0, rest.findIndex((r) => r.slot !== undefined)), 1));
+  return out;
 }

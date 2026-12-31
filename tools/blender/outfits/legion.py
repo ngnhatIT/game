@@ -12,6 +12,16 @@ MAIL = material('mail', (0.09, 0.1, 0.12), (0.05, 0.055, 0.07), 0.5, 0.8, bump='
 GLYPH = material('glyph', (0.4, 0.9, 0.88), (0.4, 0.9, 0.88), 0.4, strength=0.0, glow=1.0)
 BLADE = material('dao', (0.5, 0.56, 0.62), (0.3, 0.35, 0.42), 0.28, 1.0, bump='crack', scale=20, strength=0.12, rough2=0.4)
 
+scuffed(PLATE, (0.5, 0.58, 0.66), (0.035, 0.038, 0.042))
+for _z, _n in ((1.815, 0), (1.665, 9), (1.365, 11), (1.2, 11), (0.88, 14), (0.3, 5)):  # đường ghép tấm ở mũ, ngực, váy, ống chân
+    plated(PLATE, _z, (0.012, 0.016, 0.022), (0.42, 0.5, 0.56), _n)
+scuffed(BLADE, (0.75, 0.8, 0.85), (0.1, 0.11, 0.12), 0.8)
+patches(JADE, 9, 0.5, 0.62, (0.02, 0.1, 0.1))  # đồng gỉ sẫm từng mảng
+
+muddy(creased(NAVY, 14, (0.003, 0.02, 0.03), 1.0, 0.8), 0.62, (0.05, 0.045, 0.035), 0.3)
+_huy = [[(0, 2.1), (0, 1.5)], [(-0.12, 2.0), (-0.12, 1.82), (0, 1.62), (0.12, 1.82), (0.12, 2.0)], [(-0.07, 1.92), (0.07, 1.92)], [(-0.2, 2.13), (0.2, 2.13)], [(-0.2, 1.4), (-0.1, 1.33), (0, 1.4), (0.1, 1.33), (0.2, 1.4)]]
+stitched(NAVY, [[(x - 0.2, z) for x, z in q] for q in _huy], 0.012, (0.16, 0.5, 0.48), (-0.45, 0.05), (1.25, 2.2), 0.1)  # huy hiệu thêu vào cờ
+
 
 def line(pts, r, w, mat=GLYPH):
     return tube([C(p) for p in pts], [r, r], mat, w, seg=5, n=max(1, 2 * (len(pts) - 1)))
@@ -50,7 +60,7 @@ armor += [tube([helm(i / 16, 1) for i in range(17)], [0.012, 0.012], JADE, 'head
 
 
 def crest(u, v):  # mào lông cứng chạy dọc từ trán ra gáy
-    a = math.radians(38 + 172 * u)
+    a = math.radians(38 + 118 * u)  # dừng ở đỉnh gáy, không thò qua cờ
     k = [0, 0.55, 1, 1, 0.55, 0][round(v * 6) % 6]
     wide = [0.024, 0.036, 0.022, -0.022, -0.036, -0.024][round(v * 6) % 6]
     tall = (0.13 + 0.12 * math.sin(math.pi * min(1, u * 1.15 + 0.12)) + 0.018 * (round(u * 26) % 2)) * k
@@ -59,7 +69,7 @@ def crest(u, v):  # mào lông cứng chạy dọc từ trán ra gáy
 
 
 armor += outward(grid(6, 26, lambda u, v: crest(v, u), PLUME, 'head', closed=True))
-armor += [tube([C((0, 0.02 + math.cos(a) * 0.172, 1.8 + math.sin(a) * 0.158)) for a in [math.radians(34 + 18 * i) for i in range(11)]], [0.034, 0.034], JADE, 'head', seg=6, n=18, flat=0.6)]
+armor += [tube([C((0, 0.02 + math.cos(a) * 0.172, 1.8 + math.sin(a) * 0.158)) for a in [math.radians(34 + 13 * i) for i in range(11)]], [0.034, 0.034], JADE, 'head', seg=6, n=18, flat=0.6)]
 
 # Thân giáp hộp
 chest_prof = [(0.165, 1.1), (0.175, 1.17), (0.205, 1.24), (0.225, 1.34), (0.215, 1.43), (0.16, 1.5), (0.12, 1.53)]
@@ -104,9 +114,9 @@ armor += tasset(-12, 12, 1.02, 0.4, 0.05, NAVY, JADE, point=0.08)
 armor += [Part([C(coat_point(k * 5, z, 0.08)) for k, z in ((-1, 0.72), (0, 0.8), (1, 0.72), (0, 0.6))], [(0, 1, 2, 3)], GLYPH, pinned(0, 0.71))]
 
 # Cờ hiệu sau lưng, lệch trái cho tay phải vung
-FX, FT = -0.2, 2.3
-armor += [curve([(FX, -0.2, 1.08), (FX, -0.215, 1.8), (FX, -0.22, 2.44)], [0.02, 0.018, 0.016], JADE, 'chest', seg=7, n=4), curve([(FX - 0.27, -0.225, FT), (FX + 0.27, -0.225, FT)], [0.015, 0.015], JADE, 'chest', seg=6, n=2)]
-armor += [crystal((FX, -0.22, 2.42), (FX, -0.22, 2.62), 0.04, PLATE, 'chest', seg=4, waist=0.3)] + [bevel_box(C((FX, -0.19, z)), (0.09, 0.05, 0.05), PLATE, 'chest') for z in (1.16, 1.4)]
+FX, FT, FY = -0.2, 2.2, -0.45  # cán ngả ra sau, cờ treo hẳn sau mào mũ
+armor += [curve([(FX, -0.2, 1.08), (FX, -0.34, 1.7), (FX, FY - 0.02, 2.34)], [0.02, 0.018, 0.016], JADE, 'chest', seg=7, n=4), curve([(FX - 0.27, FY, FT), (FX + 0.27, FY, FT)], [0.015, 0.015], JADE, 'chest', seg=6, n=2)]
+armor += [crystal((FX, FY - 0.02, 2.32), (FX, FY - 0.05, 2.52), 0.04, PLATE, 'chest', seg=4, waist=0.3)] + [bevel_box(C((FX, y, z)), (0.09, 0.05, 0.05), PLATE, 'chest') for y, z in ((-0.2, 1.16), (-0.25, 1.4))]
 
 
 def flag(u, v):
@@ -114,15 +124,11 @@ def flag(u, v):
     torn = 0.3 * (0.5 + 0.5 * math.sin(u * 23 + math.sin(u * 9) * 4)) * (0.35 + 0.65 * abs(x))
     z = FT - v * (FT - 0.72 - torn)
     k = max(0, (1.7 - z) / 1.0)
-    return C((FX + x * 0.235 * (1 - 0.06 * v), -0.235 - 0.13 * k ** 0.8 + 0.016 * math.sin(x * 5 + v * 6) * min(1, v * 3), z))
+    return C((FX + x * 0.235 * (1 - 0.06 * v), FY - 0.012 - 0.02 * k ** 0.8 + 0.03 * math.sin(x * 6 + v * 5) * min(1, v * 3), z))
 
 
 armor += [grid(12, 16, flag, NAVY, cape_weights)]
 armor += [grid(1, 16, lambda u, v, e=e: flag(abs(e - u * 0.08), v) + C((0, -0.007, 0)), JADE, cape_weights) for e in (0.0, 1.0)]
-for d in (0.009, -0.009):  # huy hiệu trên cờ, cả hai mặt
-    mark = lambda x, z, d=d: flag((x / 0.235 + 1) / 2, (FT - z) / 1.45) + C((0, d, 0))
-    for pts in ([(0, 2.2), (0, 1.62)], [(-0.12, 2.1), (-0.12, 1.92), (0, 1.76), (0.12, 1.92), (0.12, 2.1)], [(-0.07, 2.02), (0.07, 2.02)]):
-        armor.append(tube([mark(*q) for q in pts], [0.012, 0.012], GLYPH, 'chest', seg=4, n=4 * (len(pts) - 1), flat=0.5))
 
 weapon = pole(PLATE, NAVY, 0.024, 1.0)
 weapon += [shaft([(0, 0, 0.74), (0, 0, 0.8), (0, 0, 0.92), (0, 0, 0.98)], [0.026, 0.045, 0.036, 0.05], JADE, seg=8, n=6), bevel_box(wp((0, 0.02, 0.98)), (0.075, 0.2, 0.06), JADE, 'weapon')]
@@ -133,4 +139,4 @@ for i in range(4):  # tua vải dưới lưỡi
     a = i * 1.6 + 0.5
     weapon.append(grid(2, 4, lambda u, v, a=a, i=i: wp((math.cos(a) * (0.035 + 0.05 * v) + (u - 0.5) * 0.045 * math.sin(a), math.sin(a) * (0.035 + 0.05 * v) - (u - 0.5) * 0.045 * math.cos(a), 0.78 - (0.22 + 0.04 * i) * v)), NAVY, 'weapon'))
 weapon += [crystal(tuple(p), tuple(q), 0.034, PLATE, 'weapon', seg=6, waist=0.25, o=O) for p, q in (((0, 0, -0.97), (0, 0, -1.12)),)]
-finish_outfit(armor, weapon)
+finish_outfit(armor, weapon, 82)

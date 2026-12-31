@@ -4,7 +4,7 @@ import { makeRng } from '../src/core/rng.js';
 import { OUTFITS } from '../src/loot/outfits.js';
 import { Inventory } from '../src/loot/items.js';
 import { noMaterials } from '../src/rpg/materials.js';
-import { CHAPTERS, FOLK, INTRO, nameOf, ROMAN, Story } from '../src/rpg/story.js';
+import { CHAPTERS, FOLK, INTRO, nameOf, ROMAN, RUN, Story } from '../src/rpg/story.js';
 import { SETTLERS } from '../src/town/settlers.js';
 import { Wardrobe } from '../src/rpg/wardrobe.js';
 import { Feats } from '../src/rpg/feats.js';
@@ -41,7 +41,7 @@ test('đi trọn cốt truyện: gặp, làm, về kể; mỗi chương thưởn
     assert.equal(story.phase, 'quest', c.id);
     act(g, c.id);
     assert.equal(story.phase, 'close', c.id);
-    assert.deepEqual(story.scene(), [...c.memory, ...c.close]);
+    assert.deepEqual(story.scene(), [...(c.memory.length + c.close.length > RUN ? [] : c.memory), ...c.close]); // ký ức dài thì đợi ngoài bãi
     const gold = g.player.gold, over = story.hear();
     assert.equal(over.chapter, c);
     assert.equal(g.player.gold, gold + c.reward.gold);
@@ -78,13 +78,13 @@ test('Malgrath phải ngã sau khi chương của hắn bắt đầu', () => {
   assert.equal(g.story.have, 1, 'sang vòng mới rồi vẫn tính');
 });
 
-test('túi đầy thì chưa khép chương, không mất thưởng', () => {
+test('túi đầy vẫn khép được chương, món thưởng chờ sẵn', () => {
   const g = makeGame();
   act(g, 'knock');
+  const { reward } = CHAPTERS[g.story.at];
   g.player.inventory.bag.fill({ rarity: 0 });
-  assert.match(g.story.blocked, /đầy/);
-  g.player.inventory.bag[0] = null;
-  assert.equal(g.story.blocked, '');
+  g.story.hear();
+  assert.deepEqual([g.story.at, g.player.owed?.length ?? 0], [1, Number(Boolean(reward.item))]);
 });
 
 test('bản lưu cũ: vào chương đầu tiên chưa làm; việc đã làm từ trước chỉ kể, không thưởng', () => {

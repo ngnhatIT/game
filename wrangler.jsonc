@@ -1,0 +1,6 @@
+{
+  // Cloudflare dựng thử từng nhánh bằng `wrangler versions upload`; lệnh này không tự đoán thư mục như lúc đưa `main` lên.
+  "name": "game",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

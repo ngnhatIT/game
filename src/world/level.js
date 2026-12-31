@@ -6,9 +6,10 @@ import { lookOf } from '../fx/looks.js';
 import { MOON_DIR } from './lighting.js';
 import { Builder, DECOR, DARK, SHAPE, STONE, brazier, brickRing, pillar, sarcophagus, torch, wallDecor } from './props.js';
 import { TOWN, paving, postern } from './townProps.js';
-import { cullProps, instanceProps } from './propModels.js';
+import { cragMaterial, cullProps, instanceProps } from './propModels.js';
 import { WILD, buildBorder, landmarkSite, scatterWild, sigil } from './wildProps.js';
-import { HALLS, dressHall, hallCap, hallHalos, hallLitter, hallProp, dryCells, pourHall } from './themes/halls.js';
+import { HALLS, abyss, chasm, dressHall, ferryFloor, hallCap, hallHalos, hallLitter, hallProp, hallRing, dryCells, pourHall } from './themes/halls.js';
+import { beams, deepen } from './themes/hallDepth.js';
 import { GROUND, GROUND_SPAN, SURFACES, TEXTURE_SPAN, makeNoiseTexture, makeStoneTextures } from './textures.js';
 import { createEmbers, createFlames, createHalos, createSmoke, flameSources } from './torches.js';
 
@@ -40,7 +41,7 @@ function nearest(d, x, z, wantFloor) {
 
 /** Lightmap nhìn từ trên: rgb = ánh đuốc và vệt trăng gián tiếp, a = mặt nạ sàn cho sương. */
 function bakeLight(d, sources, shafts, shaftColor) {
-  const n = d.size * 2, unit = CELL / 2, rgba = new Float32Array(n * n * 4);
+  const n = d.size * 2, unit = CELL / 2, rgba = new Float32Array(n * n * 4), pier = HALLS[d.region]?.pier;
   const splat = (x, z, radius, color, power, occlude) => {
     const lo = (v) => Math.max(0, Math.floor((v - radius) / unit)), hi = (v) => Math.min(n - 1, Math.floor((v + radius) / unit));
     for (let j = lo(z); j <= hi(z); j++) for (let i = lo(x); i <= hi(x); i++) {
@@ -60,9 +61,9 @@ function bakeLight(d, sources, shafts, shaftColor) {
     }
   };
   const fire = [1, 0.42, 0.14];
-  for (const s of sources) splat(s.x + s.nx * 0.4, s.z + s.nz * 0.4, 9, s.color ? new THREE.Color(s.color).toArray() : fire, 0.8 * Math.sqrt(s.scale), true);
+  for (const s of sources) splat(s.x + s.nx * 0.4, s.z + s.nz * 0.4, 9, s.color ? new THREE.Color(s.color).toArray() : fire, 0.8 * Math.sqrt(s.scale), !pier);
   for (const s of shafts) splat(s.x, s.z, s.w * 1.5, shaftColor, 1.5, false);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba[(j * n + i) * 4 + 3] = cellAt(d, i >> 1, j >> 1) ? 1 : 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba[(j * n + i) * 4 + 3] = pier || cellAt(d, i >> 1, j >> 1) ? 1 : 0; // trên sông sương giăng cả ngoài sàn
   const t = new THREE.DataTexture(Uint16Array.from(rgba, THREE.DataUtils.toHalfFloat), n, n, THREE.RGBAFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
@@ -80,9 +81,9 @@ const CUTAWAY = /* glsl */`
   }`;
 
 /** Tường, cột, đá rời: vân sinh bằng code, thêm vệt nước, bùn ở chân và lớp phủ mặt ngửa. */
-function stoneMaterial(pattern, size, seed, uniforms) {
-  const m = new THREE.MeshStandardMaterial({ ...makeStoneTextures({ size, pattern, seed }), vertexColors: true, metalness: 0 });
-  m.normalScale.setScalar(pattern === 'rock' ? 0.55 : 1);
+function stoneMaterial(maps, relief, uniforms) {
+  const m = new THREE.MeshStandardMaterial({ ...maps, vertexColors: true, metalness: 0 });
+  m.normalScale.setScalar(relief);
   m.customProgramCacheKey = () => 'stone';
   m.onBeforeCompile = (s) => {
     for (const k of ['uBake', 'uNoise', 'uSpan', 'uFocus', 'uWater', 'uDirt', 'uDust']) s.uniforms[k] = uniforms[k];
@@ -114,14 +115,14 @@ function stoneMaterial(pattern, size, seed, uniforms) {
 }
 
 /** Mặt đất: hai chất nướng sẵn trộn theo độ cao, vũng nước đọng ở chỗ trũng. Đổi vùng chỉ đổi texture và uniform, không biên dịch lại. */
-function groundMaterial([a, b], soil, uniforms) {
+function groundMaterial([a, b], soil, uniforms, gaps = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0 });
   const layers = {
     uMapA: { value: GROUND[a]?.map }, uDetailA: { value: GROUND[a]?.detail }, uMapB: { value: GROUND[b]?.map }, uDetailB: { value: GROUND[b]?.detail },
     uTile: { value: new THREE.Vector2(1 / GROUND_SPAN[a], 1 / GROUND_SPAN[b]) },
     uSpread: { value: uniforms.uDust.value.w ? uniforms.uDust.value : uniforms.uDirt.value },
   };
-  m.customProgramCacheKey = () => (soil ? 'soil' : 'stone-floor');
+  m.customProgramCacheKey = () => (gaps ? 'raft-floor' : soil ? 'soil' : 'stone-floor');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, layers);
     for (const k of ['uBake', 'uNoise', 'uSpan', 'uTime', 'uWater', 'uSky']) s.uniforms[k] = uniforms[k];
@@ -150,6 +151,7 @@ function groundMaterial([a, b], soil, uniforms) {
           vec4 c2 = textureGrad(uMapA, uvA + o2, ax, ay); float k = smoothstep(0.3, 0.7, seam + (c2.a - colA.a) * 0.6 * step(seam, 0.999));
           colA = mix(colA, c2, k); detA = mix(detA, textureGrad(uDetailA, uvA + o2, ax, ay), k);
         }` : 'vec4 colA = texture2D(uMapA, uvA), detA = texture2D(uDetailA, uvA);'}
+        ${gaps ? 'if (colA.a < 0.4) discard; // khe và chỗ mất ván: nhìn xuống thấy sông' : ''}
         diffuseColor.rgb *= colA.rgb * (0.74 + macro.r * 0.52);
         float relief = colA.a;
         // Chất thứ hai dâng từ chỗ trũng lên: kẽ gạch, chân sỏi đầy trước.
@@ -207,10 +209,10 @@ function clothMaterial(uniforms) {
 }
 
 function buildFloor(b, d, x, z, obstacles, stains) {
-  const N = 4, first = b.p.length / 3, k = 1 / TEXTURE_SPAN.floor;
+  const N = 4, first = b.p.length / 3, k = 1 / TEXTURE_SPAN.floor, pier = HALLS[d.region]?.pier; // cạnh sông không có tường nào đổ bóng
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const px = (x + i / N) * CELL, pz = (z + j / N) * CELL;
-    let ao = 0.34 + 0.66 * smooth(-0.15, 1.35, nearest(d, px, pz, false));
+    let ao = pier ? 1 : 0.34 + 0.66 * smooth(-0.15, 1.35, nearest(d, px, pz, false));
     for (const o of obstacles) ao *= 0.45 + 0.55 * smooth(0.55, 1.6, Math.hypot(Math.max(Math.abs(o.wx - px) - o.ex, 0), Math.max(Math.abs(o.wz - pz) - o.ez, 0)));
     let blood = 0;
     for (const s of stains) blood = Math.max(blood, 1 - smooth(s.r * 0.3, s.r, Math.hypot(s.x - px, s.z - pz)));
@@ -227,7 +229,7 @@ function buildFloor(b, d, x, z, obstacles, stains) {
 function buildWall(wall, trim, art, d, x, z, h, rng, torchCells) {
   const wx = toWorld(x), wz = toWorld(z), k = 1 / TEXTURE_SPAN.wall, half = CELL / 2;
   // Phần xa sàn tan dần vào bóng tối thay vì cắt ngang.
-  const bare = d.town || HALLS[d.region]?.open, fade = (px, pz) => (d.town ? 0.9 : 1) - (bare ? 0 : 1) * smooth(0.4, 1.9, nearest(d, px, pz, true));
+  const bare = d.town || HALLS[d.region]?.open, fade = (px, pz) => (d.town ? 0.9 : 1) - (bare ? 0 : 0.6) * smooth(0.4, 1.9, nearest(d, px, pz, true));
 
   for (const [nx, nz] of SIDES) {
     const base = wallHeight(d, x + nx, z + nz);
@@ -239,7 +241,7 @@ function buildWall(wall, trim, art, d, x, z, h, rng, torchCells) {
     // [độ nhô ra, cao độ, AO]: chân tường nhô ra rồi vát vào.
     const profile = onFloor
       ? [[0.13, 0, 0.36], [0.13, 0.26, 0.62], [0, 0.4, 0.66], [0, 0.95, 0.95], ...(h > 2 ? [[0, 2.2, 1.05], [0, h - 0.18, 0.8]] : [])]
-      : [[0, base, base < 0 ? 0 : 0.7], ...(base < 0 ? [[0, -1.6, 0.12]] : []), [0, h - 0.18, base < 0 ? 0.55 : 0.85]];
+      : [[0, base, base < 0 ? 0.1 : 0.7], ...(base < 0 ? [[0, -1.6, 0.4]] : []), [0, h - 0.18, base < 0 ? 0.7 : 0.85]];
     for (let r = 0; r + 1 < profile.length; r++) {
       const lo = profile[r], hi = profile[r + 1], slope = Math.atan2(lo[0] - hi[0], hi[1] - lo[1]);
       const first = wall.p.length / 3, cs = Math.cos(slope), sn = Math.sin(slope);
@@ -275,14 +277,14 @@ function buildWall(wall, trim, art, d, x, z, h, rng, torchCells) {
   cover(h - 0.2);
   // Phiến mũ tường: mỗi ô 4 viên lệch cao độ, thỉnh thoảng vỡ mất một viên.
   for (const i of [-1, 1]) for (const j of [-1, 1]) {
-    if (rng.chance(0.06)) continue;
+    if (rng.chance(0.06)) { hallCap(d, trim, wx + i * 0.5, h - 0.24, wz + j * 0.5, fade(wx + i * 0.5, wz + j * 0.5) * 0.8); continue; } // hầm có mẫu riêng: viên vỡ chỉ sụt thấp, không để lỗ đen
     const ox = wallHeight(d, x + i, z) < h ? 0.09 : 0, oz = wallHeight(d, x, z + j) < h ? 0.09 : 0;
-    const px = wx + i * (0.5 + ox / 2), pz = wz + j * (0.5 + oz / 2), light = fade(px, pz) * rng.range(0.8, 1.1);
-    if (light < 0.03) continue;
-    const lift = rng.range(0, 0.07);
-    if (hallCap(d, trim, wx + i * 0.5, h - 0.12 + lift, wz + j * 0.5, light)) { for (let k = 0; k < 3; k++) rng.next(); continue; } // giữ nhịp chuỗi của hang cũ
+    const px = wx + i * (0.5 + ox / 2), pz = wz + j * (0.5 + oz / 2), shade = rng.range(0.8, 1.1), light = fade(px, pz) * shade;
+    // Phiến ở xa trước đây chìm hẳn trong tối nên bị bỏ: giờ hiện mờ, bốc số từ chuỗi riêng để mọi vật rải phía sau không đổi chỗ.
+    const far = !bare && (1 - smooth(0.4, 1.9, nearest(d, px, pz, true))) * shade < 0.03, r = far ? makeRng(x * 7919 + z * 104729 + i + 3 * j) : rng, lift = r.range(0, 0.07);
+    if (hallCap(d, trim, wx + i * 0.5, h - 0.12 + lift, wz + j * 0.5, light)) { for (let k = 0; k < 3; k++) r.next(); continue; } // giữ nhịp chuỗi của hang cũ
     trim.at(px, 0, pz).add(SHAPE.box, [0, h - 0.12 + lift, 0], [0.97 + ox, 0.24, 0.97 + oz], STONE.map((c) => c * light),
-      [rng.range(-0.02, 0.02), rng.range(-0.02, 0.02), rng.range(-0.02, 0.02)], false);
+      [r.range(-0.02, 0.02), r.range(-0.02, 0.02), r.range(-0.02, 0.02)], false);
   }
   if (!d.town) return;
   // Răng tường thành ở mép ngoài; phía gần camera thấp hơn để không che.
@@ -411,7 +413,7 @@ function moonShafts(shafts, uniforms, color) {
       }`,
   }));
   m.frustumCulled = false;
-  m.renderOrder = 12;
+  m.renderOrder = -0.5; // trước chiêu: cột sáng cộng thẳng vào khối chiêu tối màu thì bạc thành mảng lam
   return m;
 }
 
@@ -431,25 +433,27 @@ export function buildLevel(scene, dungeon, rng) {
   const uniforms = {
     uTime: { value: 0 }, uSpan: { value: d.size * CELL }, uFocus: { value: new THREE.Vector3() },
     uWater: { value: new THREE.Vector3(ground.pool, ground.wet, ground.rain) }, uSky: { value: new THREE.Vector3(...ground.sky) },
-    uDirt: { value: new THREE.Vector4(...ground.dirt[0], ground.dirt[1]) }, uDust: { value: new THREE.Vector4(...ground.dust[0], ground.dust[1]) },
+    uDirt: { value: new THREE.Vector4(...ground.dirt[0], ground.dirt[1]) }, uDust: { value: new THREE.Vector4(...ground.dust[0], ground.dust[1]) }, uMoss: { value: new THREE.Vector4(...(d.theme?.moss ?? [0, 0, 0, 0])) },
     uNoise: { value: makeNoiseTexture(rng) }, uBake: { value: bakeLight(d, sources, shafts, moonlight) },
   };
   const soil = Boolean(d.wild && d.theme.ground === 'soil');
   rng.int(1, 1e6); // hạt giống của vân nền cũ: bỏ đi thì mọi vật rải phía sau đổi chỗ
+  const stone = (pattern) => makeStoneTextures({ size: 512, pattern, seed: rng.int(1, 1e6) });
+  const brick = d.wild ? null : stone('wall'), rock = stone('rock');
   const materials = {
     floor: groundMaterial(hall?.floor ?? SURFACES[look.replace('rift:', '')] ?? (soil ? SURFACES.wild : SURFACES.crypt1), soil, uniforms),
-    wall: d.wild ? null : stoneMaterial('wall', 512, rng.int(1, 1e6), uniforms),
-    trim: stoneMaterial('rock', 512, rng.int(1, 1e6), uniforms),
+    wall: brick ? stoneMaterial(brick, 1, uniforms) : cragMaterial(uniforms),
+    trim: stoneMaterial(rock, 0.55, uniforms),
   };
-  materials.wall ??= materials.trim;
   if (hall?.deck) (materials.deck = groundMaterial([hall.deck, 'mud'], soil, uniforms)).color.setRGB(...hall.plank);
+  if (hall?.raft) (materials.raft = groundMaterial([hall.raft, 'mud'], soil, uniforms, true)).color.setRGB(...hall.plank);
   if (hall) {
     materials.floor.color.setRGB(...hall.tint);
     materials.wall.color.setRGB(...hall.stone);
   }
 
   const span = Math.ceil(d.size / CHUNK);
-  const chunks = Array.from({ length: span * span }, () => ({ floor: new Builder(), deck: new Builder(), wall: new Builder(), trim: new Builder() }));
+  const chunks = Array.from({ length: span * span }, () => ({ floor: new Builder(), deck: new Builder(), raft: new Builder(), wall: new Builder(), trim: new Builder() }));
   const chunkAt = (cx, cz) => chunks[Math.floor(cz / CHUNK) * span + Math.floor(cx / CHUNK)];
   const obstacles = d.obstacles.map((o) => {
     const ex = ((o.w ?? 1) - 1) * CELL / 2, ez = ((o.h ?? 1) - 1) * CELL / 2; // phần dài hơn một ô
@@ -457,23 +461,23 @@ export function buildLevel(scene, dungeon, rng) {
   });
   const torchCells = new Set(d.torches.map((t) => `${toCell(t.x)},${toCell(t.z)}`));
 
-  const free = [], scrap = new Builder(), inEnd = (x, z) => x >= d.end.x && z >= d.end.z && x < d.end.x + d.end.w && z < d.end.z + d.end.h;
+  const free = [], scrap = new Builder();
   for (let z = 0; z < d.size; z++) for (let x = 0; x < d.size; x++) {
     const chunk = chunkAt(x, z), cell = cellAt(d, x, z);
     if (cell) {
       const wx = toWorld(x), wz = toWorld(z), near = (o, r) => Math.abs(o.x - wx) < r && Math.abs(o.z - wz) < r;
-      buildFloor(hall?.deck && inEnd(x, z) ? chunk.deck : chunk.floor, d, x, z, obstacles.filter((o) => Math.abs(o.wx - wx) < 4 + o.ex && Math.abs(o.wz - wz) < 4 + o.ez), stains.filter((s) => near(s, 3)));
+      buildFloor(chunk[hall?.pier ? ferryFloor(d, x, z) : 'floor'], d, x, z, obstacles.filter((o) => Math.abs(o.wx - wx) < 4 + o.ex && Math.abs(o.wz - wz) < 4 + o.ez), stains.filter((s) => near(s, 3)));
       if (cell === 1) free.push({ x, z });
       continue;
     }
     if (d.wild) continue;
     const h = wallHeight(d, x, z);
-    // Chỗ mở của cổng phụ: vẫn dựng vào bộ gom bỏ đi để chuỗi ngẫu nhiên phía sau không đổi.
-    const out = d.exit && z > d.exit.z && Math.abs(x - d.exit.x) < 2 ? { wall: new Builder(), trim: new Builder() } : chunk;
+    // Chỗ mở của cổng phụ, và tường quanh sàn trên sông: vẫn dựng vào bộ gom bỏ đi để chuỗi ngẫu nhiên phía sau không đổi.
+    const out = (d.exit && z > d.exit.z && Math.abs(x - d.exit.x) < 2) || hall?.pier ? { wall: new Builder(), trim: new Builder() } : chunk;
     if (h > 0) buildWall(out.wall, out.trim, hall ? scrap : out.trim, d, x, z, h, rng, torchCells);
   }
   if (d.wild) buildBorder(chunkAt, d, rng.int(1, 1e6));
-  const make = { pillar, sarcophagus, brazier, ...TOWN, ...WILD, ...d.theme?.make };
+  const make = { pillar, sarcophagus, brazier, canh_hang: sarcophagus, canh_bang: pillar, canh_vun: pillar, ...TOWN, ...WILD, ...d.theme?.make };
   // Vải và phần tự sáng của vùng ngoài trời, gộp một mesh mỗi loại.
   const extra = { cloth: new Builder(), glow: new Builder(), flames, smokes: [...(d.smokes ?? [])] };
   for (const o of obstacles) {
@@ -484,7 +488,7 @@ export function buildLevel(scene, dungeon, rng) {
     if (o.kind === 'gatePost' && d.theme.gate?.post) {
       d.theme.gate.post(b, makeRng(o.x), extra, o);
       make.gatePost(new Builder(), rng, { cloth: new Builder(), glow: new Builder(), flames: [] }, o);
-    } else make[o.kind](hallProp(d, b, o) ? scrap : b, rng, extra, o);
+    } else make[o.kind](hallProp(d, b, o, flames) ? scrap : b, rng, extra, o);
   }
   // Mọi thứ chỉ để ngắm dùng chuỗi riêng, không đụng `rng`.
   const place = (x, z, yaw, seed, draw) => {
@@ -493,7 +497,7 @@ export function buildLevel(scene, dungeon, rng) {
     extra.glow.frame.copy(b.frame);
     draw(b, makeRng(seed), extra);
   };
-  const site = landmarkSite(d), ring = d.wild ? d.theme.gate?.ring : !d.town && ((b, r) => brickRing(b, r, hall?.arch));
+  const site = landmarkSite(d), ring = d.wild ? d.theme.gate?.ring : !d.town && ((b, r) => hallRing(d, b) || brickRing(b, r, hall?.arch));
   if (site) place(site.x, site.z, Math.PI / 4, toCell(site.x) * 97 + toCell(site.z), d.theme.landmark.draw);
   if (ring) for (const e of d.exits ?? []) {
     if (e === d.exits[0] && d.wild) continue; // cổng vào đã có hai trụ
@@ -522,7 +526,7 @@ export function buildLevel(scene, dungeon, rng) {
     postern(b, rng, extra);
   }
 
-  for (const chunk of chunks) for (const key of ['floor', 'deck', 'wall', 'trim']) {
+  for (const chunk of chunks) for (const key of ['floor', 'deck', 'raft', 'wall', 'trim']) {
     if (!chunk[key].i.length) continue;
     const m = new THREE.Mesh(chunk[key].build(), materials[key]);
     m.receiveShadow = true;
@@ -531,14 +535,16 @@ export function buildLevel(scene, dungeon, rng) {
     scene.add(m);
   }
 
-  const panes = hall && dressHall(d, chunkAt, wallHeight);
+  const panes = hall && dressHall(d, chunkAt, wallHeight, flames);
+  if (!d.wild && !d.town && !hall?.pier) chasm(d, chunkAt, wallHeight);
+  if (hall) deepen(scene, d, chunkAt, wallHeight, uniforms);
   if (!hall || d.region === 'den') wallDecor(d, chunkAt, flames);
   instanceProps(scene, chunks.flatMap(({ trim }) => trim.props), uniforms);
 
-  const mist = fogPlane(uniforms, d), sea = d.wild && mistSea(uniforms, d.theme.sea);
+  const mist = fogPlane(uniforms, d), sea = d.wild ? mistSea(uniforms, d.theme.sea) : !d.town && !hall?.pier && mistSea(uniforms, abyss(d));
   scene.add(mist);
   if (sea) scene.add(sea);
-  if (shafts.length) scene.add(moonShafts(shafts, uniforms, moonlight));
+  if (shafts.length) scene.add(moonShafts(hall ? [...shafts, ...beams(d)] : shafts, uniforms, moonlight));
   const river = hall && pourHall(scene, d, uniforms, panes);
   scene.add(createHalos([...sources.filter((s) => s.halo !== false), ...(hall ? hallHalos(d) : [])], uniforms), createFlames(flames, uniforms));
   if (d.town || d.wild) {

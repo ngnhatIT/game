@@ -7,6 +7,7 @@ from _ngoai import *
 MOSS = ((0.075, 0.11, 0.03), (0.13, 0.15, 0.05))
 STONE = surf('stone', (0.25, 0.25, 0.265), (0.16, 0.165, 0.18), edge=(0.46, 0.46, 0.46), top=(*MOSS, 0.75), cracks=1.6)
 SLAB = surf('slab', (0.3, 0.3, 0.31), (0.2, 0.2, 0.22), scale=9, edge=(0.55, 0.54, 0.52), top=(*MOSS, 0.95), cracks=2.2, bevel=0.02)
+SLATE = surf('slate', (0.17, 0.175, 0.2), (0.095, 0.1, 0.12), scale=10, edge=(0.42, 0.42, 0.44), top=(*MOSS, 1.12), cracks=1.6, bevel=0.015)
 BARK = surf('bark', (0.17, 0.135, 0.115), (0.085, 0.066, 0.06), scale=9, strength=1.0, edge=(0.32, 0.26, 0.21), wear=0.6, top=(*MOSS, 1.0))
 HEART = surf('heart', (0.42, 0.28, 0.15), (0.25, 0.15, 0.08), scale=12, strength=0.6, dirt=0)
 WOOD = surf('plank', (0.2, 0.145, 0.1), (0.11, 0.08, 0.06), scale=10, strength=0.9, edge=(0.4, 0.31, 0.22), top=(*MOSS, 1.15), bevel=0.012)
@@ -173,8 +174,27 @@ def tomb(rng):
     for x in (-1.2, -0.7, 0.7, 1.2):
         out += [lathe([(0.2, 0.35), (0.2, 0.45), (0.13, 0.5), (0.125, 1.55), (0.19, 1.64), (0.19, 1.72)], SLAB, seg=10, c=(x, -1.42, 0))]
     out += [block(rng, (0, -0.02, 1.82), (3.24, 3.3, 0.2), STONE, chip=0.1)]
-    roof = [(-1.7, 1.9), (1.7, 1.9), (0, 2.42)]
-    out += [plate(rng, roof, 0.0, 3.3, STONE), plate(rng, [(x * 0.68, 1.95 + (z - 1.9) * 0.68) for x, z in roof], -1.66, 0.05, SLAB)]
+    # Mái dốc hai phía lợp đá phiến, một góc sập lộ xà; đỉnh nóc xếp đá, bốn góc có chóp.
+    roof = [(-1.5, 1.9), (1.5, 1.9), (0, 2.3)]
+    out += [plate(rng, roof, 0.0, 2.9, VOID), plate(rng, [(x * 1.06, z + 0.05) for x, z in roof], -1.5, 0.16, SLAB)]
+    tilt = math.atan2(0.42, 1.5)
+    for s in (-1, 1):
+        for row in range(5):
+            u, y = 0.17 + row * 0.33, -1.42
+            while y < 1.4:
+                w = min(rng.uniform(0.34, 0.6), 1.5 - y)
+                gone = s > 0 and (u - 1.5) ** 2 + (y + 0.75) ** 2 < 0.62  # góc sập gần máy quay
+                if not gone and rng.random() > 0.04:
+                    slip = rng.uniform(-0.02, 0.05)
+                    out.append(block(rng, (s * (1.6 - u + slip), y + w / 2, 1.93 + u * 0.28 + 0.045), (0.42, w * 0.97, 0.075), SLATE, rot3(rng.uniform(-0.02, 0.02), s * (tilt - 0.09), rng.uniform(-0.05, 0.05)), chip=0.12))
+                y += w
+    for i in range(5):
+        out.append(block(rng, (rng.uniform(-0.02, 0.02), -1.22 + i * 0.6, 2.36), (0.3, 0.57, 0.15), SLAB, rot3(0, 0, rng.uniform(-0.05, 0.05)), chip=0.16))
+    out += [pole((0.35, y, 2.2), (1.55, y + 0.05, 1.93), 0.06, 0.05, WOOD, seg=6, n=2) for y in (-1.05, -0.7, -0.35)]
+    for x in (-1.52, 1.52):
+        for y in (-1.52, 1.52):
+            out += [block(rng, (x, y, 2.0), (0.32, 0.32, 0.2), SLAB, chip=0.12), lathe([(0.13, 2.08), (0.15, 2.16), (0.05, 2.3), (0.001, 2.4)], SLAB, seg=8, c=(x, y, 0))]
+    out += [block(rng, (x, y, 1.98), (0.36, w, 0.07), SLATE, rot3(0.1, 0.14, a), chip=0.15) for x, y, w, a in ((1.1, -1.55, 0.3, 0.7), (1.62, -0.85, 0.26, 0.2))]
     out += skull((0, -1.74, 2.04), 0.13)
     door = Rz(0.75)  # cánh cửa hé
     out += [block(rng, V((0.45, -1.1, 0.98)) + door @ V((-0.36, 0, 0)), (0.78, 0.09, 1.25), WOOD, door), block(rng, V((0.45, -1.1, 1.25)) + door @ V((-0.36, -0.06, 0)), (0.74, 0.03, 0.08), IRON, door), block(rng, V((0.45, -1.1, 0.68)) + door @ V((-0.36, -0.06, 0)), (0.74, 0.03, 0.08), IRON, door)]

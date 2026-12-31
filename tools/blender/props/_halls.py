@@ -119,9 +119,9 @@ def preview(path):
     bpy.ops.render.render(write_still=True)
 
 
-def done():
+def done(quality=82):
     if os.environ.get('PREVIEW'):
         print('TRIS', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o, _, _ in PROPS})
         preview(os.environ['PREVIEW'])
     else:
-        finish()
+        finish(quality)

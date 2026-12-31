@@ -9,7 +9,7 @@ const wordOf = (table, region) => table[region] ?? table.any;
 const levelOf = (e) => e.band.level;
 
 /** Hỏi người chơi, dừng trận trong lúc đọc. Lựa chọn cuối là bước đi, cũng là phím Esc. */
-function ask(g, title, text, options) {
+export function ask(g, title, text, options) {
   const run = (o) => () => { g.paused = false; o.run?.(); };
   g.paused = true;
   g.ui.modal('meet', title, text, { crest: false, onEscape: run(options.at(-1)),
@@ -22,7 +22,7 @@ function tell(g, text) {
 }
 
 /** Thưởng rơi ngay tại chỗ. `item` là bậc đồ thấp nhất. */
-function give(g, e, { gold = 0, xp = 0, item, mats = {} }) {
+export function give(g, e, { gold = 0, xp = 0, item, mats = {} }) {
   const { rng, drops } = g;
   for (let i = 0; i < gold; i++) drops.spawn(e.x, e.z, Math.round(rng.range(12, 22) * levelOf(e)), null);
   if (item !== undefined) drops.spawn(e.x, e.z, 0, generateItem(rng, itemPower(g.zones.depth) + (g.dungeon.tier ?? 1) - 1, item, {}));
@@ -47,6 +47,7 @@ export const ENCOUNTERS = {
       any: 'Có người kêu cứu sau cỗ xe đổ.', wild: 'Một cỗ xe đổ ngang đường. Dưới gầm có người kêu.', swamp: 'Xe lún tới trục. Người đánh xe đứng trên nóc thùng.',
       ash: 'Xe chở nước đổ giữa tro. Có người còn giữ dây cương.', abbey: 'Xe chở nến lật trước cổng viện. Có người nấp sau bánh.', frost: 'Xe kẹt trong tuyết. Có người đốt cả thùng hàng để giữ ấm.',
       salt: 'Xe chở muối gãy trục. Người đánh xe ném muối vào lũ đang vây.', harbor: 'Xe chở lưới bị chặn trên lối ra cảng. Có người kêu.', coral: 'Một cỗ xe lạc giữa hàng san hô. Người trên xe chưa hóa đá.',
+      mill: 'Xe chở thóc đổ nghiêng bên ruộng lúa. Có người gõ vào thành xe cầu cứu.',
     },
     open(ev, e) { for (const m of raid(ev, e, raidOf(ev.game.dungeon.region), RAID)) m.target = null; }, // chúng đang bận với cỗ xe, tới gần mới quay lại
     won(ev, e) {
@@ -67,6 +68,7 @@ export const ENCOUNTERS = {
       any: 'Có tiếng gõ từ dưới đất. Ba tiếng, rồi đợi.', swamp: 'Bùn phập phồng. Bên dưới có người gõ vào ván.', ash: 'Tro trên nấm mồ rung theo từng tiếng gõ.',
       abbey: 'Một nấm mồ trong vườn viện đang gõ. Đúng nhịp kinh chiều.', frost: 'Dưới lớp băng có tiếng gõ. Băng nứt theo.', salt: 'Muối trên nấm mồ nhảy lên theo tiếng gõ.',
       harbor: 'Có ai chôn một cái hòm quá gần nước. Nó đang gõ.', coral: 'Một nấm mồ nhỏ giữa hàng người. Bên dưới có tiếng gõ.',
+      mill: 'Giữa ruộng có khoảnh đất không mọc lúa. Đất đang gõ.',
     },
     use(ev, e) {
       const g = ev.game;
@@ -130,12 +132,12 @@ export const ENCOUNTERS = {
   hanged: {
     title: 'Người Treo Bên Đường', name: 'Thây treo', left: 80, gone: 'Gió thôi thổi. Chỗ treo người giờ chỉ còn sợi dây.',
     lines: {
-      any: 'Một thây treo còn đeo thư trước ngực.', swamp: 'Một thây treo trên mặt bùn, thư bọc trong da ếch.', frost: 'Một thây treo đóng băng, bức thư còn khô.', salt: 'Một thây treo đã ướp muối. Bức thư vẫn đọc được.', harbor: 'Một thây treo trên cột buồm gãy, cổ đeo thư.',
+      any: 'Một thây treo còn đeo thư trước ngực.', swamp: 'Một thây treo trên mặt bùn, thư bọc trong da ếch.', frost: 'Một thây treo đóng băng, bức thư còn khô.', mill: 'Một thây treo trên cánh cối gãy, gió đưa qua đưa lại. Cổ đeo thư.', salt: 'Một thây treo đã ướp muối. Bức thư vẫn đọc được.', harbor: 'Một thây treo trên cột buồm gãy, cổ đeo thư.',
     },
     letters: {
       wild: 'Tôi ra ngoài tìm bò. Nếu ai thấy con bò, xin dắt về cho vợ tôi.', swamp: 'Tôi chỉ đường sai cho một đứa bé. Đừng ai gỡ tôi xuống vội.', ash: 'Tôi giữ cửa lò. Tôi có nghe họ gọi tên.',
       abbey: 'Tôi kéo chuông đêm ấy. Tay tôi vẫn còn nghe rung.', frost: 'Chúng tôi rút thăm xem ai nhường áo. Tôi thắng.', salt: 'Tôi bán nước lấy xu. Xu thì không uống được.',
-      harbor: 'Tôi thấy tàu vào mà không phất cờ. Ai xuống bến sau tôi thì phất giùm.', coral: 'Tôi bỏ hàng. Tôi chỉ muốn ngồi một lát.',
+      harbor: 'Tôi thấy tàu vào mà không phất cờ. Ai xuống bến sau tôi thì phất giùm.', coral: 'Tôi bỏ hàng. Tôi chỉ muốn ngồi một lát.', mill: 'Tôi trộn cám vào bột bán cho nhà thờ. Bọn trẻ vẫn khen bánh ngon.',
     },
     use(ev, e) {
       const g = ev.game;

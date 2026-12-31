@@ -20,6 +20,7 @@ import { canStand, lineClear, nearestFree, moveCircle } from '../world/pathfindi
 import { toCell, toWorld } from '../world/dungeon.js';
 import { RIGHT } from '../core/input.js';
 
+const BRAWL = 4; // quái gần vật hơn chừng này thì bấm chuột là đánh, không phải dùng vật
 const VISIT_POINT = { x: 0, z: 0 };
 const SPEED = 7.4, DASH_TIME = 0.2, WINGS_FLOOR = 0.3, DASH_SPEED = 26;
 const KEYS = { click: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', RIGHT, 'KeyA'], wasd: [null, null, null, null, RIGHT, 'KeyE'] };
@@ -77,6 +78,7 @@ export class Player extends Actor {
     this.dest = null;
     this.visit = null; // NPC hoặc cổng đang đi tới
     this.deniedAt = -9;
+    this.rooted = 0;
     this.stepAt = 0;
     this.aim = { x: 0, z: 0 };
     this.refreshStats();
@@ -145,8 +147,8 @@ export class Player extends Actor {
     let k = 1 + tree.sacrifice + (this.blessing?.might ?? 0) + this.sum('might') + (this.cls.might?.(this, m) ?? 0);
     if (m.slowUntil > g.time || m.stunUntil > g.time) k += 0.06 * tree.rank('bone_break');
     if (m.elite) k += this.stats?.elite ?? 0;
-    if (this.sets?.marrow >= 4 && (m.slowUntil > g.time || m.stunUntil > g.time)) k += 0.15;
-    if (this.hp < this.maxHp / 2) k += 0.07 * tree.rank('blood_rage');
+    if (this.sets?.marrow >= 4 && this.rooted >= 1) k += 0.3;
+    if (this.hp < this.maxHp / 2) k += (this.sets?.blood >= 3 ? 0.25 : 0) + 0.07 * tree.rank('blood_rage');
     if (tree.has('grave_call')) k += 0.01 * tree.rank('grave_call') * Math.min(8, g.minions.active.filter((x) => x.alive).length);
     return k;
   }
@@ -219,7 +221,7 @@ export class Player extends Actor {
 
   // Dứt mọi trạng thái tạm: đổi vùng, chết, tẩy điểm.
   calm() {
-    this.chillUntil = this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
+    this.chillUntil = this.dragUntil = this.mistUntil = this.guardUntil = this.edgeUntil = this.shield = this.dash.time = this.y = 0;
     this.guardedUntil = 0;
     this.demon = this.queued = this.act = this.echo = this.rimecoat = this.tempest = null;
     const buffed = Object.keys(this.buffs ?? {}).length > 0;
@@ -260,7 +262,7 @@ export class Player extends Actor {
   }
 
   get onIce() { return Boolean(this.game.dungeon?.slick?.(this.x, this.z)); }
-  get pace() { return (this.cls.speed ?? SPEED) * (1 + this.stats.speed + this.sum('pace')) * (this.onIce ? ICE.pace : 1) * (this.game.time < this.chillUntil ? CHILL.pace : 1); }
+  get pace() { return (this.cls.speed ?? SPEED) * (1 + this.stats.speed + this.sum('pace')) * (this.onIce ? ICE.pace : 1) * (this.game.time < this.chillUntil ? CHILL.pace : 1) * (this.game.time < this.dragUntil ? this.dragBy : 1); } // `drag`: đất dưới chân kéo lại, xem world/hazards.js
 
   // Hình đang mang; không đeo nhẫn là null vì nhẫn Thường (0) cũng có quầng.
   get outfit() {
@@ -268,11 +270,13 @@ export class Player extends Actor {
     return { ...this.wardrobe.look(equipment, this.sets), ring: equipment.ring?.rarity ?? null };
   }
 
-  deny(text) {
+  // `spot`: ô trên thanh dưới bị từ chối. Ô ấy tự giật và đỏ viền mỗi lần bấm, còn chữ chỉ nhắc thưa thớt.
+  deny(text, spot) {
     if (this.game.time - this.deniedAt < 0.6) return;
     this.deniedAt = this.game.time;
     this.game.audio.play('deny');
-    this.game.ui.toast(text, '#ffd08a');
+    this.game.ui.toast(text, '#ffd08a', undefined, spot === undefined ? undefined : text);
+    if (spot !== undefined) this.game.ui.hud?.balk(spot);
   }
 
   earn(xp) {
@@ -303,9 +307,9 @@ export class Player extends Actor {
   }
 
   drink() {
-    if (this.potion.cd > 0) return this.deny('Bình máu đang hồi');
-    if (!this.potions) return this.deny('Hết bình máu, hãy mua ở Thương Nhân');
-    if (this.hp >= this.maxHp) return this.deny('Máu đang đầy');
+    if (this.potion.cd > 0) return this.deny('Bình máu đang hồi', 'potion');
+    if (!this.potions) return this.deny('Hết bình máu, hãy mua ở Thương Nhân', 'potion');
+    if (this.hp >= this.maxHp) return this.deny('Máu đang đầy', 'potion');
     this.potions--;
     this.potion.cd = this.potion.cooldown;
     this.game.combat.heal(this, this.maxHp * POTION_HEAL);
@@ -314,10 +318,10 @@ export class Player extends Actor {
   }
 
   drinkEnergy() {
-    if (this.parched) return this.deny('Khát Hồn: không uống được bình năng lượng');
-    if (this.energyPotion.cd > 0) return this.deny('Bình năng lượng đang hồi');
-    if (!this.energyPotions) return this.deny('Hết bình năng lượng, hãy mua ở Thương Nhân');
-    if (this.energy >= this.maxEnergy) return this.deny('Năng lượng đang đầy');
+    if (this.parched) return this.deny('Khát Hồn: không uống được bình năng lượng', 'ether');
+    if (this.energyPotion.cd > 0) return this.deny('Bình năng lượng đang hồi', 'ether');
+    if (!this.energyPotions) return this.deny('Hết bình năng lượng, hãy mua ở Thương Nhân', 'ether');
+    if (this.energy >= this.maxEnergy) return this.deny('Năng lượng đang đầy', 'ether');
     this.energyPotions--;
     this.energyPotion.cd = this.energyPotion.cooldown;
     this.energy = Math.min(this.maxEnergy, this.energy + this.maxEnergy * POTION_HEAL);
@@ -328,20 +332,20 @@ export class Player extends Actor {
   tryCast(i, justPressed) {
     const s = this.skills[i];
     if (!s) {
-      if (justPressed) this.deny('Ô kỹ năng trống, bấm K để học chiêu');
+      if (justPressed) this.deny('Ô kỹ năng trống, bấm K để học chiêu', i);
       return;
     }
     if (this.game.time < this.mistUntil) return;
     // Huyết Ước: phần năng lượng thiếu trả bằng máu, luôn chừa lại đường sống.
     const short = Math.max(0, s.cost - this.energy), toll = short * 0.004 * this.maxHp;
     if (s.cd > 0 || (short && !(this.tree.has('blood_key') && this.hp > toll + 1))) {
-      if (justPressed) this.deny(s.cd > 0 ? 'Kỹ năng đang hồi' : 'Không đủ năng lượng');
+      if (justPressed) this.deny(s.cd > 0 ? 'Kỹ năng đang hồi' : 'Không đủ năng lượng', i);
       return;
     }
     this.yaw = yawTo(this, this.aim);
     const reason = s.cast(this.game, this, this.aim);
     if (reason) {
-      if (justPressed) this.deny(reason);
+      if (justPressed) this.deny(reason, i);
       return;
     }
     Object.assign(this.act, { skill: s, energy: s.cost - short, toll });
@@ -388,7 +392,7 @@ export class Player extends Actor {
       if (this.cls.strike) return this.cls.strike(g, this, blow); // lớp đánh xa hoặc có đòn riêng tự lo cả năng lượng hồi lại
       const hit = g.combat.sweep(this, { type: 'cone', x: this.x, z: this.z, yaw: this.yaw, radius, arc }, mult, { knock });
       if (hit) this.energy = Math.min(this.maxEnergy, this.energy + (heavy ? 11 : 7));
-      g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: this.gleam, duration: 0.24 });
+      if (!blow.bash) g.effects.slash(this.x, this.z, this.yaw, { radius, arc: arc + 0.2, color: this.gleam, duration: 0.24 });
       if (!heavy) return;
       // Nhịp bổ xuống: đất nứt ngay mũi hái.
       const x = this.x + Math.sin(this.yaw) * 1.9, z = this.z + Math.cos(this.yaw) * 1.9;
@@ -444,7 +448,9 @@ export class Player extends Actor {
       // Nhãn đồ vẽ đè lên cảnh nên được chọn trước: bấm nhặt đồ cạnh cầu thang không được thành đi cầu thang.
       const drop = g.ui.dropAt(input.mouse.x, input.mouse.y);
       // Cắt tia ở ngang ngực để bấm vào người chứ không phải nền sau lưng họ.
-      const seen = !drop && !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      let seen = !drop && !g.hovered && g.interactAt(input.pointAt(1, VISIT_POINT).x, VISIT_POINT.z, 1.3);
+      // Quái đứng sát chỗ bấm thì đó là cú đánh trượt, đừng mở bảng giữa trận; muốn dùng vật thì có phím F. Lối đi vẫn bấm được để chạy thoát.
+      if (seen && !seen.to && g.enemyList?.some((m) => m.alive && Math.hypot(m.x - seen.x, m.z - seen.z) < BRAWL)) seen = null;
       if (seen) {
         this.setDest(seen);
         this.visit = seen;
@@ -505,13 +511,16 @@ export class Player extends Actor {
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.008 * dt);
       for (const s of this.skillset) s.tick?.(g, this, dt);
       this.readInput();
+      const { x, z } = this;
       this.move(dt);
+      this.rooted = x === this.x && z === this.z ? this.rooted + dt : 0; // giây đứng yên
     } else this.anim.t = Math.min(1, this.anim.t + dt / 1.2);
     this.syncForm(dt);
     this.syncChill();
     this.syncRig();
     this.rig.update(dt, this.anim);
-    const swinging = this.act && (this.act.state === 'attack' || this.act.state === 'spin');
+    // Chỉ quãng vung mới có vệt: kéo vũ khí ra sau và thu về dáng thì không.
+    const { act } = this, swinging = act && (act.state === 'spin' || (act.state === 'attack' && act.time > act.windup * 0.5 && act.time < act.windup + act.recover * 0.35));
     this.trail.update(dt, this.rig.weaponBase, this.rig.weaponTip, Boolean(swinging));
     g.audio.setListener(this.x, this.z);
   }
@@ -561,7 +570,7 @@ export class Player extends Actor {
       this.footstep();
       return;
     }
-    if (this.visit && this.dest && g.nearest === this.visit) {
+    if (this.visit && this.dest && (g.nearest === this.visit || g.interactAt?.(this.x, this.z, 2.6) === this.visit)) {
       const { visit } = this;
       this.visit = this.dest = null;
       this.yaw = yawTo(this, visit);
@@ -623,7 +632,9 @@ export class Player extends Actor {
     const { zones, rift } = this.game;
     if (rift?.inside) rift.revive();
     else {
-      zones.enter('town');
+      const post = this.game.deeds?.refuge; // Wulf còn giữ đèo thì gục trên đèo tỉnh dậy bên bếp của ông
+      zones.enter(post ?? 'town');
+      if (post) { const { x, z } = this.game.deeds.stand('wulf'), at = nearestFree(this.game.dungeon, x + 1.5, z + 1.5); this.place(at.x, at.z); }
       zones.dungeon.back = zones.wild.back = null; // vào lại từ đầu vùng, không rơi đúng chỗ vừa chết
     }
     this.rig.reset();

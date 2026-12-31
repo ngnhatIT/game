@@ -1,16 +1,28 @@
 import { Actor, dist, turn, yawTo } from './actor.js';
 import { createRig } from './models.js';
 import { menace, roomLevel } from './monsters.js';
-import { moveCircle, nearestFree } from '../world/pathfinding.js';
+import { canStand, moveCircle, nearestFree } from '../world/pathfinding.js';
 import { CELL } from '../core/config.js';
 import { toWorld } from '../world/dungeon.js';
+import { box, cyl, Kit, makeMaterial, mat, ring } from './models/kit.js';
+import { Mesh } from 'three';
 import { Nail } from '../rpg/nail.js';
 
 const SPEED = 3.6;
 // Phần cộng vào boss khi vòng dữ hết mức; `call` là số quân kéo tới mỗi `every` giây: thêm sức ép, và nuôi các lối chơi cần xác.
 const DIRE = { hp: 0.8, power: 0.55, haste: 0.35, call: 6, every: 12 };
+export const OPEN = 2.2; // làm đúng luật của trùm thì nó gục và ăn đòn gấp chừng này
 const CHAIN = 4; // số đòn liền nhau trước khi kiệt sức
 const WHEEL = { arms: 4, steps: 9, gap: 0.42, warn: 0.85, length: 15, width: 1.9 };
+
+/** Lần gặp đầu trong truyện: đồ rơi ở vùng Hồi Hai mạnh hơn hẳn vòng đang chơi, không nhân thêm thì boss gục trước khi kịp ra hết đòn. Hạ một lần rồi thì về số thường. */
+export function debut(g, b) {
+  const first = b?.def.debut;
+  if (!first || g.feats?.n[`boss:${b.type}`] > (g.feats?.n[`rift:${b.type}`] ?? 0)) return b;
+  b.maxHp = b.hp = Math.round((b.maxHp * first.hp) / (1 + 0.6 * Math.min(1, menace(g.zones.depth)))); // vòng sâu thì số gốc đã dày sẵn
+  b.power *= first.power;
+  return b;
+}
 
 // Boss đang giao chiến, null nếu không có. Mọi nơi hỏi "có đang đánh boss không" đều đi qua đây.
 export function activeBoss({ boss, bosses }) {
@@ -20,6 +32,7 @@ export function activeBoss({ boss, bosses }) {
 
 // Phần chung của mọi boss: bãi đấu, vào trận, bỏ trận, khoảng hở, chết. Bãi đấu là phòng chữ nhật (ô) hoặc `{cx, cz, radius}` với bán kính world.
 export class BossCore extends Actor {
+  // `ward`: phần sát thương lọt qua lúc người chơi chưa phá được luật riêng của trùm; `sub` là chính luật ấy, một câu.
   // def: {type, name, radius, tier: bậc gốc, rank: cấp gốc, hp: máu ở bậc gốc, leash, phases, title, sub, aggro, hint, rage, fall}
   constructor(game, rig, def) {
     super(game, rig, def.radius);
@@ -67,7 +80,8 @@ export class BossCore extends Actor {
     this.invulnerable = false;
     this.byPlayer = false;
     this.act = this.rush = this.target = null;
-    this.next = this.beats = 0;
+    this.next = this.beats = this.tetherAt = 0;
+    this.fed = false;
     this.recover();
     this.last = '';
     this.slowUntil = this.weakUntil = 0;
@@ -108,6 +122,13 @@ export class BossCore extends Actor {
     this.game.audio.setMusic('explore');
   }
 
+  // Sắp ra khỏi tầm thì nhắc một câu, kẻo người chơi lùi thêm vài bước là boss hồi đầy máu mà không hiểu vì sao.
+  #recall() {
+    const p = this.game.player, far = Math.hypot(p.x - this.homeX, p.z - this.homeZ) > this.def.leash - 6;
+    if (far && !this.strayed) this.game.ui.toast(`Đi xa nữa là ${this.def.name} bỏ trận và hồi đầy máu!`, '#ffb060', undefined, 'stray');
+    this.strayed = far;
+  }
+
   // Giai đoạn đầu không có quân: boss tự rơi xác để lối chơi dùng xác không bị đói.
   bleed() {
     const bled = Math.floor((1 - this.hp / this.maxHp) * 20);
@@ -117,25 +138,58 @@ export class BossCore extends Actor {
     }
   }
 
-  // Khoảng hở để đánh trả: gục xuống, lõi nguội, ăn thêm sát thương.
-  exhaust(seconds, vulnerable = 1.4) {
+  /** Chưa phá được luật riêng: đòn chỉ lọt một phần. Thanh máu cũng hỏi ở đây. */
+  get warded() { return this.engaged && !this.open && this.def.ward < 1; }
+
+  /** Luật của trùm, một câu, treo dưới thanh máu suốt trận. */
+  get rule() { return this.open && !this.warded ? 'Nó đã gục: dồn sát thương!' : (this.fed ? 'Da nó dày lên rồi! ' : '') + (this.def.rules?.[this.phase] ?? this.def.sub); }
+
+  // `fed`: người chơi mặc kệ luật trọn một lượt thì da nó dày hẳn, tới lần gục kế tiếp mới thôi.
+  parry(source, force) { return this.warded ? Math.max(1, Math.round(force * (this.def.ward ?? 1) * (this.fed ? 0.35 : 1))) : force; }
+
+  // Người chơi bỏ qua luật: trùm hồi máu, nhưng không quá đầu pha đang đánh.
+  mend(share) {
+    const g = this.game, n = Math.round(Math.min(this.maxHp * share, this.maxHp * (this.phases[this.phase - 2] ?? 1) - this.hp));
+    if (n <= 0 || !this.alive) return;
+    this.hp += n;
+    g.ui.damageNumber(this.x, this.rig.height + 0.6, this.z, n, 'heal', this);
+    g.particles.emit({ x: this.x, y: 0.4, z: this.z, count: 60, color: this.def.color, color2: 0x14060a, radius: 1.8, spread: 0.25, dir: [0, 1, 0], speed: 5, gravity: -1, drag: 1, size: 0.3, life: 1.2 });
+  }
+
+  // Đòn phạt tính theo máu tối đa, giáp dày mấy cũng đau như nhau.
+  smite(h, share) { this.game.combat.hurtHero(h, (share * (h.maxHp ?? 100) * (100 + (h.stats?.armor ?? 0)) / 100) * (h.owner ? 0.5 : 1), this); }
+
+  // Sợi nối từ vật đang nuôi trùm về trùm, để thấy ngay phải phá cái gì.
+  tether(list) {
+    const g = this.game;
+    if (g.time < this.tetherAt) return;
+    this.tetherAt = g.time + 0.7;
+    for (const e of list) g.effects.beam?.(e, this, { color: this.def.color, color2: 0x14060a, duration: 0.8, width: 0.3 });
+  }
+
+  // Trùm ngừng tay. Có `vulnerable` là khoảng hở thật nhờ phá được luật: gục xuống, lõi nguội, ăn thêm sát thương; không có thì chỉ là nghỉ lấy hơi.
+  exhaust(seconds, vulnerable = 0) {
     const g = this.game;
     this.beats = 0;
     this.tiredFor = seconds;
     this.tiredUntil = g.time + seconds;
     this.next = this.tiredUntil + 0.8;
-    this.vulnerable = vulnerable;
-    this.opening.visible = true;
+    this.open = vulnerable > 0;
+    if (this.open) this.fed = false;
+    this.vulnerable = vulnerable || 1;
+    this.opening.visible = this.open && !this.warded; // Malgrath còn đinh thì chỉ mệt chứ hồn chưa tuột ra
     this.rig.setGlow(0.2);
-    g.effects.shockwave(this.x, this.z, { radius: 5, color: 0x3dffb0, duration: 0.6 });
+    if (this.open) g.effects.shockwave(this.x, this.z, { radius: 5, color: 0x3dffb0, duration: 0.6 });
     g.particles.emit({ x: this.x, y: 2.4, z: this.z, count: 50, color: 0x8a94a0, color2: 0x14181c, blend: 'normal', radius: 1, spread: 0.6, dir: [0, 1, 0], speed: 2.5, gravity: -0.5, drag: 1, size: 0.6, life: 1.6 });
     g.audio.play('slam', this);
+    if (!this.opening.visible) return;
     if (!this.hinted) g.ui.toast(this.def.hint, '#6affc8');
     this.hinted = true;
   }
 
   recover() {
     this.tiredUntil = 0;
+    this.open = false;
     this.vulnerable = 1;
     this.opening.visible = false;
     this.rig.setGlow(1);
@@ -179,7 +233,10 @@ export class BossCore extends Actor {
       if (g.player.alive && this.contains(g.player) && !g.deeds?.held?.ward) this.engage(); // đang dắt người đi ngang bãi thì nó chưa thèm để ý
     } else if (!g.player.alive || Math.hypot(g.player.x - this.homeX, g.player.z - this.homeZ) > this.def.leash) {
       this.disengage();
-    } else this.fight(dt);
+    } else {
+      this.#recall();
+      this.fight(dt);
+    }
     const near = dist(this, g.player) < 42;
     this.rig.group.visible = near;
     this.syncRig();
@@ -250,13 +307,77 @@ export class BossCore extends Actor {
 }
 
 const MALGRATH = {
-  type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, leash: 32, color: 0xff3a10,
-  phases: [0.5], title: 'MALGRATH', sub: 'Chúa Tể Hài Cốt đã thức giấc', hint: 'Malgrath kiệt sức! Dồn sát thương ngay!',
+  type: 'boss', name: 'Malgrath, Chúa Tể Hài Cốt', radius: 0.95, tier: 1.8, rank: 1, hp: 6500, debut: { hp: 4.4, power: 1.5 }, leash: 32, color: 0xff3a10,
+  phases: [0.5], ward: 0.75, title: 'MALGRATH', sub: 'Ba chiếc đinh giữ hồn hắn. Tới tận nơi phá chiếc đang cháy!', hint: 'Hồn Malgrath tuột khỏi đinh! Dồn sát thương ngay!',
 };
 
 const LET_GO = 0.35; // máu còn chừng này thì ông buông tay
 const STROKES = { n: 3, gap: 1.25, warn: 1.05 }; // ba nhát búa đóng đinh, mỗi nhát một vòng chấn động
 
+// Đinh hòm hắn đóng quanh bãi: mỗi lúc một chiếc cháy, chỉ chiếc cháy mới phá được, nên phải chạy đủ ba nơi.
+export const NAILS = { n: 3, life: 16, rest: 10, share: 0.01, open: 3.4, soft: 1.15, far: 6, mend: 0.16, pain: 0.13, near: 4.5, slack: 0.2 }; // `near`: phải đứng gần chừng này đinh mới chịu vỡ, đạn lạc từ xa chỉ sứt; `slack`: giây hắn chậm tay thêm khi còn bận giữ đinh
+const NAIL_SHAPE = (() => {
+  const k = new Kit(), IRON = mat(0x6e685c, 0.45, 0.55), HOT = mat(0x3a0c04, 0, 0.5, 1);
+  k.add(cyl(0.3, 0.06, 2.6, 4), IRON, [0, 1.25, 0], [0, Math.PI / 4, 0], 1, true);
+  k.add(box(1.05, 0.26, 0.98), IRON, [0, 2.6, 0], [0.04, 0.3, 0.05], 1, true);
+  for (const y of [0.7, 1.25, 1.8]) k.add(ring(0.3, 0.05, 6), HOT, [0, y, 0], [Math.PI / 2, 0, 0]);
+  return k.build();
+})();
+
+class Spike {
+  constructor(boss) {
+    const { game } = boss, mesh = new Mesh(NAIL_SHAPE, makeMaterial(0xff5a20));
+    Object.assign(this, { game, boss, y: 0, r: 0.6, armor: 0, alive: false, heavy: true, name: 'Đinh Giữ Hồn' });
+    mesh.castShadow = true;
+    mesh.visible = false;
+    mesh.rotation.z = -0.14;
+    game.scene.add(mesh);
+    this.rig = { height: 2.6, group: mesh, flash() {} };
+  }
+
+  // Đóng xuống ở (x, z); `lit` là chiếc đang cháy.
+  drive(x, z) {
+    Object.assign(this, { x, z, alive: true, invulnerable: true, marks: null, target: this.game.player, lastHit: -99 });
+    this.hp = this.maxHp = Math.max(1, Math.round(this.boss.maxHp * NAILS.share));
+    this.rig.group.position.set(x, 0, z);
+    this.rig.group.material.userData.u.uGlow.value = 0; // đinh nguội
+    this.rig.group.visible = true;
+  }
+
+  // Chiếc cháy có vòng báo giờ dưới chân: vòng đầy là hắn hút hồn.
+  kindle(left) {
+    this.invulnerable = false;
+    this.rig.group.material.userData.u.uGlow.value = 2.2;
+    this.game.lighting.flash(this.x, 2, this.z, 0xff6a2a, 90, 0.8);
+    this.tell = this.game.effects.telegraph({ type: 'circle', x: this.x, z: this.z, radius: 1.6 }, left, 0xffa040);
+  }
+
+  vanish() {
+    this.alive = false;
+    this.tell?.cancel();
+    this.tell = null;
+    this.rig.group.visible = false;
+  }
+
+  launch() {}
+
+  // Lính thì tính theo chỗ chủ đứng.
+  parry(source, force) {
+    const h = source.owner ?? source;
+    return Math.hypot(h.x - this.x, h.z - this.z) > NAILS.near ? 1 : force;
+  }
+
+  die() {
+    const g = this.game, { x, z } = this;
+    this.vanish();
+    g.audio.play('shatter', { x, z });
+    g.particles.emit({ x, y: 1.4, z, count: 50, color: 0xffa040, color2: 0x2a0800, radius: 0.4, spread: 1, speed: 7, up: 3, gravity: 12, size: 0.22, life: 0.8 });
+    g.camera.shake(0.3);
+    this.boss.unnailed();
+  }
+}
+
+// Bài học: phá thứ đang nuôi hắn trước, rồi mới tới hắn.
 export class Boss extends BossCore {
   constructor(game, makeRig = createRig, map = game.zones.dungeon.map, depth = 1) {
     super(game, makeRig('boss'), MALGRATH);
@@ -267,13 +388,87 @@ export class Boss extends BossCore {
 
   reset() {
     this.wheeled = false;
+    this.nailAt = 0;
     this.grip = null; // xem rpg/nail.js
     this.phases = this.def.phases;
     super.reset();
   }
 
+  tidy() {
+    for (const s of this.brood) s.vanish();
+    this.brood.length = 0;
+  }
+
+  // Chỉ lì đòn khi còn đinh giữ hồn.
+  get warded() { return this.brood.length > 0; }
+
+  // Đóng ba chiếc đinh quanh bãi. Chiếc nào không có chỗ thì thôi, phòng hẹp mấy cũng còn ít nhất một chiếc.
+  drive() {
+    const g = this.game, turnBy = g.rng.range(0, Math.PI * 2), { homeX, homeZ } = this;
+    this.nailAt = Infinity;
+    this.last = 'drive';
+    this.perform('attack', 0.8, 0.6, () => {
+      this.spikes ??= Array.from({ length: NAILS.n }, () => new Spike(this));
+      g.audio.play('slam', this);
+      g.camera.shake(0.6);
+      for (const [i, s] of this.spikes.entries()) for (let r = NAILS.far; r >= 0; r -= 1) {
+        const a = turnBy + (i / NAILS.n) * Math.PI * 2, x = homeX + Math.sin(a) * r, z = homeZ + Math.cos(a) * r;
+        if (r >= 2 && (!canStand(g.dungeon, x, z, 0.9) || !this.contains({ x, z }))) continue;
+        s.drive(x, z);
+        this.brood.push(s);
+        g.effects.shockwave(x, z, { radius: 3, color: 0xff6a2a, duration: 0.5 });
+        break;
+      }
+      this.nailedUntil = g.time + NAILS.life;
+      this.brood[0].kindle(NAILS.life);
+      g.ui.toast('Ba chiếc đinh giữ hồn Malgrath. Tới tận nơi phá chiếc đang cháy!', '#ffb060', undefined, 'boss');
+    }, 'slam');
+    this.next = g.time + 1.9;
+  }
+
+  // Một chiếc vừa vỡ: chiếc kế bắt lửa; hết đinh thì hồn hắn tuột ra.
+  unnailed() {
+    const g = this.game;
+    this.brood = this.brood.filter((s) => s.alive);
+    if (this.brood.length) return this.brood[0].kindle(Math.max(0.5, this.nailedUntil - g.time));
+    g.combat.cancelOwner(this);
+    this.act = this.rush = null;
+    this.nailAt = g.time + NAILS.open + NAILS.rest;
+    g.lighting.flash(this.x, 3, this.z, 0xffb060, 170, 0.7);
+    g.combat.hitStop(0.1, true);
+    this.exhaust(NAILS.open, NAILS.soft);
+  }
+
+  // Hết giờ mà đinh còn: mỗi chiếc còn lại trả hắn một phần máu.
+  nailed() {
+    const g = this.game, left = this.brood.length;
+    if (!left) return;
+    this.tether(this.brood.slice(0, 1));
+    if (g.time < this.nailedUntil) return;
+    this.tidy();
+    this.nailAt = g.time + 4;
+    this.mend(NAILS.mend * left);
+    for (let i = 0; i < left; i++) g.combat.after(i * 0.3, () => { for (const h of g.heroes) if (h.alive && this.contains(h)) this.smite(h, NAILS.pain); }, this);
+    g.effects.shockwave(this.x, this.z, { radius: 14, color: 0xff3010, duration: 0.8 });
+    g.audio.play('explosion', this);
+    g.ui.toast('Đinh chưa vỡ hết: Malgrath hút hồn, hồi máu!', '#ff8a6a');
+  }
+
+  // Người chơi máy biết phải tới chiếc nào.
+  errand(e) {
+    const [s] = this.brood;
+    return s && Math.hypot(s.x - e.x, s.z - e.z) > 2.2 ? s : null;
+  }
+
+  load(...at) {
+    this.met = false;
+    super.load(...at);
+  }
+
   engage() {
     const g = this.game;
+    if (!this.met && g.feats && !this.onDeath) debut(g, this); // tính lúc vào trận: sổ đếm nạp sau khi dựng boss
+    this.met = true;
     super.engage();
     if (this.onDeath || !g.nail?.on) return;
     this.grip = 'held';
@@ -288,6 +483,7 @@ export class Boss extends BossCore {
   letGo() {
     const g = this.game;
     g.combat.cancelOwner(this);
+    this.tidy();
     this.hp = Math.max(this.hp, Math.round(this.maxHp * LET_GO));
     this.act = this.rush = null;
     this.grip = 'open';
@@ -297,7 +493,11 @@ export class Boss extends BossCore {
     g.nail.begin(this);
   }
 
-  fight(dt) { this.grip === 'open' || this.grip === 'done' ? this.game.nail.hold(this, dt) : super.fight(dt); }
+  fight(dt) {
+    if (this.grip === 'open' || this.grip === 'done') return this.game.nail.hold(this, dt);
+    this.nailed();
+    super.fight(dt);
+  }
 
   onHit() {
     if (this.grip === 'held' && this.hp <= this.maxHp * LET_GO) return this.letGo();
@@ -305,9 +505,9 @@ export class Boss extends BossCore {
     if (this.phase === 1 && this.hp <= this.maxHp * this.phases[0]) this.enterPhase2();
   }
 
-  exhaust(seconds) {
+  exhaust(seconds, vulnerable) {
     this.wheeled = false;
-    super.exhaust(seconds);
+    super.exhaust(seconds, vulnerable);
   }
 
   recover() {
@@ -318,6 +518,8 @@ export class Boss extends BossCore {
   enterPhase2() {
     const g = this.game;
     g.combat.cancelOwner(this);
+    this.tidy();
+    this.nailAt = 0;
     this.beats = CHAIN - 1; // giới thiệu đòn mới sớm
     this.wheeled = false;
     this.phase = 2;
@@ -350,8 +552,9 @@ export class Boss extends BossCore {
 
   chooseAttack(t, d) {
     const g = this.game, p2 = this.phase === 2;
+    if (g.time >= this.nailAt) return this.drive();
     if (this.beats >= CHAIN) {
-      if ((!p2 && !this.grip) || this.wheeled) return this.exhaust(p2 ? 3 : 2.4);
+      if ((!p2 && !this.grip) || this.wheeled) return this.exhaust(p2 ? 3 : 2.4, 1.1);
       this.wheeled = true;
       this.grip ? this.hammer() : this.wheel();
       this.next = g.time + this.act.windup + this.act.recover;
@@ -367,7 +570,7 @@ export class Boss extends BossCore {
     this.last = g.rng.pick(fresh.length ? fresh : options);
     this.yaw = yawTo(this, t);
     this[this.last](t, p2 ? 0.8 : 1);
-    this.next = g.time + this.act.windup + this.act.recover + (p2 ? 0.45 : 0.9) * this.pause;
+    this.next = g.time + this.act.windup + this.act.recover + (p2 ? 0.45 : 0.9) * this.pause + (this.brood.length ? NAILS.slack : 0);
     this.target = null; // chọn lại mục tiêu cho đòn sau
   }
 

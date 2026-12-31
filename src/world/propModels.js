@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GROUND } from './textures.js';
 
 // Đạo cụ nướng sẵn trong public/models/props; thêm gói mới thì ghi tên file (không đuôi) vào đây. Tên lưới trong mọi gói không được trùng nhau.
-const PACKS = ['town', 'crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral', 'gear', 'trinkets', 'arms', 'relics', 'halls_sea', 'halls_deep', 'halls_bone'];
+const PACKS = ['town', 'crypt', 'wild', 'swamp', 'ash', 'abbey', 'frost', 'salt', 'harbor', 'coral', 'gear', 'trinkets', 'arms', 'relics', 'halls_sea', 'halls_deep', 'halls_bone', 'halls_shore', 'mill', 'halls_crypt', 'halls_malgrath', 'canh_moc', 'canh_vach', 'canh_da'];
 const GAIN = 1.7; // nâng sáng vân đã nướng cho hợp ánh đèn, cùng mức với model nhân vật
+const CARVED = new THREE.Material(); // đá tạc không có ảnh riêng: từng vùng khoác cragMaterial
 const props = {}, loader = new GLTFLoader();
 
 export async function loadProps() {
@@ -23,7 +25,8 @@ export async function loadProps() {
         props[o.name] = { geometry: o.geometry.applyMatrix4(o.matrixWorld), material: o.material };
         // Mọi vùng dùng chung: rời một vùng, Zones hủy cảnh của nó thì lưới và ảnh ở đây vẫn phải còn.
         for (const shared of [o.geometry, ...Object.values(o.material).filter((v) => v?.isTexture)]) shared.dispose = () => {};
-        o.material.map.anisotropy = 4;
+        if (o.material.map) o.material.map.anisotropy = 4;
+        else props[o.name].material = CARVED;
         // Món rơi và món bay cạnh vai dùng thẳng vật liệu này, không khoác vật liệu của vùng. Đèn theo người chiếu gần vai rất mạnh: để GAIN thì giấy và xương cháy trắng.
         if (o.name.startsWith('item_')) { o.material.color.setScalar(0.7); o.material.emissiveIntensity = 0.5; }
       });
@@ -50,8 +53,71 @@ export function dropMaterial(source, uEdge) {
   return m;
 }
 
+// Che khuất: vật đứng giữa camera và người chơi thì thủng lỗ chỗ theo lưới để vẫn thấy người.
+const CUT = /* glsl */`
+  vec3 toCam = normalize(cameraPosition - uFocus), off = vWorld - uFocus; float ahead = dot(off, toCam);
+  if (ahead > 0.9 && vWorld.y > 0.55) {
+    float gap = length((viewMatrix * vec4(off - toCam * ahead, 0.0)).xy * vec2(1.0, 0.72));
+    vec2 q = mod(floor(gl_FragCoord.xy), 4.0), h = mod(q, 2.0), w = floor(q * 0.5);
+    float bayer = (4.0 * mod(h.x * 2.0 + h.y * 3.0, 4.0) + mod(w.x * 2.0 + w.y * 3.0, 4.0) + 0.5) / 16.0;
+    if (bayer > 0.1 + smoothstep(0.55, 1.1, gap)) discard;
+  }`;
+
+/** Đá vách, dùng chung cho sườn dốc trong level.js và khối tạc `cliff_*`, `da_*`: vân chiếu theo ba trục thế giới nên không giãn, không lộ đường nối; rêu, tro, tuyết phủ mặt ngửa. */
+export function cragMaterial(uniforms, carved = false) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: !carved, metalness: 0, roughness: 1 });
+  m.customProgramCacheKey = () => (carved ? 'crag' : 'cliff');
+  m.onBeforeCompile = (s) => {
+    for (const k of ['uBake', 'uNoise', 'uSpan', 'uFocus', 'uWater', 'uDirt', 'uDust', 'uMoss']) s.uniforms[k] = uniforms[k];
+    s.uniforms.uCrag = { value: GROUND.crag?.map };
+    s.uniforms.uCragN = { value: GROUND.crag?.detail };
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld; varying vec3 vFace; varying vec2 vCarve; ${carved ? 'attribute vec2 _carve;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${carved ? 'vWorld = (instanceMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(instanceMatrix) * normal); vCarve = _carve;' : 'vWorld = position; vFace = normal; vCarve = vec2(1.0, 0.5);'}`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vWorld; varying vec3 vFace; varying vec2 vCarve; uniform sampler2D uBake, uNoise, uCrag, uCragN; uniform float uSpan; uniform vec3 uFocus, uWater; uniform vec4 uDirt, uDust, uMoss;`)
+      .replace('#include <color_fragment>', `${CUT}
+        #include <color_fragment>
+        vec3 up = normalize(vFace), part = pow(abs(up), vec3(6.0)), turn = sign(up); part /= part.x + part.y + part.z;
+        vec3 at = vWorld * 0.27, atX = dFdx(at), atY = dFdy(at), lie = up; vec4 stone = vec4(0.0); float grain = 0.0;
+        // Ba mặt chiếu; mặt nào gần như không góp thì khỏi đọc ảnh.
+        #define FACE(k, uv, T, B) if (k > 0.03) { vec2 u_ = uv(at), x_ = uv(atX), y_ = uv(atY); vec4 d_ = textureGrad(uCragN, u_, x_, y_); stone += textureGrad(uCrag, u_, x_, y_) * k; grain += d_.b * k; lie += (T * (d_.x * 2.0 - 1.0) + B * (d_.y * 2.0 - 1.0)) * k * 1.15; }
+        #define SX(p) vec2(-turn.x * p.z, p.y)
+        #define SY(p) vec2(p.x, -p.z)
+        #define SZ(p) vec2(turn.z * p.x, p.y)
+        FACE(part.x, SX, vec3(0.0, 0.0, -turn.x), vec3(0.0, 1.0, 0.0))
+        FACE(part.y, SY, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0))
+        FACE(part.z, SZ, vec3(turn.z, 0.0, 0.0), vec3(0.0, 1.0, 0.0))
+        lie = normalize(lie); grain /= part.x + part.y + part.z;
+        vec2 flatAt = vWorld.xz - vWorld.y; // chiếu theo hướng nhìn của máy quay nên mặt nào thấy được cũng không giãn
+        vec4 macro = texture2D(uNoise, flatAt * 0.021), tight = texture2D(uNoise, flatAt * 0.19);
+        float relief = stone.a, shade = min(dot(vColor.rgb, vec3(0.3333)) * 1.6, 1.0) * vCarve.x, side = 1.0 - smoothstep(0.35, 0.75, abs(up.y));
+        diffuseColor.rgb *= stone.rgb * 1.25 * (0.72 + macro.r * 0.56) * (0.8 + 0.4 * tight.g);
+        // Mép lồi bạc vì gió mưa, chỗ lõm bám bụi tối.
+        diffuseColor.rgb *= (0.25 + 0.75 * vCarve.x) * (1.0 + 1.1 * smoothstep(0.56, 0.95, vCarve.y) - 0.45 * smoothstep(0.46, 0.15, vCarve.y));
+        // Nước chảy dọc thành vệt sẫm.
+        float streak = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.23, vWorld.y * 0.045 + (vWorld.x - vWorld.z) * 0.02)).a;
+        diffuseColor.rgb *= 1.0 - side * smoothstep(0.6, 0.42, streak) * 0.34;
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDirt.rgb * (0.6 + macro.g) * shade, side * uDirt.a * 0.8 * smoothstep(1.1, 0.0, vWorld.y + (macro.g - 0.5) * 1.8) * step(-0.4, vWorld.y));
+        // Phủ mặt ngửa: rêu ăn theo mảng, tro và tuyết đọng dày trên thềm rồi mỏng dần ở mép.
+        float lay = lie.y + (tight.b - 0.5) * 0.7 + (0.5 - relief) * 0.35;
+        float moss = uMoss.a * smoothstep(0.42, 0.72, lay) * smoothstep(0.4, 0.56, macro.a * 0.5 + tight.g * 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uMoss.rgb * (0.45 + 1.1 * tight.r) * (0.5 + relief) * shade, moss);
+        float dust = min(1.0, uDust.a * 1.35) * smoothstep(0.5, 0.74, lay + (macro.g - 0.5) * 0.3);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDust.rgb * (0.75 + 0.4 * tight.r) * shade, dust);
+        lie = normalize(mix(lie, up, max(dust, moss) * 0.6));
+        ${carved ? 'diffuseColor.rgb *= 1.0 - 0.9 * smoothstep(-0.9, -5.0, vWorld.y);' : ''}`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(max(grain, 0.55), 0.5, side * smoothstep(0.6, 0.42, streak) * uWater.y);')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(lie, 0.0)).xyz);')
+      .replace('#include <lights_fragment_maps>', '') // không ăn môi trường phản chiếu: chỉ để cho giáp và vũ khí
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * texture2D(uBake, (vWorld.xz + up.xz * 0.55) / uSpan).rgb;');
+  };
+  return m;
+}
 /** Vật liệu của đạo cụ trong một vùng: nhận ánh lửa đã nướng, bám đất, phủ tro tuyết và thủng lỗ khi che người chơi như tường đá trong level.js. */
 function propMaterial(source, uniforms) {
+  if (source === CARVED) return cragMaterial(uniforms, true);
   const m = source.clone();
   m.color.setScalar(GAIN);
   m.emissiveIntensity = 3;
@@ -64,17 +130,13 @@ function propMaterial(source, uniforms) {
       .replace('#include <common>', `#include <common>
         varying vec3 vWorld; varying vec3 vFace; uniform sampler2D uBake, uNoise; uniform float uSpan; uniform vec3 uFocus; uniform vec4 uDirt, uDust;`)
       .replace('#include <color_fragment>', `
-        vec3 toCam = normalize(cameraPosition - uFocus), off = vWorld - uFocus; float ahead = dot(off, toCam);
-        if (ahead > 0.9 && vWorld.y > 0.55) {
-          float gap = length((viewMatrix * vec4(off - toCam * ahead, 0.0)).xy * vec2(1.0, 0.72));
-          vec2 q = mod(floor(gl_FragCoord.xy), 4.0), h = mod(q, 2.0), w = floor(q * 0.5);
-          float bayer = (4.0 * mod(h.x * 2.0 + h.y * 3.0, 4.0) + mod(w.x * 2.0 + w.y * 3.0, 4.0) + 0.5) / 16.0;
-          if (bayer > 0.1 + smoothstep(0.55, 1.1, gap)) discard;
-        }
+        ${CUT}
         #include <color_fragment>
         // Vân nhỏ theo tọa độ world bù cho vật lớn có ít điểm ảnh, và xóa cảm giác hai vật giống hệt nhau.
         vec4 macro = texture2D(uNoise, vWorld.xz * 0.021 + vWorld.y * 0.013), fine = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.31, (vWorld.x - vWorld.z) * 0.31 + vWorld.y * 0.29));
         diffuseColor.rgb *= (0.78 + macro.r * 0.44) * (0.8 + fine.g * 0.4);
+        // Dưới mép vực mọi thứ chìm dần vào tối.
+        diffuseColor.rgb *= 1.0 - 0.9 * smoothstep(-0.9, -5.0, vWorld.y);
         float level = dot(diffuseColor.rgb, vec3(0.3333));
         diffuseColor.rgb = mix(diffuseColor.rgb, uDirt.rgb * (0.4 + level), uDirt.a * smoothstep(0.55, 0.0, vWorld.y + (macro.g - 0.5) * 0.7));
         diffuseColor.rgb = mix(diffuseColor.rgb, uDust.rgb * (0.7 + fine.b * 0.5), uDust.a * smoothstep(0.6, 0.92, vFace.y) * smoothstep(0.42, 0.7, macro.a * 0.5 + fine.g * 0.45));`)
@@ -132,7 +194,7 @@ const dressed = new WeakMap(); // uniforms của vùng -> vật liệu đã kho�
 const WHITE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();
 
 /** Dựng InstancedMesh cho `items`: [{name, matrix: Matrix4 (world), tint?: [r, g, b]}]. `uniforms` là bộ của buildLevel. Tên chưa nạp thì bỏ qua. */
-export function instanceProps(scene, items, uniforms) {
+export function instanceProps(scene, items, uniforms, shadow = true) {
   const groups = Map.groupBy(items.filter((i) => props[i.name]), (i) => i.name);
   if (!dressed.has(uniforms)) dressed.set(uniforms, new Map());
   const materials = dressed.get(uniforms);
@@ -146,7 +208,7 @@ export function instanceProps(scene, items, uniforms) {
     });
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     mesh.receiveShadow = true;
-    mesh.castShadow = geometry.boundingBox.max.y * list.reduce((k, i) => Math.max(k, i.matrix.getMaxScaleOnAxis()), 0) > 0.35; // vật thấp sát đất: bóng khuất đã đủ, khỏi vẽ thêm hai lượt bóng
+    mesh.castShadow = shadow && geometry.boundingBox.max.y * list.reduce((k, i) => Math.max(k, i.matrix.getMaxScaleOnAxis()), 0) > 0.35; // vật thấp sát đất: bóng khuất đã đủ, khỏi vẽ thêm hai lượt bóng
     mesh.name = name;
     tend(mesh, uniforms);
     mesh.material.addEventListener('dispose', () => mesh.dispose());

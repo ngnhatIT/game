@@ -28,7 +28,7 @@ export class Shop {
   }
 
   price(item) {
-    return Math.ceil((item.value * 4) / 5) * 5;
+    return Math.ceil((item.value * 4 * (this.favor ?? 1) * (this.dear ?? 1)) / 5) * 5; // `favor`: phần bớt sau khi giấu kín chuyện, xem streets.js; `dear`: phố nam đói thì giá lên, xem rpg/deeds.js
   }
 
   buy(player, npcId, index) {
@@ -83,7 +83,7 @@ export class Shop {
   }
 
   get potionCost() {
-    return 40 + 10 * this.depth;
+    return Math.round((40 + 10 * this.depth) * (this.dear ?? 1));
   }
 
   buyPotion(player) {

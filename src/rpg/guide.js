@@ -1,5 +1,5 @@
 import { CELL } from '../core/config.js';
-import { roster } from '../entities/packs.js';
+import { kindsWith, roster } from '../entities/packs.js';
 import { toWorld } from '../world/dungeon.js';
 import { lineClear } from '../world/pathfinding.js';
 import { CRYPTS, REGIONS, nextRegion } from '../world/regions.js';
@@ -44,6 +44,7 @@ function journey(game, to) {
 }
 
 export function lead(game, region, ways) {
+  if (region === 'rift' && game.zones.inTown) return { kind: 'rift', at: game.town.tear, region: 'town' };
   const { stone, home } = journey(game, region);
   if (stone) return { kind: 'stone', at: game.town.stone.targets[0], to: stone, region, home };
   const { zones, waypoints } = game, post = zones.current?.map?.waypoint;
@@ -53,15 +54,44 @@ export function lead(game, region, ways) {
   return at ? { kind: 'gate', at, to, region, home } : null;
 }
 
-// Đã ở đúng vùng: con gần nhất còn sống; bãi vừa dọn thì ghé lần lượt những bãi trống lâu nhất, bãi ở xa sẽ tự hồi.
+const spotOf = (r) => ({ x: toWorld(r.cx), z: toWorld(r.cz) }), roomGap = (r, p) => gapOf(spotOf(r), p);
+
+// Đã ở đúng vùng: con gần nhất còn sống; bãi vừa dọn thì ghé lần lượt những bãi trống lâu nhất, bãi ở xa sẽ tự hồi. Chưa bãi nào trống thì tới bãi xa nhất: đi khỏi đây thì bầy mới có chỗ kéo về.
 export function prey({ zones, monsters, player }, test) {
   if (zones.inTown) return null; // bầy của vùng vừa rời vẫn còn trong danh sách
   const region = zones.id, foe = nearestOf(monsters?.active, player, (m) => m.alive && test(m));
   if (foe) return { kind: 'foe', at: foe, region };
   if (!ROSTER[region]) return null;
+  const rooms = monsters?.rooms ?? [];
   let room = null;
-  for (const r of monsters?.rooms ?? []) if (r.clearedAt != null && Math.hypot(toWorld(r.cx) - player.x, toWorld(r.cz) - player.z) > 8 && !(room?.clearedAt <= r.clearedAt)) room = r;
-  return room && { kind: 'camp', at: { x: toWorld(room.cx), z: toWorld(room.cz) }, region };
+  for (const r of rooms) if (r.clearedAt != null && roomGap(r, player) > 8 && !(room?.clearedAt <= r.clearedAt)) room = r;
+  room ??= rooms.reduce((a, r) => (a && roomGap(a, player) >= roomGap(r, player) ? a : r), null);
+  return room && { kind: 'camp', at: spotOf(room), region };
+}
+
+/** Quái `m` có tính cho việc vặt `q` không. */
+const wants = (q, m) => (q.kind === 'elite' ? m.elite : q.kind === 'clear' ? m.room === q.camp : !q.type || m.type === q.type);
+
+const HERD = 5; // bầy nhập thêm vào bãi còn loài khác
+/** Việc cần một loài mà vùng này hết sạch nó: kéo một bầy về bãi được giao, đang đứng gần đó thì về bãi trống gần nhất ngoài tầm mắt. Gọi mỗi giây. */
+export function herd({ zones, monsters, quests, player, rng }) {
+  const here = zones.id;
+  if (!ROSTER[here]) return;
+  for (const q of quests.active) {
+    const { type, kind, done, camp } = q, clear = kind === 'clear', elite = kind === 'elite';
+    if (done || !(type || clear || elite) || kind === 'hunt' || (type && !ROSTER[here].includes(type)) || (ROSTER[camp?.region] && camp.region !== here)) continue;
+    if (monsters.active.some((m) => m.alive && wants(q, m))) continue;
+    const away = monsters.rooms.filter((r) => roomGap(r, player) > monsters.apart), bare = away.filter((r) => r.left <= 0);
+    const room = away.includes(camp) ? camp : !clear && nearestOf((bare.length ? bare : away).map((r) => ({ ...spotOf(r), r })), player, () => true)?.r;
+    if (!room) continue; // người chơi còn đứng quá gần mọi bãi: dẫn đường đang chỉ tới bãi xa nhất
+    const more = room.left > 0 ? HERD : 0;
+    if (!more) monsters.populate(room, type ? rng.pick(kindsWith(here, type)) : undefined);
+    const add = elite ? 1 : type ? more : 0;
+    for (let i = 0; i < add; i++) {
+      const { x, z } = spotOf(room), at = monsters.seat(room, x, z, 0.9);
+      if (at) monsters.spawn(type ?? rng.pick(ROSTER[here]), at.x, at.z, room, room.level, { elite });
+    }
+  }
 }
 
 function forTale(game, ways) {
@@ -91,7 +121,7 @@ function forTale(game, ways) {
 /**
  * Chỗ kế tiếp phải tới của một việc, `job` là 'story' hoặc một nhiệm vụ. Vệt dưới đất, bản đồ và tự đi đều hỏi ở đây.
  * Trả về `{kind, at: {x, z}, region: vùng cuối cùng phải tới, to?: vùng ngay sau lối này, home?: nên mở cổng về thành}`,
- * `kind`: gate, stone, rift, npc, foe, camp, loot, boss, post (trụ còn ngủ trên đường đi), stage (vật bấm F của cảnh), wait (đứng đợi ở đó). Null khi chưa có gì để chỉ.
+ * `kind`: gate, stone, rift, npc, foe, camp, loot, boss, post (trụ còn ngủ trên đường đi), aside (thứ cạnh đường đáng ghé, xem wayside.js), stage (vật bấm F của cảnh), wait (đứng đợi ở đó). Null khi chưa có gì để chỉ.
  */
 export function nextStop(game, job, ways = waysOf(game)) {
   if (job === 'story') return forTale(game, ways);
@@ -110,8 +140,12 @@ export function nextStop(game, job, ways = waysOf(game)) {
   }
   const relic = q.kind === 'collect' && !zones.inTown && nearestOf(drops?.active, player, (d) => d.mat?.quest === q.id);
   if (relic) return { kind: 'loot', at: relic, region: here };
-  const lives = ROSTER[here], fits = (id) => !q.type || ROSTER[id].includes(q.type), found = prey(game, (m) => !q.type || m.type === q.type);
-  if (found?.kind === 'foe' || (lives && fits(here))) return found;
+  if (q.camp && q.camp.region !== here && ROSTER[q.camp.region]) return lead(game, q.camp.region, ways); // người nhờ đã nói rõ bãi nào
+  const own = q.camp && nearestOf(game.monsters?.active, player, (m) => m.alive && m.room === q.camp && wants(q, m));
+  if (own) return { kind: 'foe', at: own, region: here };
+  const fits = (id) => !q.type || ROSTER[id].includes(q.type), found = prey(game, (m) => wants(q, m));
+  if (found?.kind === 'foe') return found;
+  if (ROSTER[here] && fits(here)) return q.camp?.region === here && roomGap(q.camp, player) > 8 ? { kind: 'camp', at: spotOf(q.camp), region: here } : found;
   let region = null, least = Infinity;
   for (const id of FIELDS) {
     if (!fits(id)) continue;
@@ -137,7 +171,7 @@ export function stopText(game, stop) {
   const direct = stop.region === stop.to || stop.at.name === REGIONS[stop.region]?.name; // cổng về lại vùng vừa rời mang luôn tên vùng ấy
   const beyond = !direct && stop.region !== 'town' ? `, rồi tới ${REGIONS[stop.region].name}` : '';
   if (stop.kind === 'stone') return `Trụ tới ${REGIONS[stop.to].name}, ${steps}${beyond}`;
-  if (stop.kind === 'post') return `${stop.at.name}, ${steps}${beyond}`;
+  if (stop.kind === 'post' || stop.kind === 'aside') return `${stop.at.name}, ${steps}${beyond}`;
   if (stop.kind !== 'gate') return `Cách ${steps}`;
   const post = !direct && game.zones.inTown && nearestPost(game, stop.region); // trụ không bớt đường nhưng người chơi vẫn cần biết nó ở đâu
   return `${stop.at.name}, ${steps}${beyond}${post ? `. Trụ gần nhất: ${REGIONS[post].name}` : ''}`;
@@ -181,6 +215,7 @@ export class Guide {
   start() {
     const { game: g } = this, p = g.player;
     this.on = false;
+    if (this.stop?.kind === 'aside' && gapOf(this.stop.at, p) < REACH + 1) this.game.wayside.pass(); // đã dừng ở đó rồi: bấm V là đi tiếp
     this.think();
     if (!g.running || !p.alive) return;
     const no = !this.job ? 'Chưa nhận việc nào để đi' : !this.stop ? 'Chưa rõ phải đi đâu' : this.#barred();
@@ -191,7 +226,7 @@ export class Guide {
     this.ride();
     this.spell = p.act;
     g.audio.play('ui');
-    g.ui.toast('Tự đi: bấm V hoặc điều khiển để dừng', SOFT);
+    g.ui.toast('Tự đi: bấm V hoặc điều khiển để dừng', SOFT, 'guide');
   }
 
   halt(text = '', color = WARN) {
@@ -199,7 +234,7 @@ export class Guide {
     if (p.dest === this.dest) p.dest = null;
     this.on = this.fighting = false;
     this.dest = null;
-    if (text) this.game.ui.toast(text, color);
+    if (text) this.game.ui.toast(text, color, 'guide');
   }
 
   /** Cảnh vừa bắt đầu: theo dõi cảnh, thôi tự đi và thôi cả động tác mở cổng mà nó đang niệm. */
@@ -227,7 +262,7 @@ export class Guide {
   think() {
     this.acc = 0;
     this.here = this.game.zones.id;
-    this.stop = this.job && nextStop(this.game, this.job);
+    this.stop = this.job && (this.game.wayside?.aside(this.on) ?? nextStop(this.game, this.job));
   }
 
   /** Gọi ngay sau `player.update`. */
@@ -271,7 +306,7 @@ export class Guide {
     if (p.dest === this.dest) p.dest = null;
     this.fighting = true;
     this.calm = 0;
-    this.game.ui.toast(text, SOFT);
+    this.game.ui.toast(text, SOFT, 'guide');
   }
 
   // Nhường tay: hết quái, hết lệnh một lát thì đi tiếp.
@@ -297,7 +332,7 @@ export class Guide {
     this.wait -= dt;
     if (!stop || p.act) return;
     if (stop.home) return this.#portal();
-    if (gapOf(p, stop.at) < REACH && stop.kind !== 'loot') return this.#arrive();
+    if (gapOf(p, stop.at) < (stop.near ?? REACH) && stop.kind !== 'loot') return this.#arrive();
     if (this.wait > 0 || (p.dest && gapOf(this.goal, stop.at) < 1.5)) return;
     p.setDest(stop.at);
     this.dest = p.dest;
@@ -329,9 +364,10 @@ export class Guide {
     if (stop.kind === 'gate') return actions.interact(stop.at.spot);
     if (stop.kind === 'stone') return void g.waypoints.travel(stop.to);
     if (stop.kind === 'stage') return this.halt('Tới nơi. Bấm F', SOFT);
+    if (stop.kind === 'aside') return this.halt(stop.text, SOFT);
     this.halt();
-    // Việc phụ thì vào thẳng chỗ trả việc, kể cả khi người đó còn chuyện muốn kể.
-    if (stop.kind === 'npc' && !stop.tale) ui.shop.open(stop.npc);
+    // Việc phụ thì vào thẳng chỗ trả việc; người ấy còn chuyện chính để kể thì nghe trước đã.
+    if (stop.kind === 'npc' && !stop.tale && !g.story.waits(stop.npc)) ui.shop.open(stop.npc);
     else actions.interact(stop.at);
   }
 }

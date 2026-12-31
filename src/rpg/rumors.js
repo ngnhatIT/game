@@ -14,17 +14,20 @@ const RUMORS = {
   mire: [
     ['Bà hàng nến', 'Nửa cái thành này do một tay bà đỡ ấy đón. Giờ không ai nhắc tên bà.'],
     ['Người gánh nước', 'Nước từ đầm chảy về có mùi sữa chua. Tôi đổ đi.'],
+    ['Lính gác tường', 'Đứng trên tường vẫn thấy người đứng gặt ngoài đồi. Lúa thì năm nào cũng còn nguyên.'],
     ['Thợ đóng hòm', 'Mùa dịch hết ván. Người lớn tôi còn ghép được, trẻ con thì họ bảo thôi khỏi.'],
   ],
   kiln: [
     ['Lính gác tường', 'Trời phía cao nguyên đỏ cả đêm. Gorrim đóng cửa sổ bên ấy từ lâu rồi.'],
     ['Cô hàng bánh', 'Tro bay vào bột. Tôi sàng ba lần, bánh vẫn đắng.'],
+    ['Người gánh nước', 'Lên cao nguyên có hai lối. Qua đầm thì ướt chân, qua đồi cối xay thì nghe cối quay suốt đêm.'],
     ['Thợ đóng hòm', 'Có người đi đốt than trên đó chưa về. Vợ anh ta hỏi tôi giá ván, rồi bảo để hỏi cho biết.'],
   ],
   bells: [
     ['Bà hàng nến', 'Tu Viện vẫn đặt nến của tôi. Tiền để sẵn ở bậc cửa, không thấy ai ra lấy.'],
     ['Lính gác tường', 'Gió từ Đèo Băng xuống nghe như có người đọc kinh. Đọc mãi một câu.'],
     ['Người gánh nước', 'Mẹ tôi cấm nhà này treo chuông. Bà không nói vì sao.'],
+    ['Thợ đóng hòm', 'Cha tôi làm ở Xưởng Đúc. Ông bảo ống gió của lò ăn thông lên tận hang trên đèo.'],
   ],
   malgrath: [
     ['Thợ đóng hòm', 'Ngày trước lão gác mộ hay xin tôi mùn cưa. Lão bảo lót cho êm.'],
@@ -53,6 +56,7 @@ const RUMORS = {
   lamp: [
     ['Người gánh nước', 'Ông nội tôi kể ngoài đồng muối có cái tháp, đêm sáng như trăng thứ hai.'],
     ['Cô hàng bánh', 'Người đi muối về bảo có ông già ngồi dưới tháp. Mời bánh, ông hỏi ai làm.'],
+    ['Thợ đóng hòm', 'Mỏ muối số bốn đóng đã lâu. Người đi qua vẫn nghe goòng chạy, đúng giờ đổi ca.'],
   ],
   hope: [
     ['Thợ đóng hòm', 'Có người mang ván tàu về bán. Gỗ tốt, tôi trả lại. Trên ván có vết móng tay.'],
@@ -65,6 +69,7 @@ const RUMORS = {
   shoe: [
     ['Cô hàng bánh', 'Trẻ con dạo này chơi trò xếp hàng. Đứa nào đứng cuối thì thua.'],
     ['Người gánh nước', 'Tôi nhặt được chiếc giày bé tí cạnh giếng. Hóa ra của con bé nhà bên.'],
+    ['Bà hàng nến', 'Dì tôi đặt khăn cưới ngoài rừng san hô. Khăn chưa lấy. Nghe nói bà thợ may vẫn giữ, còn đào cả lối sang mỏ muối.'],
   ],
   seat: [
     ['Bà hàng nến', 'Người ta thả đèn giấy xuống suối, ghi tên trên đèn. Đèn nào cũng trôi về bắc.'],
@@ -82,4 +87,12 @@ const ANY = [
   ['Lính gác tường', 'Đêm yên. Tôi ghi vào sổ như thế, và lần này là thật.'],
 ];
 
-export const rumorsOf = (chapter) => RUMORS[chapter] ?? ANY;
+// Lời đồn riêng của mỗi ngả đã chọn, chen vào trước lời đồn của chương.
+const TAKEN = {
+  keeper: [['Lính gác tường', 'Phố vắng sớm. Hỏi thì ai cũng bảo buồn ngủ, mà cửa sổ nào cũng có người ngồi.'], ['Bà hàng nến', 'Tôi bán hết nến trắng. Người mua không nói để làm gì, tôi cũng không hỏi.']],
+  bell: [['Cô hàng bánh', 'Đêm nào quanh giếng cũng đông. Ngủ không được thì ra đó, có người đứng cùng.'], ['Người gánh nước', 'Trẻ con giăng cờ kín phố. Tôi gánh nước phải cúi đầu mà đi.']],
+  father: [['Thợ đóng hòm', 'Cái bàn giữa phố là tôi đóng. Dài thế mà tối nào cũng thiếu chỗ.'], ['Lính gác tường', 'Đèn giấy lên trời, tôi đếm được bảy mươi tư. Đếm hai lần.']],
+  ferry: [['Người gánh nước', 'Sáng nào giữa phố cũng có vệt nước, từ con đò ra tới cổng.'], ['Bà hàng nến', 'Khách đợi đò lễ phép lắm. Họ đứng tránh sang bên, khỏi làm ai lạnh.']],
+};
+
+export const rumorsOf = (chapter, choice, fate) => [...(TAKEN[fate] ?? []), ...(TAKEN[choice] ?? []), ...(RUMORS[chapter] ?? ANY)];

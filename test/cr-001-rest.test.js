@@ -27,14 +27,14 @@ const mire = async (replay, slain = false) => {
 
 /** Xong cảnh lúc một đồng hồ sắp điểm, đồng hồ kia còn xa: cái sắp điểm phải đợi đủ 90 giây, cái kia giữ nguyên. */
 async function rests(stage, what) {
-  for (const soon of ['events', 'moon']) {
+  for (const soon of ['events', 'moon']) { // ký ức của chương hiện ra giữa quãng lặng: đọc xong là đi tiếp
     const [g, end] = await stage(), late = soon === 'events' ? 'moon' : 'events', name = `${what}, ${soon} sắp điểm`;
     wind(g, soon === 'events' ? 1 : 1000, soon === 'moon' ? 1 : 1000);
     const from = g.time;
     end();
     // Đồng hồ trăng vẫn đếm trong lúc canh, nên cái còn xa chỉ được ngắn đi đúng bằng thời gian đã trôi.
     between(g[late].clock, 1000 - (g.time - from), 1000, `${name}: đang đợi lâu hơn thì giữ nguyên`);
-    assert.equal(run(g, 89.5, () => Boolean(g.events.current || g.moon.run)), false, `${name}: chuyện khác nổ khi chưa đủ 90 giây`);
+    assert.equal(run(g, 89.5, () => { g.closeTale?.(); return Boolean(g.events.current || g.moon.run); }), false, `${name}: chuyện khác nổ khi chưa đủ 90 giây`);
     assert.ok(run(g, 3, () => Boolean(g.events.current)), `${name}: hết quãng lặng thì phải chạy lại`);
     assert.equal(g.events.current.kind === 'moon', soon === 'moon', name);
   }

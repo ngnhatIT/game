@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, IRON, SHAPE, WOOD, flat } from '../props.js';
 import { OAK, ROPE, SPIRE, sheet, sub, tone } from '../townProps.js';
-import { baked, grass, limb, meadow } from '../wildProps.js';
+import { baked, grass, limb, meadow, pose } from '../wildProps.js';
 import { MOON_DIR } from '../lighting.js';
 import { toWorld } from '../dungeon.js';
 
@@ -129,6 +129,12 @@ function nun(b, rng, extra, flame) {
   bank(b, rng, 1.35, 1.3, 0.26);
 }
 const weeper = (b, rng, extra) => nun(b, rng, extra, false), vigil = (b, rng, extra) => nun(b, rng, extra, true);
+
+/** Vật mốc: người đàn bà băng chìm tới vai trong hồ nước mắt của mình, hai tay hứng lệ, các nữ tu của Isolde quỳ quanh. */
+function lament(b, rng, extra) {
+  if (b.prop('frost_weeper', [0, 0, 0.7], 0, 0.88)) return; // nhích ra trước và thu lại cho trán lọt khung hình khi đứng ở đường mòn
+  pose(b, extra, [0, 0, 0], [0, -0.785, 0], 2.3, () => weeper(b, rng, extra)); // tượng đã tự quay về camera
+}
 
 /** Vương miện băng: vành tinh thể khổng lồ, lòng nứt sáng. */
 function crown(b, rng, extra) {
@@ -351,16 +357,39 @@ const laden = baked(pine, ['frost_pine0', 'frost_pine1', 'frost_pine2'], { spin:
 const RIMED = [0.6, 0.7, 0.86], HEATH = [0.34, 0.36, 0.48];
 const rim = (b, rng) => {
   if (rng.chance(0.75)) laden(b, rng, null, { size: rng.range(0.9, 1.3) });
-  else { b.add(rng.pick(SHAPE.rocks), [0, 0.5, 0], [1.1, 1.5, 1], tone(STONE, 0.8), [0, rng.range(0, 6), 0.1]).add(SHAPE.ball, [0, 1.75, 0], [0.7, 0.3, 0.65], SNOW, null, false); }
+  else if (!b.prop('cliff_rubble', undefined, 0, 1.7, tone(STONE, 0.8))) { b.add(rng.pick(SHAPE.rocks), [0, 0.5, 0], [1.1, 1.5, 1], tone(STONE, 0.8), [0, rng.range(0, 6), 0.1]).add(SHAPE.ball, [0, 1.75, 0], [0.7, 0.3, 0.65], SNOW, null, false); }
 };
 
+// Cổng băng nhọn mọc chéo; chưa nạp đạo cụ thì vài cột băng thẳng.
+const iceRing = (b) => {
+  if (b.prop('canh_cong_bang')) return;
+  for (const s of [-1, 1]) b.add(SHAPE.taper, [s * 2.1, 1.6, 0], [0.5, 3.2, 0.5], SNOW).add(SHAPE.taper, [s * 2.6, 0.8, 0.2], [0.35, 1.6, 0.35], SNOW);
+};
+
+/** Một bên cổng đèo: tượng người trùm áo ôm mặt, bên phải đã gãy ngang ngực; nhũ băng rủ quanh vai, đèn lửa lạnh đặt trên tay đòn. */
+function mournGate(b, rng, extra, { side: s }) {
+  const X = s * 0.55, whole = s < 0, e = ice(b, extra);
+  if (!b.prop(whole ? 'da_khoc0' : 'da_khoc1', [X, 0, 0], -s * 0.35, whole ? 1.12 : 1.2, tone(STONE, 0.85))) {
+    b.add(SHAPE.box, [X, 0.3, 0], [2.5, 0.6, 2.2], tone(STONE, 0.7)).add(ROBE, [X, 0.6, 0], [1.6, whole ? 2.4 : 1.4, 1.4], tone(STONE, 0.9), null, false);
+    if (whole) b.add(VEIL, [X, 3.4, 0], [1.6, 1.8, 1.3], tone(STONE, 0.8), [0.24, 0, 0], false);
+  }
+  sub(b, extra, X, 0, 0, () => { bank(b, rng, 1.7, 1.5, 0.5); crystals(e, rng, 4, 1.0, 1.4, 0.16); });
+  for (let i = 0; i < 9; i++) { const a = i * 0.7, h = rng.range(0.35, 0.9); e.add(ICICLE, [X + Math.cos(a) * 0.95, whole ? 3.5 : 2.5, Math.sin(a) * 0.8], [0.07, h, 0.07], PALE, null, false); }
+  // Chảo lửa lạnh khớp với đèn cổng khai trong wild.js: (-s·0,35; 2,5; 1,35).
+  limb(b, [X, 2.1, 0.6], [-s * 0.35, 2.3, 1.35], 0.07, tone(BARK, 0.6));
+  b.add(SHAPE.bowl, [-s * 0.35, 2.4, 1.35], [0.2, 0.2, 0.2], tone(STONE, 0.5), null, false);
+  extra.glow.add(SHAPE.ball, [-s * 0.35, 2.52, 1.35], [0.13, 0.09, 0.13], [0.2, 0.9, 1.9], null, false);
+}
+
 export default {
+  gate: { post: mournGate, ring: iceRing, light: { color: 0x24587a, flame: false } },
   ground: 'soil',
   path: [0.62, 0.62, 0.72],
   mist: [0.2, 0.27, 0.38, 0.5],
   sea: [[0.03, 0.05, 0.09], [0.13, 0.2, 0.29]],
   shaft: [0.32, 0.8, 0.72],
   mood: { fog: 0x1b2a42, density: 0.0085, sky: 0xaecbf5, ground: 0x51618a, ambient: 1.1, moon: 0xd4e4ff, moonPower: 2.7, lamp: 70 },
+  landmark: { r: 4.4, high: 4, road: true, draw: lament, lights: [[0, 1.2, 3.6, 0.28, { color: 0x6fd8ff, flame: false, halo: false }], [-2.05, 1.05, 3.8, 0.22, { color: 0x6fd8ff, flame: false }], [2.3, 1.0, 3.9, 0.22, { color: 0x6fd8ff, flame: false }]] },
   props: {
     pine: { top: 6.2, slim: true }, iceSpire: { top: 3.3, slim: true }, prayer: { w: 2, top: 2.8, slim: true },
     windfall: { w: 2, top: 1.3 }, boulder: { top: 1.3 }, floe: { w: 2, top: 1.1 }, weeper: { top: 2.5 }, soldier: { top: 2.5 }, sled: { w: 2, top: 1.3 }, cairn: { top: 1.8 },

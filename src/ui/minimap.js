@@ -13,10 +13,11 @@ const BEAT = 1 / 24; // nhịp vẽ (giây)
 const GLYPHS = {
   page: 'M-5 -7H3L6 -4V7H-5Z',
   way: 'M-6 7V-1A6 6 0 0 1 6 -1V7Z', waypoint: 'M0 -8L3 -3 8 0 3 3 0 8 -3 3 -8 0 -3 -3Z', shrine: 'M-2.2 -8H2.2V-3.6H6.5V0.6H2.2V8H-2.2V0.6H-6.5V-3.6H-2.2Z',
+  secret: 'M-6 7V-1A6 6 0 0 1 6 -1V7H3V-1A3 3 0 0 0 -3 -1V7Z', nook: 'M-6 -6H6V6H-6ZM-3 -3V3H3V-3Z',
   star: 'M0 -9L2.3 -3.2 8.6 -2.8 3.8 1.2 5.3 7.3 0 4 -5.3 7.3 -3.8 1.2 -8.6 -2.8 -2.3 -3.2Z',
   coffer: 'M-7 -1.2A5 5 0 0 1 -2 -6H2A5 5 0 0 1 7 -1.2ZM-7 0.4H7V6H-7Z', gem: 'M0 -6L6 0 0 6 -6 0Z', dot: 'M-5 0A5 5 0 0 1 5 0A5 5 0 0 1 -5 0Z', arrow: 'M8 0L-6 7 -2.5 0 -6 -7Z', pin: 'M0 9L-5.4 1A6.4 6.4 0 1 1 5.4 1Z',
 };
-const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a', rift: '#c07aff', page: '#ffe2a8', deed: '#ffe2a8' }, COFFER = '#ffc04a', SPENT = '#5d574c';
+const SITES = { waypoint: '#6fe0ff', npc: '#ffc46a', rift: '#c07aff', page: '#ffe2a8', deed: '#ffe2a8', nook: '#d8b070', secret: '#b8a8ff' }, COFFER = '#ffc04a', SPENT = '#5d574c';
 
 /** Đồ từ Huyền Thoại còn nằm dưới đất: luôn có dấu, kể cả ngoài khung hay chỗ chưa khám phá. */
 export const treasures = (game) => (game.zones.inTown ? [] : game.drops?.active ?? []).filter((d) => d.item?.rarity >= 3);
@@ -99,7 +100,11 @@ export class Minimap {
       if (c) {
         g.fillStyle = (x * 7 + z * 13) % 5 ? '#3d362c' : '#443c31';
         g.fillRect(px, pz, PX, PX);
-        if (c === 2) { g.fillStyle = '#8b7d64'; g.fillRect(px + 2, pz + 2, PX - 4, PX - 4); }
+        if (c === 2) { // liền nhau thì nối thành khối như bản phủ, để ruộng lúa không vụn thành chấm
+          const l = cellAt(d, x - 1, z) === 2 ? 0 : 2, t = cellAt(d, x, z - 1) === 2 ? 0 : 2;
+          g.fillStyle = '#8b7d64';
+          g.fillRect(px + l, pz + t, PX - l - (cellAt(d, x + 1, z) === 2 ? 0 : 2), PX - t - (cellAt(d, x, z + 1) === 2 ? 0 : 2));
+        }
         continue;
       }
       g.fillStyle = '#b3a27e';
@@ -273,7 +278,7 @@ export class Minimap {
       for (const o of game.drops?.active ?? []) if (o.item?.rarity < 3 && visible(o)) add(o, 'gem', RARITIES[o.item.rarity].color, 0.6);
       for (const m of game.monsters?.active ?? []) if (m.alive && visible(m)) m.elite ? add(m, 'gem', '#ff8a34', 0.9) : add(m, 'dot', '#e0402f', 0.55);
     }
-    for (const o of zones.inTown ? town.targets : zones.current.site?.targets ?? []) if (SITES[o.kind] && visible(o)) add(o, ['npc', 'deed'].includes(o.kind) ? 'gem' : o.kind === 'rift' ? 'way' : o.kind, SITES[o.kind]);
+    for (const o of zones.inTown ? town.targets : zones.current.site?.targets ?? []) if (SITES[o.kind] && visible(o) && !(o.kind === 'secret' && !o.to)) add(o, ['npc', 'deed'].includes(o.kind) ? 'gem' : o.kind === 'rift' ? 'way' : o.kind, SITES[o.kind]);
     // Bàn thờ và rương đã dùng rời khỏi `targets`, nên đọc từ map để còn vẽ mờ.
     const relic = (c, glyph, color, ready) => { const o = { x: toWorld(c.x), z: toWorld(c.z) }; if (visible(o)) add(o, glyph, ready ? color : SPENT, ready ? 1 : 0.8); };
     shrineKinds(d).forEach((id, i) => relic(d.shrines[i], 'shrine', SHRINES[id].color, shrineReady(game, zones.current, i)));

@@ -30,8 +30,8 @@ function fire(fx, hero, foe) {
   for (let i = 0; i < 5; i++) fx.spear(0, 0, i, { length: 4 + i * 2, width: 1.4, duration: 0.3 });
   fx.cage(1, 2); fx.spirit(hero, foe); fx.spirit(hero, hero); fx.cyclone(hero, { duration: 2 });
   for (let i = 0; i < 8; i++) fx.grave(i, 1);
-  fx.curse(0, 0); fx.curse(3, 0, { radius: 7, color: 0x40a0ff });
-  return 5 + 1 + 2 + 1 + 8 + 2;
+  fx.curse(0, 0); fx.curse(3, 0, { radius: 7, color: 0x40a0ff }); fx.hex(1, 1, { radius: 7 }); fx.wither(2, 2);
+  return 5 + 1 + 2 + 1 + 8 + 2 + 2;
 }
 
 test('mọi hiệu ứng xương chạy hết vòng đời, về pool, không NaN, không phình scene', () => {
@@ -123,5 +123,49 @@ test('lốc 13 giây tắt theo valid() ở giây thứ 8, không chờ hết du
   s.run(7.9);
   assert.equal(s.live(), 1);
   s.run(0.4);
+  assert.equal(s.live(), 0);
+});
+
+test('dấu nguyền trên thân: gia hạn chứ không nhân đôi, rụng khi hết hạn, quái chết hoặc clear()', () => {
+  const s = stage(), { mesh, list } = s.fx.brands.amplify, a = { x: 1, z: 2, r: 0.5, alive: true }, b = { x: 3, z: 0, r: 0.9, alive: true };
+  let on = true;
+  s.fx.brand('amplify', a, () => false);
+  s.fx.brand('amplify', a, () => on); // yểm lại
+  s.fx.brand('amplify', b, () => on);
+  a.x = 5;
+  s.run(0.5);
+  assert.deepEqual([list.length, mesh.count, mesh.visible], [2, 2, true]);
+  near(mesh.instanceMatrix.array[12], 5); // bám theo quái
+  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+  b.alive = false;
+  s.run(0.3);
+  assert.deepEqual(list.map((o) => o.m), [a]);
+  on = false;
+  s.run(0.3);
+  assert.deepEqual([list.length, mesh.visible], [0, false]);
+  s.fx.brand('decrepify', a, () => true);
+  s.run(0.1);
+  s.fx.clear();
+  assert.deepEqual([s.fx.brands.decrepify.list.length, s.fx.brands.decrepify.mesh.visible], [0, false]);
+});
+
+test('Đổi Hồn: dải hồn nối đúng hai chỗ rồi về pool', () => {
+  const s = stage();
+  s.fx.trade({ x: 0, z: 0 }, { x: 0, z: 8 }, { duration: 0.5 });
+  const [{ u }] = s.fx.trades.active;
+  near(u.uFrom.value.z, 0); near(u.uTo.value.z, 8);
+  s.run(0.55);
+  assert.equal(s.live(), 0);
+});
+
+test('dấu đất của các chiêu gọi và bia mộ hiện rồi về pool, không NaN', () => {
+  const s = stage();
+  for (const kind of ['graves', 'wick', 'rift']) s.fx.mark(kind, 1, 2, 0.5);
+  s.fx.gather(0, 0);
+  s.fx.grave(0, 0, { stone: true });
+  s.run(1.5);
+  assert.equal(s.live(), 5); // bia đứng lâu hơn hai cánh tay
+  assertFinite(s);
+  s.run(2);
   assert.equal(s.live(), 0);
 });

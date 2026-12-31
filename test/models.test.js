@@ -35,6 +35,12 @@ for (const [type, def] of Object.entries(DEFS)) {
       const sum = tris('body') + tris(`armor${tier}`) + tris(`weapon${tier}`);
       assert.ok(sum < LIMITS[type][0], `bậc ${tier}: ${sum} tam giác`);
     }
+    for (const [id, bits] of Object.entries(def.bits ?? {})) {
+      const n = def.suits[id], of = (slot) => bits.filter((x) => tris(`${slot}bit_${x}`)).reduce((sum, x) => sum + tris(`${slot}bit_${x}`), 0);
+      for (const x of bits) assert.ok(tris(`armorbit_${x}`) + tris(`weaponbit_${x}`) > 0, `bộ ${id} thiếu mảnh ${x}`);
+      const sum = tris('body') + tris(`armor${n}`) + tris(`weapon${n}`) + of('armor') + of('weapon');
+      assert.ok(sum < LIMITS[type][0], `bộ ${id}: ${sum} tam giác`);
+    }
     assert.equal(gltf.materials.length, 1);
     assert.ok(file.length < LIMITS[type][1], `${file.length} byte`);
     if (!def.lazy) total += file.length; // boss vùng chỉ nạp khi tới vùng của nó

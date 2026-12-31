@@ -1,4 +1,5 @@
-import { el, rewardList, Tooltip } from './dom.js';
+import { crowdedOut, el, rewardList, Tooltip } from './dom.js';
+import { thanksOf } from '../rpg/errands.js';
 import { TOLL } from '../rpg/rift.js';
 import { CLASSES, hero } from '../classes/index.js';
 import { ICONS } from './icons.js';
@@ -24,7 +25,9 @@ import { keyTable, settingRows } from './settings.js';
 /** Hộp thoại, cài đặt và phím tắt cho màn chọn nhân vật, lúc game chưa dựng nên chưa có bảng nào khác. */
 export const lobby = (game) => Object.assign(Object.create(UI.prototype), { game, root: document.getElementById('ui'), tip: { hide() {} }, chat: { close() {} }, panels: [] });
 
+export const NAG = 60; // giây giữa hai lần nhắc cùng một loại
 export class UI {
+  nags = {};
   constructor(game) {
     this.game = game;
     const root = (this.root = document.getElementById('ui'));
@@ -53,6 +56,7 @@ export class UI {
     this.panels = [this.shop, this.quests, this.tree, this.waypoints, this.rift, this.paragon, this.featBook, this.storyBook, this.wardrobe, this.inventory]; // túi đồ sau cùng: cửa hàng đóng thì tự đóng túi nó đã mở
     this.hints = new Hints(game.settings, root);
     this.feats = el('div', 'feats', root);
+    this.later = [];
     this.feats.setAttribute('role', 'status');
     this.gains = el('div', 'gains', root);
     this.overlay = new Overlay(game);
@@ -112,26 +116,38 @@ export class UI {
   damageNumber(x, y, z, amount, kind, target) { this.overlay.number(x, y, z, amount, kind, target); }
   dropAt(mx, my) { return this.overlay.dropAt(mx, my); }
 
-  toast(text, color) {
-    const last = this.toasts.lastChild;
-    if (last?.textContent === text) last.remove(); // bấm dồn thì làm mới dòng cũ, không xếp bốn dòng giống nhau
-    this.pop(this.toasts, 'toast', 4, text, color);
+  /** `slot`: các dòng cùng tên này thay chỗ nhau (tự đi bật rồi dừng chỉ là một dòng), và nhường chỗ trước khi chật. */
+  // `kind`: lời nhắc hay lặp (túi đầy, hết bình, chiêu đang hồi). Dấu trên thanh dưới lo phần báo liên tục, chữ chỉ hiện mỗi phút một lần và nhường lời thoại.
+  toast(text, color, slot, kind) {
+    if (kind) {
+      const { time } = this.game;
+      if (time < (this.nags[kind] ?? 0) || this.root.querySelector('.saying.on')) return;
+      this.nags[kind] = time + NAG;
+    }
+    this.pop(this.toasts, 'toast', 3, text, color, slot);
   }
 
-  // Chồng riêng: nhặt nguyên liệu liên tục không được đẩy mất lời nhắn quan trọng.
-  gained(text, color) { this.pop(this.gains, 'gain', 5, text, color); }
+  // Cột riêng ở mép phải: nhặt đồ liên tục không được đẩy mất lời nhắn quan trọng, cũng không che trận.
+  gained(text, color) {
+    const twin = [...this.gains.children].find((n) => n.said === text), times = (twin?.times ?? 0) + 1, n = this.pop(this.gains, 'gain', 5, text, color);
+    n.times = times;
+    if (times > 1) n.textContent = `${text} ×${times}`;
+  }
 
-  pop(box, cls, max, text, color) {
-    const n = el('div', cls, box, text);
+  pop(box, cls, max, text, color, slot) {
+    for (const old of crowdedOut([...box.children], text, slot, max)) old.remove();
+    const n = Object.assign(el('div', cls, box, text), { said: text, slot });
     if (color) n.style.color = color;
     n.addEventListener('animationend', (e) => e.target === n && n.remove());
-    if (box.childElementCount > max) box.firstChild.remove();
     return n;
   }
 
   // Ăn mừng ở mép trên, chừa giữa màn hình cho trận đánh.
+  // Hai tin một lúc, tin sau xếp hàng: trả ba bốn việc liền thì vẫn đọc được từng việc.
   feat(cls, title, sub) {
-    const n = this.pop(this.feats, `feat ${cls}`, 2);
+    if (this.feats.childElementCount >= 2) return void this.later.push([cls, title, sub]);
+    const n = this.pop(this.feats, `feat ${cls}${this.later.length ? ' quick' : ''}`, 2);
+    n.addEventListener('animationend', (e) => e.target === n && this.later.length && this.feat(...this.later.shift()));
     el('b', '', n, title);
     el('span', '', n, sub);
   }
@@ -142,12 +158,15 @@ export class UI {
   }
 
   questDone(quest) {
+    const said = thanksOf(quest);
     this.feat('deed', quest.title, `Nhận ${rewardList(quest.reward).map((r) => r.text).join(', ')}`);
+    if (said) this.game.scenes?.say(said.name, said.text);
   }
 
-  banner(title, sub) {
+  /** `again`: vùng đã quen, chỉ một dòng nhỏ rồi tắt. */
+  banner(title, sub, again = false) {
     this.bannerNode?.remove();
-    const n = (this.bannerNode = el('div', 'banner'));
+    const n = (this.bannerNode = el('div', again ? 'banner again' : 'banner'));
     this.root.prepend(n); // nằm dưới các bảng
     el('div', 'banner-title', n, title);
     if (sub) el('div', 'banner-sub', n, sub);
@@ -262,7 +281,7 @@ export class UI {
 
   showDeath(onRevive) {
     const { cause, tip } = deathReport(this.game, this.game.lastFoe);
-    this.modal('death', 'Bạn Đã Gục Ngã', cause, { body: (box) => el('p', 'advice', box, tip), buttons: [{ label: this.game.rift?.inside ? `Đứng dậy, mất ${TOLL} giây` : 'Hồi sinh ở thành', run: onRevive }] });
+    this.modal('death', 'Bạn Đã Gục Ngã', cause, { body: (box) => el('p', 'advice', box, tip), buttons: [{ label: this.game.rift?.inside ? `Đứng dậy, mất ${TOLL} giây` : this.game.deeds?.refuge ? 'Tỉnh dậy bên bếp của Wulf' : 'Hồi sinh ở thành', run: onRevive }] });
   }
 
   showVictory(onRestart) {

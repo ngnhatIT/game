@@ -680,8 +680,11 @@ export const MOODS = {
   salt: { bed: 0.2, shift: 2, tone: 980, spread: 4, lead: 'glass', gap: [11, 20], air: [0.85, 0, 0], spot: 'saltpop' },
   harbor: { bed: 0.35, shift: -3, tone: 540, spread: 12, lead: 'shanty', gap: [10, 18], air: [0.45, 0.2, 0, 1], spot: 'buoy' },
   coral: { bed: 0.4, shift: -1, tone: 620, spread: 19, lead: 'sirens', gap: [9, 17], air: [0.15, 0, 0, 0.7], spot: 'bubble' },
+  mill: { bed: 0.3, shift: 0, tone: 660, spread: 10, lead: 'zither', gap: [9, 17], air: [0.8, 0, 0], spot: 'timber' }, // gió qua lúa, cối cọt kẹt
   wreck: { bed: 0.8, shift: -3, tone: 360, spread: 16, lead: 'musicbox', gap: [12, 21], air: [0.1, 0.1, 0, 0.5], spot: 'timber' },
   ferry: { bed: 0.6, shift: -5, tone: 420, spread: 5, lead: 'zither', gap: [9, 16], air: [0.2, 0, 0, 0.45], spot: 'knock' },
+  mine: { bed: 0.65, shift: -2, tone: 520, spread: 8, lead: 'horn', gap: [13, 22], air: [0.3, 0.05, 0, 0], spot: 'cart' },
+  bridal: { bed: 0.5, shift: 3, tone: 660, spread: 14, lead: 'musicbox', gap: [10, 18], air: [0.05, 0.05, 0, 0.4], spot: 'snip' },
 };
 const LEADS = {
   bell(v, r) {
@@ -750,6 +753,8 @@ const SPOTS = { // mỗi hàm một tiếng lẻ, phát thưa và nhỏ
   toll: (v) => v.metal(110, 5, 0.12, 0, [1, 1.19, 1.5, 2, 2.74]),
   anvil: (v) => { for (const at of [0, 0.7, 1.4]) v.metal(620, 1, 0.05, at + rand(0, 0.04), [1, 1.58, 2.76, 4.3]); },
   knuckle: (v) => { for (let i = 0; i < 5; i++) v.tone({ at: i * rand(0.07, 0.13), type: 'triangle', f: rand(520, 1100), to: 420, dur: 0.05, gain: 0.12 }); },
+  cart: (v) => { for (let i = 0; i < 7; i++) { const at = i * 0.27, k = 1 - Math.abs(i - 3) / 5; for (const d of [0, 0.07]) v.metal(300, 0.12, 0.05 * k, at + d, [1, 2.4]); v.noise({ at, f: 190, dur: 0.24, q: 1, gain: 0.3 * k }); } }, // goòng lăn qua mối ray rồi xa dần
+  snip: (v) => { for (const at of [0, 0.42, 0.8]) { v.noise({ at, f: 5200, dur: 0.05, q: 4, gain: 0.16 }); v.metal(2300, 0.09, 0.02, at + 0.06, [1, 1.7]); } }, // kéo cắt vải
   saltpop: (v) => { for (let i = 0; i < 4; i++) v.noise({ at: i * rand(0.05, 0.2), f: rand(2200, 4200), dur: 0.035, q: 3, gain: 0.3 }); },
   buoy: (v) => { for (const at of [0, 1.1, 1.75]) v.metal(233.1, 3.4, 0.07, at + rand(0, 0.12), [1, 1.19, 2.4, 3.1]); }, // chuông phao gõ theo sóng, không đều
   bubble: (v) => { for (let i = 0; i < 6; i++) { const f = rand(240, 620); v.tone({ at: i * rand(0.08, 0.2), f, to: f * 2.1, dur: 0.08, gain: 0.12, attack: 0.02 }); } },

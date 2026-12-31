@@ -4,8 +4,16 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from _a import *
 
-VEIL = fade(material('veil', (0.33, 0.45, 0.62), (0.22, 0.33, 0.52), 0.85, bump='weave', scale=55, strength=0.25, edge=(0.6, 0.76, 0.92), edge_amt=0.6), 'Z', 0.42, 0.1, (0.2, 0.55, 0.85), 0.14)
-LINEN = material('linen', (0.56, 0.59, 0.62), (0.46, 0.5, 0.55), 0.88, bump='weave', scale=60, strength=0.25, edge=(0.8, 0.84, 0.88), edge_amt=0.5)
+VEIL = fade(material('veil', (0.125, 0.195, 0.32), (0.07, 0.12, 0.235), 0.85, bump='weave', scale=55, strength=0.25, edge=(0.38, 0.52, 0.7), edge_amt=0.5), 'Z', 0.42, 0.1, (0.2, 0.55, 0.85), 0.14)
+LINEN = material('linen', (0.4, 0.42, 0.44), (0.27, 0.3, 0.34), 0.88, bump='weave', scale=60, strength=0.25, edge=(0.8, 0.84, 0.88), edge_amt=0.5)
+creased(VEIL, 14, (0.022, 0.05, 0.15), 1.3)
+creased(VEIL, 9, (0.035, 0.07, 0.18), 1.98, 0.85)  # nếp khăn từ đỉnh đầu
+patches(VEIL, 7, 0.56, 0.7, (0.24, 0.34, 0.46))  # sương muối bám loang
+muddy(patches(LINEN, 9, 0.52, 0.7, (0.2, 0.23, 0.28)), 0.42, (0.13, 0.17, 0.24), 0.35)
+_hoa = [[(0, 0.5), (0, 1.12)], [(-0.09, 0.86), (0.09, 0.86)]] + [[(0, 0.86), (0.12 * s, 0.86 + 0.12 * t)] for s in (1, -1) for t in (1, -1)] + [[(0.035, z + 0.035), (0, z), (-0.035, z + 0.035)] for z in (0.58, 0.66, 0.74, 0.98, 1.05)]
+stitched(VEIL, _hoa, 0.0065, (0.5, 0.62, 0.74), (-0.2, 0.2), (0.45, 1.2))  # thánh giá hoa băng thêu trên lưng
+for z, k, n, h in ((0.44, 0.008, 28, 0.035), (0.385, 0.005, 0, 0), (1.47, 0.007, 22, 0.03), (1.425, 0.0045, 0, 0), (1.83, 0.006, 16, 0.025)):  # chỉ thêu hoa băng ở gấu, vai và trán
+    braid(VEIL, z, k, (0.5, 0.62, 0.74), n, h)
 HABIT = fade(material('habit', (0.022, 0.042, 0.1), (0.014, 0.026, 0.065), 0.9, bump='weave', scale=45, strength=0.35, edge=(0.1, 0.18, 0.34), edge_amt=0.7), 'Z', 0.34, 0.08, (0.3, 0.6, 0.85), 0.12)
 ICE = material('ice', (0.16, 0.46, 0.74), (0.06, 0.25, 0.55), 0.2, bump='crack', scale=13, strength=0.35, edge=(0.65, 0.9, 1.0), edge_amt=0.4, glow=0.09)
 RIM = material('rim', (0.3, 0.75, 1.0), (0.3, 0.75, 1.0), 0.3, strength=0.0, glow=0.7)
@@ -23,7 +31,8 @@ def veil(u, v, grow=0.0):
     half = opening[i] + (opening[i + 1] - opening[i]) * k
     deg = half + (360 - 2 * half) * u
     a, low = math.radians(deg), max(0, v - 0.6)
-    r += grow + 0.05 * low * math.sin(a * 9) + 0.02 * max(0, math.cos(a)) * (v < 0.6)
+    r += grow - 0.085 * low * math.cos(a * 14) + 0.02 * max(0, math.cos(a)) * (v < 0.6)
+    r += 0.016 * math.cos(a * 9) * min(1, v * 3) * max(0, 0.35 - math.cos(a)) * (v < 0.75)  # nếp gom sau gáy
     z += 0.03 * math.sin(u * 31) * max(0, v - 0.8) * 3 - 0.13 * low * max(0, -math.cos(a))
     return C((math.sin(a) * r, math.cos(a) * r * (1.06 if v < 0.6 else 0.9) + f + 0.012, z))
 
@@ -34,7 +43,7 @@ def w_veil(u, v, p):
 
 
 W_YOKE = seg_weights(arm, SEGS, ['neck', 'chest', 'clav_R', 'clav_L'], 3)
-armor = [torso(HABIT), grid(30, 16, veil, VEIL, w_veil)]
+armor = [torso(HABIT), grid(44, 16, veil, VEIL, w_veil)]
 armor += [tube([veil(e, j / 14) for j in range(15)], [0.011, 0.011], SILVER, w_veil, seg=5, n=20) for e in (0.0, 1.0)]
 
 
@@ -65,10 +74,10 @@ armor += [tube([halo((math.sin(a) * k, 0, math.cos(a) * k)) for k in (0.13, 0.23
 
 # ---------- áo dài ----------
 armor += coat(HABIT, 0, 360, 0.05, 0.04, 0.018, folds=12, nu=44, nv=10)
-armor += coat(VEIL, 46, 178, 0.07, 0.12, 0.042, folds=10, nu=22, nv=10, trim=SILVER) + coat(VEIL, 182, 314, 0.07, 0.12, 0.042, folds=10, nu=22, nv=10, trim=SILVER)
+armor += pleat(coat(VEIL, 46, 178, 0.07, 0.12, 0.042, folds=10, nu=26, nv=10, trim=SILVER) + coat(VEIL, 182, 314, 0.07, 0.12, 0.042, folds=10, nu=26, nv=10, trim=SILVER), 14, 0.02, 1.0)
 armor += coat(LINEN, -19, 19, 0.17, 0.05, 0.045, nu=8, nv=9, trim=SILVER)
 armor += [grid(8, 5, lambda u, v: C(((u - 0.5) * (0.15 + 0.03 * v), 0.165 - 0.018 * v - 0.12 * abs(u - 0.5) ** 2, 1.4 - 0.32 * v)), LINEN, lambda u, v, p: W_TORSO(p))]
-tail = cape(VEIL, 0.1, 0.12, 0.95, trim=SILVER)
+tail = pleat(cape(VEIL, 0.1, 0.12, 0.95, nu=26, trim=SILVER), 14, 0.032, 1.35, 0.1)
 for p in tail[:1]:  # lật mặt ra sau lưng, nếu không bóng khe nướng đen cả tà
     p.faces = [tuple(reversed(f)) for f in p.faces]
 armor += tail
@@ -110,4 +119,4 @@ for f, u, df, du, r in ((0.0, 1.2, -0.06, 0.32, 0.04), (0.17, 1.3, 0.0, 0.22, 0.
     weapon.append(crystal((0, f, u - 0.03), (0, f + df, u + du), r, ICE, 'weapon', seg=5, waist=0.4, o=O))
 weapon += [crystal((0.0, 0, 1.0), (x, f, u), 0.03, ICE, 'weapon', seg=5, waist=0.5, o=O) for x, f, u in ((0.09, 0.03, 1.22), (-0.09, 0.02, 1.2), (0.07, -0.04, 0.84), (-0.07, 0.04, 0.82))]
 weapon += [shaft([(0, 0, z), (0, 0, z + 0.03)], [0.034, 0.034], SILVER, seg=8, n=1) for z in (0.7, 0.85)] + [crystal((0, 0, -0.95), (0, 0, -1.13), 0.036, ICE, 'weapon', seg=6, waist=0.3, o=O)]
-finish_outfit(armor, weapon)
+finish_outfit(armor, weapon, 82)

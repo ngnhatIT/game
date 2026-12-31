@@ -20,7 +20,7 @@ test('việc nào khép rồi cũng để lại thứ nhìn thấy được, ng�
     }
     for (const pick of picks) {
       const g = await makeGame({ chapter: 'end', deeds: {} }), mine = d.stay.filter((s) => !s.pick || s.pick === pick);
-      assert.ok(mine.length || d.id === 'emptyslot' || d.id === 'letters', `${d.id} ngả ${pick} không đổi gì`);
+      assert.ok(mine.length, `${d.id} ngả ${pick} không đổi gì`);
       shut(g, d.id, pick);
       g.deeds.load(wire(g.deeds.save()));
       for (const s of mine) {

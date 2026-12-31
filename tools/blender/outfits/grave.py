@@ -6,12 +6,17 @@ from _a import *
 
 GREEN = (0.045, 0.09, 0.016)
 LODEN = material('loden', (0.085, 0.115, 0.04), (0.045, 0.066, 0.028), 0.93, bump='weave', scale=40, strength=0.45, edge=(0.24, 0.24, 0.12), edge_amt=0.7)
+muddy(patches(creased(LODEN, 13, (0.012, 0.02, 0.008), 0.98), 6, 0.55, 0.64, (0.05, 0.1, 0.015)), 0.46, (0.085, 0.06, 0.036), 0.3)  # rêu loang, bùn mộ bám nửa váy
+PATCH = material('patch', (0.17, 0.125, 0.075), (0.1, 0.075, 0.045), 0.95, bump='weave', scale=60, strength=0.5, edge=(0.34, 0.27, 0.17), edge_amt=0.7)
 EARTH = material('earth', (0.075, 0.05, 0.03), (0.042, 0.03, 0.02), 0.94, bump='weave', scale=48, strength=0.4, edge=(0.22, 0.16, 0.09), edge_amt=0.6)
 MOSS = material('moss', GREEN, (0.022, 0.046, 0.01), 0.98, scale=70, strength=0.6, edge=(0.085, 0.15, 0.035), edge_amt=0.7)
 TOMB = patches(material('tomb', (0.17, 0.18, 0.165), (0.09, 0.105, 0.09), 0.88, bump='crack', scale=12, strength=0.8, edge=(0.36, 0.38, 0.33), edge_amt=0.8), 9, 0.54, 0.62, GREEN)
 FELT = patches(material('felt', (0.06, 0.042, 0.028), (0.035, 0.026, 0.019), 0.95, bump='weave', scale=48, strength=0.4, edge=(0.17, 0.13, 0.08), edge_amt=0.6), 7, 0.53, 0.6, GREEN)
+ROPEY = material('ropey', (0.4, 0.33, 0.21), (0.28, 0.22, 0.13), 0.95, strength=0.2)
 RUST = material('rust', (0.17, 0.13, 0.1), (0.13, 0.065, 0.03), 0.6, 0.75, bump='hammer', scale=40, strength=0.4, edge=(0.5, 0.42, 0.34), edge_amt=0.8)
 SPADE = material('spade', (0.36, 0.37, 0.36), (0.2, 0.19, 0.17), 0.36, 0.95, bump='crack', scale=18, strength=0.25, edge=(0.8, 0.82, 0.78), edge_amt=0.8)
+scuffed(RUST, (0.4, 0.35, 0.28), (0.12, 0.05, 0.022), 0.9)
+scuffed(SPADE, (0.6, 0.6, 0.57), (0.13, 0.085, 0.05), 0.8)
 ASHWOOD = material('ashwood', (0.36, 0.26, 0.16), (0.22, 0.15, 0.09), 0.8, bump='crack', scale=20, strength=0.5)
 SOUL = material('soul', (0.6, 0.9, 0.4), (0.5, 0.8, 0.3), 0.4, strength=0.0, glow=1.0)
 WAX = material('wax', (0.62, 0.58, 0.42), (0.5, 0.45, 0.3), 0.5, strength=0.1)
@@ -81,7 +86,9 @@ def candle(p, h, w):
 
 armor = [torso(LEATHER), *hat(), *collar(), *belt(LEATHER, RUST, 0.03), pouch(0.17, 0.08, 0.96, 1.1), pouch(0.06, 0.155, 0.98, 0.7)]
 armor += [cowl(LODEN, 0.335, 1.22, 0.05), cowl(EARTH, 0.27, 1.36, 0.03)]
-armor += coat(LODEN, 24, 178, 0.13, 0.14, 0.05, folds=7, nu=24, nv=9) + coat(LODEN, 182, 336, 0.13, 0.14, 0.05, folds=7, nu=24, nv=9)
+armor += pleat(coat(LODEN, 24, 178, 0.13, 0.14, 0.05, folds=9, nu=32, nv=9, trim=EARTH) + coat(LODEN, 182, 336, 0.13, 0.14, 0.05, folds=9, nu=32, nv=9, trim=EARTH), 13, 0.022, 0.98, 0.08)
+for a, z, q, t in ((84, 0.56, (0.17, 0.19), 8), (112, 0.38, (0.13, 0.13), -12), (258, 0.42, (0.17, 0.16), -9), (232, 0.64, (0.13, 0.14), 10), (160, 0.5, (0.12, 0.17), 5)):
+    armor += patch(a, z, q, 0.05, PATCH, ROPEY, t, 13, 0.022, 0.98)
 armor += coat(EARTH, -40, 40, 0.34, 0.1, 0.014, nu=12, nv=7)
 armor += both(sleeve(LODEN, 0.022, EARTH, 0.016) + [curve([(0.52, 0.0, 1.15), (0.555, 0.004, 1.115)], [0.088, 0.09], LEATHER, 'fore_R', seg=12, n=1)])
 # Khăn đay quấn cổ
@@ -129,4 +136,4 @@ weapon += [shaft([(0, 0.045, 1.14), (0, 0.052, 1.3), (0, 0.035, 1.42)], [0.026, 
 weapon += cleaver([(0, 0.04, 1.1), (0, 0.45, 1.2), (0, 0.88, 1.03), (0, 1.16, 0.62)], [(0, 0.04, 0.94), (0, 0.42, 1.02), (0, 0.8, 0.86), (0, 1.15, 0.6)], 0.042, SPADE, SPADE, n=16, jag=0.18, ends=(1, 0.3))
 weapon += [slab([(-0.014, -0.022), (0.014, -0.022), (0.014, 0.022), (-0.014, 0.022)], 0.05, SOUL, 'weapon', (0, f, u), bevel=0.003, **{**IN_BLADE, 'roll': r})[i] for f, u, r in ((0.24, 1.1, 40), (0.42, 1.115, 50), (0.6, 1.085, 62)) for i in (0, 1)]
 weapon += [shaft([(0, 0, -0.96), (0, 0, -1.0), (0, 0, -1.12)], [0.03, 0.03, 0.004], RUST, seg=6, n=3)]
-finish_outfit(armor, weapon)
+finish_outfit(armor, weapon, 82)

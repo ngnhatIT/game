@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { yawTo } from '../entities/actor.js';
 import { ball, box, cyl, makeMaterial, mat, ring, robe, rock, surf, tube } from '../entities/models/kit.js';
 import { PAGES, spotsOf } from '../rpg/pages.js';
+import { roadOf } from '../rpg/wayside.js';
 import { build, solid } from './portal.js';
 import { Relic } from './shrines.js';
 
@@ -73,9 +75,12 @@ class Scrap extends Relic {
   }
 }
 
+const SHOVELS = 7, SWING = [0.5, 0.35]; // số xẻng đất; giây vung, giây thu
+/** Cái huyệt nhỏ sát tường thành: mỗi lần bấm F là một xẻng, xẻng cuối thì ký ức mới diễn. shortcut: số xẻng không lưu, tải lại ván thì đổ lại từ đầu. */
 class Grave extends Relic {
   constructor(game, record, { x, z }) {
-    super(game, record.group, { x: 0, z: 0 }, CANDLE, { x, z, r: 1.2, kind: 'grave', name: 'Huyệt nhỏ', use: () => game.ui.tale.bury() });
+    super(game, record.group, { x: 0, z: 0 }, CANDLE, { x, z, r: 1.2, kind: 'grave', name: 'Huyệt nhỏ', use: () => this.dig() });
+    this.dug = 0;
     const part = (fn) => solid(build(fn), this.mat, this.root);
     part((k) => {
       k.add(cyl(0.36, 0.36, 0.16, 18), STONE, [0, 0.72, -1.12], [Math.PI / 2, 0, 0], 1, true);
@@ -93,12 +98,26 @@ class Grave extends Relic {
     const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2).scale(0.53, 1, 0.88), new THREE.MeshBasicMaterial({ color: 0x020202 }));
     hole.position.set(0, 0.04, 0.02);
     this.pit.add(hole);
+    this.earth = part((k) => k.add(heap(), LOAM, [0, -0.08, 0.05], [0, 0, 0], [0.62, 0.36, 1.02], true));
     this.mound = part((k) => {
-      k.add(heap(), LOAM, [0, -0.08, 0.05], [0, 0, 0], [0.62, 0.36, 1.02], true);
       candle(k, 0, 0.3, 0.52); candle(k, 0.24, 0.62, 0.36);
       for (let i = 0; i < 7; i++) k.add(ball(0.05, 7, 5), mat(0xe8e2f2, 0, 0.6, 0.1), [Math.sin(i * 1.9) * 0.42, 0.2 + (i % 2) * 0.04, 0.05 + Math.cos(i * 2.3) * 0.6], [0, 0, 0], [1, 0.6, 1]);
     });
     this.halo.position.y = 0.5;
+  }
+
+  dig() {
+    const { player: p, audio, ui, camera } = this.game;
+    if (this.dug >= SHOVELS) return ui.tale.bury(); // đang đọc mà bị cắt ngang thì đất vẫn đầy, chỉ nghe lại
+    if (p.act) return;
+    p.yaw = yawTo(p, this.target);
+    p.perform('attack', ...SWING, () => {
+      if (!this.ready) return;
+      audio.play('slam', this.target); // nghe như một tiếng gõ cửa
+      camera.shake(0.12);
+      if (++this.dug < SHOVELS) ui.toast(`Lấp huyệt: ${this.dug}/${SHOVELS} xẻng`, '#ffd9a0', 'grave');
+      else ui.tale.bury();
+    });
   }
 
   update(dt, near) {
@@ -106,6 +125,10 @@ class Grave extends Relic {
     this.ready = Boolean(story?.digging);
     this.pit.visible = !filled;
     this.mound.visible = filled;
+    const k = filled ? 1 : this.dug / SHOVELS;
+    this.fill = (this.fill ?? k) + (k - (this.fill ?? k)) * Math.min(1, dt * 7);
+    this.earth.visible = this.fill > 0.03;
+    this.earth.scale.set(0.6 + 0.4 * this.fill, Math.max(0.02, this.fill), 0.6 + 0.4 * this.fill);
     this.glow(dt, this.ready, near === this.target);
     this.aura.scale.setScalar(1.5);
     if (filled) this.u.uGlow.value = 1; // nến trên mộ cháy mãi
@@ -115,7 +138,7 @@ class Grave extends Relic {
 /** Mảnh thư và cái huyệt của vùng đang dựng; nhặt hay chưa chỉ nằm trong `game.story`. */
 export class Keepsakes {
   constructor(game, record) {
-    this.list = [];
+    Object.assign(this, { game, map: record.map, list: [], moved: record.map.region !== 'wild' });
     if (!PAGES.some((p) => p.region === record.map.region)) return;
     const { pages, grave } = spotsOf(record.map);
     this.list = pages.map((o) => new Scrap(game, record, o));
@@ -123,7 +146,14 @@ export class Keepsakes {
   }
 
   get targets() { return this.list.filter((o) => o.ready).map((o) => o.target); }
-  update(dt, near) { for (const o of this.list) o.update(dt, near); }
+  update(dt, near) {
+    if (!this.moved && this.game.deeds) { // tờ giấy đầu tiên nằm ngay lề đường ra hang, không nằm giữa bãi xa
+      this.moved = true;
+      const at = roadOf(this.map, 'wild', this.game.deeds.plan).page, first = this.list.find((o) => o.id === 'diary1');
+      if (at && first) { Object.assign(first.target, at); first.root.position.set(at.x, 0, at.z); }
+    }
+    for (const o of this.list) o.update(dt, near);
+  }
 }
 
 /** Đổi thay trong thành sau khi chọn: cây xẻng dựng giữa mấy nấm mộ, hoặc cái chuông nhỏ treo cạnh giếng. Dựng sẵn cả hai lúc nạp, chỉ bật tắt. */

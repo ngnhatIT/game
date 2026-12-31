@@ -30,6 +30,9 @@ export const PLACES = {
   wreck: { x: 767, y: 112, r: 50, h: 58, s: 0.9 },
   coral: { x: 400, y: 200, r: 80, h: 96 },
   ferry: { x: 190, y: 196, r: 78, h: 96 },
+  mill: { x: 396, y: 552, r: 52, h: 84, s: 0.9 },
+  mine: { x: 1080, y: 132, r: 46, h: 64, s: 0.9, name: 'Mỏ Số Bốn' },
+  bridal: { x: 290, y: 98, r: 46, h: 58, s: 0.9, side: true },
 };
 /** Khung chữ của nhãn trên hải đồ, để test canh không nhãn nào đè nhau. Chữ 19 đơn vị, bề ngang ước từ số chữ. */
 export function labelBox(id) {
@@ -87,7 +90,15 @@ const mast = (x, y, h, sail = false) => [ink(`M${x} ${y}V${y - h}M${x - h * 0.22
 const vault = (inner) => [fill('M-64 -1C-68 -20 -66 -44 -58 -50H58C67 -44 68 -18 63 0Z', '#5b4029'), solid('M-56 -5V-26C-56 -40 -44 -45 0 -45C44 -45 56 -40 56 -26V-5Z', '#1d120c', 1.8), many(9, (i) => ink(`M${-50 + i * 12.5} ${-46 - (i % 2)}l3 -5`, 1, '#2b1a10')), ink('M-56 -5H56', 1.4, '#8a6a45'), inner];
 const BONE = '#dcc596';
 
+/** Cối xay gió nhìn chếch: tháp loe chân, mũ chóp, bốn cánh có khung vải. `turn`: góc cánh. */
+const windmill = (x, y, s, turn) => at(x, y, s, solid('M-11 0L-7 -40H7L11 0Z', '#d6c39a', 1.5 / s), hatch(3, -37, 6, -4, 8, 4, 2, 0.9 / s), fill('M-3 0V-8A3 3 0 0 1 3 -8V0Z'), solid('M-9 -40L0 -54L9 -40Z', '#7d5338', 1.4 / s),
+  `<g transform="translate(-1 -43) rotate(${turn})">${many(4, (i) => `<g transform="rotate(${i * 90})">${solid('M1 -6H8V-31H1Z', '#e6d3a6', 1.1 / s)}${ink('M0 0V-33M1 -14H8M1 -22H8', 1.2 / s)}</g>`).join('')}</g>`, ball(-1, -43, 2));
 const PICTURES = {
+  mill: () => { const r = noise(61); return [wash(0, -12, 58, 26, '#c69a3c', 0.75), hump(-14, -14, 74, 20), hump(26, -10, 60, 16),
+    windmill(-22, -20, 0.62, 12), windmill(12, -14, 1.05, 31),
+    many(26, (i) => { const x = -54 + (i % 13) * 9 + r() * 4, y = (i < 13 ? -5 : 5) + r() * 4; return ink(`M${n1(x)} ${n1(y)}v-9m0 2l-2.5 -3m2.5 3l2.5 -3`, 1.1, '#6d4a16'); }),
+    solid('M-50 0C-50 -14 -30 -14 -30 0Z', '#d2a955', 1.4), hatch(-40, -9, -34, -3, 3, 4, 3), // đụn rơm
+    ink('M42 6V-16M34 -11H50', 2.2), ball(42, -19, 3.2, '#d2a955'), ink('M37 -22H47', 1.8)]; }, // bù nhìn
   town: () => [wash(0, -30, 88, 34, '#a9773f', 0.45),
     tower(-22, -30, 14, 54, 26), house(-60, -28, 22, 14), house(34, -30, 24, 18, '#7a5a44'), house(4, -34, 20, 20), house(-46, -22, 24, 14, '#75503a'), house(20, -20, 20, 14), house(52, -22, 18, 11),
     tower(6, -30, 11, 34, 16), smoke(47, -56, 0.72),
@@ -148,6 +159,15 @@ const PICTURES = {
     many(5, (i) => { const x = -30 + i * 16, y = -17 - Math.sin((i / 4) * 3) * 3; return [ink(`M${x} ${y}V${y - 15}`, 1.5), ball(x, y - 18, 8, '#ffc46a', 'opacity=".35"'), solid(`M${x - 3} ${y - 22}h6v7h-6Z`, '#ffdf9a', 1.1)]; }),
     // con đò, người chống sào, một chỗ trống
     solid('M-30 -4C-22 7 20 7 32 -6L22 -3H-20Z', '#a07a50', 1.7), at(14, -3, 0.62, solid('M-9 0C-11 -20 -9 -36 -3 -42C-7 -52 7 -54 6 -43C12 -36 12 -18 10 0Z', '#2b211a', 2)), ink('M27 -56L16 12', 2), ink('M-18 -4V-11H-6V-4M-18 -11V-18', 1.6), ink('M-60 0h18M36 4h20M-40 8h14M10 11h22', 1, '#7e8b96')],
+  // giá trục trên miệng mỏ, đường ray chạy ra, goòng đầy muối
+  mine: () => [wash(0, -14, 52, 26, '#e3b9ab', 0.95), solid('M-48 3C-46 -14 -36 -24 -22 -26C-10 -34 8 -34 18 -26C34 -24 46 -12 48 3Z', '#ecd6ca', 1.7), hatch(24, -22, 40, -6, 5, -4, 9),
+    solid('M-16 3V-10C-16 -22 12 -22 12 -10V3Z', '#8a6440', 1.5), fill('M-11 3V-9C-11 -17 7 -17 7 -9V3Z', '#1c130d'),
+    ink('M-22 -25L-6 -60M18 -25L2 -60M-17 -36H13M-13 -46H9M-22 -25L9 -46M18 -25L-13 -46', 2), `<circle cx="-2" cy="-61" r="8.5" fill="#caa46a" stroke="${INK}" stroke-width="1.8"/>`, ink('M-10.5 -61H6.5M-2 -69.5V-52.5M-8 -67L4 -55M-8 -55L4 -67', 0.9), ink('M-2 -53V-22', 1),
+    ink('M-6 3L-20 12M2 3L-8 13M-7 5H1M-11 8H-3M-16 11H-7', 1.3), at(28, 6, 1, ball(-7, 0, 3), ball(7, 0, 3), solid('M-13 -4L-11 -15H11L13 -4Z', '#7a5a3e', 1.5), solid('M-10 -15C-8 -23 -2 -20 0 -24C4 -20 9 -22 10 -15Z', '#f7ebe2', 1.1)), ball(-20, -8, 2.4, '#ffd06a'), ink('M-20 -10V-15H-15', 1.1)],
+  // căn nhà vỏ sò, khăn dài phủ từ mái ra tận bến, kim chỉ dựng bên cửa
+  bridal: () => [wash(0, -14, 52, 28, '#a85a68', 0.6), solid('M-34 2V-26C-34 -50 -14 -56 0 -58C14 -56 34 -50 34 -26V2Z', '#cdb2a6', 1.8), ink('M0 -58V-34M0 -58C-10 -50 -14 -42 -15 -33M0 -58C10 -50 14 -42 15 -33M0 -58C-20 -50 -27 -40 -28 -30M0 -58C20 -50 27 -40 28 -30', 1), ink('M-35 -29C-28 -35 -22 -34 -15 -31C-8 -36 8 -36 15 -31C22 -34 28 -35 35 -29', 1.6),
+    fill('M-9 2V-14C-9 -26 9 -26 9 -14V2Z', '#1c130d'), solid('M-3 -8C-10 -12 -8 -22 0 -23C8 -22 10 -12 3 -8C6 -2 20 4 34 8C16 12 -16 12 -30 8C-16 4 -6 -2 -3 -8Z', '#f3ece2', 1.3), ink('M-1 -7C-4 0 -12 5 -20 8M1 -7C4 0 12 5 22 8M0 -6V10', 0.8), ball(-22, -14, 3, '#ffd9a0'), ball(22, -14, 3, '#ffd9a0'),
+    ink('M44 4L38 -40', 2.4), ink('M44 4L38 -40', 0.8, '#efe0bd'), ink('M38.5 -36C30 -46 46 -52 40 -44C34 -34 52 -30 45 -18C42 -12 50 -8 47 0', 1.4, '#a3283c'), ink('M-34 -26L-43 -36L-41 -46M-43 -36L-50 -39M-36 -14L-46 -20M34 -28L41 -34', 2.4, '#a8505e'), ink('M-40 7q4 -3 8 0M-28 11q4 -3 8 0', 1)],
 };
 
 const COAST = [[70, 335], [160, 300], [262, 316], [372, 288], [470, 304], [560, 282], [655, 298], [745, 274], [900, 268], [1000, 300], [1066, 356], [1040, 418], [1072, 476], [1016, 536], [1024, 606], [972, 664], [990, 742], [936, 802], [946, 872], [760, 884], [520, 876], [300, 888], [110, 872], [92, 800], [58, 724], [84, 640], [52, 560], [80, 480], [56, 400]];
@@ -160,6 +180,12 @@ export function routes() {
 }
 const mid = (id) => { const p = PLACES[id]; return [p.x, p.y - p.h * 0.28]; };
 const TUNNEL = 'M172 712C250 706 330 730 420 726C500 722 532 690 534 620C536 556 548 512 604 505C640 500 640 462 660 444'; // đường ngầm Nhà Thờ Chìm sang Hầm Cốt, luồn dưới các vùng
+/** Mọi đường ngầm: hai đầu và nét vẽ. */
+const TUNNELS = [
+  ['sunken', 'ossuary', TUNNEL],
+  ['foundry', 'icehall', 'M121 436C118 494 190 512 300 506C400 500 470 498 560 500C690 504 780 508 870 498C940 490 968 482 985 474'], // ống gió lò đúc, vòng dưới Tu Viện
+  ['mine', 'bridal', 'M1054 92C1040 52 960 42 860 44C740 46 620 40 520 42C430 44 372 44 322 60'], // lối đào của bà thợ may, men mép biển phía bắc
+];
 const dug = ([a, b]) => REGIONS[a].side && REGIONS[b].side && REGIONS[a].links[0] !== b && REGIONS[b].links[0] !== a;
 function road([a, b]) {
   const [x0, y0] = mid(a), [x1, y1] = mid(b), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), k = a.startsWith('crypt') || b.startsWith('crypt') ? 0 : l * 0.09 * (x0 < x1 ? 1 : -1);
@@ -227,7 +253,7 @@ export function chartArt() {
       // đáy biển cạn, rồi đất liền đè lên
       g('filter="url(#bo)"', shore(bed, 0.8), fill(bed, '#d3b592'), shore(coast, 1).map((p) => p.replaceAll(SEA, '#c9a987')), fill(coast, PAPER), ink(coast, 2.2)),
       g('opacity=".5" filter="url(#tay)"', many(150, () => { const x = 70 + r() * 1010, y = 48 + r() * 232, s = 7 + r() * 9; return ink(`M${n1(x)} ${n1(y)}l${n1(s)} ${n1(-s * 0.4)}l${n1(s * 0.8)} ${n1(s * 0.5)}M${n1(x + s)} ${n1(y - s * 0.4)}l${n1(-s * 0.2)} ${n1(-s * 0.7)}`, 0.8); })),
-      wash(230, 640, 190, 130, '#6b7a45', 0.4, 'vung'), wash(230, 400, 190, 90, '#7a4d35', 0.42, 'vung'), wash(560, 430, 160, 80, '#7f8590', 0.3, 'vung'), wash(880, 380, 210, 90, '#b9d0d0', 0.62, 'vung'), wash(900, 170, 210, 100, '#f0d3c8', 0.6, 'vung'), wash(640, 180, 150, 90, '#5c8288', 0.42, 'vung'), wash(400, 160, 150, 90, '#96709a', 0.42, 'vung'), wash(170, 150, 150, 100, '#343c46', 0.55, 'vung'), wash(850, 640, 90, 90, '#7a58a0', 0.4, 'vung'), wash(520, 640, 230, 90, '#a58a4c', 0.4, 'vung'),
+      wash(230, 640, 190, 130, '#6b7a45', 0.4, 'vung'), wash(230, 400, 190, 90, '#7a4d35', 0.42, 'vung'), wash(400, 540, 90, 50, '#c79c42', 0.45, 'vung'), wash(560, 430, 160, 80, '#7f8590', 0.3, 'vung'), wash(880, 380, 210, 90, '#b9d0d0', 0.62, 'vung'), wash(900, 170, 210, 100, '#f0d3c8', 0.6, 'vung'), wash(640, 180, 150, 90, '#5c8288', 0.42, 'vung'), wash(400, 160, 150, 90, '#96709a', 0.42, 'vung'), wash(170, 150, 150, 100, '#343c46', 0.55, 'vung'), wash(850, 640, 90, 90, '#7a58a0', 0.4, 'vung'), wash(520, 640, 230, 90, '#a58a4c', 0.4, 'vung'),
       g('filter="url(#tay)"', scatter(),
         routes().filter((l) => !dug(l)).map((l) => [ink(road(l), 5.5, '#dcc08e', 'opacity=".55"'), ink(road(l), 2.3, '#4a2412', `stroke-dasharray="${REGIONS[l[1]].side ? '2 6' : '10 7'}"`)]),
         // giếng hầm cắt dọc ngay dưới thành
@@ -254,7 +280,7 @@ export function fogArt(seen, near) {
 <filter id="xoay" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .008" numOctaves="4" seed="8"/><feColorMatrix values="0 0 0 0 .06 0 0 0 0 .035 0 0 0 0 .02 3.2 0 0 0 -1.5"/></filter>
 <mask id="lo"><g filter="url(#mo)"><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="#fff"/>${[...near].map((id) => hole(id, '#7a7a7a', 0.95)).join('')}${clear}${[...seen].map((id) => hole(id, '#000', 1)).join('')}<ellipse cx="1120" cy="690" rx="120" ry="330" fill="#000"/><ellipse cx="1070" cy="826" rx="190" ry="90" fill="#000"/></g></mask>`;
   // Đường ngầm là bí mật: chỉ hiện khi đã xuống một trong hai hầm. Đi hết mọi nơi thì sương tan hẳn.
-  const tunnel = seen.has('sunken') || seen.has('ossuary') ? [ink(TUNNEL, 1.6, '#4a2412', 'stroke-dasharray="9 8"'), `<path d="${TUNNEL}" fill="none" stroke="#4a2412" stroke-width="7" stroke-dasharray="1.6 15.4" stroke-dashoffset="4"/>`].join('') : '';
+  const tunnel = TUNNELS.filter(([a, b]) => seen.has(a) || seen.has(b)).map(([, , d]) => [ink(d, 1.6, '#4a2412', 'stroke-dasharray="9 8"'), `<path d="${d}" fill="none" stroke="#4a2412" stroke-width="7" stroke-dasharray="1.6 15.4" stroke-dashoffset="4"/>`]).flat().join('');
   if (Object.keys(PLACES).every((id) => seen.has(id))) return url(doc(tunnel, defs));
   return url(doc(`${tunnel}<g mask="url(#lo)"><rect x="27" y="27" width="${W - 54}" height="${H - 54}" fill="#3a281a" opacity=".965"/><g><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#may)" opacity=".5"/><rect x="27" y="27" width="${W - 54}" height="${H - 54}" filter="url(#xoay)" opacity=".7"/></g></g>`, defs));
 }

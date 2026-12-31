@@ -193,6 +193,10 @@ function relic(b, rng, extra) {
 function skyline(b, rng) {
   const [x, y, z] = b.frame.elements.slice(12), kind = rng.int(0, 2), c = tone(LIME, 0.72);
   b.at(x, y - 0.6, z, Math.PI / 4 + rng.range(-0.12, 0.12));
+  if (b.prop(['da_cua', 'da_tru1', 'da_tru0'][kind], [0, 0, 0], 0, [1, 1, 1], tone(LIME, 1.15))) {
+    b.prop('cliff_block3', [0, 0.25, 0.1], 0, [kind ? 0.8 : 1.5, 1.2, 1], tone(LIME, 0.85)); // móng ăn vào vách, không hở chân chỗ dốc
+    return;
+  }
   // Móng cắm sâu vào sườn vách để không hở chân chỗ dốc.
   if (kind === 1) for (const s of [-1, 1]) b.add(DRUM, [s * 1.1, -2, 0], [0.55, 4.2, 0.55], c, null, false);
   else b.add(SHAPE.box, [0, -1.8, 0], [kind ? 2 : 3.4, 3.8, kind ? 2 : 0.8], c, null, false);
@@ -279,6 +283,7 @@ function belfry(b, rng, extra) {
   limb(b, [-2.3, 4.1, 1.7], [2.2, 4.35, -1.6], 0.2, tone(OAK, 0.9)); limb(b, [-2.2, 4.0, -1.5], [0.5, 4.15, 0.3], 0.15, tone(OAK, 0.75));
   b.add(SHAPE.box, [-0.05, 3.85, 0.1], [0.5, 0.5, 0.5], IRON, [0, 0.6, 0.1], false);
   pose(b, extra, [0.42, 1.72, 0.75], [0.42, 0, 0.32], 1.18, () => {
+    if (b.prop('canh_bell')) return;
     b.add(BELL, [0, 0, 0], [1, 1, 1], VERDIGRIS, null, false).add(BELL_IN, [0, 0, 0], [0.97, 1, 0.97], [0.05, 0.07, 0.08], null, false);
     for (const band of BANDS) b.add(band, [0, 0, 0], [1.01, 1, 1.01], tone(VERDIGRIS, 1.5), null, false);
     b.add(SHAPE.ball, [0, 0.02, 0], [0.2, 0.24, 0.2], IRON, null, false).add(SHAPE.stick, [0, 0.7, 0], [0.04, 1.4, 0.04], IRON, null, false).add(SHAPE.rib, [0, 1.75, 0], [0.24, 0.26, 0.9], tone(IRON, 1.6), null, false);
@@ -322,6 +327,7 @@ export default {
     apse: baked(apse, ['abbey_apse0'], { spin: 0, k: [1, 1], plus: (b, rng, extra) => raise(b, rng, extra, -0.6, 0.14, -0.6, () => { for (let i = 0; i < 6; i++) candle(b, rng, extra, Math.cos(i * 2.4) * 0.12 * i ** 0.6, 0, Math.sin(i * 2.4) * 0.12 * i ** 0.6, rng.range(0.15, 0.45)); }) }),
     altar: baked(altar, ['abbey_altar0'], { spin: 0, k: [1, 1], plus: (b, rng, extra) => raise(b, rng, extra, 0, 1.36, -0.2, () => { for (const x of [-0.8, -0.6, 0.55, 0.78]) candle(b, rng, extra, x, 0, rng.range(-0.2, 0.2), rng.range(0.15, 0.45)); }) }),
   },
+  moss: [0.085, 0.11, 0.05, 0.5],
   pebble: 'abbey_pebble',
   dress: meadow,
   scatter: {
