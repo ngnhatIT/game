@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Decals, bakeMarks } from '../src/fx/decals.js';
+import { Decals, bakeMarks, bakeWays } from '../src/fx/decals.js';
 import { Debris } from '../src/fx/debris.js';
 import { createDropVisual } from '../src/fx/visuals.js';
 import { fxMaterial } from '../src/fx/particles.js';
@@ -49,8 +49,8 @@ test('vết trên đất: clear xóa hết, đồng hồ lùi về 0 cũng vậy
 });
 
 test('hoa văn nướng sẵn: có nứt, máu, cháy và không chạm mép ô vuông', () => {
-  const n = 128, px = bakeMarks(n);
-  for (let c = 0; c < 3; c++) {
+  const n = 128;
+  for (const px of [bakeMarks(n), bakeWays(n)]) for (let c = 0; c < 3; c++) {
     let on = 0, rim = 0;
     for (let i = 0; i < n * n; i++) {
       const x = i % n, y = (i / n) | 0, v = px[i * 4 + c] > 127;
@@ -161,4 +161,11 @@ test('vết trên đất: đông quá thì dấu cũ mờ dần nhường chỗ,
     for (let i = 0; i < 96; i++) if (a[i * 4 + 1] !== before[i][0]) assert.ok(before[i][1] < 0.3, `đè lên dấu còn ${before[i][1]} giây`);
   }
   assert.ok(Array.from({ length: 96 }, (_, i) => a[i * 4 + 2]).every((v) => v <= 15.001));
+});
+
+test('vết nứt: dáng theo hệ của màu, màu lạ là đá, `way` thì đè', () => {
+  const d = new Decals(scene()), ways = [0xff6a1a, 0x12a070, 0x4ab4ff, 0xffa632].map((color, i) => (d.add(0, 0, { kind: 'crack', color }), d.color.array[i * 4 + 3]));
+  assert.deepEqual(ways, [0, 1, 2, 3]);
+  d.add(0, 0, { kind: 'crack', color: 0xff6a1a, way: 'stone' });
+  assert.equal(d.color.array[19], 1);
 });

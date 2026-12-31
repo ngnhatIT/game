@@ -3,8 +3,8 @@
 
 /** `id` khớp nhánh trong SCAR_GLSL, `life` là giây. */
 export const SCARS = {
-  burn: { id: 1, life: 3.6 }, venom: { id: 2, life: 4 }, blood: { id: 3, life: 4 },
-  holy: { id: 4, life: 3 }, frost: { id: 5, life: 3.2 }, shock: { id: 6, life: 2.2 },
+  burn: { id: 1, life: 4 }, venom: { id: 2, life: 4 }, blood: { id: 3, life: 4 },
+  holy: { id: 4, life: 4 }, frost: { id: 5, life: 4 }, shock: { id: 6, life: 3 },
 };
 
 const known = new Map();
@@ -27,7 +27,7 @@ export function scarOf(hex) {
 }
 
 /** Độ đậm khi đã qua `age` trên `life` giây: hiện ngay, giữ một lúc rồi phai dần. */
-export const scarFade = (age, life) => Math.min(1, age / 0.1) * Math.min(1, Math.max(0, (life - age) / (life * 0.55)));
+export const scarFade = (age, life) => Math.min(1, age / 0.1) * Math.min(1, Math.max(0, (life - age) / (life * 0.32)));
 
 // uScar: loại, độ đậm, giờ, hạt giống. vScar: chỗ trên thân lúc đứng nghỉ, thân cao chừng 2 đơn vị nên dấu dính theo da.
 export const SCAR_GLSL = /* glsl */`
@@ -39,6 +39,7 @@ float sNoise(vec3 p) { // tám góc băm trong hai lượt vec4: quái đứng k
   vec4 n = i.x + i.y * 157.0 + i.z * 113.0 + vec4(0.0, 157.0, 113.0, 270.0), h = mix(sHash4(n), sHash4(n + 1.0), f.x);
   return mix(mix(h.x, h.y, f.y), mix(h.z, h.w, f.y), f.z);
 }
+float broadCut(vec3 q) { return 0.16 * sin(q.x * 5.0 + q.z * 3.0); }
 vec3 scar(inout vec3 skin, inout float rough, inout float metal, float up) {
   float kind = uScar.x, s = uScar.y; vec3 q = vScar + uScar.w, glow = vec3(0.0);
   bool wetKind = kind > 1.5 && kind < 3.5; // độc và máu có vân riêng, máu và sét không có gân: khỏi tính thừa
@@ -54,12 +55,17 @@ vec3 scar(inout vec3 skin, inout float rough, inout float metal, float up) {
     skin = mix(skin, vec3(0.055, 0.15, 0.015), wet * 0.88); rough = mix(rough, 0.2, wet); metal *= 1.0 - wet;
     glow = vec3(0.07, 0.2, 0.012) * (wet * 0.3 + smoothstep(0.88, 1.0, vein) * torn * wet) * s;
   } else if (kind < 3.5) {
-    float wet = smoothstep(edge + 0.07, edge + 0.12, sNoise(q * vec3(7.5, 1.9, 7.5)) * 0.7 + fine * 0.3); // chảy dọc xuống
-    skin = mix(skin, vec3(0.11, 0.003, 0.005), wet * 0.95); rough = mix(rough, 0.18, wet * s); metal *= 1.0 - wet;
+    // Vết chém xiên hở thịt, cách quãng khắp thân, máu tươi chảy dọc xuống từ đó.
+    float lean = q.y * 0.86 + (q.x + q.z) * 0.42 + broadCut(q), row = floor(lean * 2.6), cut = abs(fract(lean * 2.6) - 0.5);
+    float on = step(0.4, sHash(vec3(row, uScar.w, 2.0))) * smoothstep(0.38, 0.52, sNoise(vec3(q.x * 2.6, row * 7.0, q.z * 2.6)));
+    float open = smoothstep(0.2, 0.13, cut + 0.05 * fine) * on * s, flesh = smoothstep(0.1, 0.03, cut) * on * s;
+    float wet = max(open, smoothstep(edge + 0.06, edge + 0.12, sNoise(q * vec3(7.5, 1.7, 7.5)) * 0.7 + fine * 0.3));
+    skin = mix(skin, mix(vec3(0.2, 0.004, 0.006), vec3(0.03, 0.001, 0.002), open * (1.0 - flesh)), wet * 0.96); rough = mix(rough, 0.16, wet * s); metal *= 1.0 - wet;
+    glow = vec3(0.62, 0.02, 0.018) * flesh * (0.6 + 0.6 * fine) + vec3(0.05, 0.001, 0.002) * wet * s; // thịt hở đỏ rực, đọc được trong tối
   } else if (kind < 4.5) {
-    float on = smoothstep(edge - 0.12, edge + 0.05, broad), split = smoothstep(0.9, 0.98, vein) * on;
-    skin *= 1.0 - 0.65 * smoothstep(0.76, 0.9, vein) * on * s;
-    glow = vec3(1.25, 0.68, 0.14) * (0.35 + 0.65 * torn) * split * s * (0.85 + 0.2 * sin(uScar.z * 4.0 + broad * 20.0));
+    float on = smoothstep(edge - 0.12, edge + 0.05, broad), split = smoothstep(0.84, 0.95, vein) * on;
+    skin *= 1.0 - 0.8 * smoothstep(0.62, 0.84, vein) * on * s; // mép nứt cháy sẫm để nét vàng nổi cả trên thân sáng
+    glow = (vec3(1.7, 0.92, 0.2) * (0.45 + 0.55 * torn) * split + vec3(0.2, 0.09, 0.012) * smoothstep(0.55, 0.9, vein) * on) * s * (0.85 + 0.2 * sin(uScar.z * 4.0 + broad * 20.0));
   } else if (kind < 5.5) {
     float rime = smoothstep(edge, edge + 0.16, broad * 0.8 + 0.28 * max(up, 0.0) + 0.1 * fine);
     skin = mix(skin, vec3(0.5, 0.72, 0.92) * (0.75 + 0.4 * fine), rime * 0.75); rough = mix(rough, 0.35, rime); metal *= 1.0 - rime;

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Pool } from '../core/pool.js';
 import { NOISE, fxMaterial } from './particles.js';
-import { CALM, note, settle, soften } from './calm.js';
+import { CALM, HERO, note, settle, soften } from './calm.js';
 import { createComet } from './visuals.js';
+import { inShape } from '../combat/shapes.js';
 import { Kit, makeMaterial, mat, tube } from '../entities/models/kit.js';
 
 const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -20,7 +21,7 @@ const VS_TELEGRAPH = /* glsl */`
   void main(){ vP=position.xz*uExt; vec4 w=modelMatrix*vec4(position,1.); vW=w.xz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 
 const FS_TELEGRAPH = /* glsl */`
-  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uMinor, uRim; varying vec2 vP, vW;
+  uniform vec3 uColor; uniform vec4 uShape; uniform float uType, uK, uFade, uFlash, uFill, uMinor, uRim, uLoud, uBeat; varying vec2 vP, vW;
   void main(){
     vec2 p=vP; float d, f, unit, r=length(p);
     if (uType < .5) { d=r-uShape.x; f=r/uShape.x; unit=uShape.x; }
@@ -31,7 +32,7 @@ const FS_TELEGRAPH = /* glsl */`
     else if (uType < 2.5) { vec2 q=abs(p)-uShape.xy*.5; d=length(max(q,0.))+min(max(q.x,q.y),0.); f=p.y/uShape.y+.5; unit=uShape.y; }
     else { float mid=(uShape.x+uShape.y)*.5, h=(uShape.y-uShape.x)*.5; d=abs(r-mid)-h; f=(r-uShape.x)/(uShape.y-uShape.x); unit=h*2.; }
     float aa=fwidth(d)+.001, in1=smoothstep(aa,-aa,d), boss=1.-uMinor;
-    float thin=uType < 1.5 ? 9. : uType < 2.5 ? uShape.x : unit, w=min(mix(.045,.065,boss),.08*thin); // vệt mảnh thì viền cũng mảnh, không thì hai viền dính thành thanh đặc
+    float thin=uType < 1.5 ? 9. : uType < 2.5 ? uShape.x : unit, w=min(mix(.026+.016*uLoud,.065,boss),.08*thin); // vệt mảnh thì viền cũng mảnh, không thì hai viền dính thành thanh đặc
     // Viền hai lớp: nét màu sáng đọc trên nền tối, nét gần đen kẹp ngoài đọc trên tuyết và muối.
     float near=uK*uK, worn=mix(.62+.38*smoothstep(.25,.6,fbm(vW*1.7)),1.,max(near,boss)); // viền mòn không đều, sắp nổ thì liền lại
     float line=smoothstep(w+aa,w-aa,abs(d+w))*worn, casing=smoothstep(w*2.6+aa,w*1.3,abs(d+w));
@@ -39,14 +40,15 @@ const FS_TELEGRAPH = /* glsl */`
     vec2 g=vW*1.9, cell=fract(vec2(g.x+.5*floor(g.y),g.y))-.5; float dots=smoothstep(.2,.13,length(cell))*in1;
     float swept=smoothstep(aa/unit,-aa/unit,f-uK), back=max(0.,uK-f)*unit;
     float front=in1*swept*step(uK,.995)*(smoothstep(w*1.6+aa,w*1.6-aa,back)*.75+exp(-back*5.)*.16);
-    float hatch=dots*mix(.12,.34,swept)*(.7+.6*near)*(1.+.35*boss)*sqrt(uFill), wash=in1*(.07+.16*swept+.12*near)*(1.+.3*boss)*sqrt(uFill); // lòng mờ, đậm nhất chừng một phần ba
-    float hit=in1*exp(d*4.)*uFlash*.55; // lúc bổ xuống chỉ mép trong lóe, không ngập cả lòng
+    float full=mix(.22*uLoud,1.3,boss)*sqrt(uFill); // riêng boss còn tô lòng; đòn thường gần như chỉ có viền
+    float hatch=dots*mix(.12,.34,swept)*(.7+.6*near)*full, wash=in1*(.07+.16*swept+.12*near)*full;
+    float hit=in1*(exp(d*4.)*uFlash*.55+exp(d*7.)*uBeat*.5); // nhịp sáng ngay trước lúc nổ và lúc bổ xuống: chỉ mép trong lóe, không ngập cả lòng
     if (uRim > .5) front=hatch=wash=hit=0.; else line=casing=0.; // viền vẽ riêng trên chiêu, lòng nằm dưới
-    float ink=max(max(line*mix(.55+.42*near,.78+.2*near,boss),front*mix(sqrt(uFill),1.,boss)),max(max(hatch,wash),hit));
+    float ink=max(max(line*mix(.6+.4*near,.78+.2*near,boss),front*mix(sqrt(uFill)*.55,1.,boss)),max(max(hatch,wash),hit));
     float A=max(ink,casing*mix(.42,.55,boss));
     float safe=uRim > .5 ? 0. : uType > 2.5 ? step(r,uShape.x)*exp((r-uShape.x)*1.8)*.16*step(2.5,uShape.x)*smoothstep(5.,11.,uShape.y) : 0.; // vành lớn: ruột an toàn viền xanh, chạy vào đó
-    vec3 dark=uColor*.05, lit=uColor*(mix(.72,1.,boss)+.6*line*near+.5*uFlash*line);
-    gl_FragColor=vec4((mix(dark,lit,ink/max(A,.001))*A+vec3(.12,1.,.62)*safe)*uFade, A*uFade);
+    vec3 dark=uColor*.05, lit=uColor*(mix(.72,1.,boss)+.6*line*near+(.5*uFlash+.9*uBeat)*line);
+    gl_FragColor=vec4((mix(dark,lit,ink/max(A,.001))*A+vec3(.12,1.,.62)*safe)*uFade*uLoud, A*uFade*uLoud);
   }`;
 
 const FS_SHOCK = /* glsl */`
@@ -75,19 +77,25 @@ const FS_WALL = /* glsl */`
 const VS_SLASH = /* glsl */`
   uniform float uR, uArc; varying vec2 vUv;
   void main(){
-    vUv=uv; float a=(uv.x-.5)*uArc, w=mix(uR*.38,uR,uv.y);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(sin(a)*w, .95+sin(uv.x*3.14)*.12+(uv.x-.5)*uv.y*(uArc > 5. ? 0. : -.35), cos(a)*w, 1.);
+    vUv=uv; float a=(uv.x-.5)*uArc, w=mix(uR*.38,uR,uv.y), bow=(uv.y-.5)*(uv.y-.5); // lòng máng: nhìn từ trên thấy hai mặt nghiêng khác nhau
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(sin(a)*w, .82+bow*.9+sin(uv.x*3.14)*.12+(uv.x-.5)*uv.y*(uArc > 5. ? 0. : -.35), cos(a)*w, 1.);
   }`;
 const FS_SLASH = /* glsl */`
-  uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vUv;
+  uniform vec3 uColor; uniform float uK, uSeed, uR, uArc; varying vec2 vUv;
   void main(){
-    float head=(1.-pow(max(1.-uK,0.),2.2))*1.25, b=head-vUv.x, v=vUv.y;
-    float tail=smoothstep(0.,.03,b)*smoothstep(.95,.05,b)*smoothstep(0.,.12,vUv.x)*smoothstep(1.,.9,vUv.x);
-    float s=vn(vec2(vUv.x*5.-uK*3.,v*26.)+uSeed)*.6+vn(vec2(vUv.x*11.,v*70.)+uSeed)*.4;
-    float body=smoothstep(.05,.85,v)*smoothstep(1.,.93,v)*smoothstep(.25,.8,s+v*.28);
-    float edge=exp(-pow((v-.92)*26.,2.));
-    float fade=smoothstep(1.,.55,uK);
-    gl_FragColor=vec4((uColor*(body*.9+edge*1.7))*tail*fade, body*tail*fade*.18);
+    float head=(1.-pow(max(1.-uK,0.),2.2))*1.3, run=(head-vUv.x)/.95, v=vUv.y;
+    if (run<0. || run>1.) discard;
+    // Liềm thuôn hai đầu, bụng dày lệch về phía mũi vì chỗ đó lưỡi chạy nhanh nhất; mép ngoài luôn bám cung của mũi vũ khí.
+    float belly=pow(max(sin(3.14159*pow(run,.55)),0.),.8)*smoothstep(0.,.16,vUv.x)*smoothstep(1.,.86,vUv.x)*(1.-.45*uK), along=vUv.x*abs(uArc)*uR;
+    float ragged=vn(vec2(along*1.3,v*5.)+uSeed)-.5, inner=1.-belly*(.8+.35*ragged), top=.985-.05*(1.-belly);
+    float t=(v-inner)/max(top-inner,.001); // 0 mép trong tới 1 mép lưỡi
+    float grain=vn(vec2(along*.9-uK*5.,v*34.)+uSeed)*.6+vn(vec2(along*2.6-uK*9.,v*80.)+uSeed)*.4;
+    float torn=smoothstep(uK*.75-.05,uK*.75+.3,grain+t*.45); // tan theo thớ, không mờ đều cả tấm
+    float body=smoothstep(0.,.5,t)*smoothstep(1.02,.94,t)*torn, ridge=smoothstep(.42,.6,t)*smoothstep(.78,.62,t)*grain;
+    float edge=exp(-pow((t-.94)*mix(26.,11.,belly),2.))*step(.02,belly)*(.55+.6*grain), fade=smoothstep(1.,.6,uK);
+    float lane=smoothstep(.3,.62,vn(vec2(along*.35+uSeed,v*17.))); // luồng gió tách dải thành nhiều lớp
+    vec3 c=uColor*body*(.1+.5*t*t+.75*grain*t)*(.45+.75*lane)+mix(uColor,vec3(1.),.28)*(edge*1.5+ridge*.35*torn);
+    gl_FragColor=vec4(c*fade, body*fade*(.2+.4*(1.-lane)-.12*t)); // phần bụng che nền chút ít cho có bề dày
   }`;
 
 const VS_BEAM = /* glsl */`
@@ -285,6 +293,7 @@ const GUST = { count: 1, color: 0xdfeccf, color2: 0x4a6a3a, speed: 3.4, spread: 
 const FLAME = { y: 0.1, color2: 0x4a0c02, speed: 0.6, spread: 1, up: 2.6, gravity: -0.8, drag: 0.9, size: 0.42, life: 0.7, blend: 'add' };
 const SOOT = { y: 0.8, count: 1, color: 0x2c2420, color2: 0x0e0c0b, up: 1.8, size: 1, life: 1.4, blend: 'normal' };
 
+const SOON = 0.5, BEAT = 0.16; // giây trước lúc nổ: vùng đậm hẳn lên, rồi lóe một nhịp
 const SPIKES = 90;
 const SPIKE_H = 1.5;
 
@@ -787,7 +796,7 @@ export class Effects {
 
   // ---- Vùng cảnh báo
   makeTelegraph() {
-    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uMinor: { value: 0 }, uRim: { value: 0 }, uCalm: { value: 1 } }, VS_TELEGRAPH); // báo đòn không bao giờ mờ theo chiêu
+    const { mesh, u } = this.flat(FS_TELEGRAPH, { uShape: { value: new THREE.Vector4() }, uType: { value: 0 }, uK: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uFill: { value: 1 }, uMinor: { value: 0 }, uRim: { value: 0 }, uLoud: { value: 1 }, uBeat: { value: 0 }, uCalm: { value: 1 } }, VS_TELEGRAPH); // báo đòn không bao giờ mờ theo chiêu
     mesh.position.y = 0.07;
     // Viền luôn thấy: cùng hình, vẽ sau mọi chiêu của mình.
     const rim = new THREE.Mesh(FLAT, fxMaterial({ ...u, uRim: { value: 1 } }, VS_TELEGRAPH, FS_TELEGRAPH));
@@ -821,24 +830,35 @@ export class Effects {
     obj.scale.set(ex, 1, ez);
     u.uExt.value.set(ex, ez);
     o.reach = shape.type === 'line' ? shape.length / 2 : ex - 1;
-    this.stepTelegraph(o);
+    o.shape = shape;
+    u.uLoud.value = 1; // hiện ra thì rõ một nhịp rồi mới lùi
+    this.stepTelegraph(o, 0);
     // gen chống việc hủy nhầm khi decal đã được cấp cho đòn khác
     return { cancel: () => { if (o.gen === gen && o.cancelT < 0) o.cancelT = o.t; } };
   }
 
-  // Vùng nào chồng lên nhau thì chia nhau độ đậm của lõi.
+  // Vùng nào chồng lên nhau thì chia nhau độ đậm của lõi; `crowd`: đang chồng với mấy vùng, kể cả mình.
   thinTells() {
     const { active } = this.tells;
     for (const a of active) {
       let n = 0;
       const p = a.obj.position;
       for (const b of active) if (Math.hypot(p.x - b.obj.position.x, p.z - b.obj.position.z) < a.reach + b.reach) n++;
+      a.crowd = n;
       a.u.uFill.value = a.u.uMinor.value ? 1 / n : n ** -0.7;
     }
   }
 
-  stepTelegraph(o) {
+  // Đậm khi là đòn của boss, sắp nổ, hoặc người chơi đang đứng trong; không thì lùi, càng chồng nhau càng mờ.
+  loud(o) {
+    const { x, z } = HERO.value;
+    return !o.u.uMinor.value || o.dur - o.t < SOON || inShape(o.shape, x, z, 0.45) ? 1 : o.crowd > 1 ? 0.24 : 0.7;
+  }
+
+  stepTelegraph(o, dt) {
     const { u } = o;
+    u.uLoud.value += (this.loud(o) - u.uLoud.value) * Math.min(1, dt * 14);
+    u.uBeat.value = o.t < o.dur ? clamp01(1 - (o.dur - o.t) / BEAT) ** 2 : 0;
     if (o.cancelT >= 0) {
       u.uFade.value = 1 - clamp01((o.t - o.cancelT) / 0.15);
       return u.uFade.value <= 0;
