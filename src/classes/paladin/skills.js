@@ -5,7 +5,7 @@ import { clampAim, glint, growth, has, later, numsOf, pct, reach, smite, smiteAr
 
 // Vàng hổ phách đậm: cộng sáng nhiều lớp vẫn còn màu, không cháy trắng.
 export const GOLD = 0xffa632, EMBER = 0x3a1c04;
-const FLAME = 0xff6a1c, ICE = 0x58b4ff, VIOLET = 0xb070ff, GREEN = 0x7fd860, STEEL = 0xc8a878, SKY = 0x6aa0ff;
+const FLAME = 0xff6a1c, ICE = 0x58b4ff, WRIT = 0xffdc96, GREEN = 0x7fd860, STEEL = 0xc8a878, SKY = 0x6aa0ff;
 // Hào quang tránh hẳn đỏ và hồng: đó là màu vùng báo đòn của quái.
 const HEARTH = 0xff9a24, VALOR = 0xffc646, IVORY = 0xffe2b0, LAW = 0xffdc9a;
 // Mặt trời lấy đà là của Thánh Chiến; hai nhánh kia để chính vật của chiêu hiện ra từ khung đầu.
@@ -13,6 +13,7 @@ const charge = (radius, color = GOLD, style) => ({ radius, color, color2: EMBER,
 const POISED = charge(2, GOLD, 'none'); // hình lấy đà nằm ở holyFx.poise
 
 const inRing = (g, at, r) => g.enemies().filter((m) => m.alive && !m.invulnerable && dist(m, at) <= r + m.r);
+const stain = (g, at, kind, radius, color, life = 7) => g.decals?.add(at.x, at.z, { kind, radius, color, life, yaw: at.x });
 const nearest = (list, at) => list.reduce((a, m) => (!a || dist(m, at) < dist(a, at) ? m : a), null);
 const allies = (g, p, r) => g.heroes.filter((h) => h.alive && dist(h, p) <= r);
 const sparks = (g, x, z, count, color = GOLD, radius = 0.5) => g.particles.emit({ x, y: 0.5, z, count, color, color2: EMBER, radius, spread: 0.8, speed: 5, up: 3, gravity: 7, drag: 1.6, size: 0.13, life: 0.7 });
@@ -88,7 +89,7 @@ function auraTick(g, p, dt) {
   a.beat?.(g, p, k * holy(p), foes, r, p.auraBeat);
   if (up(p, 'wrath_key') && p.auraBeat % 4 === 0 && foes.length) {
     const m = g.rng.pick?.(foes) ?? foes[0];
-    pillar(g, p, m.x, m.z, 1.4, 1.1 * holy(p), { color: SKY, volume: 0.3 });
+    pillar(g, p, m.x, m.z, 1.4, 1.1 * holy(p), { color: SKY, volume: 0.3, mark: 'shock' });
   }
 }
 
@@ -133,8 +134,8 @@ function bash(g, p) {
     }
     const fx = x + Math.sin(yaw) * 1.7, fz = z + Math.cos(yaw) * 1.7;
     g.holyFx?.bash(fx, fz, yaw, { radius: 2.7 });
-    g.decals?.add(fx, fz, { kind: 'crack', radius: 2.4, color: GOLD, life: 7, yaw });
-    g.holyFx?.crater(fx, fz, { radius: 1.7, last: 7, height: 0.5, yaw });
+    g.decals?.add(fx, fz, { kind: 'crack', radius: 3.2, color: GOLD, life: 8, yaw });
+    g.holyFx?.crater(fx, fz, { radius: 2.3, last: 8, height: 0.65, yaw });
     g.debris?.burst(fx, 0.3, fz, { kind: 'stone', count: 5, speed: 4, up: 3, color: 0x6a5c48 });
     glint(g, fx, 1.2, fz, GOLD, 1.2);
     sparks(g, fx, fz, 16);
@@ -179,8 +180,9 @@ function zeal(g, p) {
         if (up(p, 'pal_zeal_sip')) g.combat.heal(p, p.maxHp * 0.008);
       }
       const at = m ?? { x: p.x + Math.sin(p.yaw) * 2, z: p.z + Math.cos(p.yaw) * 2 };
-      g.holyFx?.cut(p.x, p.z, p.yaw, { radius: 4.5, duration: 0.3, tilt: [0.5, -0.45, 0.12, -0.6, 0.35][i % 5], flip: i % 2 > 0, color: i % 2 ? 0xffd890 : GOLD });
+      g.holyFx?.cut(p.x, p.z, p.yaw, { radius: 4.9, duration: 0.36, tilt: [0.5, -0.45, 0.12, -0.6, 0.35][i % 5], flip: i % 2 > 0, color: i % 2 ? 0xffd890 : GOLD });
       glint(g, at.x, 1.2, at.z, 0xffd890, 1);
+      if (m && (i % 2 === 0 || i === blows - 1)) g.holyFx?.clang(at.x, 1.2, at.z, { radius: i === blows - 1 ? 2 : 1.3, duration: 0.24 });
       sparks(g, at.x, at.z, 9);
       g.camera.shake(0.07);
       g.audio.play(['slash', 'slash2', 'slash3'][i % 3], { x: p.x, z: p.z, volume: 0.6 });
@@ -286,9 +288,9 @@ function spin(g, p, start, mult, ring) {
 // ---- Thiên Kiếm
 const BLADE = { fall: 0.55, hit: 5, radius: 4.5, stay: 5, pulse: 0.75 };
 
+const bladeStay = (p) => BLADE.stay + (up(p, 'pal_blade_stay') ? 3 : 0);
 function plantBlade(g, p, x, z, k, delay) {
-  const stay = BLADE.stay + (up(p, 'pal_blade_stay') ? 3 : 0), until = g.time + delay + BLADE.fall + stay;
-  later(g, p, delay, () => g.holyFx?.sword(x, z, { fall: BLADE.fall, duration: BLADE.fall + stay, radius: BLADE.radius }));
+  const stay = bladeStay(p), until = g.time + delay + BLADE.fall + stay;
   later(g, p, delay + BLADE.fall, () => {
     g.effects.shockwave(x, z, { radius: BLADE.radius * 1.4, color: GOLD, duration: 0.6 });
     g.decals?.add(x, z, { kind: 'crack', radius: BLADE.radius, color: GOLD, life: stay + 8, yaw: x });
@@ -312,13 +314,14 @@ function plantBlade(g, p, x, z, k, delay) {
 function blade(g, p, aim) {
   const { k } = numsOf(p, HEAVENBLADE), at = clampAim(g, p, aim, 13);
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.4, 0.45, 'judge'], charge(3.6), () => {
-    if (!has(p, 'pal_blade_three')) return plantBlade(g, p, at.x, at.z, k, 0);
-    for (let i = 0; i < 3; i++) {
-      const a = p.yaw + (i / 3) * Math.PI * 2;
-      plantBlade(g, p, at.x + Math.sin(a) * 2.6, at.z + Math.cos(a) * 2.6, 0.45 * k, i * 0.2);
-    }
+  const three = has(p, 'pal_blade_three'), spots = three ? [0, 1, 2].map((i) => { const a = p.yaw + (i / 3) * Math.PI * 2; return { x: at.x + Math.sin(a) * 2.6, z: at.z + Math.cos(a) * 2.6 }; }) : [at];
+  let struck = false;
+  const winding = windUp(g, p, ['cast', 0.4, 0.45, 'judge'], charge(3.6, GOLD, 'small'), () => {
+    struck = true;
+    spots.forEach(({ x, z }, i) => plantBlade(g, p, x, z, (three ? 0.45 : 1) * k, i * 0.2));
   });
+  // Kiếm hiện ngay trên chỗ sắp giáng từ khung đầu, tới lúc buông mới rơi.
+  spots.forEach(({ x, z }, i) => g.holyFx?.sword(x, z, { hang: p.act.windup + i * 0.2, fall: BLADE.fall, stay: bladeStay(p), radius: BLADE.radius, valid: () => struck || winding() }));
 }
 
 // ---- Sứ Giả Bình Minh
@@ -389,13 +392,13 @@ function skyfall(g, p, at, k, share, rim = 0) {
   g.camera.shake(0.25);
   let count = 0;
   for (const m of inRing(g, at, FIST.radius)) {
-    if (smite(g, p, m, FIST.hit * k * share, { launch: 3 })) count++;
+    if (smite(g, p, m, FIST.hit * k * share, { launch: 3, mark: 'shock' })) count++;
     if (storm && m.alive) g.combat.expose(m, 'pal_storm', 0.05 * storm, 4);
   }
   if (up(p, 'pal_fist_feed')) p.energy = Math.min(p.maxEnergy, p.energy + 3 * Math.min(3, count));
   for (let i = 0; i < bolts; i++) {
     const yaw = (i / bolts) * Math.PI * 2 + 0.2, off = rim && rim + 0.3;
-    g.projectiles.fire({ x: at.x + Math.sin(yaw) * off, z: at.z + Math.cos(yaw) * off, y: 0.9, yaw, speed: 17, color: SKY, size: 0.2, source: p, mult: FIST.bolt * k * share, life: 0.45 });
+    g.projectiles.fire({ x: at.x + Math.sin(yaw) * off, z: at.z + Math.cos(yaw) * off, y: 0.9, yaw, speed: 17, color: SKY, size: 0.2, source: p, mult: FIST.bolt * k * share, life: 0.45, hit: { mark: 'shock' } });
   }
 }
 
@@ -537,23 +540,27 @@ const THORNS = { back: 1.5, hum: 0.16 }, PRAYER = { regen: 4, hit: 0.75, radius:
 
 const HOLYFIRE = aura({ id: 'pal_fire', name: 'Lửa Thánh',
   desc: ({ k }) => `Hào quang bật tắt. Mỗi nửa giây đốt mọi quái trong 7 mét, gây ${pct(FIRE.hit * k)} sát thương.` }, { color: HEARTH,
-  beat(g, p, k, foes) {
+  beat(g, p, k, foes, r, n) {
+    if (foes.length && n % 3 === 1) stain(g, foes[n % foes.length], 'scorch', 1.5, HEARTH);
     for (const m of foes) {
       if (up(p, 'pal_fire_brand')) g.combat.expose(m, 'pal_fire', 0.1, 1.5);
-      smite(g, p, m, FIRE.hit * k * (up(p, 'pal_fire_core') && dist(m, p) <= 3.5 ? 1.6 : 1), { color: 0xc87018 });
+      smite(g, p, m, FIRE.hit * k * (up(p, 'pal_fire_core') && dist(m, p) <= 3.5 ? 1.6 : 1), { color: 0xc87018, mark: 'burn' });
       g.particles.emit({ x: m.x, y: 0.4, z: m.z, count: 5, color: HEARTH, color2: 0x4a2004, radius: 0.4, spread: 0.5, speed: 0.8, up: 2.4, gravity: -0.8, drag: 0.9, size: 0.32, life: 0.55 });
     }
   },
   slay(g, p, m) {
     if (!has(p, 'pal_fire_burst')) return;
-    later(g, p, 0.12, () => { g.holyFx?.pillar(m.x, m.z, { radius: 2.4, color: HEARTH }); g.audio.play('explosion', { x: m.x, z: m.z, volume: 0.4 }); smiteArea(g, p, m.x, m.z, 3, 1.1, { launch: 3 }); });
+    later(g, p, 0.12, () => { g.holyFx?.pillar(m.x, m.z, { radius: 2.4, color: HEARTH }); g.audio.play('explosion', { x: m.x, z: m.z, volume: 0.4 }); smiteArea(g, p, m.x, m.z, 3, 1.1, { launch: 3, mark: 'burn' }); stain(g, m, 'scorch', 2.4, HEARTH); });
   } });
 const FISTING = { id: 'pal_fist', name: 'Thiên Phạt', cost: 16, cooldown: 1.4, nums: (r) => ({ k: growth(r) }), cast: fist,
   desc: ({ k }) => `Sét trời giáng xuống kẻ gần con trỏ, gây ${pct(FIST.hit * k)} sát thương, rồi vỡ thành 8 tia thánh tỏa ra bốn phía, mỗi tia ${pct(FIST.bolt * k)}.` };
 const MIGHTY = aura({ id: 'pal_might', name: 'Uy Lực',
   desc: ({ k }) => `Hào quang bật tắt. Bạn gây thêm ${pct(MIGHT * k)} sát thương, và thêm 3% cho mỗi kẻ địch trong vòng, tính tối đa 6. Quái trong vòng chịu thêm 6% từ mọi đồng đội.` }, { color: VALOR,
   gives: (p, k) => ({ might: MIGHT * k, ...(up(p, 'pal_might_crit') && { crit: 0.08 }) }),
-  beat(g, p, k, foes) { for (const m of foes) g.combat.expose(m, 'pal_might', 0.06, 0.8); },
+  beat(g, p, k, foes, r, n) {
+    for (const m of foes) { g.combat.expose(m, 'pal_might', 0.06, 0.8); if (n % 5 === 1) m.rig?.scar?.('holy'); }
+    if (foes.length && n % 4 === 1) stain(g, foes[n % foes.length], 'crack', 1.7, VALOR);
+  },
   dawn(g, p) {
     if (!has(p, 'pal_might_shout') || g.time < (p.shoutAt ?? 0)) return;
     p.shoutAt = g.time + 8;
@@ -567,28 +574,32 @@ const HOLYFREEZE = aura({ id: 'pal_freeze', name: 'Băng Thánh',
     const burst = n % 6 === 0;
     for (const m of foes) {
       if (up(p, 'pal_freeze_brittle')) g.combat.expose(m, 'pal_freeze', 0.12, 0.8);
-      smite(g, p, m, (burst ? FREEZE.burst : FREEZE.hit) * k, { slow: 1, color: 0x5a90c0 });
+      smite(g, p, m, (burst ? FREEZE.burst : FREEZE.hit) * k, { slow: 1, color: 0x5a90c0, mark: 'frost' });
       if (burst && m.alive) g.combat.hold(m, FREEZE.hold + (up(p, 'pal_freeze_deep') ? 0.6 : 0));
       g.particles.emit({ x: m.x, y: 0.6, z: m.z, count: burst ? 9 : 3, color: 0xa8dcff, color2: 0x1c4a80, radius: 0.5, spread: 0.8, speed: 1.4, up: 0.8, gravity: 3, size: 0.13, life: 0.6 });
     }
     if (!burst || !foes.length) return;
     g.holyFx?.flare();
+    stain(g, foes[0], 'crack', 2.2, ICE);
     g.audio.play('shatter', { x: p.x, z: p.z, volume: 0.4 });
   },
   slay(g, p, m) {
     if (!has(p, 'pal_freeze_shatter')) return;
-    later(g, p, 0.1, () => { g.holyFx?.bloom(m.x, m.z, { radius: 3.5, color: ICE, petals: 6, duration: 0.5 }); g.audio.play('shatter', { x: m.x, z: m.z, volume: 0.5 }); smiteArea(g, p, m.x, m.z, 3.5, 0.9, { slow: 2, color: 0x5a90c0 }); });
+    later(g, p, 0.1, () => { g.holyFx?.bloom(m.x, m.z, { radius: 3.5, color: ICE, petals: 6, duration: 0.5 }); g.audio.play('shatter', { x: m.x, z: m.z, volume: 0.5 }); smiteArea(g, p, m.x, m.z, 3.5, 0.9, { slow: 2, color: 0x5a90c0, mark: 'frost' }); });
   } });
 const CONVICT = aura({ id: 'pal_conviction', name: 'Kết Tội',
-  desc: ({ k }) => `Hào quang bật tắt. Quái trong vòng chịu thêm ${pct(CONVICTION * k)} sát thương từ mọi nguồn, đồng đội cũng được lợi.` }, { color: VIOLET,
-  beat(g, p, k, foes) {
+  desc: ({ k }) => `Hào quang bật tắt. Quái trong vòng chịu thêm ${pct(CONVICTION * k)} sát thương từ mọi nguồn, đồng đội cũng được lợi.` }, { color: WRIT,
+  beat(g, p, k, foes, r, n) {
     const amp = CONVICTION * numsOf(p, CONVICT).k;
+    g.holyFx?.accuse(foes);
+    if (foes.length && n % 4 === 1) stain(g, foes[n % foes.length], 'scorch', 1.4, WRIT);
     for (const m of foes) {
       const kept = g.combat.marked(m, 'pal_conviction');
       m.accused = up(p, 'pal_conviction_deep') ? Math.min(0.15, (kept ? m.accused ?? 0 : 0) + 0.015) : 0;
       g.combat.expose(m, 'pal_conviction', amp + m.accused, 0.9);
+      if (n % 4 === 1) m.rig?.scar?.('holy'); // không gây sát thương nên tự đóng dấu
       if (up(p, 'pal_conviction_weak')) g.combat.weaken(m, 0.18, 0.9);
-      if (!m.heavy && has(p, 'pal_conviction_execute') && m.maxHp && m.hp < m.maxHp * 0.15) pillar(g, p, m.x, m.z, 0.6, Math.max(4, (m.hp * 3) / p.stats.damage), { color: VIOLET, volume: 0.3 });
+      if (!m.heavy && has(p, 'pal_conviction_execute') && m.maxHp && m.hp < m.maxHp * 0.15) pillar(g, p, m.x, m.z, 0.6, Math.max(4, (m.hp * 3) / p.stats.damage), { color: WRIT, volume: 0.3 });
     }
   } });
 const JUDGING = { id: 'pal_judge', name: 'Ngày Phán Xét', cost: 55, cooldown: 26, haste: (tree) => (tree.has('pal_judge_quick') ? 0.75 : 1), nums: (r) => ({ k: growth(r) }), cast: judge,
@@ -616,6 +627,7 @@ const VIGOROUS = aura({ id: 'pal_vigor', name: 'Cường Kiện',
   strike(g, p, m) {
     if (!(p.run >= VIGOR.run)) return;
     p.run = 0;
+    stain(g, m, 'crack', 2.2, GREEN);
     g.holyFx?.bloom(m.x, m.z, { radius: VIGOR.radius * 1.15, color: GREEN, petals: 5, twist: 1, duration: 0.55 });
     g.holyFx?.flare();
     g.audio.play('slam', { x: m.x, z: m.z, volume: 0.4 });
@@ -644,6 +656,7 @@ const ring = (g, p, x, z, k) => {
   const r = PRAYER.radius + (up(p, 'pal_prayer_wide') ? 2 : 0);
   g.holyFx?.bloom(x, z, { radius: r, color: SKY, petals: 8, duration: 0.9 });
   g.holyFx?.flare();
+  stain(g, { x, z }, 'scorch', 2.6, SKY);
   smiteArea(g, p, x, z, r, PRAYER.hit * k);
 };
 const PRAYING = aura({ id: 'pal_prayer', name: 'Thiền Định',
@@ -668,6 +681,7 @@ const REDEEMING = aura({ id: 'pal_redeem', name: 'Cứu Chuộc',
       if (spare >= 1 && up(p, 'pal_redeem_ward')) bless(g, p, spare, p.maxHp * 0.2, 6);
       p.energy = Math.min(p.maxEnergy, p.energy + REDEEM.energy);
       g.holyFx?.pillar(c.x, c.z, { radius: 1.1, color: IVORY });
+      stain(g, c, 'scorch', 1.6, IVORY);
       g.holyFx?.flare();
       g.audio.play('spirit', { x: c.x, z: c.z, volume: 0.4 });
       if (has(p, 'pal_redeem_nova')) smiteArea(g, p, c.x, c.z, 3.5, 1.5 * holy(p), { knock: 0.5 });
