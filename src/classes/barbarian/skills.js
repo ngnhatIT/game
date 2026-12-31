@@ -30,12 +30,13 @@ const dust = (g, x, z, radius, count, up = 4) => g.particles.emit({ x, y: 0.2, z
 const sparks = (g, x, y, z, count, color = STEEL) => g.particles.emit({ x, y, z, count, color, color2: FORGE, spread: 1, speed: 10, up: 2, gravity: 12, drag: 2, size: 0.1, life: 0.5 });
 const gore = (g, x, z, count) => g.particles.emit({ x, y: 0.9, z, count, color: 0xa00a0a, color2: 0x240202, radius: 0.3, spread: 1, speed: 7, up: 3, gravity: 15, drag: 0.8, size: 0.19, life: 0.8, blend: 'normal' });
 
-/** Đất nứt dưới một cú nện: vết nứt, đá văng, bụi, rung; `rocks` dựng thêm vành đá nhọn, hay một dáng riêng của `crater` (chuỗi rỗng: tự dựng lấy); lúc đó bụi tung thay cho vòng sáng. `flare` nhân phần lóe. */
-function crush(g, x, z, radius, { weight = 0.5, color = FORGE, rocks = false, yaw = 0, flare = 1 } = {}) {
+/** Đất nứt dưới một cú nện: dấu đất `scar` (hình trong SCARS, chuỗi rỗng thì tự lo), đá văng, bụi, rung; `rocks` dựng thêm vành đá nhọn, hay một dáng riêng của `crater` (chuỗi rỗng: tự dựng lấy); lúc đó bụi tung thay cho vòng sáng. `flare` nhân phần lóe. */
+function crush(g, x, z, radius, { weight = 0.5, color = FORGE, rocks = false, yaw = 0, flare = 1, scar = 'burst' } = {}) {
   const form = typeof rocks === 'string' ? rocks : 'ring';
   if (form === 'ring') g.effects.shockwave(x, z, { radius: radius * 1.15, color, duration: 0.45 });
   else g.particles.emit({ x, y: 0.3, z, count: 44, color: 0x6a5c4c, color2: 0x1c1712, radius: radius * 0.45, spread: 0.95, speed: radius * 2, up: 1.6, gravity: 2, drag: 2.4, size: 0.85, life: 1, blend: 'normal' });
-  g.decals?.add(x, z, { kind: 'crack', radius: radius * 1.05, color, life: 4 + 4 * weight, yaw: g.rng.next() * 6.28 });
+  const wide = radius * 1.1;
+  if (scar) g.barFx?.scar(x, z, { form: scar, size: [wide, wide], color, yaw: g.rng.next() * 6.28, dur: weight < 0.8 ? 7.5 : 13 });
   g.debris?.burst(x, 0.3, z, { kind: 'stone', count: Math.round(5 + 14 * weight), speed: 3 + radius, up: 4 + 5 * weight, color: EARTH });
   dust(g, x, z, radius * 0.5, Math.round(10 + 22 * weight));
   glint(g, x, 0.7, z, color, (1 + radius * 0.35) * flare);
@@ -115,7 +116,6 @@ function bash(g, p) {
     const mid = ahead(p, yaw, 2.5);
     g.barFx?.crater(x, z, { radius: BASH.radius * 1.15, form: 'cone', yaw });
     g.barFx?.scar(mid.x, mid.z, { form: 'cone', size: [2.6, 2.4], yaw });
-    g.decals?.add(tip.x, tip.z, { kind: 'crack', radius: 1.7, color: FORGE, life: 3, yaw });
     g.audio.play('slash3', p);
     dust(g, tip.x, tip.z, 0.7, 22, 7);
     g.debris?.burst(tip.x, 0.2, tip.z, { kind: 'stone', count: 11, speed: 5, up: 8, color: EARTH });
@@ -147,7 +147,8 @@ function frenzy(g, p) {
       const at = ahead(p, yaw, 2);
       g.barFx?.chop(at.x, at.z, { side: i ? 1 : -1, size: 3.5 + 0.08 * stack }); // hai rìu lửa bắt chéo chữ X, càng say càng to
       if (!i) g.barFx?.scar(at.x, at.z, { form: 'cross', size: [3.1, 3.1], yaw: Math.PI / 4 + (Math.random() - 0.5) * 0.3 });
-      sparks(g, at.x, 1, at.z, 10);
+      sparks(g, at.x, 1, at.z, 16);
+      dust(g, at.x, at.z, 0.8, 8, 7);
       g.audio.play(i ? 'slash2' : 'slash', p);
       for (const m of struck.slice(0, 3)) gore(g, m.x, m.z, 5);
       if (struck.length && !any && up(p, 'bar_frenzy_feast')) g.combat.heal(p, p.maxHp * 0.012);
@@ -187,16 +188,16 @@ function leap(g, p, aim) {
   let down = null;
   wind(g, p, 'fury', ['cast', seconds, 0.3, 'leap'], { radius: 1.8 }, () => {
     down();
-    crush(g, at.x, at.z, LEAP.radius, { weight: 0.75, rocks: '', flare: 0.45 });
+    crush(g, at.x, at.z, LEAP.radius, { weight: 0.75, rocks: '', flare: 0.45, scar: '' });
     g.barFx?.pit(at.x, at.z, { radius: LEAP.radius * 0.72 });
     g.particles.emit({ x: at.x, y: 0.3, z: at.z, count: 40, color: 0x7a6650, color2: 0x1c1610, radius: 1.6, spread: 0.3, dir: [0, 1, 0], speed: 7, gravity: 5, drag: 1.6, size: 0.8, life: 1.1, blend: 'normal' });
-    const struck = hit(g, p, disc(at.x, at.z, LEAP.radius), LEAP.hit * k, { knock: 1, launch: 7 });
+    const struck = hit(g, p, disc(at.x, at.z, LEAP.radius), LEAP.hit * k, { knock: 1, launch: 7, mark: 'burn' });
     if (up(p, 'bar_leap_stun')) for (const m of struck) if (m.alive) g.combat.hold(m, 1.2);
     if (up(p, 'bar_leap_again')) p.book.bar_leap.cd = Math.max(0, p.book.bar_leap.cd - Math.min(5, struck.length));
     aftershock(g, p, at);
     if (!has(p, 'bar_leap_crater')) return;
     g.effects.burn(at.x, at.z, { radius: 4, color: FORGE, duration: 4 });
-    for (let i = 1; i <= 8; i++) later(g, p, i * 0.5, () => hit(g, p, disc(at.x, at.z, 4), LEAP.fire * k));
+    for (let i = 1; i <= 8; i++) later(g, p, i * 0.5, () => hit(g, p, disc(at.x, at.z, 4), LEAP.fire * k, { mark: 'burn' }));
   });
   down = soar(g, p, at, seconds, LEAP.height);
   p.mistUntil = Math.max(p.mistUntil, g.time + seconds); // trên không thì không đòn nào với tới
@@ -259,7 +260,7 @@ function berserk(g, p, aim) {
       const { x, z } = m;
       if (!m.alive || dist(m, p) > 4.5 + m.r) return;
       one(g, p, m, mult);
-      crush(g, x, z, 2, { weight: 0.7, color: 0xc8703a, rocks: 'fangs', yaw: p.yaw, flare: 0.5 });
+      crush(g, x, z, 2, { weight: 0.7, color: 0xc8703a, rocks: 'fangs', yaw: p.yaw, flare: 0.5, scar: 'bite' });
       gore(g, x, z, 60);
       g.particles.emit({ x, y: 1, z, count: 46, color: 0x8a0808, color2: 0x1c0202, radius: 0.25, dir: [sin(p.yaw) * 0.6, 0.9, cos(p.yaw) * 0.6], spread: 0.35, speed: 10, gravity: 16, drag: 0.6, size: 0.26, life: 0.95, blend: 'normal' });
       for (let i = 1; i < 4; i++) { const s = ahead({ x, z }, p.yaw, i * 1.1); g.decals?.add(s.x, s.z, { kind: 'blood', radius: 1.5 - i * 0.25, color: GORE, life: 8, yaw: p.yaw + i }); }
@@ -303,7 +304,7 @@ function rage(g, p) {
     smoke(g, x, z, 3, 0x2a1c16, 18);
     g.barFx?.wrath(p, { valid: () => p.alive && p.wrath === form });
     g.audio.play('roar', p);
-    const struck = hit(g, p, disc(x, z, RAGE.wide), RAGE.blast * k, { knock: 2, launch: 7 });
+    const struck = hit(g, p, disc(x, z, RAGE.wide), RAGE.blast * k, { knock: 2, launch: 7, mark: 'burn' });
     if (up(p, 'bar_rage_roar')) for (const m of struck) if (m.alive) g.combat.hold(m, 2);
   });
 }
@@ -328,7 +329,7 @@ function watch(g, p, dt) {
   if (!on) return;
   if (heavy && has(p, 'bar_rage_quake')) {
     crush(g, at.x, at.z, 4, { weight: 0.7, rocks: true });
-    hit(g, p, disc(at.x, at.z, 4), RAGE.quake * p.wrath.k, { launch: 7 });
+    hit(g, p, disc(at.x, at.z, 4), RAGE.quake * p.wrath.k, { launch: 7, mark: 'burn' });
   }
   fly(g, p, { x: p.x, z: p.z }, p.yaw, { length: RAGE.length, width: 2.8, pace: 24, mult: RAGE.wave * p.wrath.k * (heavy ? 1.5 : 1), view: false });
   g.barFx?.shout(p.x, p.z, { radius: RAGE.length, yaw: p.yaw, arc: 0.8, color: 0xffa060, duration: 0.42 });
@@ -395,7 +396,7 @@ function stomp(g, p) {
   const { k } = numsOf(p, TREAD), pull = has(p, 'bar_stomp_pull');
   const winding = wind(g, p, 'arms', ['cast', pull ? 0.34 : 0.24, 0.26, 'stomp'], { radius: pull ? STOMP.pull : 3.5, color: 0xb8763a }, () => {
     const { x, z } = p;
-    crush(g, x, z, STOMP.radius, { weight: 0.7, color: 0xe08a3a, rocks: 'stomp' });
+    crush(g, x, z, STOMP.radius, { weight: 0.7, color: 0xe08a3a, rocks: 'stomp', scar: 'sunk' });
     g.barFx?.gale(x, z, { radius: STOMP.radius });
     const struck = hit(g, p, disc(x, z, STOMP.radius), STOMP.hit * k, { arms: true, launch: 3 });
     for (const m of struck) {
@@ -472,10 +473,10 @@ function rift(g, p, from, yaw, span, mult, { seen, width = RIFT.width, arms = fa
   g.audio.play('explosion', { ...ahead(from, yaw, length / 2), volume: 0.6 });
   let step = 0;
   g.combat.during(RIFT.time, (t) => {
-    hit(g, p, { ...line, length: length * t }, mult, { seen, arms, launch: 8 });
+    hit(g, p, { ...line, length: length * t }, mult, { seen, arms, launch: 8, mark: 'burn' });
     for (; step < t * 5; step++) {
       const at = ahead(from, yaw, length * Math.min(1, (step + 0.5) / 5));
-      g.decals?.add(at.x, at.z, { kind: 'crack', radius: width * 0.85, color: FORGE, life: 5, yaw: yaw + step });
+      g.decals?.add(at.x, at.z, { kind: 'crack', radius: width * 0.85, color: FORGE, life: 12, yaw: yaw + step });
       g.debris?.burst(at.x, 0.3, at.z, { kind: 'stone', count: 4, speed: 4, up: 7, color: EARTH });
       dust(g, at.x, at.z, width * 0.4, 9, 5);
       g.camera.shake(0.36);
@@ -494,7 +495,7 @@ function fissure(g, p, aim) {
     aftershock(g, p, mid);
     if (up(p, 'bar_fissure_lava')) for (let i = 1; i <= 6; i++) later(g, p, RIFT.time + i * 0.5, () => {
       const [l] = lines;
-      hit(g, p, l, RIFT.lava * k, { arms: true });
+      hit(g, p, l, RIFT.lava * k, { arms: true, mark: 'burn' });
       for (let n = 0; n < 5; n++) { const at = ahead(l, yaw, (l.length * (n + 0.5)) / 5); g.particles.emit({ x: at.x, y: 0.1, z: at.z, count: 7, color: FORGE, color2: 0x4a0c02, radius: 1, spread: 0.8, speed: 0.6, up: 2.6, gravity: -0.8, drag: 0.9, size: 0.4, life: 0.7 }); }
     });
     if (!has(p, 'bar_fissure_shut')) return;
@@ -520,7 +521,7 @@ function quake(g, p, aim) {
   const { k } = numsOf(p, TREMOR), spot = clampAim(g, p, aim, QUAKE.range), follow = up(p, 'bar_quake_follow');
   wind(g, p, 'arms', ['cast', 0.34, 0.34, 'stomp'], { radius: 4 }, () => {
     const at = follow ? p : spot, seconds = QUAKE.time + (up(p, 'bar_quake_long') ? 2 : 0), zone = (p.quake = { at, radius: QUAKE.radius, k, next: g.time + 0.3 });
-    let beat = 0, rock = 0.5;
+    let beat = 0, rock = 0.5, step = 0;
     crush(g, at.x, at.z, QUAKE.radius, { weight: 0.9, color: 0xffb84a, rocks: 'quake' });
     zone.flow = g.combat.during(seconds, (_, dt) => {
       if ((rock -= dt) <= 0) {
@@ -528,14 +529,14 @@ function quake(g, p, aim) {
         const list = has(p, 'bar_quake_rocks') ? near(g, at, QUAKE.radius) : [], m = list[Math.floor(g.rng.next() * list.length)];
         if (m) {
           g.barFx?.crater(m.x, m.z, { radius: 2.4, hot: true });
-          hit(g, p, disc(m.x, m.z, 2.5), QUAKE.rock * k, { arms: true, launch: 8 });
+          hit(g, p, disc(m.x, m.z, 2.5), QUAKE.rock * k, { arms: true, launch: 8, mark: 'burn' });
         }
       }
       if ((beat -= dt) > 0) return;
       beat += QUAKE.beat;
-      hit(g, p, disc(at.x, at.z, QUAKE.radius), QUAKE.hit * k, { arms: true, slow: 0.9 });
+      hit(g, p, disc(at.x, at.z, QUAKE.radius), QUAKE.hit * k, { arms: true, slow: 0.9, mark: 'burn' });
       const a = g.rng.next() * 6.28, r = QUAKE.radius * (0.2 + 0.7 * g.rng.next()), x = at.x + sin(a) * r, z = at.z + cos(a) * r;
-      g.decals?.add(x, z, { kind: 'crack', radius: 1.8 + g.rng.next(), color: 0xffc860, life: 3, yaw: a });
+      if (beat > 0 && step++ % 3 === 0) g.barFx?.scar(x, z, { form: 'burst', size: [2.2, 2.2], color: 0xffc860, yaw: a, dur: 12 }); // dư âm nằm lại sau khi đất hết rung
       g.debris?.burst(x, 0.2, z, { kind: 'stone', count: 6, speed: 3, up: 6, color: EARTH });
       dust(g, x, z, 1.2, 10, 4);
       g.audio.play('slam', { x, z, volume: 0.4 });
@@ -550,6 +551,8 @@ const TITAN = { hit: 9, radius: 6, range: 13, delay: 0.75, stay: 5, might: 0.2, 
 
 function titan(g, p, aim) {
   const { k } = numsOf(p, HEAVEN), spot = clampAim(g, p, aim, TITAN.range), yaw = yawTo(p, aim);
+  let first = null;
+  const drop = (at, lead, valid) => g.barFx?.titan(at.x, at.z, { yaw, delay: lead + TITAN.delay, stay: TITAN.stay, radius: TITAN.radius, valid });
   const fall = (at, share, last) => {
     let down = false;
     const flow = g.combat.during(TITAN.delay + TITAN.stay, (t) => {
@@ -560,7 +563,7 @@ function titan(g, p, aim) {
         g.barFx?.gale(at.x, at.z, { radius: TITAN.radius * 1.4 });
         for (let i = 0; i < 8; i++) { const s = ahead(at, i * 0.785, TITAN.radius * 0.8); dust(g, s.x, s.z, 1.1, 12, 7); }
         g.audio.play('explosion', at);
-        const struck = hit(g, p, disc(at.x, at.z, TITAN.radius), TITAN.hit * share * k, { arms: true, knock: 1.6, launch: 9 });
+        const struck = hit(g, p, disc(at.x, at.z, TITAN.radius), TITAN.hit * share * k, { arms: true, knock: 1.6, launch: 9, mark: 'burn' });
         if (up(p, 'bar_titan_bind')) for (const m of struck) if (m.alive) g.combat.hold(m, 2.5);
         if (up(p, 'bar_titan_split')) rift(g, p, at, yaw, 10, TITAN.split * share * k, { seen: new Set(), arms: true });
         aftershock(g, p, at);
@@ -574,11 +577,20 @@ function titan(g, p, aim) {
       const next = !last && has(p, 'bar_titan_again') && thickest(g, p, 12, TITAN.radius);
       if (next) fall({ x: next.x, z: next.z }, TITAN.again, true);
     });
-    g.barFx?.titan(at.x, at.z, { yaw, delay: TITAN.delay, stay: TITAN.stay, radius: TITAN.radius, valid: () => flow.on });
+    if (last) drop(at, 0, () => flow.on);
     g.audio.play('meteorFall', at);
+    return flow;
   };
   wind(g, p, 'arms', ['cast', 0.42, 0.5, 'rally'], { radius: 4 }, () => {
-    fall(spot, 1, false);
+    first = fall(spot, 1, false);
+  });
+  const { act } = p; // phủ hiện trên đầu bầy quái ngay lúc bắt đầu gọi, bị ngắt giữa chừng thì tan
+  drop(spot, act.windup, () => (first ? first.on : p.act === act));
+  let shake = 0;
+  g.combat.during(act.windup + TITAN.delay, (t, dt) => {
+    if ((shake -= dt) > 0 || (!first && p.act !== act)) return;
+    shake = 0.12;
+    g.camera.shake(0.06 + 0.16 * t);
   });
   g.audio.play('charge', p);
 }
@@ -636,7 +648,7 @@ function orders(g, p) {
     g.barFx?.flag(pole.x, pole.z, Math.PI / 4); // luôn quay mặt cờ về máy quay
     dust(g, pole.x, pole.z, 0.3, 14, 3);
     g.debris?.burst(pole.x, 0.2, pole.z, { kind: 'stone', count: 6, speed: 3, up: 5, color: EARTH });
-    g.barFx?.scar(p.x, p.z, { form: 'ranks', size: [6.2, 6.2], color: HORN, dur: 8 });
+    g.barFx?.scar(p.x, p.z, { form: 'ranks', size: [6.2, 6.2], color: HORN, dur: 10 });
     g.barFx?.crater(p.x, p.z, { radius: 6.2, form: 'ranks' });
     const { x, z } = p;
     for (let row = 0; row < 3; row++) later(g, p, row * 0.13, () => { // bụi bật theo từng hàng như quân dậm chân
@@ -751,7 +763,7 @@ function warcry(g, p, aim) {
     g.postfx.pulse(0.45 * share);
     g.combat.hitStop(0.06 * share);
     g.camera.shake(0.8 * share);
-    if (!beam) g.decals?.add(x, z, { kind: 'crack', radius: 4, color: HORN, life: 4, yaw });
+    if (!beam) g.barFx?.scar(x, z, { form: 'blown', size: [radius, radius], color: HORN, dur: 12 });
     g.combat.during(WARCRY.time, (t) => {
       const area = beam ? { type: 'cone', x, z, yaw, radius: radius * t, arc: 0.55 } : disc(x, z, radius * t);
       for (const m of hit(g, p, area, WARCRY.hit * k * share * (beam ? WARCRY.beam : 1), { seen, knock: 2.4 })) {
@@ -794,7 +806,7 @@ function kinsman(g, p, e, dt, k, i) {
     e.cool = 1.5;
     return jump(e, m, () => {
       crush(g, e.x, e.z, KIN.leapWide, { weight: 0.4, color: ELDER });
-      hit(g, p, disc(e.x, e.z, KIN.leapWide), KIN.leap * k, { launch: 5 });
+      hit(g, p, disc(e.x, e.z, KIN.leapWide), KIN.leap * k, { launch: 5, mark: 'frost' });
     });
   }
   if (i === 1) {
@@ -803,7 +815,7 @@ function kinsman(g, p, e, dt, k, i) {
     if (e.cool > 0) return;
     e.cool = 0.3;
     g.effects.slash(e.x, e.z, e.t * 6.28, { radius: KIN.spinWide, arc: 5.6, color: ELDER, duration: 0.3 });
-    hit(g, p, disc(e.x, e.z, KIN.spinWide), KIN.spin * k, { knock: 0.1 });
+    hit(g, p, disc(e.x, e.z, KIN.spinWide), KIN.spin * k, { knock: 0.1, mark: 'frost' });
     return;
   }
   const m = foes.at(-1);
@@ -812,7 +824,7 @@ function kinsman(g, p, e, dt, k, i) {
   later(g, p, 0.22, () => {
     const flight = 0.12 + dist(e, m) * 0.035;
     g.barFx?.toss({ x: e.x, z: e.z }, m, { duration: flight, kind: 'axe', color: ELDER });
-    later(g, p, flight, () => { if (m.alive) { sparks(g, m.x, 1, m.z, 10, ELDER); one(g, p, m, KIN.axe * k, false, { knock: 0.4 }); } });
+    later(g, p, flight, () => { if (m.alive) { sparks(g, m.x, 1, m.z, 10, ELDER); one(g, p, m, KIN.axe * k, false, { knock: 0.4, mark: 'frost' }); } });
   });
 }
 
@@ -844,7 +856,7 @@ function ancients(g, p) {
     let gone = false;
     for (const e of kin) {
       crush(g, e.x, e.z, 2.6, { weight: 0.5, color: ELDER });
-      hit(g, p, disc(e.x, e.z, 3), KIN.blast * k, { launch: 6 });
+      hit(g, p, disc(e.x, e.z, 3), KIN.blast * k, { launch: 6, mark: 'frost' });
     }
     const flow = g.combat.during(seconds, (_, dt) => { for (const e of kin) kinsman(g, p, e, dt, k, e.i); }, () => {
       const m = has(p, 'bar_ancients_fall') && thickest(g, p, 14, KIN.fallWide);
@@ -854,7 +866,7 @@ function ancients(g, p) {
       g.combat.during(0.5, (_, dt) => { for (const e of kin) if (e.hop) bound(g, e, dt); }, () => {
         gone = true;
         crush(g, at.x, at.z, KIN.fallWide, { weight: 1, color: ELDER, rocks: true });
-        hit(g, p, disc(at.x, at.z, KIN.fallWide), KIN.fall * k, { knock: 1.5, launch: 9 });
+        hit(g, p, disc(at.x, at.z, KIN.fallWide), KIN.fall * k, { knock: 1.5, launch: 9, mark: 'frost' });
       });
     });
     const { dungeon } = g;
