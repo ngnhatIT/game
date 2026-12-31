@@ -92,7 +92,7 @@ const LIGHTS = /* glsl */`
   reflectedLight.indirectDiffuse += diffuseColor.rgb * flesh * vec3(0.16, 0.035, 0.012);
   reflectedLight.indirectDiffuse *= 1.0 + weave * 1.4 * graze * graze;`;
 
-function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: new THREE.Vector3() }, person = false) {
+function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: new THREE.Vector3() }, person = 0) {
   const m = source.clone();
   m.userData = { edge: { value: new THREE.Color(0) }, mark: { value: 1 }, scar: { value: new THREE.Vector4() }, size: { value: 1 } }; // màu viền thân, đen là không có; `mark`: alpha ghi vào ảnh cảnh
   m.side = THREE.DoubleSide;
@@ -102,7 +102,7 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
     shader.uniforms.uRim = { value: rim };
     shader.uniforms.uDye = uDye;
     shader.uniforms.uBlow = uBlow;
-    shader.uniforms.uPerson = { value: person ? 1 : 0 };
+    shader.uniforms.uPerson = { value: Number(person) };
     shader.uniforms.uEdge = m.userData.edge;
     shader.uniforms.uMark = m.userData.mark;
     shader.uniforms.uHero = HERO;
@@ -149,9 +149,9 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
         // Chớp theo chất ở từng điểm: thịt vải đỏ sẫm, xương ngà, thép trắng ấm; sáng ở phía ăn đòn nên vẫn thấy khối.
         vec3 spark = mix(mix(vec3(0.62, 0.05, 0.035), vec3(0.95, 0.86, 0.66), smoothstep(0.3, 0.5, peak) * (1.0 - smoothstep(0.4, 0.62, warm))), vec3(1.25, 1.1, 0.85), metalnessFactor);
         float struck = max(0.0, -dot(normal, (viewMatrix * vec4(uBlow, 0.0)).xyz));
-        if (uPerson > 0.5) { // năm lớp trúng đòn: viền đỏ quanh thân, chất chỉ lóe ở phía ăn đòn, thân giữ nguyên màu
+        if (uPerson > 0.0) { // năm lớp trúng đòn: viền đỏ quanh thân (vũ khí chỉ phớt), chất chỉ lóe ở phía ăn đòn, thân giữ nguyên màu
           outgoingLight = mix(outgoingLight, spark, uFlash * 0.6 * smoothstep(0.55, 1.0, struck) * (1.0 - graze));
-          outgoingLight = mix(outgoingLight, vec3(1.35, 0.05, 0.035), min(1.0, uFlash * 1.5) * smoothstep(0.6, 0.92, graze) * (0.55 + 0.45 * struck));
+          outgoingLight = mix(outgoingLight, vec3(1.35, 0.05, 0.035), min(1.0, uFlash * 1.7) * uPerson * smoothstep(0.52, 0.86, graze) * (0.55 + 0.45 * struck));
         } else outgoingLight = mix(outgoingLight, spark, uFlash * (0.16 + 0.74 * struck));
         outgoingLight = (outgoingLight + scarGlow) * (1.0 + uHush * (uMark < 0.0 ? 1.0 : smoothstep(0.02, 0.2, uFlash))); // mình và con vừa trúng đòn không bị dịu theo nền
         #include <opaque_fragment>
@@ -203,7 +203,7 @@ export class SkinnedRig {
     this.parts = {};
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      this.material ??= makeMaterial(o.material, this.uFlash, def.shade && 0.25, NO_DYE, this.uBlow, def.wardrobe);
+      this.material ??= makeMaterial(o.material, this.uFlash, def.shade && 0.25, NO_DYE, this.uBlow, def.wardrobe ? 1 : 0);
       if (def.ghost) this.material.transparent = true; // bật một lần: đổi lúc chạy là biên dịch lại shader
       if (def.shade) this.material.color.setScalar(def.shade); // đá than phải tối hơn nền dưới ánh trăng
       // Giáp và vũ khí của người chơi có vật liệu riêng để nhuộm và đổi màu sáng; cùng shader nên không phải biên dịch thêm.
@@ -255,7 +255,7 @@ export class SkinnedRig {
   }
 
   #cloth(slot, source, glow) {
-    const m = makeMaterial(source, this.uFlash, 1, { armor: this.uDye, weapon: this.uTrim }[slot] ?? NO_DYE, this.uBlow, true);
+    const m = makeMaterial(source, this.uFlash, 1, { armor: this.uDye, weapon: this.uTrim }[slot] ?? NO_DYE, this.uBlow, slot === 'weapon' ? 0.3 : 1);
     m.color.setScalar(SKIN);
     m.userData.glow = new THREE.Color(glow);
     m.emissive.copy(m.userData.glow);

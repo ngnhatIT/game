@@ -35,7 +35,7 @@ export class WeaponTrail {
         float grain = vn(vec2(age*5.+uSeed, v*30.))*.6+vn(vec2(age*13.-uSeed, v*74.))*.4;
         float torn = smoothstep(age*.85-.12, age*.85+.22, grain+t*.4); // đuôi tưa theo thớ
         float body = smoothstep(0.,.55,t)*smoothstep(1.,.93,v)*torn*smoothstep(0.,.05,left);
-        float edge = exp(-pow((v-.955)*mix(60.,24.,left),2.))*pow(left,.8)*(.5+.7*grain);
+        float edge = exp(-pow((v-.955)*mix(60.,24.,left),2.))*pow(left,1.6)*smoothstep(.12,.55,left)*smoothstep(age*.9-.1,age*.9+.2,grain+.12)*(.5+.7*grain); // mép tắt cùng thớ, không để lại sợi chỉ sau vệt
         vec3 c = uColor*body*(.12+.85*t*t*grain+.35*left*t)+mix(uColor,vec3(1.),.3*left)*edge*1.7;
         gl_FragColor = vec4(c, body*(.42-.2*t));
       }`));
