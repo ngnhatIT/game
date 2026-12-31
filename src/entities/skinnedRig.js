@@ -128,7 +128,7 @@ function makeMaterial(source, uFlash, rim = 1, uDye = NO_DYE, uBlow = { value: n
         float bit = step(0.003, vBit.r + vBit.g + vBit.b);
         diffuseColor.rgb = mix(diffuseColor.rgb, min(vBit, vec3(1.0)), bit); metalnessFactor *= 1.0 - bit; roughnessFactor = mix(roughnessFactor, 0.62, bit);
         float shadeOf = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-        diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * min(shadeOf, 0.42) * 2.6, step(0.01, uDye.w) * step(1.2 - uDye.w, vDye) * (1.0 - smoothstep(0.12, 0.4, metalnessFactor))); // mặt nạ theo từng mảnh (dyeMask.js), chỉ chừa thêm chỉ kim loại
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * (0.035 + min(shadeOf, 0.42) * 2.5), step(0.01, uDye.w) * step(1.2 - uDye.w, vDye) * (1.0 - smoothstep(0.12, 0.4, metalnessFactor))); // mặt nạ theo từng mảnh (dyeMask.js), chỉ chừa thêm chỉ kim loại
         ${SURFACE}
         ${DETAIL}
         vec3 scarGlow = uScar.y > 0.0 ? scar(diffuseColor.rgb, roughnessFactor, metalnessFactor, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) : vec3(0.0);`)

@@ -57,11 +57,11 @@ vec3 scar(inout vec3 skin, inout float rough, inout float metal, float up) {
   } else if (kind < 3.5) {
     // Vết chém xiên hở thịt, cách quãng khắp thân, máu tươi chảy dọc xuống từ đó.
     float lean = q.y * 0.86 + (q.x + q.z) * 0.42 + broadCut(q), row = floor(lean * 2.6), cut = abs(fract(lean * 2.6) - 0.5);
-    float on = step(0.3, sHash(vec3(row, uScar.w, 2.0))) * smoothstep(0.38, 0.52, sNoise(vec3(q.x * 2.6, row * 7.0, q.z * 2.6)));
+    float on = step(0.4, sHash(vec3(row, uScar.w, 2.0))) * smoothstep(0.38, 0.52, sNoise(vec3(q.x * 2.6, row * 7.0, q.z * 2.6)));
     float open = smoothstep(0.2, 0.13, cut + 0.05 * fine) * on * s, flesh = smoothstep(0.1, 0.03, cut) * on * s;
-    float wet = max(open, smoothstep(edge - 0.02, edge + 0.05, sNoise(q * vec3(7.5, 1.7, 7.5)) * 0.7 + fine * 0.3));
+    float wet = max(open, smoothstep(edge + 0.06, edge + 0.12, sNoise(q * vec3(7.5, 1.7, 7.5)) * 0.7 + fine * 0.3));
     skin = mix(skin, mix(vec3(0.2, 0.004, 0.006), vec3(0.03, 0.001, 0.002), open * (1.0 - flesh)), wet * 0.96); rough = mix(rough, 0.16, wet * s); metal *= 1.0 - wet;
-    glow = vec3(0.62, 0.02, 0.018) * flesh * (0.6 + 0.6 * fine) + vec3(0.085, 0.002, 0.003) * wet * s; // thịt hở đỏ rực, đọc được trong tối
+    glow = vec3(0.62, 0.02, 0.018) * flesh * (0.6 + 0.6 * fine) + vec3(0.05, 0.001, 0.002) * wet * s; // thịt hở đỏ rực, đọc được trong tối
   } else if (kind < 4.5) {
     float on = smoothstep(edge - 0.12, edge + 0.05, broad), split = smoothstep(0.84, 0.95, vein) * on;
     skin *= 1.0 - 0.8 * smoothstep(0.62, 0.84, vein) * on * s; // mép nứt cháy sẫm để nét vàng nổi cả trên thân sáng
