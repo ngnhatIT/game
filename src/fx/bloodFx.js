@@ -158,7 +158,7 @@ const VS_TENDRIL = /* glsl */`
     float env=sin(t*3.1416)*.5+t*.4, ph=t*6.5-uTime*10.+seed*20.;
     vec3 P=a*u*u+b*2.*u*t+c*t*t+(side*sin(ph)+up*cos(ph*.8)*.4)*env*.24;
     vec3 T=normalize((b-a)*u+(c-b)*t+side*cos(ph)*env*.5+vec3(.0001)), S=normalize(cross(T,side+vec3(0.,.001,0.))), B=cross(T,S);
-    float w=(.23-.15*position.x)*(1.+.2*sin(position.x*34.+seed*9.))*smoothstep(.08,.6,grow-drag)*(.8+.5*seed)*sqrt(max(1.-position.x*position.x*.94,0.));
+    float w=(.25*pow(max(1.-position.x,0.),.8)+.06*exp(-position.x*13.)+.004)*(1.+.22*sin(position.x*34.+seed*9.)*(1.-position.x))*smoothstep(.08,.6,grow-drag)*(.8+.5*seed)*mix(1.,smoothstep(0.,.4,position.x),smoothstep(0.,.2,drag)); // gốc bè ra như rễ, ngọn nhọn hoắt
     vN=S*cos(position.y)+B*sin(position.y); vW=(modelMatrix*vec4(P+vN*w,1.)).xyz; vUv2=vec2(position.x,position.y);
     gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
   }`;
@@ -166,7 +166,7 @@ const FS_TENDRIL = /* glsl */`${WET}
   uniform float uTime; varying vec3 vN, vW; varying vec2 vUv2;
   void main(){
     float n=fbm(vec2(vUv2.x*16.,sin(vUv2.y)*1.6)), band=.5+.5*sin(vUv2.x*60.+n*5.);
-    vec3 base=mix(vec3(.12,.008,.012),vec3(.42,.055,.05),smoothstep(.3,.75,n)*.7+band*.2);
+    vec3 base=mix(vec3(.05,.006,.008),vec3(.24,.045,.035),smoothstep(.3,.75,n)*.7+band*.2)+vec3(.3,.2,.13)*smoothstep(.6,1.,vUv2.x); // nâu đỏ như gân, ngọn ngả màu xương
     vec3 c=wet(normalize(vN),vW,base,.9);
     c*=smoothstep(-.1,.7,vW.y)*.75+.25;
     gl_FragColor=vec4(c,1.);
@@ -181,30 +181,42 @@ const FS_MAW = /* glsl */`
     float s=fbm(vec2(vn(dir*9.+uSeed)*9.,r*5.+uTime*3.2*pull)+dir*4.);
     float streak=smoothstep(.46,.72,s)*smoothstep(1.,.75,r)*smoothstep(0.,.3,r)*open;
     float hole=smoothstep(.05+.19*open,.05*open,r+(vn(dir*4.+uTime)-.5)*.07)*open; // hai mốc không được đổi chỗ, đổi là cả đĩa đen kịt
-    float edge=exp(-pow(abs((r-.965)*45.),2.))*open*(.55+.45*vn(dir*14.-uTime));
-    vec3 c=vec3(.075,.003,.003)*streak+vec3(.5,.03,.014)*edge*.5+vec3(.12,.005,.004)*exp(-pow(abs((r-.17*open)*30.),2.))*open;
-    gl_FragColor=vec4(c,max(max(streak*.8,hole*.92),edge*.4))*end;
+    float cr=1.-abs(fbm(vP*5.+uSeed)*2.-1.), edge=smoothstep(.91,.985,cr)*open*smoothstep(1.,.86,r); // đất nứt tới đúng tầm, không kẻ vành đỏ: vành đỏ là vùng báo đòn của quái
+    vec3 c=vec3(.06,.005,.005)*streak+vec3(.012,.006,.005)*edge+vec3(.1,.012,.01)*exp(-pow(abs((r-.17*open)*30.),2.))*open;
+    gl_FragColor=vec4(c,max(max(streak*.8,hole*.92),edge*.8))*end;
   }`;
 
-// ---- Sương máu: các lớp xoáy chồng nhau thành khối
-const LAYERS = 10;
+// ---- Sương máu: những cụm khói có khối trôi quanh người ở nhiều tầng cao, sát đất là lớp sương loang mỏng
+const PUFFS = 34;
 const VS_MIST = /* glsl */`
-  varying vec2 vP; varying float vL;
-  void main(){ vP=position.xz; vL=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x*(1.-vL*.14),.06+vL*1.5,position.z*(1.-vL*.14),1.); }`;
+  attribute vec4 aPuff; uniform float uTime, uK, uR; varying vec2 vP; varying vec3 vQ; varying float vHigh;
+  void main(){
+    // aPuff = (góc, bán kính, cao, ngẫu nhiên). Trong trôi nhanh hơn ngoài, mỗi cụm nhấp nhô theo nhịp riêng.
+    float a=aPuff.x+uTime*(1.5-.8*aPuff.y)*(.8+.4*aPuff.w), d=aPuff.y*uR*(.55+.45*uK)+.18*sin(uTime*1.7+aPuff.w*30.);
+    float size=(.62+.55*aPuff.w)*(1.-.25*aPuff.z)*(.6+.4*uK)*1.25;
+    vec3 at=modelMatrix[3].xyz+vec3(cos(a)*d,.35+aPuff.z*1.5+.12*sin(uTime*2.1+aPuff.w*17.),sin(a)*d);
+    vec4 v=viewMatrix*vec4(at,1.); v.xy+=position.xy*size*vec2(1.25,.9);
+    vP=position.xy; vQ=vec3(aPuff.w*40.,aPuff.x*3.,uTime*.55); vHigh=aPuff.z;
+    gl_Position=projectionMatrix*v;
+  }`;
 const FS_MIST = /* glsl */`
-  uniform float uTime, uK; varying vec2 vP; varying float vL;
+  uniform float uTime, uK; varying vec2 vP; varying vec3 vQ; varying float vHigh;
   void main(){
     float r=length(vP); if (r>1.) discard;
-    // Xoáy vi sai: trong quay nhanh hơn ngoài, nên khói cuộn thành dải.
-    float w=uTime*(1.5-vL*.4)+2.6*log(r+.12), s=sin(w), c=cos(w); vec2 q=mat2(c,-s,s,c)*vP;
-    float n=fbm(q*2.7+vL*.5+vec2(0.,uTime*.25)), f=fbm(q*6.1-vL*.9+uTime*.3), lump=n*.72+f*.34, cut=.36+.36*vL;
-    float d=smoothstep(cut,cut+.13,lump+.1*r);
-    float shape=smoothstep(1.,.84,r+(f-.5)*.16)*mix(smoothstep(.08,.62,r),1.,.22); // thưa ở giữa để còn thấy người
-    float a=d*shape*uK*.72;
-    vec3 col=mix(vec3(.012,.001,.004),vec3(.2,.022,.05),clamp(vL*1.1+(f-.5)*1.1,0.,1.)); // tím rượu đục: đỏ tươi là màu báo đòn của quái
-    col+=vec3(.13,.09,.1)*smoothstep(.62,.8,f)*vL;
-    float rim=vL<.01?exp(-pow(abs((r-.955)*34.),2.))*(.4+.8*n)*uK:0.;
-    gl_FragColor=vec4(col*a+vec3(.17,.1,.11)*rim*.6,a+rim*.55*(1.-a));
+    float n=fbm(vP*1.5+vQ.xy+vec2(vQ.z,-vQ.z*.6)), n2=fbm(vP*3.7-vQ.yx+vec2(0.,-vQ.z*1.6)), lump=1.-r*r+(n-.5)*1.5+(n2-.5)*.6;
+    float d=smoothstep(.22,.85,lump)*uK*(.62-.2*vHigh);
+    // Sáng ở đỉnh cụm, bụng khói đen: nhìn ra khối chứ không ra tờ giấy đỏ.
+    float lit=clamp(vP.y*.55+.3+(n-.5)*1.6+(n2-.5)*.5,0.,1.);
+    vec3 c=mix(vec3(.007,.002,.004),vec3(.115,.024,.032),lit*lit)+vec3(.17,.075,.07)*pow(lit,5.)*(.4+n2);
+    gl_FragColor=vec4(c*d,d);
+  }`;
+const FS_DAMP = /* glsl */`
+  uniform float uTime, uK; varying vec2 vP;
+  void main(){
+    float r=length(vP); if (r>1.) discard; vec2 e=vP/max(r,.001);
+    float n=fbm(vP*3.1+vec2(uTime*.35,-uTime*.22)), reach=.68+.36*vn(e*3.+uTime*.3), body=smoothstep(reach,reach-.4,r+(n-.5)*.35);
+    float drop=smoothstep(.66,.74,fbm(vP*8.+3.))*body;
+    gl_FragColor=vec4(vec3(.028,.004,.006)*body+vec3(.06,.008,.008)*drop,body*(.3+.45*n))*uK;
   }`;
 
 // Người tan thành sương: bóng áo trùm bằng khói máu đặc, gấu tước thành dải bay ngược hướng chạy, chỉ còn hai mắt cháy.
@@ -309,12 +321,12 @@ const FS_WHIRL = /* glsl */`
     float n=vn(vec2(lag*9.,r*16.)+uSeed)*.6+vn(vec2(lag*21.,r*40.)+uSeed)*.4;
     float body=smoothstep(.3,.8,r)*smoothstep(1.,.94,r)*pow(max(1.-lag,0.),1.5)*smoothstep(.25,.7,n+(1.-lag)*.3);
     float edge=exp(-pow(abs((r-.93)*30.),2.))*pow(max(1.-lag,0.),2.2);
-    gl_FragColor=vec4((vec3(.2,.012,.035)*body+vec3(1.1,.34,.3)*edge*(.4+.6*n))*uFade, min(body*1.35+edge*.4,.92)*uFade);
+    gl_FragColor=vec4((vec3(.2,.012,.035)*body+vec3(.62,.3,.25)*edge*(.4+.6*n))*uFade, min(body*1.35+edge*.4,.92)*uFade);
   }`;
 
 // Hái nằm ngang, quay quanh giữa cán: cán xương dọc Z, lưỡi bản rộng cong sang +X, sống lưỡi là xương, đuôi cán có lưỡi phụ.
 function sickleGeometry() {
-  const k = new Kit(), shaft = mat(0xc9b48c, 0, 0.6), clot = mat(0x4a0a16, 0.1, 0.2), flesh = mat(0x8a1416, 0.15, 0.4, 0.22);
+  const k = new Kit(), shaft = mat(0xc9b48c, 0, 0.6), clot = mat(0x4a0a16, 0.1, 0.2), flesh = mat(0x5c0f12, 0.15, 0.32, 0.06);
   const flat = [0, 0, -Math.PI / 2];
   k.add(tube([[0, 0, -1.2], [0.09, 0, -0.3], [-0.06, 0, 0.45], [0, 0, 1.1]], [0.08, 0.11, 0.1, 0.14], 7, 14), shaft);
   k.add(blade([[-0.5, 1.0], [0.3, 1.62], [1.3, 1.42], [2.05, 0.05]], [[-0.25, 0.5], [0.4, 0.78], [1.05, 0.5], [2.05, 0.05]], 0.17, 18), flesh, [0, 0, 0], flat);
@@ -327,7 +339,7 @@ function sickleGeometry() {
 
 // ---- Hút máu: hai sợi máu đặc xoắn nhau, cục máu dồn từng nhịp từ nạn nhân về người
 const VEIN_N = 40, VEIN_S = 6;
-const VS_VEIN = /* glsl */`
+const VS_VEIN = /* glsl */`${NOISE}
   uniform vec3 uFrom, uTo; uniform float uTime, uGrow, uGone, uSeed; varying vec3 vN, vW; varying vec2 vI;
   vec3 path(float t, float lane){
     vec3 d=uTo-uFrom, side=normalize(vec3(-d.z,.001,d.x)); float l=length(d), e=sin(t*3.1416), w=t*l*1.5-uTime*4.+uSeed+lane*3.1416;
@@ -336,7 +348,8 @@ const VS_VEIN = /* glsl */`
   void main(){
     float t=uGone+(uGrow-uGone)*position.x, l=length(uTo-uFrom), lump=pow(max(.5+.5*sin(t*l*1.9-uTime*13.+uSeed+position.z*1.7),0.),4.);
     vec3 P=path(t,position.z), T=normalize(path(t+.01,position.z)-path(t-.01,position.z)), S=normalize(cross(T,vec3(.02,1.,.03))), B=cross(T,S);
-    float w=(.095+.15*lump)*smoothstep(0.,.05,position.x)*smoothstep(1.,.95,position.x)*(position.z>.5?.45:1.);
+    float ends=smoothstep(0.,.38,position.x)*smoothstep(1.,.62,position.x), warp=vn(vec2(t*l*3.4-uTime*5.+uSeed,position.y*1.3+position.z*9.));
+    float w=(.012+.1*ends+.15*lump*sqrt(ends))*(.62+.8*warp)*smoothstep(0.,.03,position.x)*smoothstep(1.,.97,position.x)*(position.z>.5?.45:1.); // hai đầu vuốt nhọn, thân sần chỗ to chỗ nhỏ
     vN=S*cos(position.y)+B*sin(position.y); vW=P+vN*w; vI=vec2(t*l,lump);
     gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
   }`;
@@ -344,10 +357,10 @@ const FS_VEIN = /* glsl */`${WET}
   uniform float uTime; varying vec3 vN, vW; varying vec2 vI;
   void main(){
     float n=fbm(vec2(vI.x*5.-uTime*7.,vW.y*6.));
-    vec3 c=wet(normalize(vN),vW,mix(vec3(.12,.006,.02),vec3(.42,.03,.06),n*.6+vI.y*.5),1.4);
+    vec3 c=wet(normalize(vN),vW,mix(vec3(.06,.006,.012),vec3(.27,.028,.04),n*.6+vI.y*.5),1.6);
     float face=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
     float core=smoothstep(.72,.98,face);
-    gl_FragColor=vec4((c+vec3(.4,.03,.05)*vI.y*n)*(.08+.92*smoothstep(.25,.7,face))+vec3(1.,.3,.26)*core*(.12+.75*vI.y),1.); // lõi sáng chạy theo cục máu, rìa đen tách khỏi đám đông
+    gl_FragColor=vec4((c+vec3(.22,.03,.035)*vI.y*n)*(.08+.92*smoothstep(.25,.7,face))+vec3(.8,.42,.34)*core*(.05+.55*vI.y*n),1.); // lõi sáng chạy theo cục máu, rìa đen tách khỏi đám đông
   }`;
 
 // ---- Thân Huyết Quỷ: từng khối thịt gắn vào một xương của người chơi, dựng ngay trong tư thế nghỉ của khung xương.
@@ -584,22 +597,27 @@ export class BloodFx {
   // ---- Sương máu
   makeMist() {
     if (!this.mistGeo) {
-      const k = [];
-      for (let l = 0; l < LAYERS; l++) for (const [x, z] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) k.push(x, l / (LAYERS - 1), z);
-      this.mistGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(k, 3));
+      const k = [], puff = [];
+      for (let i = 0; i < PUFFS; i++) {
+        const f = (n) => (i * n) % 1, at = [i * 2.39996, 0.42 + 0.5 * f(0.618), f(0.382) ** 1.5, f(0.755)]; // chừa giữa để còn thấy người
+        for (const [x, y] of [[-1, -1], [1, 1], [-1, 1], [-1, -1], [1, -1], [1, 1]]) { k.push(x, y, 0); puff.push(...at); }
+      }
+      this.mistGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(k, 3)).setAttribute('aPuff', new THREE.Float32BufferAttribute(puff, 4));
     }
-    const u = this.uniforms('uK');
-    const obj = new THREE.Group(), fog = this.mesh(this.mistGeo, fxMaterial(u, VS_MIST, FS_MIST), 3), wu = { ...this.uniforms('uK', 'uYaw'), uLag: { value: new THREE.Vector2() } };
+    const u = this.uniforms('uK', 'uR');
+    const obj = new THREE.Group(), damp = this.flat(u, FS_DAMP), fog = this.mesh(this.mistGeo, fxMaterial(u, VS_MIST, FS_MIST), 3), wu = { ...this.uniforms('uK', 'uYaw'), uLag: { value: new THREE.Vector2() } };
     delete wu.uCalm; // bóng người chơi không mờ theo đám đông
     const wraith = this.mesh(this.wraithGeo ??= wraithGeometry(), fxMaterial(wu, VS_WRAITH, FS_WRAITH, THREE.FrontSide), 4);
-    obj.add(fog, wraith);
-    return { obj, u, fog, wraith, wu, rig: null, target: null, valid: null, r: 1, out: 0 };
+    fog.frustumCulled = false; // cụm khói đặt trong shader
+    obj.add(damp, fog, wraith);
+    return { obj, u, damp, wraith, wu, rig: null, target: null, valid: null, r: 1, out: 0 };
   }
 
   mist(target, { radius = 3, duration = 2.5, valid = null } = {}) {
     const o = this.spawn(this.mists, target.x, target.z, duration);
     Object.assign(o, { target, valid, r: radius, out: 0, rig: target.rig?.parts && target.rig.wanted ? target.rig : null });
-    o.fog.scale.set(radius, 1, radius);
+    o.damp.scale.set(radius * 1.1, 1, radius * 1.1);
+    o.u.uR.value = radius;
     o.wu.uLag.value.set(0, 0);
     this.stepMist(o, 0);
   }
