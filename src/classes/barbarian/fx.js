@@ -124,7 +124,7 @@ const SCARS = {
   // Lưỡi rìu quay cày đất: chín cung trầy mảnh, đứt quãng, cùng chiều xoáy.
   swirl: SCAR('float deep(vec2 p){ float r=length(p), k=r/uSize.x, s=(atan(p.x,p.y)+r*.8)*1.4324+uSeed+(vn(p*2.1+uSeed)-.5)*.16, id=mod(floor(s),9.), x=abs(fract(s)-.5)*.698*r, on=smoothstep(.42,.62,vn(vec2(r*1.7+id*7.3,uSeed+id))), w=(.05+.13*vn(p*1.6+uSeed))*on*smoothstep(.25,.5,k)*smoothstep(1.,.8,k); return max(0.,1.-x/(w+.001))*step(.01,w); }', .3),
   // Nện: khe tỏa từ tâm, dài ngắn không đều, nửa đường thì rẽ nhánh.
-  burst: SCAR('float deep(vec2 p){ float r=length(p), k=r/uSize.x, a=atan(p.x,p.y), q=r/uSize.x*7., s=a*1.4324+uSeed, id=mod(floor(s),9.), h=h21(vec2(id,floor(uSeed))), x=abs(fract(s)-.5+zig(q,id+uSeed)*.62+zig(q*3.1,id+5.)*.16)*.698*r, z=a*2.8648+uSeed*2.+.5, j=mod(floor(z),18.), g=h21(vec2(j,floor(uSeed)+3.)), y=abs(fract(z)-.5+zig(q*1.6,j+40.)*.6)*.349*r, w=(.03+.045*uSize.x*(1.-k))*smoothstep(1.,.75,k/(.45+.55*h))*(.45+1.1*vn(p*2.6+uSeed)), v=(.015+.022*uSize.x*(1.-k))*step(.5,g)*smoothstep(.3,.42,k)*smoothstep(1.,.7,k/(.6+.4*g)); return max(max(max(0.,1.-x/(w+.001)),.8*max(0.,1.-y/(v+.001))),smoothstep(.16,.04,k+(vn(p*3.+uSeed)-.5)*.1)*.8); }', .9),
+  burst: SCAR('float deep(vec2 p){ float r=length(p), k=r/uSize.x, a=atan(p.x,p.y), q=r/uSize.x*7., s=a*1.4324+uSeed, id=mod(floor(s),9.), h=h21(vec2(id,floor(uSeed))), x=abs(fract(s)-.5+zig(q,id+uSeed)*.62+zig(q*3.1,id+5.)*.16)*.698*r, z=a*2.8648+uSeed*2.+.5, j=mod(floor(z),18.), g=h21(vec2(j,floor(uSeed)+3.)), y=abs(fract(z)-.5+zig(q*1.6,j+40.)*.6)*.349*r, w=(.02+.075*uSize.x*(1.-k)*h*h)*step(.28,h)*smoothstep(1.,.75,k/(.25+.75*h))*(.45+1.1*vn(p*2.6+uSeed)), v=(.015+.022*uSize.x*(1.-k))*step(.5,g)*smoothstep(.3,.42,k)*smoothstep(1.,.7,k/(.6+.4*g)); return max(max(max(0.,1.-x/(w+.001)),.8*max(0.,1.-y/(v+.001))),smoothstep(.16,.04,k+(vn(p*3.+uSeed)-.5)*.16)*.8); }', .5),
   // Dậm: hai vành đất sụt vỡ khúc quanh bàn chân.
   sunk: SCAR('float deep(vec2 p){ float r=length(p)+(vn(p*1.9+uSeed)-.5)*.5, a=atan(p.x,p.y), k=length(p)/uSize.x, o=abs(r-uSize.x*.44), i=abs(r-uSize.x*.86), b=smoothstep(.25,.5,vn(vec2(a*3.+uSeed,1.))), c=smoothstep(.3,.55,vn(vec2(a*5.+uSeed,4.))), s=abs(fract(a*2.0690+uSeed)-.5)*.483*length(p), w=.1*smoothstep(.4,.55,k)*smoothstep(.9,.75,k); return max(max(max(0.,1.-o/(.3*b+.001)),max(0.,1.-i/(.24*c+.001))),.8*max(0.,1.-s/(w*vn(p*1.3+uSeed)*1.6+.001))); }', .25),
   // Thét: luồng khí rạch đất thành hàng trăm vệt mảnh thổi ra ngoài.
@@ -235,7 +235,7 @@ const FS_QUAKE = /* glsl */`
   // Độ sâu tại p (mét): dương là trong khe.
   float pitAt(vec2 p, float r, float open){
     float s=atan(p.x,p.y)*1.1141+uSeed, id=mod(floor(s),7.), h=h21(vec2(id,floor(uSeed))), k=r/uR, q=r*1.15;
-    float main_=((.1+.17*(1.-k))*smoothstep(-.1,.22,k)*(.4+1.1*vn(vec2(r*1.3+h*9.,uSeed)))*smoothstep(1.,.8,k/(.6+.4*h))*open)-abs(fract(s)-.5+zig(q,id)*.7+zig(q*2.7,id+4.)*.2)*.8976*r;
+    float main_=((.04+.3*(1.-k)*h)*step(.22,h)*smoothstep(-.1,.22,k)*(.4+1.1*vn(vec2(r*1.3+h*9.,uSeed)))*smoothstep(1.,.8,k/(.6+.4*h))*open)-abs(fract(s)-.5+zig(q,id)*.7+zig(q*2.7,id+4.)*.2)*.8976*r;
     float patch_=smoothstep(.42,.68,fbm(p*.28+uSeed+3.)), fine=.11*patch_*open-gap(p*.62+uSeed+(vn(p*2.3)-.5)*.35)*.8;
     return max(main_,fine)*smoothstep(1.,.86,k); }
   void main(){
@@ -244,7 +244,7 @@ const FS_QUAKE = /* glsl */`
     float d=pitAt(p,r,wide), e=pitAt(p+vec2(.16,.16),length(p+vec2(.16,.16)),wide), l=pitAt(p+vec2(.07,-.09),length(p+vec2(.07,-.09)),wide);
     float open=smoothstep(-.01,.03,d), floor_=open*smoothstep(.02,.14,e), core=floor_*smoothstep(.06,.24,min(d,e)), rim=smoothstep(-.12,-.02,d)*(1.-open), lit=clamp(.5+(d-l)*5.,0.,1.);
     float mask=smoothstep(1.,.86,r/uR+(n-.5)*.22)*uOut*smoothstep(0.,.12,uT), strata=.6+.6*vn(vec2(p.x*2.+p.y*2.,e*26.));
-    vec3 col=vec3(.13,.085,.05)*strata*open*(1.-floor_)*(.5+lit)+vec3(.02,.013,.009)*floor_+uColor*vec3(1.,.72,.6)*core*(.3+.6*wave)*(.2+1.2*n*grit)+vec3(1.3,.95,.45)*core*core*core*(.1+.55*wave)+vec3(.12,.09,.065)*rim*(.3+1.1*lit)*(.6+.7*grit);
+    vec3 col=vec3(.13,.085,.05)*strata*open*(1.-floor_)*(.5+lit)+vec3(.02,.013,.009)*floor_+uColor*vec3(1.,.72,.6)*core*(.3+.6*wave)*(.2+1.2*n*grit)+vec3(1.3,.8,.3)*core*core*core*(.05+.5*wave)*smoothstep(.1,.35,r/uR)+vec3(.12,.09,.065)*rim*(.3+1.1*lit)*(.6+.7*grit);
     gl_FragColor=vec4(col*mask,(open*.97+rim*.45)*mask);
   }`;
 

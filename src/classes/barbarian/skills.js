@@ -489,7 +489,9 @@ function fissure(g, p, aim) {
   const { k } = numsOf(p, SPLIT), yaw = yawTo(p, aim);
   wind(g, p, 'arms', ['attack', 0.32, 0.34, 'attack3'], { radius: 3 }, () => {
     const from = ahead(p, yaw, 0.8), seen = new Set(), mid = ahead(p, yaw, 5);
-    crush(g, ahead(p, yaw, 1.8).x, ahead(p, yaw, 1.8).z, 2.2, { weight: 0.7 });
+    const foot = ahead(p, yaw, 1.8);
+    crush(g, foot.x, foot.z, 2.2, { weight: 0.7, scar: '' });
+    g.decals?.add(foot.x, foot.z, { kind: 'crack', radius: 2.3, color: FORGE, life: 12, yaw: g.rng.next() * 6.28 }); // cùng nét nứt với cả dải
     const lines = [rift(g, p, from, yaw, RIFT.length, RIFT.hit * k, { seen, arms: true })];
     if (up(p, 'bar_fissure_fork')) for (const s of [-0.5, 0.5]) lines.push(rift(g, p, from, yaw + s, RIFT.length * 0.8, RIFT.hit * RIFT.side * k, { seen, arms: true }));
     aftershock(g, p, mid);
