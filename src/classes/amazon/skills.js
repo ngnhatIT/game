@@ -620,6 +620,7 @@ function hurl(g, p, k) {
       });
       for (const m of hit) g.combat.expose(m, 'shock', 0, SHOCK_TIME);
       const from = { x, z, y: 0.8 }, list = around(g, from, FURY.radius, FURY.most);
+      for (let i = list.length; i < 6; i++) g.rng.next(); // giữ số lần rút như trước: xúc xắc của trận đấu không được đổi theo hình
       // Điện chạy khép vòng qua đuôi các cán lao, thành lồng sét chứ không tỏa tia.
       for (let i = 0; i < 7; i++) { const a = spot(swarm.land, i), c = spot(swarm.land, (i + 1) % HERD); g.huntFx?.arc(a.x, 2.6, a.z, c.x, 2.4, c.z, { color: VOLT, width: 0.8, life: 0.4 }); }
       let few = FEW;

@@ -14,7 +14,8 @@ function rise(g, type, at, { size = 1, ...opts } = {}) {
   const mage = type === 'skelmage';
   if (!mage) g.boneFx.grave(x, z, { duration: 1.1 * size, stone: type === 'skeleton' });
   g.minions.summon(type, x, z, opts);
-  g.decals?.add(x, z, mage ? { kind: 'scorch', radius: 2, color: 0x4a6a60, life: 8 } : { kind: 'crack', radius: 1.5 * size, color: SOUL_DEEP, life: size > 2 ? 12 : 7, yaw: g.rng.next() * 6.28 });
+  const yaw = g.rng.next() * 6.28; // luôn rút: xúc xắc của trận đấu không được đổi theo hình
+  g.decals?.add(x, z, mage ? { kind: 'scorch', radius: 2, color: 0x4a6a60, life: 8, yaw } : { kind: 'crack', radius: 1.5 * size, color: SOUL_DEEP, life: size > 2 ? 12 : 7, yaw });
   g.debris?.burst(x, 0.2, z, { kind: 'bone', count: Math.round(5 * size), speed: 2.6 * size, up: 4, color: BONE });
   g.particles.emit({ x, y: 0.2, z, count: Math.round(16 * size), color: 0x5b5146, color2: 0x1a1612, radius: 0.5 * size, spread: 0.5, dir: [0, 1, 0], speed: 4, gravity: 12, size: 0.18, life: 0.7, blend: 'normal' });
 }

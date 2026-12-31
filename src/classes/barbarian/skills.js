@@ -35,8 +35,8 @@ function crush(g, x, z, radius, { weight = 0.5, color = FORGE, rocks = false, ya
   const form = typeof rocks === 'string' ? rocks : 'ring';
   if (form === 'ring') g.effects.shockwave(x, z, { radius: radius * 1.15, color, duration: 0.45 });
   else g.particles.emit({ x, y: 0.3, z, count: 44, color: 0x6a5c4c, color2: 0x1c1712, radius: radius * 0.45, spread: 0.95, speed: radius * 2, up: 1.6, gravity: 2, drag: 2.4, size: 0.85, life: 1, blend: 'normal' });
-  const wide = radius * 1.1;
-  if (scar) g.barFx?.scar(x, z, { form: scar, size: [wide, wide], color, yaw: g.rng.next() * 6.28, dur: weight < 0.8 ? 7.5 : 13 });
+  const wide = radius * 1.1, turn = g.rng.next() * 6.28; // luôn rút: xúc xắc của trận đấu không được đổi theo hình
+  if (scar) g.barFx?.scar(x, z, { form: scar, size: [wide, wide], color, yaw: turn, dur: weight < 0.8 ? 7.5 : 13 });
   g.debris?.burst(x, 0.3, z, { kind: 'stone', count: Math.round(5 + 14 * weight), speed: 3 + radius, up: 4 + 5 * weight, color: EARTH });
   dust(g, x, z, radius * 0.5, Math.round(10 + 22 * weight));
   glint(g, x, 0.7, z, color, (1 + radius * 0.35) * flare);
@@ -491,7 +491,7 @@ function fissure(g, p, aim) {
     const from = ahead(p, yaw, 0.8), seen = new Set(), mid = ahead(p, yaw, 5);
     const foot = ahead(p, yaw, 1.8);
     crush(g, foot.x, foot.z, 2.2, { weight: 0.7, scar: '' });
-    g.decals?.add(foot.x, foot.z, { kind: 'crack', radius: 2.3, color: FORGE, life: 12, yaw: g.rng.next() * 6.28 }); // cùng nét nứt với cả dải
+    g.decals?.add(foot.x, foot.z, { kind: 'crack', radius: 2.3, color: FORGE, life: 12, yaw: yaw + 1 }); // cùng nét nứt với cả dải
     const lines = [rift(g, p, from, yaw, RIFT.length, RIFT.hit * k, { seen, arms: true })];
     if (up(p, 'bar_fissure_fork')) for (const s of [-0.5, 0.5]) lines.push(rift(g, p, from, yaw + s, RIFT.length * 0.8, RIFT.hit * RIFT.side * k, { seen, arms: true }));
     aftershock(g, p, mid);
