@@ -493,8 +493,8 @@ function hopTo(g, p, from, to, i) {
     g.sorFx?.bolt(a, b, { ...look, width: 1.05, duration: 1.2, fork: 0 });
     g.sorFx?.star(b.x, b.z);
     g.sorFx?.spark(b.x, b.z, 12);
-    g.sorFx?.linger(b.x, b.z, 0.9);
-    g.sorFx?.scar(b.x, b.z, 1.6, 7);
+    g.sorFx?.linger(b.x, b.z, 1.2);
+    g.sorFx?.scar(b.x, b.z, 1.9, 8);
     flash(g, b.x, b.z, VOLT, 18, 0.2);
   });
 }
@@ -711,7 +711,10 @@ const EMBER = { step: 0.5, hit: 0.05 };
 const TRAIL = { fire: 0xff9a2a, ice: 0x3ab0ff, storm: VOLT }, BLOWS = { attack1: 'fire', attack2: 'ice', attack3: 'storm' }; // lửa ngả vàng cho khác đỏ của vùng báo đòn
 function smoulder(g, p) {
   // Vệt trượng mang màu của đòn đang ra: lửa cam, băng xanh lơ, sét xanh chàm.
-  if (!p.demon) p.trail?.tint(TRAIL[p.act?.skill ? BRANCH[p.act.skill.id] : BLOWS[p.act?.clip]] ?? p.gleam);
+  const branch = p.act?.skill ? BRANCH[p.act.skill.id] : BLOWS[p.act?.clip], mesh = p.trail?.mesh;
+  if (mesh) g.sorFx?.swish(mesh);
+  if (!p.demon) p.trail?.tint(TRAIL[branch] ?? p.gleam);
+  if (mesh?.visible && branch && p.rig.weaponTip) g.sorFx?.shed(p.rig.weaponTip, branch);
   const { group } = p.rig;
   if (group) group.visible = !(g.time < (p.boltUntil ?? 0));
   if (g.time < (p.emberAt ?? 0)) return;
