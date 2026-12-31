@@ -324,7 +324,7 @@ def finish(meshes, clips, quality=88):
         hide = {o: [objs[x] for x in other.get(n, []) if x in objs] for n, o in objs.items()}
         lib.pack_atlas(list(objs.values()), lib.bake(list(objs.values()), SIZE, hide))
     clips(arm)
-    lib.export(OUT, quality)
+    lib.export(OUT, *([quality] if quality != 88 else []))  # vài model thay lib.export bằng bản chỉ nhận đường dẫn
     print('XONG', OUT, os.path.getsize(OUT) // 1024, 'KB')
 
 
@@ -338,5 +338,5 @@ def finish_outfit(armor, weapon, quality=88):
     if SIZE:
         lib.pack_atlas(objs, lib.bake(objs, SIZE, {}))
     bpy.data.objects.remove(body)
-    lib.export(OUT, quality)
+    lib.export(OUT, *([quality] if quality != 88 else []))  # vài model thay lib.export bằng bản chỉ nhận đường dẫn
     print('XONG', OUT, os.path.getsize(OUT) // 1024, 'KB')
