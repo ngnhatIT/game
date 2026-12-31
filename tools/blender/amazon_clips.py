@@ -107,15 +107,18 @@ def loosed(full, a, c, after={}):
             (0.6, 'io', {'vib': 0.3, 'spine': plus(kick['spine'], (-9 * full, -5 * full, 0)), 'hips': plus(kick['hips'], (0, -0.05 * full, 0.01)), 'lh': plus(kick['lh'], (0.02, 0.05, -0.12))}), (0.72, 'lin', {'vib': 0.0})]
 
 
-def shot(full, aim={}, cheek={}, after={}, hold=0.33):
-    """Khung chung của mọi phát bắn: rút tên lắp dây, kéo hết cỡ, nín một nhịp, buông."""
+def shot(full, aim={}, cheek={}, after={}, low={}):
+    """Khung chung của mọi phát bắn: rút tên lắp dây, hạ cung vặn vai lấy đà, giương lên vừa kéo vừa xoay vai, buông ngay ở tầm căng nhất."""
     a, c = {**AIM, **aim}, {**CHEEK, **cheek}
+    ready = {'hips': plus(a['hips'], (0.02, 0.03, -0.07)), 'hrot': (6, -8, 0), 'spine': (15, 16, 0), 'head': (8, -4, 0), 'w': (0.2, 0.5, 1.02), 'dir': (0.5, 0.12, 0.86), 'edge': (0.1, 1, 0),
+             'lh': (0.13, 0.33, 1.05), 'el': (-1, -0.2, -0.3), 'fr': plus(a['fr'], (0, -0.1, 0.06)), 'fl': a['fl'], 'fry': 6, 'fly': -40, **low}
     return keys(
         G0,
-        (0.09, 'io', {'draw': 0.0, 'w': (0.22, 0.46, 1.2), 'dir': (-0.12, 0.1, 1), 'edge': (0.1, 1, 0), 'lh': (0.1, 0.3, 1.18), 'lpalm': (0.2, 0.2, -1), 'spine': (6, -8, 0)}),
+        (0.09, 'io', {'draw': 0.0, 'w': (0.22, 0.46, 1.1), 'dir': (0.2, 0.1, 1), 'edge': (0.1, 1, 0), 'lh': (0.1, 0.3, 1.1), 'lpalm': (0.2, 0.2, -1), 'spine': (10, 4, 0)}),
         (0.11, 'lin', {'ar': 1.0, 'draw': 1.0}),
-        (hold, 'out', {**a, **c}),
-        (0.449, 'lin', {'lh': plus(c['lh'], (-0.01, -0.06 * full, 0.005)), 'hips': plus(a['hips'], (0, -0.04 * full, -0.01)), 'spine': plus(a['spine'], (-3 * full, -3, 0))}),
+        (0.2, 'out', ready),
+        (0.4, 'io', {**a, **c}),
+        (0.449, 'lin', {'lh': plus(c['lh'], (-0.02, -0.09 * full, 0.005)), 'hips': plus(a['hips'], (0, -0.06 * full, -0.015)), 'spine': plus(a['spine'], (-5 * full, -6, 0))}),
         *loosed(full, a, c, after),
         (1, 'io', REST))
 
@@ -130,8 +133,10 @@ attack2 = keys(
     (0.09, 'io', {'hips': (0.1, 0.02, 0.8), 'spine': (12, 10, 10), 'draw': 0.0, 'w': (0.36, 0.44, 1.0), 'dir': (0.9, 0.1, 0.4), 'edge': (0, 1, 0), 'lh': (0.2, 0.32, 1.0), 'lpalm': (0.2, 0.2, -1),
                   'fr': (0.42, 0.14, 0.2), 'fl': (-0.24, -0.12, 0.1), 'kr': SIDE['kr'], 'kl': SIDE['kl']}),
     (0.11, 'lin', {'ar': 1.0, 'draw': 1.0}),
-    (0.29, 'out', {**SIDE, 'lh': (0.1, -0.02, 1.08), 'el': (-0.9, -0.6, 0.6)}),
-    (0.449, 'lin', {'lh': (0.08, -0.06, 1.09), 'hips': (0.18, -0.03, 0.64)}),
+    # Dồn người sang trái, cung kéo về hông rồi mới quật cả thân sang phải.
+    (0.2, 'out', {'hips': (-0.12, 0.02, 0.74), 'hrot': (4, 16, -6), 'spine': (14, 24, -14), 'head': (4, -14, 6), 'w': (0.2, 0.42, 0.96), 'dir': (0.75, 0.1, 0.6), 'lh': (0.1, 0.24, 0.98), 'fr': (0.34, 0.12, 0.17), 'fl': (-0.36, -0.12, 0.1)}),
+    (0.39, 'io', {**SIDE, 'lh': (0.1, -0.02, 1.08), 'el': (-0.9, -0.6, 0.6)}),
+    (0.449, 'lin', {'lh': (0.05, -0.1, 1.1), 'hips': (0.2, -0.04, 0.62)}),
     *loosed(0.8, SIDE, {}, {'hips': (0.2, 0.06, 0.64), 'lh': (-0.5, -0.12, 1.62), 'el': (-1, -0.4, 0.2), 'spine': (4, -4, 30), 'dir': (0.9, 0.35, -0.3)}),
     (1, 'io', {**REST, 'kr': DEFAULT['kr'], 'kl': DEFAULT['kl']}))
 # Nhịp ba: xoay trọn một vòng trên không, đáp xoạc rộng rồi buông cả người theo tên.

@@ -139,3 +139,31 @@ test('rãnh đất nằm lại lâu nhưng có trần, vết sắp tắt nhườ
   fx.clear();
   assert.equal(fx.scars.active.length, 0);
 });
+
+test('dấu bám trên quái đi theo nó, gọi lại chỉ gia hạn, quái chết hay hết giờ thì mất, có trần', () => {
+  const fx = new HuntFx(new Scene(), quiet()), m = { x: 0, z: 0, r: 0.5, alive: true };
+  fx.sign(m, 'claw', { life: 2 });
+  fx.sign(m, 'claw', { life: 3 });
+  fx.sign(m, 'vine', { life: 9 });
+  run(fx, 0, 2.5);
+  assert.deepEqual([fx.signMeshes.claw.count, fx.signMeshes.vine.count], [1, 1]);
+  m.x = 5;
+  run(fx, 2.5, 2.6);
+  assert.ok(Math.abs(fx.signMeshes.vine.instanceMatrix.array[12] - 5) < 1e-6);
+  run(fx, 2.6, 3.5);
+  assert.deepEqual([fx.signMeshes.claw.count, fx.signMeshes.vine.count], [0, 1]);
+  m.alive = false;
+  run(fx, 3.5, 3.6);
+  assert.equal(fx.signs.length, 0);
+  for (let i = 0; i < 90; i++) fx.sign({ x: i, z: 0, r: 0.5, alive: true }, 'brand');
+  run(fx, 3.6, 3.7);
+  assert.ok(fx.signMeshes.brand.count <= 48 && fx.signMeshes.brand.instanceMatrix.array.every(Number.isFinite));
+  fx.clear();
+  assert.equal(fx.signs.length, 0);
+});
+
+test('mũi tên cắm hay rơi xuống đều ngập đầu thép trong đất', () => {
+  const fx = new HuntFx(new Scene(), quiet()), fall = fx.drop(0, 0, { size: 1.5, stick: 3, speed: 40 }), stuck = fx.plant(2, 0, 0, { size: 2, life: 3, steep: 0.9 });
+  run(fx, 0, 1);
+  assert.ok(fall.y < 0.02 && stuck.y < 0.02, `${fall.y} ${stuck.y}`);
+});
