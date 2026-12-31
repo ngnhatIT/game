@@ -4,11 +4,16 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from _a import *
 
-VEIL = fade(material('veil', (0.33, 0.45, 0.62), (0.22, 0.33, 0.52), 0.85, bump='weave', scale=55, strength=0.25, edge=(0.6, 0.76, 0.92), edge_amt=0.6), 'Z', 0.42, 0.1, (0.2, 0.55, 0.85), 0.14)
-LINEN = material('linen', (0.56, 0.59, 0.62), (0.46, 0.5, 0.55), 0.88, bump='weave', scale=60, strength=0.25, edge=(0.8, 0.84, 0.88), edge_amt=0.5)
-creased(VEIL, 14, (0.075, 0.14, 0.34), 1.3)
+VEIL = fade(material('veil', (0.125, 0.195, 0.32), (0.07, 0.12, 0.235), 0.85, bump='weave', scale=55, strength=0.25, edge=(0.38, 0.52, 0.7), edge_amt=0.5), 'Z', 0.42, 0.1, (0.2, 0.55, 0.85), 0.14)
+LINEN = material('linen', (0.4, 0.42, 0.44), (0.27, 0.3, 0.34), 0.88, bump='weave', scale=60, strength=0.25, edge=(0.8, 0.84, 0.88), edge_amt=0.5)
+creased(VEIL, 14, (0.022, 0.05, 0.15), 1.3)
+creased(VEIL, 9, (0.035, 0.07, 0.18), 1.98, 0.85)  # nếp khăn từ đỉnh đầu
+patches(VEIL, 7, 0.56, 0.7, (0.24, 0.34, 0.46))  # sương muối bám loang
+muddy(patches(LINEN, 9, 0.52, 0.7, (0.2, 0.23, 0.28)), 0.42, (0.13, 0.17, 0.24), 0.35)
+_hoa = [[(0, 0.5), (0, 1.12)], [(-0.09, 0.86), (0.09, 0.86)]] + [[(0, 0.86), (0.12 * s, 0.86 + 0.12 * t)] for s in (1, -1) for t in (1, -1)] + [[(0.035, z + 0.035), (0, z), (-0.035, z + 0.035)] for z in (0.58, 0.66, 0.74, 0.98, 1.05)]
+stitched(VEIL, _hoa, 0.0065, (0.5, 0.62, 0.74), (-0.2, 0.2), (0.45, 1.2))  # thánh giá hoa băng thêu trên lưng
 for z, k, n, h in ((0.44, 0.008, 28, 0.035), (0.385, 0.005, 0, 0), (1.47, 0.007, 22, 0.03), (1.425, 0.0045, 0, 0), (1.83, 0.006, 16, 0.025)):  # chỉ thêu hoa băng ở gấu, vai và trán
-    braid(VEIL, z, k, (0.045, 0.11, 0.33), n, h)
+    braid(VEIL, z, k, (0.5, 0.62, 0.74), n, h)
 HABIT = fade(material('habit', (0.022, 0.042, 0.1), (0.014, 0.026, 0.065), 0.9, bump='weave', scale=45, strength=0.35, edge=(0.1, 0.18, 0.34), edge_amt=0.7), 'Z', 0.34, 0.08, (0.3, 0.6, 0.85), 0.12)
 ICE = material('ice', (0.16, 0.46, 0.74), (0.06, 0.25, 0.55), 0.2, bump='crack', scale=13, strength=0.35, edge=(0.65, 0.9, 1.0), edge_amt=0.4, glow=0.09)
 RIM = material('rim', (0.3, 0.75, 1.0), (0.3, 0.75, 1.0), 0.3, strength=0.0, glow=0.7)
@@ -27,6 +32,7 @@ def veil(u, v, grow=0.0):
     deg = half + (360 - 2 * half) * u
     a, low = math.radians(deg), max(0, v - 0.6)
     r += grow - 0.085 * low * math.cos(a * 14) + 0.02 * max(0, math.cos(a)) * (v < 0.6)
+    r += 0.016 * math.cos(a * 9) * min(1, v * 3) * max(0, 0.35 - math.cos(a)) * (v < 0.75)  # nếp gom sau gáy
     z += 0.03 * math.sin(u * 31) * max(0, v - 0.8) * 3 - 0.13 * low * max(0, -math.cos(a))
     return C((math.sin(a) * r, math.cos(a) * r * (1.06 if v < 0.6 else 0.9) + f + 0.012, z))
 

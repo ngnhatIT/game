@@ -12,8 +12,15 @@ MAIL = material('mail', (0.09, 0.1, 0.12), (0.05, 0.055, 0.07), 0.5, 0.8, bump='
 GLYPH = material('glyph', (0.4, 0.9, 0.88), (0.4, 0.9, 0.88), 0.4, strength=0.0, glow=1.0)
 BLADE = material('dao', (0.5, 0.56, 0.62), (0.3, 0.35, 0.42), 0.28, 1.0, bump='crack', scale=20, strength=0.12, rough2=0.4)
 
+scuffed(PLATE, (0.5, 0.58, 0.66), (0.035, 0.038, 0.042))
+for _z, _n in ((1.815, 0), (1.665, 9), (1.365, 11), (1.2, 11), (0.88, 14), (0.3, 5)):  # đường ghép tấm ở mũ, ngực, váy, ống chân
+    plated(PLATE, _z, (0.012, 0.016, 0.022), (0.42, 0.5, 0.56), _n)
+scuffed(BLADE, (0.75, 0.8, 0.85), (0.1, 0.11, 0.12), 0.8)
+patches(JADE, 9, 0.5, 0.62, (0.02, 0.1, 0.1))  # đồng gỉ sẫm từng mảng
 
 muddy(creased(NAVY, 14, (0.003, 0.02, 0.03), 1.0, 0.8), 0.62, (0.05, 0.045, 0.035), 0.3)
+_huy = [[(0, 2.1), (0, 1.5)], [(-0.12, 2.0), (-0.12, 1.82), (0, 1.62), (0.12, 1.82), (0.12, 2.0)], [(-0.07, 1.92), (0.07, 1.92)], [(-0.2, 2.13), (0.2, 2.13)], [(-0.2, 1.4), (-0.1, 1.33), (0, 1.4), (0.1, 1.33), (0.2, 1.4)]]
+stitched(NAVY, [[(x - 0.2, z) for x, z in q] for q in _huy], 0.012, (0.16, 0.5, 0.48), (-0.45, 0.05), (1.25, 2.2), 0.1)  # huy hiệu thêu vào cờ
 
 
 def line(pts, r, w, mat=GLYPH):
@@ -122,10 +129,6 @@ def flag(u, v):
 
 armor += [grid(12, 16, flag, NAVY, cape_weights)]
 armor += [grid(1, 16, lambda u, v, e=e: flag(abs(e - u * 0.08), v) + C((0, -0.007, 0)), JADE, cape_weights) for e in (0.0, 1.0)]
-for d in (0.009, -0.009):  # huy hiệu trên cờ, cả hai mặt
-    mark = lambda x, z, d=d: flag((x / 0.235 + 1) / 2, (FT - z - 0.1) / 1.36) + C((0, d, 0))
-    for pts in ([(0, 2.2), (0, 1.62)], [(-0.12, 2.1), (-0.12, 1.92), (0, 1.76), (0.12, 1.92), (0.12, 2.1)], [(-0.07, 2.02), (0.07, 2.02)]):
-        armor.append(tube([mark(*q) for q in pts], [0.012, 0.012], GLYPH, 'chest', seg=4, n=4 * (len(pts) - 1), flat=0.5))
 
 weapon = pole(PLATE, NAVY, 0.024, 1.0)
 weapon += [shaft([(0, 0, 0.74), (0, 0, 0.8), (0, 0, 0.92), (0, 0, 0.98)], [0.026, 0.045, 0.036, 0.05], JADE, seg=8, n=6), bevel_box(wp((0, 0.02, 0.98)), (0.075, 0.2, 0.06), JADE, 'weapon')]

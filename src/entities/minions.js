@@ -45,7 +45,10 @@ class Minion extends Actor {
       this.rig.setTint(this.def.tint);
       this.rig.dye?.(0x6ad8a4);
     }
-    if (!this.def.dust) pledge(this.rig); // nữ thần và hình nhân của Nữ Chiến Binh giữ màu riêng
+    if (!this.def.dust) { // nữ thần và hình nhân của Nữ Chiến Binh giữ màu riêng
+      pledge(this.rig);
+      this.rig.material?.userData.edge?.value.set(SOUL).multiplyScalar(0.8); // viền ngọc: giữa bầy hai chục con vẫn biết ai là phe mình
+    }
     this.alive = true;
     this.timed = life > 0;
     this.left = life;

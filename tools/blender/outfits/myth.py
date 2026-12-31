@@ -16,6 +16,8 @@ SKIN = material('godskin', (0.035, 0.022, 0.055), (0.014, 0.009, 0.026), 0.28, 0
 IVORY = material('ivory', (0.25, 0.19, 0.31), (0.11, 0.07, 0.165), 0.5, bump='crack', scale=16, strength=0.5, edge=(0.62, 0.5, 0.72), edge_amt=0.9)
 AURUM = material('aurum', (0.85, 0.62, 0.34), (0.52, 0.33, 0.16), 0.28, 1.0, bump='hammer', scale=50, strength=0.2, edge=(1, 0.9, 0.65), edge_amt=0.8)
 DARKSTEEL = material('darksteel', (0.13, 0.08, 0.2), (0.06, 0.035, 0.11), 0.26, 1.0, bump='crack', scale=20, strength=0.25, edge=(0.6, 0.45, 0.8), edge_amt=0.8, rough2=0.4)
+scuffed(DARKSTEEL, (0.42, 0.32, 0.55), (0.02, 0.012, 0.03), 0.8)
+scuffed(AURUM, (0.95, 0.78, 0.48), (0.16, 0.1, 0.06), 0.6)
 RIFT = material('rift', (0.75, 0.35, 1.0), (0.75, 0.35, 1.0), 0.4, strength=0.0, glow=1.0)
 EMBER = material('ember', (0.3, 0.08, 0.5), (0.16, 0.03, 0.3), 0.5, bump='crack', scale=16, strength=0.5, glow=0.3)
 R = random.Random(4)

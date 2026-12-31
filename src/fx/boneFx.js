@@ -11,7 +11,8 @@ import { Kit, makeMaterial, mat, ball, box, cyl, rock, surf, tube } from '../ent
 const TAU = Math.PI * 2;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const val = (value) => ({ value });
-const SOUL = 0x2ff0a4, SOUL_DEEP = 0x0a4a36;
+const SOUL = 0x2ff0a4, SOUL_DEEP = 0x0a4a36, PALE = 0xcfe8d8; // PALE: lửa của Pháp Sư Xương, trắng ngà để không lẫn với Lính Xương
+const STUBS = 9, GOUGE_LIFE = 7, WICKS = 5;
 const BONE = mat(0xd9caa2, 0, 0.55), OLD_BONE = mat(0xa8966e, 0, 0.7), SOCKET = mat(0x0a0c0a, 0, 1), LIT = mat(0x1c3028, 0, 0.5, 0.95);
 
 // Decal vẽ rộng hơn tầm thật một chút để quầng ở biên không bị cắt vuông; trong shader r = 1 đúng bằng bán kính.
@@ -42,7 +43,8 @@ const FS_CRACK = /* glsl */`
     float crack=smoothstep(.9,.99,cr)*reach*in1*mix(1.,smoothstep(.35,.95,r),uRim);
     float pit=(1.-uRim)*smoothstep(.42,.12,r+(n-.5)*.35)*uOpen;
     float line=exp(-pow(abs((r-.985)*46.),2.))+.55*exp(-pow(abs((r-.9)*60.),2.))*step(.3,fract(a*24./6.28318+uTime*.12));
-    float rim=uRim*(line*1.2+exp(-abs(r-.97)*11.)*.28)*smoothstep(0.,.4,uOpen);
+    float torn=smoothstep(.3,.62,vn(vec2(cos(a),sin(a))*5.+uSeed)); // biên đứt quãng như đất nứt, không kẻ vòng tròn
+    float rim=uRim*(line*torn*.95+exp(-abs(r-.97)*11.)*.12*(.3+torn))*smoothstep(0.,.4,uOpen);
     float beat=.8+.2*sin(uTime*9.);
     float dark=mix(smoothstep(1.,.2,r+(n-.5)*.5)*.88, smoothstep(.2,1.,r)*in1*.42, uRim)*uOpen;
     gl_FragColor=vec4(uColor*(crack*(.55+.55*uHot)+rim*.85+pit*(.12+.3*uHot))*beat*uFade, dark*uFade);
@@ -94,6 +96,40 @@ const FS_DRAG = /* glsl */`
     vec3 c=vec3(.11,.095,.07)*(lip*(.4+n2)+wall*.7*n2)+uColor*(cut*(.12+.9*lead*cool)+hole*.22*cool+wall*.3*cool);
     gl_FragColor=vec4(c,max(max(cut*.85,lip*.5),hole*.85))*end*smoothstep(1.02,.98,r);
   }`;
+// Thương Xương cày đất: rãnh sâu lượn, đất lật hai bên, vết nứt rẽ ngang. vP là mét, dọc theo đường bay.
+const FS_GOUGE = /* glsl */`
+  uniform vec3 uColor; uniform float uK, uLen, uSeed; varying vec2 vP;
+  void main(){
+    float s=vP.y+uLen*.5, x=vP.x+(vn(vec2(s*.55,uSeed))-.5)*.8, n=fbm(vec2(x*2.6,s*1.2)+uSeed), n2=fbm(vec2(x*7.,s*4.5)+uSeed);
+    float on=smoothstep(.3,2.2,s)*smoothstep(uLen+.1,uLen-.7,s), w=(.16+.26*vn(vec2(s*1.1,uSeed+3.)))*on+.001;
+    float cut=smoothstep(w,w*.4,abs(x)+(n2-.5)*.2)*on, lip=smoothstep(w+.5,w,abs(x)+(n-.5)*.45)*on*(1.-cut);
+    float cr=1.-abs(fbm(vec2(vP.x*.9,s*.7)+uSeed+n*.5)*2.-1.), crack=smoothstep(.93,.985,cr)*smoothstep(1.7,.4,abs(x))*on*(1.-cut);
+    vec3 c=vec3(.17,.14,.1)*lip*(.15+1.5*n2*n2)*(x>0.?1.15:.55)+vec3(.012,.01,.008)*cut+uColor*(cut*.9*smoothstep(.4,.75,n2)+crack*.4)*exp(-uK*20.);
+    gl_FragColor=vec4(c,max(max(cut*.94,lip*.78),crack*.8))*smoothstep(1.,.7,uK+(n-.5)*.2);
+  }`;
+// Quét Hái cày đất: hai vòng cắt lệch tâm, dày mỏng theo nhát vung, đất hất ra phía ngoài.
+const FS_GASH = /* glsl */`
+  uniform vec3 uColor; uniform float uK, uSeed; varying vec2 vP;
+  void main(){
+    float n=fbm(vP*5.+uSeed), n2=fbm(vP*16.+uSeed), cut=0., lip=0.;
+    for (float i=0.;i<2.;i++){
+      vec2 q=vP-vec2(sin(uSeed+i*2.4),cos(uSeed+i*2.4))*.09; float a=fract(atan(q.x,q.y)/6.28318+i*.43), d=length(q)-(.84-.3*i)+a*.16+(n-.5)*.14;
+      float body=pow(max(sin(a*3.1416),0.),.6)*smoothstep(.34,.55,vn(vec2(a*9.+i*5.,uSeed))+.06), w=(.05-.014*i)*body+.0005;
+      cut=max(cut,smoothstep(w,w*.35,abs(d)+(n2-.5)*.02)*step(.02,body)); lip=max(lip,smoothstep(w+.075,w,d+(n-.5)*.05)*step(0.,d+w)*body); }
+    lip*=1.-cut;
+    vec3 c=vec3(.17,.14,.1)*lip*(.2+1.4*n2)+vec3(.012,.01,.008)*cut+uColor*cut*smoothstep(.35,.7,n2)*.9*exp(-uK*22.);
+    gl_FragColor=vec4(c,max(cut*.94,lip*.75))*smoothstep(1.,.7,uK+(n-.5)*.2)*smoothstep(1.05,1.,length(vP));
+  }`;
+// Màn hồn dựng đứng theo mũi hái: đầu nhát đặc và cao, đuôi tơi thành sợi.
+const FS_REAP = /* glsl */`
+  uniform vec3 uColor; uniform float uT, uSeed, uTime; varying vec2 vUv; varying float vF;
+  void main(){
+    float go=1.-pow(1.-clamp(uT/.26,0.,1.),2.), lag=go*1.08-vUv.x; if (lag<0.) discard;
+    float n=fbm(vec2(vUv.x*26.+uTime*2.,vUv.y*2.2)+uSeed), body=exp(-lag*3.4)*smoothstep(.42,.2,uT);
+    float top=(.35+.65*exp(-lag*5.)), h=smoothstep(top,top*.35,vUv.y+(n-.5)*.55), edge=smoothstep(.12,0.,abs(vUv.y-.12-.05*n))*exp(-lag*4.);
+    float s=h*smoothstep(.34,.7,n+.18)*body, I=s*.42+edge*body*1.1;
+    gl_FragColor=vec4(uColor*I+vec3(.02,.05,.04)*s,min(s*.62+edge*body*.4,.85));
+  }`;
 // Pháp Sư Xương: năm lưỡi lửa hồn chụm vào tâm, tro cuộn theo.
 const FS_WICK = /* glsl */`
   uniform vec3 uColor; uniform float uK, uTime, uSeed; varying vec2 vP;
@@ -102,7 +138,7 @@ const FS_WICK = /* glsl */`
     float l=clamp((r-.24)/.66,0.,1.), wide=.085*pow(max(sin(3.1416*pow(l,.6)),0.),.8), flame=smoothstep(wide,wide*.3,x+(n-.5)*.09)*step(.24,r)*step(r,.95);
     float born=smoothstep(0.,.12,uK), end=smoothstep(1.,.6,uK), core=smoothstep(wide*.55,0.,x)*flame, eye=smoothstep(.07,0.,abs(r-.17))*(.5+n);
     float ash=smoothstep(1.,.35,r+(n-.5)*.7);
-    gl_FragColor=vec4(uColor*(flame*.45+core*.6+eye*.6),max(flame*.4,ash*.55))*born*end*smoothstep(1.02,.95,r);
+    gl_FragColor=vec4(uColor*(flame*.22+core*.3*n+eye*.5),max(flame*.25,ash*.6))*born*end*smoothstep(1.02,.95,r);
   }`;
 // Rồng Xương: đất rách một khe dài theo hướng bay, hai mép vểnh lên.
 const FS_RIFT = /* glsl */`
@@ -138,17 +174,27 @@ const FS_WALL = /* glsl */`
     gl_FragColor=vec4(uColor*s*.2+vec3(.03,.05,.045)*s, s*.4);
   }`;
 
-// Miệng mộ dưới đất: xoáy cuộn vào hố đen giữa, vành ngoài nằm đúng bán kính hút.
+// Miệng mộ dưới đất: hố sụt nham nhở có vách sâu thật (dò sáu lớp theo hướng nhìn chéo của máy quay), ngoài hố chỉ là đất nứt bị hút vào; biên đứt quãng nằm đúng bán kính.
 const FS_ABYSS = /* glsl */`
   uniform vec3 uColor; uniform float uTime, uFade, uOpen; varying vec2 vP;
+  float mouth(vec2 q){ vec2 e=q/max(length(q),.001); return length(q)-(.36+.12*(vn(e*4.+3.)*.6+vn(e*12.)*.4))*uOpen; }
   void main(){
-    float r=length(vP)/max(uOpen,.01), a=atan(vP.y,vP.x), b=a+uTime*1.4+log(max(r,.04))*3.2;
-    float n=fbm(vec2(cos(b),sin(b))*2.4+r*2.2+uTime*.15), n2=fbm(vec2(cos(b*1.),sin(b))*5.+vec2(0.,log(max(r,.04))*3.+uTime*1.6));
-    float in1=smoothstep(1.01,.985,r), arm=smoothstep(.5,.78,n)*smoothstep(.12,.4,r), streak=smoothstep(.58,.8,n2)*smoothstep(1.,.5,r)*smoothstep(.1,.25,r);
-    float hole=smoothstep(.3,.12,r+(n-.5)*.16), rim=exp(-pow(abs((r-.2-(n-.5)*.08)*17.),2.));
-    float edge=exp(-pow(abs((r-.985)*52.),2.))*(.7+.7*n)+exp(-abs(r-.97)*14.)*.2;
-    vec3 c=uColor*(edge*.8+arm*.2+streak*.4+rim*.8)*(1.-hole);
-    gl_FragColor=vec4(c*uFade*step(r,1.05), in1*(.45+.3*n+hole)*uFade);
+    float r=length(vP); if (r>1.06) discard;
+    vec2 dir=vP/max(r,.001), q=vP; float m=mouth(vP), n=fbm(vP*5.), n2=fbm(vP*15.), hole=smoothstep(.01,-.01,m), left=1.;
+    vec3 pit=vec3(0.);
+    for (float i=1.;i<7.;i++){
+      q=vP-vec2(.7071)*.052*i*uOpen; float wall=smoothstep(-.012,.012,mouth(q)+.008*i); vec2 e=q/max(length(q),.001);
+      pit+=left*wall*(vec3(.15,.12,.09)*(.1+2.*pow(fbm(e*13.+vec2(i*3.7,q.y*9.)),2.))*(1.1-i*.15)+uColor*.009*i);
+      left*=1.-wall; }
+    float b=atan(q.y,q.x)+uTime*2.4+length(q)*9.;
+    pit+=left*uColor*(.03+.5*smoothstep(.46,.8,fbm(vec2(cos(b),sin(b))*2.2+length(q)*4.-uTime*.6))*(.25+1.2*fbm(q*17.+vec2(0.,uTime)))*smoothstep(.02,.16,length(q)));
+    float near=smoothstep(.3,0.,m), lip=smoothstep(.09,.0,m)*(1.-hole), cr=1.-abs(fbm(vP*4.5+n*.7)*2.-1.), crack=smoothstep(.955,.995,cr)*smoothstep(.95,.5,r)*(1.-hole);
+    float drag1=smoothstep(.5,.74,fbm(vec2(vn(dir*8.)*8.,r*4.5+uTime*1.9)+dir*3.))*smoothstep(1.,.8,r)*(1.-hole); // bụi đất trôi vào hố
+    float rim=smoothstep(.016,0.,abs(r-.985+.02*n2))*smoothstep(.42,.72,vn(dir*7.+uTime*.25));
+    vec3 c=pit*hole+vec3(.16,.135,.1)*lip*(.3+n2*1.3)*(.75+.35*dot(dir,vec2(-.7071)))+vec3(.075,.066,.05)*drag1*(1.-lip)
+      +uColor*(crack*(.08+.4*near*n2)+near*near*(1.-hole)*.1+rim*.42);
+    float a=max(max(hole,lip*.85),max(max(crack*.85,drag1*.42),max(near*.55,rim*.3)));
+    gl_FragColor=vec4(c,a)*uFade;
   }`;
 // Màn hồn giữa hai trụ cổng.
 const FS_VEIL = /* glsl */`
@@ -157,7 +203,7 @@ const FS_VEIL = /* glsl */`
     vec2 p=(vUv*2.-1.)*vec2(1.,1.); float r=length(p)/max(uOpen,.01), a=atan(p.y,p.x), b=a-uTime*2.2+r*4.;
     float n=fbm(vec2(cos(b),sin(b))*1.8+r*2.-uTime*.4), face=smoothstep(.56,.8,fbm(p*3.+vec2(0.,uTime*.8)));
     float in1=smoothstep(1.,.86,r+(n-.5)*.22), rim=in1*smoothstep(.62,.95,r+(n-.5)*.2);
-    gl_FragColor=vec4(uColor*(rim*1.1+.5*n*n*smoothstep(.1,.8,r)+face*.3)*in1*uFade, in1*(.85-.4*rim)*uFade);
+    gl_FragColor=vec4(uColor*(rim*.7+.4*n*n*smoothstep(.1,.8,r)+face*.3)*in1*uFade, in1*(.85-.4*rim)*uFade);
   }`;
 
 const FS_CURSE = /* glsl */`
@@ -197,7 +243,7 @@ const FS_HEX = /* glsl */`
     float grow=1.-exp(-uK*11.), gone=smoothstep(1.,.7,uK+(n-.5)*.25), reach=grow*(.74+.27*ray), body=smoothstep(reach,reach-.13,r+(n2-.5)*.12);
     float vein=smoothstep(.86,.985,1.-abs(fbm(vec2(vn(d*5.+uSeed)*7.,r*2.6-uTime*.35)+d*2.4)*2.-1.))*smoothstep(.12,.4,r);
     float hem=smoothstep(.17,.03,reach-r)*body*smoothstep(.42,.72,n+.15*ray), pulse=.6+.4*sin(r*9.+uTime*7.);
-    vec3 c=mix(vec3(.012,.004,.022),vec3(.05,.018,.09),n)*body+uColor*(vein*.42*pulse*smoothstep(1.,.35,r)+vein*.08+hem*.3)*body;
+    vec3 c=mix(vec3(.012,.004,.022),vec3(.05,.018,.09),n)*body+uColor*(vein*.3*pulse*smoothstep(.8,.25,r)+vein*.04+hem*.12)*body; // mực đen là chính: tím sáng cả vòng là vùng báo đòn của quái
     gl_FragColor=vec4(c,body*(.6+.3*n))*gone;
   }`;
 // Nhãn cầu: mống mắt ngước về phía máy quay, mí khép mở trong shader. Mặt cong tự chiếu sáng nên còn khối.
@@ -241,7 +287,7 @@ const FS_SOULS = /* glsl */`
   void main(){
     float a=vUv.x*6.28318-uTime*2.+vUv.y*4., n=fbm(vec2(cos(a),sin(a))*2.6+vec2(0.,vUv.y*2.5-uTime*2.6));
     float h=smoothstep(0.,.08,vUv.y)*pow(max(1.-vUv.y,0.),1.2), s=smoothstep(.46,.78,n)*h*uFade*smoothstep(0.,.6,vF); // mờ dần ở hai mép trụ
-    gl_FragColor=vec4(uColor*s*.75, s*.35);
+    gl_FragColor=vec4(uColor*s*.95, s*.55);
   }`;
 
 // Vệt gió của Bão Xương: dải cong bám vòng xoáy, đầu dày đuôi mảnh. aOrb như của mảnh xương.
@@ -650,6 +696,9 @@ export class BoneFx {
     this.thrones = kind(1, this.makeThrone, this.stepThrone);
     this.passages = kind(2, this.makePassage, this.stepPassage);
     this.stakes = kind(5, this.makeStake, this.stepStake);
+    this.gouges = kind(3, this.makeGouge, this.stepGouge);
+    this.reaps = kind(2, this.makeReap, this.stepReap);
+    this.seances = kind(2, this.makeSeance, this.stepSeance);
   }
 
   // Dùng chung vòng đời pool của Effects: cùng dạng `kinds`, `uTime`.
@@ -734,6 +783,110 @@ export class BoneFx {
     o.comet.u.uSize.value = 0.24 * o.size;
     o.comet.mesh.visible = true;
     this.stepSpear(o, 0);
+    if (width > 2) this.gouge(x, z, yaw, length); // gai ngai và mảnh vỡ bắn liên tục, không cày đất
+  }
+
+  // ---- Dấu cày của Thương Xương: nằm lại bảy giây, mảnh thương gãy cắm nghiêng dọc rãnh
+  makeGouge() {
+    const obj = new THREE.Group(), { mesh, u } = this.flat(FS_GOUGE, { uK: val(0), uLen: val(13), uSeed: val(0) }), m = soften(makeMaterial(SOUL));
+    const stubs = this.swarm(this.scatter(chipGeo(), STUBS, () => [0, 0, 0, 0]), STUBS, m);
+    stubs.castShadow = true;
+    obj.add(mesh, stubs);
+    return { obj, mesh, u, stubs, at: new THREE.Object3D() };
+  }
+
+  gouge(x, z, yaw, length) {
+    const o = this.spawn(this.gouges, GOUGE_LIFE), { at, stubs, u, mesh } = o;
+    o.obj.position.set(x, 0, z);
+    o.obj.rotation.y = yaw;
+    u.uExt.value.set(1.9, length / 2 + 0.3);
+    mesh.scale.set(1.9, 1, length / 2 + 0.3);
+    mesh.position.z = length / 2;
+    u.uLen.value = length; u.uSeed.value = Math.random() * 50;
+    for (let i = 0; i < STUBS; i++) {
+      const s = 0.18 + (0.8 * (i + Math.random() * 0.7)) / STUBS;
+      at.position.set((i % 2 ? 1 : -1) * (0.25 + Math.random() * 0.6), 0.3, s * length);
+      at.rotation.set(0.5 + Math.random() * 0.6, Math.random() * 1.2 - 0.6, Math.random() - 0.5); // ngả theo hướng bay
+      at.scale.setScalar(2 + Math.random() * 1.3);
+      at.updateMatrix();
+      stubs.setMatrixAt(i, at.matrix);
+    }
+    stubs.instanceMatrix.needsUpdate = true;
+    this.stepGouge(o);
+  }
+
+  stepGouge(o) {
+    const k = o.u.uK.value = clamp01(o.t / o.dur);
+    o.stubs.position.y = -0.9 * (1 - clamp01(o.t / 0.16)) - 0.9 * clamp01((k - 0.85) / 0.15);
+    return k >= 1;
+  }
+
+  // ---- Quét Hái: màn hồn đứng quét một vòng, đất bị cày hai đường
+  makeReap() {
+    const obj = new THREE.Group(), { mesh, u } = this.flat(FS_GASH, { uK: val(0), uSeed: val(0) }), cu = { uTime: this.uTime, uCalm: CALM, uColor: u.uColor, uSeed: u.uSeed, uT: val(0) };
+    const wall = new THREE.Mesh(this.reapGeo ??= new THREE.CylinderGeometry(1, 0.84, 1, 72, 1, true).translate(0, 0.5, 0), fxMaterial(cu, VS_SOULS, FS_REAP));
+    wall.renderOrder = 3;
+    obj.add(mesh, wall);
+    return { obj, mesh, wall, u, cu };
+  }
+
+  reap(x, z, yaw, { radius = 4.2 } = {}) {
+    const o = this.spawn(this.reaps, GOUGE_LIFE);
+    o.obj.position.set(x, 0, z);
+    o.obj.rotation.y = yaw;
+    o.mesh.scale.set(radius, 1, radius);
+    o.wall.scale.set(radius, 1.7, radius);
+    o.u.uSeed.value = Math.random() * 50;
+    this.stepReap(o);
+  }
+
+  stepReap(o) {
+    o.cu.uT.value = o.t;
+    o.wall.visible = o.t < 0.42;
+    return (o.u.uK.value = clamp01(o.t / o.dur)) >= 1;
+  }
+
+  // ---- Pháp Sư Xương: năm sọ nến quây vòng, lửa hồn trắng ngà cháy trên đỉnh, giữa là cột khói gọi hồn
+  makeSeance() {
+    const obj = new THREE.Group(), m = soften(makeMaterial(PALE)), fade = val(0), u = { uTime: this.uTime, uCalm: CALM, uColor: val(new THREE.Color(PALE)), uFade: fade };
+    m.userData.u.uGlow.value = 2;
+    const ring = this.swarm(this.scatter(this.skullGeo, WICKS, () => [0, 0, 0, 0]), WICKS, m), at = new THREE.Object3D();
+    for (let i = 0; i < WICKS; i++) {
+      const a = (i / WICKS) * TAU;
+      at.position.set(Math.sin(a) * 1.5, 0.26, Math.cos(a) * 1.5);
+      at.rotation.set(0, a, 0);
+      at.scale.setScalar(0.85);
+      at.updateMatrix();
+      ring.setMatrixAt(i, at.matrix);
+    }
+    ring.castShadow = true;
+    const column = new THREE.Mesh(this.wallGeo, fxMaterial(u, VS_SOULS, FS_SOULS));
+    column.renderOrder = 3;
+    obj.add(ring, column);
+    return { obj, ring, column, fade, drip: 0 };
+  }
+
+  seance(x, z, yaw, { duration = 2.6 } = {}) {
+    const o = this.spawn(this.seances, duration);
+    o.obj.position.set(x, 0, z);
+    o.obj.rotation.y = yaw;
+    o.drip = 0;
+    this.stepSeance(o, 0);
+  }
+
+  stepSeance(o, dt) {
+    const born = 1 - (1 - clamp01(o.t / 0.2)) ** 3, out = clamp01((o.t - o.dur + 0.4) / 0.4), k = clamp01(o.t / 1.1), { x, z } = o.obj.position;
+    o.ring.position.y = -0.8 * (1 - born) - 0.8 * out;
+    o.fade.value = born * (1 - k) * 1.3;
+    o.column.visible = k < 1;
+    o.column.scale.set(0.95 - 0.5 * k, 1 + k * 0.5, 0.95 - 0.5 * k);
+    for (o.drip += dt * 70 * (1 - out); o.drip >= 1; o.drip--) {
+      const a = (Math.floor(Math.random() * WICKS) / WICKS) * TAU + o.obj.rotation.y, p = Object.assign(this.p, SPARK);
+      p.color = PALE; p.color2 = 0x3a5a6a; p.size = 0.2; p.life = 0.45; p.speed = 0.2; p.radius = 0.06;
+      p.x = x + Math.sin(a) * 1.5; p.y = 0.62; p.z = z + Math.cos(a) * 1.5;
+      this.particles.emit(p);
+    }
+    return o.t >= o.dur;
   }
 
   stepSpear(o, dt) {
@@ -1111,6 +1264,7 @@ export class BoneFx {
     veil.renderOrder = 2;
     door.add(arch, skull, veil);
     door.rotation.y = Math.PI / 4; // quay mặt về máy quay
+    door.scale.setScalar(0.72); // cổng cao gấp đôi người là đủ, to nữa thì che bầy đang bị hút
     obj.add(mesh, door);
     return { obj, mesh, u, fade, open, door, mu, target: null, valid: null, r: 1, out: 0, drip: 0 };
   }
@@ -1217,7 +1371,7 @@ export class BoneFx {
     const k = clamp01(o.t / o.dur), born = 1 - (1 - clamp01(k / 0.25)) ** 3, shut = clamp01((k - 0.45) / 0.55);
     o.fade.value = born * (1 - shut * shut);
     o.open.value = Math.max(0.02, born * (1 - shut * 0.85));
-    o.column.scale.set(o.r * 0.42 * (1 - k * 0.75), 0.9 + k * 0.8, o.r * 0.42 * (1 - k * 0.75));
+    o.column.scale.set(o.r * 0.4 * (1 - k * 0.6), 1.1 + k * 0.9, o.r * 0.4 * (1 - k * 0.6));
     return k >= 1;
   }
 
@@ -1412,8 +1566,8 @@ export class BoneFx {
   stepTrade(o) { return (o.u.uK.value = clamp01(o.t / o.dur)) >= 1; }
 
   // ---- Dấu đất của các chiêu gọi: 'graves' (Đạo Quân), 'wick' (Pháp Sư Xương), 'rift' (Rồng Xương)
-  mark(kind, x, z, yaw, { radius = 5, duration = GRAVE_LIFE } = {}) {
-    this.engrave(this.marks[kind], x, z, radius, SOUL, duration).obj.rotation.y = yaw;
+  mark(kind, x, z, yaw, { radius = 5, duration = GRAVE_LIFE, color = kind === 'wick' ? PALE : SOUL } = {}) {
+    this.engrave(this.marks[kind], x, z, radius, color, duration).obj.rotation.y = yaw;
   }
 
   stepMark(o) { return (o.u.uK.value = clamp01(o.t / o.dur)) >= 1; }

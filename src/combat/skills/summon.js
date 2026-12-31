@@ -11,9 +11,10 @@ const HEX = 0x9a3aff, HEX_DEEP = 0x3a1070, ROT = 0x86a32e, ROT_DEEP = 0x2c3a10;
 // Đất nứt, vụn xương văng lên và một con lính trồi khỏi mộ.
 function rise(g, type, at, { size = 1, ...opts } = {}) {
   const { x, z } = nearestFree(g.dungeon, at.x, at.z);
-  g.boneFx.grave(x, z, { duration: 1.1 * size, stone: type === 'skeleton' });
+  const mage = type === 'skelmage';
+  if (!mage) g.boneFx.grave(x, z, { duration: 1.1 * size, stone: type === 'skeleton' });
   g.minions.summon(type, x, z, opts);
-  g.decals?.add(x, z, { kind: 'crack', radius: 1.3 * size, color: SOUL_DEEP, life: 7, yaw: g.rng.next() * 6.28 });
+  g.decals?.add(x, z, mage ? { kind: 'scorch', radius: 2, color: 0x4a6a60, life: 8 } : { kind: 'crack', radius: 1.5 * size, color: SOUL_DEEP, life: size > 2 ? 12 : 7, yaw: g.rng.next() * 6.28 });
   g.debris?.burst(x, 0.2, z, { kind: 'bone', count: Math.round(5 * size), speed: 2.6 * size, up: 4, color: BONE });
   g.particles.emit({ x, y: 0.2, z, count: Math.round(16 * size), color: 0x5b5146, color2: 0x1a1612, radius: 0.5 * size, spread: 0.5, dir: [0, 1, 0], speed: 4, gravity: 12, size: 0.18, life: 0.7, blend: 'normal' });
 }
@@ -63,8 +64,11 @@ function raise(g, p, aim, skill, type, limit, clip) {
   windUp(g, p, ['cast', RAISE_TIME, 0.32, clip], { radius: 2.4, color: SOUL, color2: 0x06382c, style: 'tip' }, () => {
     const bodies = g.corpses.take(x, z, RAISE_RANGE, Math.min(limit, g.minions.cap(type) - g.minions.count(type)));
     bodies.forEach((c, i) => {
-      g.effects.beam(p, c, { color: SOUL, color2: 0x04201a, duration: 0.35 });
-      if (type === 'skelmage') g.boneFx.mark('wick', c.x, c.z, p.yaw, { radius: 1.8, duration: 2 });
+      // Lính bị giật dậy bằng sợi hồn; pháp sư được gọi lên giữa vòng sọ nến, không có sợi nào.
+      if (type === 'skelmage') {
+        g.boneFx.mark('wick', c.x, c.z, p.yaw, { radius: 2.6, duration: 3 });
+        g.boneFx.seance(c.x, c.z, p.yaw);
+      } else g.effects.beam(p, c, { color: SOUL, color2: 0x04201a, duration: 0.35 });
       later(g, p, i * 0.12, () => {
         g.audio.play('raise', c);
         rise(g, type, c);
@@ -94,6 +98,11 @@ function swap(g, p, aim) {
     g.boneFx.passage(x, z, { radius: SWAP.radius });
     g.boneFx.passage(to.x, to.z, { radius: 2 });
     g.boneFx.trade({ x, z }, to);
+    for (const [q, radius] of [[{ x, z }, 2.8], [to, 1.7]]) {
+      g.decals?.add(q.x, q.z, { kind: 'crack', radius, color: SOUL_DEEP, life: 8, yaw: q.x });
+      g.debris?.burst(q.x, 0.3, q.z, { kind: 'stone', count: 6, speed: 3.5, up: 4, color: 0x6b645a });
+      ash(g, q.x, q.z, radius * 0.7, SOUL_DEEP, 10);
+    }
     g.lighting.flash(x, 2, z, SOUL, 22, 0.4);
     g.audio.play('spirit', { x, z });
     g.audio.play('dash', to);
@@ -208,6 +217,7 @@ function curse(g, p, aim, { radius, time }, kind, [color, dark], afflict) {
     for (const m of hexed) {
       afflict(m, time + deep);
       brand(g, m, kind === 'hex' ? 'amplify' : 'decrepify');
+      m.rig.scar?.(kind === 'hex' ? 'shock' : 'venom');
       g.particles.emit({ x: m.x, y: m.rig.height, z: m.z, count: 8, color, color2: dark, radius: 0.35, spread: 0.6, speed: 1.6, drag: 2, size: 0.15, life: 0.8 });
     }
     // Dư chấn: lời nguyền ngấm xuống đất, khói rỉ ra từ những con đã dính.
@@ -265,12 +275,13 @@ const GATE = { radius: 8, time: 4, step: 0.5, mult: 0.6, pull: 6, most: 6, deep:
 function gate(g, p, aim) {
   const { k } = numsOf(p, TOMB), walk = has(p, 'gate_walk'), at = walk ? p : clampAim(g, p, aim, CAST_RANGE);
   g.audio.play('charge', p);
-  windUp(g, p, ['cast', 0.55, 0.5, 'nova'], { radius: 6, color: SOUL, color2: 0x1a0a30 }, () => {
+  windUp(g, p, ['cast', 0.55, 0.5, 'nova'], { radius: 4, color: SOUL, color2: 0x06382c, style: 'small' }, () => {
     let beats = 0;
     g.audio.play('portal', at);
     g.audio.play('army', at);
-    g.effects.shockwave(at.x, at.z, { radius: GATE.radius * 1.2, color: SOUL, duration: 0.8 });
-    g.decals?.add(at.x, at.z, { kind: 'crack', radius: GATE.radius * 0.8, color: SOUL_DEEP, life: 8, yaw: p.yaw });
+    g.effects.shockwave(at.x, at.z, { radius: GATE.radius * 0.6, color: SOUL_DEEP, duration: 0.6 });
+    g.debris?.burst(at.x, 0.4, at.z, { kind: 'stone', count: 18, speed: 7, up: 6, color: 0x6b645a });
+    g.decals?.add(at.x, at.z, { kind: 'crack', radius: GATE.radius * 0.8, color: SOUL_DEEP, life: 14, yaw: p.yaw });
     g.lighting.flash(at.x, 3, at.z, SOUL, 60, 1);
     g.postfx.pulse(0.5);
     g.camera.shake(0.8);
@@ -295,8 +306,9 @@ function gate(g, p, aim) {
 
 // Cổng khép: sập xuống nếu có Cổng Sập, một nhịp sau thì người chết đứng dậy.
 function shut(g, p, x, z, k) {
-  g.effects.shockwave(x, z, { radius: GATE.radius, color: SOUL, duration: 0.6 });
-  g.lighting.flash(x, 3, z, SOUL, 50, 0.7);
+  g.effects.shockwave(x, z, { radius: GATE.radius * 0.6, color: SOUL_DEEP, duration: 0.5 });
+  g.debris?.burst(x, 0.4, z, { kind: 'stone', count: 14, speed: 5, up: 5, color: 0x6b645a });
+  g.lighting.flash(x, 3, z, SOUL, 34, 0.5);
   g.camera.shake(0.7);
   if (up(p, 'gate_slam')) {
     g.effects.boneSpikes(x, z, { radius: GATE.slamRadius, duration: 1.1, crowns: 3 });

@@ -30,15 +30,12 @@ const refund = (p, amount) => { p.energy = Math.min(p.maxEnergy, p.energy + amou
 function reap(g, p, radius, mult, opts, onHit) {
   const { x, z, yaw } = p;
   g.effects.slash(x, z, yaw, { radius, arc: Math.PI * 2, color: SOUL, duration: 0.36 });
-  g.effects.slash(x, z, yaw + 2.4, { radius: radius * 0.72, arc: 4.6, color: SOUL_DEEP, duration: 0.46 });
-  g.effects.shockwave(x, z, { radius: radius * 1.08, color: SOUL_DEEP, duration: 0.42 });
+  g.boneFx.reap(x, z, yaw, { radius });
   g.particles.emit({ x, y: 0.8, z, count: 30, color: SOUL, color2: 0x06382c, radius: radius * 0.6, spread: 1, speed: 5, drag: 3, size: 0.15, life: 0.6 });
   g.camera.shake(0.24);
   strike(g, p, { type: 'circle', x, z, radius }, mult, opts, onHit);
   later(g, p, 0.1, () => {
-    // Đất bị lưỡi hái cày một vòng: ba vết nứt nối nhau quanh chỗ đứng.
-    for (let i = 0; i < 3; i++) g.decals?.add(x + Math.sin(yaw + i * 2.09) * radius * 0.5, z + Math.cos(yaw + i * 2.09) * radius * 0.5, { kind: 'crack', radius: radius * 0.44, color: SOUL_DEEP, life: 7 - i * 0.4, yaw: yaw + i * 1.7 });
-    g.debris?.burst(x, 0.2, z, { kind: 'stone', count: 6, speed: 4, up: 3.5, color: 0x6b645a });
+    for (let i = 0; i < 3; i++) g.debris?.burst(x + Math.sin(yaw + i * 2.09) * radius * 0.8, 0.2, z + Math.cos(yaw + i * 2.09) * radius * 0.8, { kind: 'stone', count: 4, speed: 3.5, up: 3.5, color: 0x6b645a });
     ash(g, x, z, radius * 0.8, SOUL_DEEP, 14);
   });
 }
@@ -146,7 +143,7 @@ function lance(g, p, line, mult, onHit, spared) {
     g.debris?.burst(ex, 0.8, ez, { kind: 'bone', count: full ? 7 : 3, speed: 4, up: 3, color: BONE });
     if (!full) return;
     g.effects.shockwave(ex, ez, { radius: 1.6, color: SOUL_DEEP, duration: 0.3 });
-    for (const [t, radius] of [[0.3, 1.25], [0.65, 1.5], [1, 2]]) g.decals?.add(x + dx * length * t, z + dz * length * t, { kind: 'crack', radius, color: SOUL_DEEP, life: 7, yaw: yaw + t * 5 });
+    g.decals?.add(ex, ez, { kind: 'crack', radius: 2.2, color: SOUL_DEEP, life: 8, yaw });
     for (const t of [0.35, 0.7]) ash(g, x + dx * length * t, z + dz * length * t, 0.7, SOUL_DEEP, 6);
   });
 }
@@ -197,7 +194,7 @@ function entomb(g, p, x, z, k, tomb) {
   g.boneFx.cage(x, z, { radius: PRISON_RADIUS, duration: PRISON_HOLD });
   g.effects.shockwave(x, z, { radius: PRISON_RADIUS * 1.2, color: SOUL_DEEP, duration: 0.4 });
   g.particles.emit({ x, y: 0.2, z, count: 34, color: BONE, color2: 0x5c5340, radius: PRISON_RADIUS, spread: 0.5, dir: [0, 1, 0], speed: 6, gravity: 13, drag: 1, size: 0.15, life: 0.8, blend: 'normal' });
-  g.decals?.add(x, z, { kind: 'crack', radius: PRISON_RADIUS * 1.15, color: SOUL_DEEP, life: 4.5, yaw: p.yaw });
+  g.decals?.add(x, z, { kind: 'crack', radius: PRISON_RADIUS * 1.15, color: SOUL_DEEP, life: 8, yaw: p.yaw });
   g.lighting.flash(x, 2, z, SOUL, 18, 0.4);
   g.audio.play('boneCage', { x, z });
   g.camera.shake(0.3);
@@ -305,7 +302,7 @@ function wail(g, p, { x, z }, mult, onHit) {
   g.camera.shake(0.45);
   strike(g, p, { type: 'circle', x, z, radius: SPIRIT_RADIUS }, mult, { knock: 1, color: 0xcfd8c8, launch: 6.5 }, onHit);
   later(g, p, 0.2, () => {
-    g.decals?.add(x, z, { kind: 'crack', radius: SPIRIT_RADIUS, color: SOUL_DEEP, life: 5, yaw: p.yaw });
+    g.decals?.add(x, z, { kind: 'crack', radius: SPIRIT_RADIUS, color: SOUL_DEEP, life: 8, yaw: p.yaw });
     smoke(g, x, z, SPIRIT_RADIUS * 0.6, 0x24453a, 10);
     ash(g, x, z, SPIRIT_RADIUS, SOUL_DEEP, 20);
   });

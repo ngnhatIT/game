@@ -6,7 +6,7 @@ import { BLOOD, BONE, FIRE, ash, clampAim, glint, growth, has, later, numsOf, pc
 
 const REACH = 14; // tầm ngắm tối đa của chiêu đặt tại con trỏ
 const NO_CORPSE = 'Không có xác nào gần con trỏ';
-const GORE = 0x5a0606;
+const GORE = 0x86100a; // vết trên đất: đủ đỏ để nằm trên tuyết và muối vẫn ra máu chứ không ra mực
 // Máu đặc ngả rượu vang cho các chiêu đứng giữa bầy: BLOOD tươi trùng với màu báo đòn của quái.
 const CLOT = 0x6a1026, CLOT_DEEP = 0x1c0309, CLOT_GLOW = 0xb01c34;
 
@@ -25,10 +25,10 @@ const CURSED_SIP = 0.7, SIP = 0.35; // phần sát thương hóa thành máu; qu
 const DRAIN_TICKS = 5, DRAIN_STEP = 0.22, DRAIN_TIME = DRAIN_TICKS * DRAIN_STEP;
 
 function heartburst(g, p, { x, z }, k) {
-  g.effects.shockwave(x, z, { radius: 3.2, color: BLOOD, duration: 0.45 });
-  glint(g, x, 1, z, BLOOD, 1.8);
+  g.effects.shockwave(x, z, { radius: 3.2, color: CLOT, duration: 0.45 });
+  glint(g, x, 1, z, CLOT_GLOW, 1.8);
   g.particles.emit({ x, y: 1, z, count: 46, color: 0xa00a0a, color2: 0x240202, radius: 0.4, spread: 1, speed: 8, up: 3, gravity: 15, drag: 0.8, size: 0.22, life: 0.9, blend: 'normal' });
-  g.decals?.add(x, z, { kind: 'blood', radius: 2.6, color: 0x5a0606, life: 7, yaw: g.rng.next() * 6.28 });
+  g.decals?.add(x, z, { kind: 'blood', radius: 2.6, color: GORE, life: 7, yaw: g.rng.next() * 6.28 });
   g.audio.play('explosion', { x, z, volume: 0.45 });
   g.camera.shake(0.3);
   smiteArea(g, p, x, z, 3, 1.5 * k, { knock: 0.5, launch: 5 });
@@ -60,8 +60,7 @@ function drain(g, p, aim) {
     for (const { m, to } of links) {
       g.bloodFx.vein(m, to, { duration: DRAIN_TIME });
       // Máu rỏ dọc đường hút và đọng dưới chân nạn nhân.
-      g.decals?.add(m.x, m.z, { kind: 'blood', radius: 1.5, color: GORE, life: 7, yaw: m.x });
-      g.decals?.add((m.x + to.x) / 2, (m.z + to.z) / 2, { kind: 'blood', radius: 0.9, color: GORE, life: 6, yaw: m.z });
+      for (const [t, radius] of [[0, 1.6], [0.35, 1.15], [0.7, 0.8]]) g.decals?.add(m.x + (to.x - m.x) * t, m.z + (to.z - m.z) * t, { kind: 'blood', radius, color: GORE, life: 8, yaw: m.x + t * 9 });
       g.particles.emit({ x: m.x, y: 1.1, z: m.z, count: 12, color: 0x9a0a0a, color2: 0x200202, spread: 1, speed: 4, gravity: 12, size: 0.17, life: 0.6, blend: 'normal' });
     }
     const popDead = () => {
@@ -150,17 +149,17 @@ function tendrils(g, p, aim) {
   const self = has(p, 'tendrils_self');
   if (!self && !g.corpses.near(at.x, at.z, CORPSE_REACH)) return NO_CORPSE;
   const { k } = numsOf(p, TENDRILS);
-  windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color: BLOOD, color2: 0x300004, style: 'small' }, () => {
+  windUp(g, p, ['cast', 0.26, 0.34, 'drain'], { radius: 2.6, color: CLOT, color2: CLOT_DEEP, style: 'small' }, () => {
     const [body] = self ? [{ x: p.x, z: p.z }] : g.corpses.take(at.x, at.z, CORPSE_REACH, 1);
     if (!body) return;
     const { x, z } = body, area = { type: 'circle', x, z, radius: TENDRIL_RADIUS }, caught = [];
     let count = 0;
     g.bloodFx.tendrils(x, z, { radius: TENDRIL_RADIUS, duration: 1.1 });
-    g.effects.shockwave(x, z, { radius: TENDRIL_RADIUS, color: 0x7a0610, duration: 0.5 });
-    glint(g, x, 0.8, z, BLOOD, 2);
+    for (let i = 0; i < 5; i++) g.debris?.burst(x + Math.sin(i * 1.26) * 4.6, 0.2, z + Math.cos(i * 1.26) * 4.6, { kind: 'stone', count: 3, speed: 2.5, up: 5, color: 0x54463e }); // rễ thịt đội đất mà lên
+    glint(g, x, 0.8, z, CLOT_GLOW, 1.6);
     gore(g, x, z, 30, 0.6, 7);
-    g.decals?.add(x, z, { kind: 'crack', radius: 3.4, color: BLOOD, life: 4, yaw: p.yaw });
-    g.lighting.flash(x, 1.6, z, BLOOD, 22, 0.5);
+    g.decals?.add(x, z, { kind: 'crack', radius: 4.6, color: CLOT, life: 8, yaw: p.yaw });
+    g.lighting.flash(x, 1.6, z, 0xb04a50, 16, 0.5);
     g.audio.play('tendrils', { x, z });
     g.camera.shake(0.3);
     for (const m of g.enemies()) {
@@ -185,10 +184,10 @@ function tendrils(g, p, aim) {
     // Dư chấn: tua siết lại rồi vỡ thành máu.
     later(g, p, 0.36, () => {
       gore(g, x, z, 26, 1.2, 5);
-      g.decals?.add(x, z, { kind: 'blood', radius: 2.8, color: GORE, life: 7, yaw: x });
+      g.decals?.add(x, z, { kind: 'blood', radius: 3.2, color: GORE, life: 8, yaw: x });
       g.camera.shake(0.18);
     });
-    later(g, p, 1.1, () => ash(g, x, z, 2.6, BLOOD, 16));
+    later(g, p, 1.1, () => ash(g, x, z, 2.6, CLOT, 16));
   });
   return null;
 }
@@ -211,6 +210,7 @@ function mist(g, p) {
     g.camera.shake(0.16);
     const tick = () => {
       if (!misty()) return;
+      g.decals?.add(p.x, p.z, { kind: 'blood', radius: 1.5, color: GORE, life: 8, yaw: p.x + p.z }); // đi tới đâu rỏ máu tới đó
       const area = { type: 'circle', x: p.x, z: p.z, radius: MIST_RADIUS };
       let hit = false;
       for (const m of g.enemies()) if (m.alive && inShape(area, m.x, m.z, m.r) && smite(g, p, m, MIST_HIT * k)) hit = true;
@@ -270,7 +270,7 @@ function sickle(g, p, aim) {
         const d = length * (1 - (1 - Math.min(1, now / SICKLE.out)) ** 2);
         at.x = from.x + Math.sin(yaw) * d; at.z = from.z + Math.cos(yaw) * d;
         // Rãnh máu dọc đường hái, chỗ quay đầu thì đất toác ra.
-        for (; dripped * 2.4 + 1.6 <= d; dripped++) g.decals?.add(at.x, at.z, { kind: 'blood', radius: 1.45, color: GORE, life: 7, yaw: yaw + dripped * 1.9 });
+        for (; dripped * 2.4 + 1.6 <= d; dripped++) g.decals?.add(at.x, at.z, { kind: 'blood', radius: 1.2 + 0.75 * ((dripped * 0.618) % 1), color: GORE, life: 8, yaw: yaw + dripped * 1.9 });
         cut(away);
         for (; beats < hang / SICKLE.step && now >= SICKLE.out + beats * SICKLE.step; beats++) smiteArea(g, p, at.x, at.z, SICKLE.wide, SICKLE.spin * k, { slow: 0.6 });
         return;
@@ -358,15 +358,15 @@ function impact(g, p, x, z, radius, mult) {
   }
   g.audio.play('explosion', { x, z, volume: radius / 5 });
   g.camera.shake(main ? 1 : 0.35);
-  g.decals?.add(x, z, { kind: 'scorch', radius: radius * 1.1, color: FIRE, life: main ? 9 : 5, yaw: x });
+  g.decals?.add(x, z, { kind: 'scorch', radius: radius * 1.1, color: FIRE, life: main ? 14 : 7, yaw: x });
   g.debris?.burst(x, 0.4, z, { kind: 'stone', count: main ? 20 : 5, speed: radius * 1.7, up: main ? 8 : 5, color: 0x54463e });
   if (!main) return;
-  glint(g, x, 1.4, z, FIRE, radius);
+  glint(g, x, 1.4, z, FIRE, radius * 0.45); // lóe to nữa thì cả bầy chìm trong một khối cam
   g.lighting.flash(x, 2.5, z, FIRE, 26 * radius, 0.5);
   g.combat.hitStop(0.06);
   g.postfx.pulse(0.35);
-  g.decals?.add(x, z, { kind: 'crack', radius: radius * 1.45, color: FIRE, life: 7, yaw: z });
-  later(g, p, 0.16, () => g.effects.shockwave(x, z, { radius: radius * 1.9, color: 0x9a3208, duration: 0.7 }));
+  g.decals?.add(x, z, { kind: 'crack', radius: radius * 1.45, color: FIRE, life: 12, yaw: z });
+  later(g, p, 0.16, () => g.effects.shockwave(x, z, { radius: radius * 1.5, color: 0x5a2008, duration: 0.6 }));
   later(g, p, 0.7, () => {
     smoke(g, x, z, radius * 0.7, 0x3a312c, 16);
     ash(g, x, z, radius * 1.2, FIRE, 44);
@@ -394,7 +394,7 @@ function meteor(g, p, aim) {
     later(g, p, delay, () => impact(g, p, x, z, radius, (mult + devour(x, z, radius)) * k));
   };
   windUp(g, p, ['cast', 0.5, 0.55, 'meteor'], { radius: 4.2, color: FIRE, color2: 0x3a0a04 }, () => {
-    g.decals?.add(at.x, at.z, { kind: 'rune', radius: 5.4, color: 0x7a2c08, life: 1.4, yaw: p.yaw }); // sẫm: vòng của mình không được sáng hơn vùng báo đòn của địch
+    g.decals?.add(at.x, at.z, { kind: 'scorch', radius: 5.4, color: 0x7a2c08, life: 1.6, yaw: p.yaw }); // đất cháy sém dần dưới bóng khối đá; sẫm: vòng của mình không được sáng hơn vùng báo đòn của địch
     if (has(p, 'meteor_split')) {
       const turn = g.rng.next() * Math.PI * 2;
       for (let i = 0; i < 3; i++) {
